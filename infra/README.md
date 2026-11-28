@@ -5,7 +5,7 @@ A proof-of-concept setup where everything is paid per use. Nothing runs, or bill
 | Piece | Service | Why it stays cheap |
 | --- | --- | --- |
 | The app | S3 + CloudFront (cheapest price class: Europe and North America) | One 1.4 MB file, cached at the edge. CloudFront has a permanent free allowance. |
-| Data | DynamoDB, one table, on-demand | Pay per read and write, no capacity reserved. Point-in-time backups are off. |
+| Data | DynamoDB, one table, on-demand | Pay per read and write, no capacity reserved. Point-in-time backups are off. Invites and old versions carry a time to live (`expiresAt`), so DynamoDB deletes them itself, at no charge. |
 | API | HTTP API (the cheaper API Gateway type) + one Lambda on ARM, 256 MB | Pay per request. Throttled to 10 requests a second (bursts of 20) so a bug or a bot can't run up a bill. |
 | Pictures and 3D models | S3, uploaded straight from the browser, served through CloudFront at `/_blob/` | At most 10 MB per file. |
 | Sign-in | Cognito, Lite plan, its hosted sign-in page | Free allowance of monthly users. |
@@ -72,8 +72,23 @@ One table, keys `PK` and `SK`, and one index `GSI1`:
 
 | PK | SK | What | GSI1 |
 | --- | --- | --- | --- |
-| `USER#<sub>` | `DRAFT#<id>` | A person's private draft home | |
+| `USER#<sub>` | `DRAFT#<id>` | A person's home: theirs, and whoever they share it with. `rev` counts its saves | |
 | `USER#<sub>` | `HOME#<id>` | A published home and its summary | `PUBLISHED` / time, newest first |
+| `USER#<member>` | `SHARED#<owner>#<id>` | A home shared with someone (their side): what they can do, whose it is | |
+| `USER#<owner>` | `MEMBER#<id>#<member>` | The same share (the owner's side) | |
+| `USER#<owner>` | `PENDING#<id>#<hash>` | An invite not used yet (the owner's side) | |
+| `INVITE#<hash>` | `INVITE` | The invite itself, found by the SHA-256 of its link's token | |
+| `USER#<owner>` | `VERS#<id>#<time>` | A version of a home: when, and who saved it | |
+| `VERDOC#<owner>#<id>#<time>` | `DOC` | That version's home | |
 | `SHOP#<sub>` | `SHOP` | A shop and its products | `SHOPS` / id |
+| `SETTING#<id>` | `SETTING` | One of Nido's settings (`SETTINGS` in `lambda/api.mjs`: `affiliates`, the affiliate programmes). Everyone reads it, admins write it | |
 
-Homes and shops are stored as JSON text. The app checks and cleans everything it reads, and the API limits each document to 350 KB.
+Homes, shops and settings are stored as JSON text. The app checks and cleans everything it reads, and the API limits each document to 350 KB.
+
+**Saving, sharing, versions** (`lambda/api.mjs`; tests in `test/sharing.test.mjs`):
+
+- Every save sends the revision it started from. One made from an older copy (another tab or device, or someone you share the home with) gets a 409 with the newer home instead of overwriting it; the app asks whether to open the newer one or keep yours, and keeping yours makes the newer one a version first. Pages opened before revisions existed still save as they did.
+- A version is the home as it was before a sitting of changes: at most one every 15 minutes, plus one before a restore and before a save that replaces someone else's. Kept 30 days (`expiresAt`); the API also hides expired ones itself, as DynamoDB deletes them some hours or days late.
+- Only a home's owner shares it. An invite is a link with a random 192-bit token that works once, for 7 days, to view or to edit; the table keeps only the token's hash. Accepting deletes the invite and records the share on both sides in one transaction, so two people can't both use it. At most 20 invites wait at once and 50 people share a home.
+- Viewers open a home; editors also save it and see and restore its versions; the owner also manages who has access, publishes and deletes. Deleting a home ends its shares and invites; its versions expire on their own.
+- `ROUTES` in `lambda/api.mjs` lists every route; the stack and the dev server both read it.

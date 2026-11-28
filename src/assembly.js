@@ -1,0 +1,563 @@
+/* =====================================================================
+   How it's made: an assembly view, like a flat-pack booklet, for what Nido can take apart.
+   - A frame moulding: four pieces cut at 45° from a shop's strips, fixed to the wall with adhesive and pins.
+   - The cabinets among Nido's basics (a bedside table, a chest of drawers, a bookcase): boards cut to size, glued and screwed.
+   A shop's own furniture isn't taken apart: Nido can't know how it's really made, and its instructions are on the shop's page.
+   A kit says what something is made of: its pieces (a letter each, where each goes, which way it comes apart, the step that fixes
+   it), the steps, the stock it's cut from (strips or boards) with a cut plan, the fixings and tools, and what it costs.
+   The view (openAssembly) covers the studio. The room stops drawing while it's open (pauseRoom), and this view's own 3D draws
+   only when something changes: turning it, the slider, a step.
+   ===================================================================== */
+
+/* Raw materials come from shops' catalogues: a moulding's strips, and boards (wood shops list them; Nido's basic boards stand in until
+   they do). Fixings and tools come from no shop in Nido yet: they link to a search on Amazon (amazon.es) through the provisional
+   Nido Paint vendor, so its affiliate tag and disclosure go on them too, and like it they show no prices (docs/CATALOG.md). */
+const WORKSHOP_REF = 'shop:nido-paint:workshop';
+const amazonSearch = (q) => 'https://www.amazon.es/s?k=' + q.trim().split(/\s+/).map(encodeURIComponent).join('+');
+/* Each supply: its name, the Amazon search for it, its Lucide icon (ICONS, app-ui.js) and what it's for (the Catalogue says it). */
+const SUPPLIES = {
+  adhesive: ['Mounting adhesive for mouldings', 'adhesivo montaje molduras', 'test-tube', 'For moulding frames'],
+  pins25: ['Panel pins, 25 mm', 'clavos sin cabeza 25 mm', 'pin', 'For moulding frames'],
+  pins20: ['Panel pins, 20 mm', 'puntas 20 mm', 'pin', 'For the backs of the furniture you make'],
+  filler: ['Wood filler', 'masilla madera', 'cylinder', 'For frames and the furniture you make'],
+  sand: ['Sandpaper, 120 and 180 grit', 'papel lija madera grano 120 180', 'sticky-note', 'For frames and the furniture you make'],
+  glue: ['Wood glue', 'cola blanca carpinteria', 'droplet', 'For the furniture you make'],
+  screws40: ['Wood screws, 4 × 40 mm', 'tornillos madera 4x40', 'bolt', 'For the furniture you make: its box and drawers'],
+  screws25: ['Wood screws, 3.5 × 25 mm', 'tornillos madera 3,5x25', 'bolt', 'For drawer fronts'],
+  screws16: ['Wood screws, 3.5 × 16 mm', 'tornillos madera 3,5x16', 'bolt', 'For drawer runners'],
+  knobs: ['Knobs', 'pomos cajon', 'circle-dot', 'For drawers'],
+  legs: ['Furniture legs with mounting plates', 'patas mueble con placa', 'package', 'For chests of drawers and bedside tables'],
+  finish: ['Paint for furniture, or a wood oil', 'pintura muebles madera', 'paintbrush', 'For the furniture you make'],
+};
+/* Each tool: its name, the Amazon search for it, and its Lucide icon (ICONS, app-ui.js): the nearest Lucide has, the toolbox when it
+   has none near (no saw, caulking gun, filling knife or clamp: a blade, a syringe-like tube, a blade, the toolbox). */
+const TOOLS = {
+  tape: ['Tape measure', 'cinta metrica', 'ruler'],
+  pencil: ['Pencil', 'lapiz carpintero', 'pencil'],
+  level: ['Spirit level', 'nivel de burbuja', 'ruler-dimension-line'],
+  mitre: ['Mitre saw, or a mitre box and saw', 'caja ingletes con sierra', 'slice'],
+  gun: ['Caulking gun', 'pistola silicona', 'syringe'],
+  hammer: ['Hammer and a nail punch', 'martillo botador', 'hammer'],
+  knife: ['Filling knife', 'espatula masilla', 'slice'],
+  sander: ['Sanding block', 'taco lijar', 'eraser'],
+  square: ['Try square', 'escuadra carpintero', 'triangle-right'],
+  saw: ['A saw, or have the boards cut to size where you buy them', 'sierra de calar', 'slice'],
+  drill: ['Drill-driver', 'taladro atornillador', 'drill'],
+  bits: ['3 mm drill bit and a countersink', 'broca avellanadora madera', 'drill'],
+  bit6: ['6 mm wood drill bit', 'broca madera 6 mm', 'drill'],
+  clamps: ['Two clamps', 'sargentos carpintero', 'toolbox'],
+  brush: ['Brush', 'brocha', 'paintbrush'],
+};
+/* What each kind of kit needs (a cabinet's 6 mm bit only for hidden runners). */
+const FRAME_TOOLS = ['tape', 'pencil', 'level', 'mitre', 'gun', 'hammer', 'knife', 'sander'];
+const CABINET_TOOLS = ['tape', 'pencil', 'square', 'saw', 'drill', 'bits', 'bit6', 'clamps', 'hammer', 'sander', 'brush'];
+/* The tools, and the fixings and supplies, as products for the Catalogue (under Wood and tools): Amazon searches like How it's
+   made's, through Nido Paint's vendor so they take its Amazon tag and disclosure and show no prices; each with its icon and what
+   it's for. Only bought, never placed in a room. */
+const toolUse = (k) => (k === 'bit6' ? 'For hidden drawer runners' : FRAME_TOOLS.includes(k) && CABINET_TOOLS.includes(k) ? 'For frames and the furniture you make'
+  : FRAME_TOOLS.includes(k) ? 'For moulding frames' : 'For the furniture you make');
+const amazonProduct = (kind, key, [name, q, ic], use) => ({ ref: `shop:nido-paint:${kind}-${key}`, id: `${kind}-${key}`, kind, name, shop: 'Amazon search',
+  url: amazonSearch(q), price: null, priceOnSite: true, icon: ic, use, color: '#d4dad5', photo: null, model: null, w: 0.1, d: 0.1, h: 0.1 });
+const toolProducts = () => Object.entries(TOOLS).map(([k, t]) => amazonProduct('tool', k, t, toolUse(k)));
+const fixingProducts = () => Object.entries(SUPPLIES).map(([k, s]) => amazonProduct('fixing', k, s, s[3]));
+const cm1 = (m) => `${(m * 100).toFixed(1)} cm`;
+const fmt1 = (v) => v.toLocaleString(undefined, { maximumFractionDigits: 1 });
+const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+
+/* ---------- Kits ---------- */
+/* A length of moulding cut at 45° at both ends, the long side out: its profile across x (the outer edge at +x) and y (out of the
+   wall), its length along z, from 0 to len along the outer edge. */
+function mitredPiece(m, len) {
+  const geo = new THREE.ExtrudeGeometry(mouldingShape(m), { depth: len, bevelEnabled: false, curveSegments: 12 });
+  const pos = geo.attributes.position, half = m.face / 2;
+  for (let i = 0; i < pos.count; i++) { const cut = half - pos.getX(i); pos.setZ(i, pos.getZ(i) < len / 2 ? cut : len - cut); }
+  geo.computeVertexNormals();
+  return geo;
+}
+/* A frame of moulding: A along the top and the bottom, B up the sides, each cut at 45° at both ends, fixed with adhesive and pins.
+   n frames are built alike (a frame and its linked copies): the strips, fixings and cost are for all of them. The frame stands in
+   the wall's plane (x across, y up), z out of the wall. */
+function frameKit(f, n = 1, title = 'Frame') {
+  const m = f.moulding, prof = m || { face: 0.035, depth: 0.016, shape: 'flat' }, L = m ? m.len : 2.4;
+  const lw = f.w + prof.face, lh = f.h + prof.face, out = Math.max(lw, lh) * 0.3;
+  const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), neg = (v) => v.clone().negate();
+  const at = (xa, ya, za, x, y) => new THREE.Matrix4().makeBasis(xa, ya, za).setPosition(x, y, 0);
+  const piece = (letter, len, mat, dx, dy, step) => ({ letter, geo: () => mitredPiece(prof, len), mat, move: new THREE.Vector3(dx * out, dy * out, out * 0.45), step });
+  const pieces = [
+    piece('A', lw, at(neg(Y), Z, neg(X), lw / 2, -f.h / 2), 0, -1, 3),       // the bottom: its outer edge down
+    piece('B', lh, at(neg(X), Z, Y, -f.w / 2, -lh / 2), -1, 0, 4),
+    piece('B', lh, at(X, Z, neg(Y), f.w / 2, lh / 2), 1, 0, 4),
+    piece('A', lw, at(Y, Z, X, -lw / 2, f.h / 2), 0, 1, 5),
+  ];
+  const each = [['A', lw], ['A', lw], ['B', lh], ['B', lh]], cuts = [];
+  for (let i = 0; i < n; i++) for (const [letter, len] of each) cuts.push({ letter, len });
+  const strips = stripPlan(cuts, L), metres = n * 2 * (lw + lh), pins = n * each.reduce((t, [, len]) => t + Math.ceil(len / 0.3) + 1, 0);
+  const name = m ? m.name : 'Any moulding, 35 × 16 mm', two = n > 1 ? `two a frame, ${2 * n} in all` : 'two';
+  return {
+    title, copies: n > 1 ? n : 0,                       // shown beside the title, centred at the top: "Frame 1 × 3"
+    sub: n > 1 ? `Made with its ${plural(n - 1, 'linked copy', 'linked copies')}: the parts, strips and cost are for all ${n}` : 'A frame of moulding',
+    // said where the numbers are: one piece per side, and with linked copies, why there are more
+    alike: n > 1 ? `One piece of moulding per side: 4 for each frame. ${title} and its ${plural(n - 1, 'linked copy', 'linked copies')} are made alike, so the parts, strips and cost here are for all ${n} frames.` : '',
+    view: new THREE.Vector3(0.45, 0.28, 1),            // looked at from in front of the wall, a little to the right and above
+    wall: { w: lw, h: lh },
+    pieces,
+    parts: [
+      { letter: 'A', name: 'Top and bottom', size: cm1(lw), count: 2 * n, each: n > 1 ? '2 a frame' : '', note: '45° at both ends, long side out', prof },
+      { letter: 'B', name: 'Sides', size: cm1(lh), count: 2 * n, each: n > 1 ? '2 a frame' : '', note: '45° at both ends, long side out', prof },
+    ],
+    steps: [
+      { text: `Mark where it goes: its outer edge in pencil, ${cm1(lw)} wide and ${cm1(lh)} high, its bottom ${cm1(Math.max(0, f.v - prof.face / 2))} off the floor. Check the lines with a level.` },
+      { text: `Cut the pieces, each at 45° at both ends with the long side out: A ${cm1(lw)} (${two}) and B ${cm1(lh)} (${two}). Cut one, hold it against the line, then cut the rest.`, all: true },
+      { text: 'Fix A along the bottom line: a bead of adhesive along its back, pressed on, and a pin every 30 cm. Check it is level.' },
+      { text: 'Fix the sides B the same way, their mitres closing on the ends of A.' },
+      { text: 'Fix the top A last, closing the corners. Wipe off any adhesive that squeezes out.' },
+      { text: 'When the adhesive has set, punch the pins in, fill the joints and the holes, sand them smooth and paint.' },
+    ],
+    stock: { kind: 'strips', len: L, list: strips, name, prof,
+      text: `${plural(strips.length, 'strip')} of ${fmt1(L)} m${n > 1 ? ` for the ${n} frames` : ''} · ${plural(cuts.length, 'piece')}, ${fmt1(metres)} m along their long sides · 5 mm lost a cut` },
+    supplies: [[SUPPLIES.adhesive, plural(Math.max(1, Math.ceil(metres / 10)), 'cartridge')], [SUPPLIES.pins25, `about ${pins}`], [SUPPLIES.filler, 'a small tub'], [SUPPLIES.sand, 'a sheet or two']],
+    tools: FRAME_TOOLS.map(k => TOOLS[k]),
+    cost: m && m.price !== null ? [{ text: `${plural(strips.length, 'strip')} of ${m.name}`, amount: strips.length * m.price, url: m.url, ref: m.ref }] : [],
+    unpriced: [m ? '' : 'the moulding (none chosen from a shop)', 'the adhesive, pins, filler and sandpaper (Amazon shows its prices)'].filter(Boolean),
+  };
+}
+/* The cabinets Nido can take apart: its own basic pieces that are boxes of boards. */
+const canTakeApart = (p) => !!p && String(p.ref || '').startsWith('basic:') && (p.kind === 'dresser' || p.kind === 'bookcase');
+/* The boards a cabinet is cut from, chosen in the view and kept with the piece (p.make.main and .back): one 12 mm or thicker for the
+   box and drawers, one under 8 mm for the back and the drawer bottoms. Any board in the catalogue; Nido's basic pine and hardboard
+   when none is chosen, or the chosen one is no longer listed. Its runners are p.make.runners (RUNNERS, app-data.js). */
+const BOARD_DEFAULT = { main: 'basic:board-pine18', back: 'basic:board-hdf3' };
+const boardList = (which) => allProducts().filter(p => p.kind === 'board' && p.board && (which === 'back' ? p.board.thick < 0.008 : p.board.thick >= 0.012));
+const boardOf = (which, ref) => { const list = boardList(which); return list.find(p => p.ref === ref) || list.find(p => p.ref === BOARD_DEFAULT[which]) || list[0] || null; };
+/* A cabinet at the piece's outside size, from its boards (their thickness sets the parts' sizes, their sheets the cut plan and their
+   price the cost) and its runners. A bedside table or a chest of drawers stands on legs with drawers (as the 3D draws it: one drawer
+   about every 25 cm); a bookcase has a shelf about every 36 cm. Pieces sit on the floor's centre (x across, y up, z to the front).
+   choose(change): what the view calls with another board or kind of runner ({ main }, { back } or { runners }); the studio keeps it
+   with the piece when the home is the person's own. */
+function cabinetKit(p, choose = null) {
+  const make = p.make || {}, main = boardOf('main', make.main), back = boardOf('back', make.back);
+  const t = main ? main.board.thick : 0.018, tb = back ? back.board.thick : 0.003;
+  const drawers = p.kind === 'dresser', { w, d, h } = p;
+  const legH = drawers ? Math.min(0.14, h * 0.15) : 0, H = h - legH, sd = d - tb, k = Math.max(w, h, d) * 0.45;
+  const pieces = [], parts = new Map(), boards = [], thin = [];
+  const row = (letter, name, size, note) => { const r = parts.get(letter) || { letter, name, size, note, count: 0 }; r.count++; parts.set(letter, r); };
+  const board = (letter, name, sx, sy, sz, cx, cy, cz, mv, step) => {
+    pieces.push({ letter, geo: () => new THREE.BoxGeometry(sx, sy, sz), mat: new THREE.Matrix4().makeTranslation(cx, cy, cz), move: new THREE.Vector3(...mv), step });
+    const [a, b, c] = [sx, sy, sz].sort((x, y) => y - x), hard = c < 0.01;
+    row(letter, name, `${cm1(a)} × ${cm1(b)}`, `${mm(hard ? tb : t)} mm ${hard ? 'back board' : 'board'}`);
+    (hard ? thin : boards).push({ letter, a, b });
+  };
+  const bought = (letter, name, size, geo, cx, cy, cz, mv, step) => {
+    pieces.push({ letter, geo, mat: new THREE.Matrix4().makeTranslation(cx, cy, cz), move: new THREE.Vector3(...mv), step });
+    row(letter, name, size, 'bought');
+  };
+  const run = runnerOf(p);
+  let steps, n = 0, bw = 0, bd = 0, NL = 0;
+  if (drawers) {
+    const sideH = H - t, ih = H - 2 * t;
+    n = Math.max(1, Math.min(5, Math.round(H / 0.25)));
+    const oh = ih / n;
+    // the runners: the longest usual length (20 to 60 cm, every 5 cm) that fits behind the fronts with 5 mm to spare. The drawer
+    // is as long (10 mm less on hidden ones) and narrower than its opening by the runners' gap each side.
+    NL = Math.min(0.6, Math.max(0.2, Math.floor((d - tb - t - 0.005) / 0.05 + 1e-6) * 0.05));
+    bw = w - 2 * t - 2 * run.gap; bd = run.under ? NL - 0.01 : NL;
+    const bh = oh - 0.04, bz = d / 2 - t - bd / 2, lift = run.under ? 0.013 : 0;
+    board('A', 'Sides', t, sideH, sd, -(w / 2 - t / 2), legH + sideH / 2, tb / 2, [-k, 0, 0], 1);
+    board('A', 'Sides', t, sideH, sd, w / 2 - t / 2, legH + sideH / 2, tb / 2, [k, 0, 0], 1);
+    board('C', 'Bottom', w - 2 * t, t, sd, 0, legH + t / 2, tb / 2, [0, 0, 0], 1);
+    board('B', 'Top', w, t, d, 0, legH + H - t / 2, 0, [0, k, 0], 2);
+    board('D', 'Back', w, sideH, tb, 0, legH + sideH / 2, -d / 2 + tb / 2, [0, 0, -k], 3);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1])
+      bought('L', 'Legs, with their plates', `${cm1(legH)} high`, () => new THREE.CylinderGeometry(0.02, 0.015, legH, 14), sx * (w / 2 - 0.05), legH / 2, sz * (d / 2 - 0.05), [0, -k * 0.5, 0], 4);
+    for (let i = n - 1; i >= 0; i--) {                 // from the top drawer down: the top one is shown being made, the others alike
+      const y0 = legH + t + i * oh, by = y0 + 0.015, from = pieces.length;
+      board('F', 'Drawer sides', t, bh, bd, -(bw / 2 - t / 2), by + bh / 2, bz, [-k * 0.3, 0, k * 1.1], 5);
+      board('F', 'Drawer sides', t, bh, bd, bw / 2 - t / 2, by + bh / 2, bz, [k * 0.3, 0, k * 1.1], 5);
+      // the front and back between the sides: on hidden runners they stand on the bottom, cut from the box's board and fixed
+      // between the sides 13 mm up, so the runners fit under it; otherwise a thin bottom is pinned underneath
+      const gh = bh - (run.under ? lift + t : 0), gy = by + bh - gh / 2;
+      board('G', 'Drawer fronts and backs', bw - 2 * t, gh, t, 0, gy, bz + bd / 2 - t / 2, [0, 0, k * 1.35], 5);
+      board('G', 'Drawer fronts and backs', bw - 2 * t, gh, t, 0, gy, bz - bd / 2 + t / 2, [0, 0, k * 0.85], 5);
+      if (run.under) board('H', 'Drawer bottoms', bw - 2 * t, t, bd, 0, by + lift + t / 2, bz, [0, -k * 0.25, k * 1.1], 5);
+      else board('H', 'Drawer bottoms', bw, tb, bd, 0, by - tb / 2, bz, [0, -k * 0.25, k * 1.1], 5);
+      if (i < n - 1) for (const pc of pieces.slice(from)) pc.rep = true;
+      // a runner each side, its front the fronts' thickness back from the box's front edge: in the gap beside the drawer (rollers
+      // along its lower edge), or, hidden, under its bottom just inside its sides
+      const [rw, rh, rx, ry] = run.under ? [0.022, 0.012, bw / 2 - t - 0.011, by + 0.006]
+        : run.rollers ? [0.0125, 0.03, bw / 2 + 0.00625, by + 0.011] : [0.0127, Math.min(0.045, bh - 0.01), bw / 2 + 0.00635, by + bh / 2];
+      for (const sx of [-1, 1])
+        bought('M', 'Runners', `${run.chip}, ${cm(NL)} cm, one each side`, () => new THREE.BoxGeometry(rw, rh, NL), sx * rx, ry, d / 2 - t - NL / 2, [sx * k * 0.45, 0, k * 0.9], 6);
+      board('E', 'Drawer fronts', w - 2 * t - 0.004, oh - 0.004, t, 0, y0 + oh / 2, d / 2 - t / 2, [0, 0, k * 1.6], 7);
+      if (!run.push) bought('K', 'Knobs', 'any', () => new THREE.CylinderGeometry(0.014, 0.014, 0.024, 16).rotateX(Math.PI / 2), 0, y0 + oh / 2, d / 2 + 0.012, [0, 0, k * 2], 7);
+    }
+    const each = n > 1, s = each ? 's' : '', make = each ? `the ${n} drawers, each the same way` : 'the drawer', back = mm(t);
+    steps = [
+      { text: 'Glue the bottom C between the sides A, flush at the front, and screw through each side into it. Drill 3 mm pilot holes and countersink them first.' },
+      { text: 'Glue and screw the top B onto the sides, flush at the back and at the sides.' },
+      { text: 'Check the box is square (its two diagonals the same), then pin the back D on, a pin every 15 cm.' },
+      { text: 'Lay it on its back and screw a leg L into each corner of the bottom with its plate.' },
+      { text: `Make ${make}: ${run.under
+        ? 'glue and screw the bottom H between two sides F, 13 mm up from their lower edges so the runners fit under it, then the front and back G onto it, between the sides. Check it is square, then cut the notches and drill the holes the runners’ sheet shows at the back.'
+        : 'glue and screw a front and a back G between two sides F, check it is square, and pin a bottom H underneath.'}` },
+      { text: run.under
+        ? `Screw the runners M to the box’s sides at the bottom of ${each ? 'each drawer’s' : 'the drawer’s'} space, level and ${back} mm back from the front edge, and their clips under the front corners of ${each ? 'each drawer’s' : 'the drawer’s'} bottom. Set ${each ? 'each drawer' : 'the drawer'} on its runners and push it in until the clips click.`
+        : run.rollers
+        ? `Screw the runners’ box parts M to the box’s sides, level and ${back} mm back from the front edge, the wheel at the front, and their drawer parts along the lower edges of the drawer sides, the wheel at the back. Set the drawer${s} in.`
+        : `Screw the runners M into the box, level, ${each ? 'each at its drawer’s height' : 'at the drawer’s height'} and ${back} mm back from the front edge, and onto the drawer${s}; slide ${each ? 'them' : 'it'} in.` },
+      { text: run.push
+        ? `Fix the fronts E from inside the drawers with two short screws each, a 2 mm gap all round. Push ${each ? 'each drawer' : 'the drawer'} in and let go: it should spring out (the runners’ catch sets how far).`
+        : 'Fix the fronts E from inside the drawers with two short screws each, a 2 mm gap all round, and fit the knobs K.' },
+      { text: 'Fill the screw holes, sand, and paint or oil it.' },
+    ];
+  } else {
+    const sideH = h - t, sh = Math.max(1, Math.round(h / 0.36)), sp = sideH / sh;
+    board('A', 'Sides', t, sideH, sd, -(w / 2 - t / 2), sideH / 2, tb / 2, [-k, 0, 0], 1);
+    board('A', 'Sides', t, sideH, sd, w / 2 - t / 2, sideH / 2, tb / 2, [k, 0, 0], 1);
+    board('C', 'Bottom', w - 2 * t, t, sd, 0, t / 2, tb / 2, [0, 0, 0], 1);
+    board('B', 'Top', w, t, d, 0, h - t / 2, 0, [0, k, 0], 2);
+    for (let i = 1; i < sh; i++) board('E', 'Shelves', w - 2 * t, t, sd - 0.01, 0, i * sp + t / 2, tb / 2 + 0.005, [0, 0, k * 1.2], 3);
+    board('D', 'Back', w, sideH, tb, 0, sideH / 2, -d / 2 + tb / 2, [0, 0, -k], 4);
+    steps = [
+      { text: 'Glue the bottom C between the sides A, flush at the front, and screw through each side into it. Drill 3 mm pilot holes and countersink them first.' },
+      { text: 'Glue and screw the top B onto the sides, flush at the back and at the sides.' },
+      { text: sh > 1 ? 'Mark the shelves’ heights on both sides with a square, then glue and screw the shelves E in, two screws through each side.' : 'Check the box is square.' },
+      { text: 'Check the box is square (its two diagonals the same), then pin the back D on, a pin every 15 cm.' },
+      { text: 'Fill the screw holes, sand, and paint or oil it.' },
+    ];
+  }
+  const mb = main ? main.board : { len: 2.44, wid: 1.22 }, bb = back ? back.board : { len: 2.44, wid: 1.22 };
+  const sheets = sheetPlan(boards, mb.len, mb.wid), sheets3 = sheetPlan(thin, bb.len, bb.wid);
+  const area = boards.reduce((s, r) => s + r.a * r.b, 0), perJoint = Math.max(2, Math.ceil(sd / 0.25));
+  const joints = 4 + (drawers ? 0 : 2 * Math.max(0, parts.has('E') ? parts.get('E').count : 0));
+  // the back's pins, and the drawers' bottoms when they're pinned on; the drawers' screws: 8 for each box, and 6 more where the bottom
+  // is screwed between the sides; 4 short ones a front; the runners' own, about 4 a part
+  const pins = Math.ceil(2 * (w + H) / 0.15) + (run.under ? 0 : n * Math.ceil(2 * (bw + bd) / 0.15));
+  const supplies = [
+    [SUPPLIES.glue, 'a bottle'],
+    [SUPPLIES.screws40, `about ${joints * perJoint + n * (run.under ? 14 : 8)}`],
+    ...(drawers ? [[SUPPLIES.screws25, `about ${n * 4}, for the fronts`], [SUPPLIES.screws16, `about ${n * (run.under ? 12 : 16)}, for the runners`]] : []),
+    [SUPPLIES.pins20, `about ${pins}`],
+    ...(drawers ? [[[`${run.name}, ${cm(NL)} cm`, `${run.q} ${Math.round(NL * 1000)} mm`, 'package'], plural(n, 'pair')], ...(run.push ? [] : [[SUPPLIES.knobs, String(n)]]), [SUPPLIES.legs, `4, ${cm1(legH)} high`]] : []),
+    [SUPPLIES.filler, 'a small tub'], [SUPPLIES.sand, 'a sheet or two'], [SUPPLIES.finish, `enough for about ${fmt1(area * 2)} m²`],
+  ];
+  return {
+    title: p.name, sub: `${cm(w)} × ${cm(d)} × ${cm(h)} cm, made from ${mm(t)} mm boards`,
+    source: () => cabinetKit(p, choose), choose, runners: drawers ? Object.keys(RUNNERS).find(key => RUNNERS[key] === run) : null,
+    boards: { main, back, labels: !drawers ? { main: 'Box and shelves', back: 'Back' } : run.under ? { main: 'Box and drawers', back: 'Back' } : { main: 'Box and drawers', back: 'Back and drawer bottoms' } },
+    view: new THREE.Vector3(1.1, 0.75, 1.6),           // a three-quarter view from the front right, above it
+    pieces, parts: [...parts.values()].sort((a, b) => a.letter.localeCompare(b.letter)), steps,
+    stock: { kind: 'sheets', main: mb, back: bb, list: sheets, thin: sheets3,
+      text: `${plural(sheets.length, 'sheet')} of ${main ? main.name : 'board'} and ${plural(sheets3.length, 'sheet')} of ${back ? back.name : 'back board'}${(main && main.board.cut) || (back && back.board.cut) ? '; the shop cuts them to size' : ', or have the parts cut to size where you buy them'} · 4 mm lost a cut` },
+    supplies, tools: CABINET_TOOLS.filter(k => k !== 'bit6' || (drawers && run.under)).map(k => TOOLS[k]),
+    cost: [[main, sheets.length], [back, sheets3.length]].filter(([b, n]) => b && n && b.price !== null).map(([b, n]) => ({ text: `${plural(n, 'sheet')} of ${b.name}`, amount: n * b.price, url: b.url, ref: b.ref })),
+    unpriced: [...[main, back].filter(b => b && b.price === null).map(b => `${b.name} (${b.shop}, no price)`), 'the fixings and finish (Amazon shows its prices)'],
+  };
+}
+
+/* ---------- Cut plans ---------- */
+/* Pieces (len along the long side) cut from strips of length L: longest first, each from the first strip with room left, 5 mm
+   lost a cut; one longer than a strip takes whole strips joined end to end, then the rest. Each strip lists its cuts. */
+function stripPlan(pieces, L, kerf = 0.005) {
+  const strips = [];
+  for (const pc of [...pieces].sort((a, b) => b.len - a.len)) {
+    let rest = pc.len;
+    while (rest > L + 1e-6) { strips.push({ cuts: [{ letter: pc.letter, len: L, joined: true }], left: 0 }); rest -= L; }
+    const need = Math.min(rest + kerf, L), s = strips.find(x => x.left >= need - 1e-6);
+    if (s) { s.cuts.push({ letter: pc.letter, len: rest }); s.left -= need; } else strips.push({ cuts: [{ letter: pc.letter, len: rest }], left: L - need });
+  }
+  return strips;
+}
+/* Rectangles (a × b, a the longer) laid on sheets SW × SH, 4 mm lost a cut: in rows along the sheet's length, and in rows across
+   it, whichever takes fewer sheets (a back and three drawer bottoms fit one sheet across it, not along it). Each sheet lists its
+   cuts, x along the length and y across. */
+function sheetPlan(rects, SW, SH, kerf = 0.004) {
+  const along = shelfPlan(rects, SW, SH, kerf), across = shelfPlan(rects, SH, SW, kerf);
+  return across.length < along.length ? across.map(s => ({ cuts: s.cuts.map(c => ({ ...c, x: c.y, y: c.x, w: c.h, h: c.w })) })) : along;
+}
+/* Rows of rectangles on sheets W wide and H deep: each laid with its long side along the row when it fits (across it when it
+   doesn't), the deepest first, each into the first row with room, else a new row, else a new sheet. */
+function shelfPlan(rects, W, H, kerf) {
+  const laid = rects.map(r => r.a <= W + 1e-6 ? { r, w: r.a, h: Math.min(r.b, H) } : { r, w: Math.min(r.b, W), h: Math.min(r.a, H) });
+  const sheets = [];
+  for (const { r, w, h } of laid.sort((x, y) => y.h - x.h || y.w - x.w)) {
+    let placed = false;
+    for (const s of sheets) {
+      const row = s.rows.find(rw => rw.h >= h - 1e-6 && W - rw.x >= w - 1e-6);
+      if (row) { s.cuts.push({ ...r, x: row.x, y: row.y, w, h }); row.x += w + kerf; placed = true; break; }
+      if (H - s.y >= h - 1e-6) { s.rows.push({ y: s.y, h, x: w + kerf }); s.cuts.push({ ...r, x: 0, y: s.y, w, h }); s.y += h + kerf; placed = true; break; }
+    }
+    if (!placed) sheets.push({ rows: [{ y: 0, h, x: w + kerf }], cuts: [{ ...r, x: 0, y: 0, w, h }], y: h + kerf });
+  }
+  return sheets;
+}
+/* The strips drawn to scale: each piece with its 45° ends (turned every other way, as they're cut), and what's left over. */
+function stripsSvg(stock) {
+  const W = 320, bh = 16, gap = 10, k = (W - 2) / stock.len, run = 7;
+  const rows = stock.list.map((s, i) => {
+    const y = 1 + i * (bh + gap);
+    let x = 1, flip = false, g = '';
+    for (const c of s.cuts) {
+      const pw = Math.max(c.len * k, run * 2 + 2), r = c.joined ? 0 : run;
+      const pts = flip ? [[x, y], [x + pw, y], [x + pw - r, y + bh], [x + r, y + bh]] : [[x + r, y], [x + pw - r, y], [x + pw, y + bh], [x, y + bh]];
+      g += `<polygon class="asm-cut" points="${pts.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}"/>`;
+      g += `<text x="${(x + pw / 2).toFixed(1)}" y="${y + bh - 4}" text-anchor="middle">${c.letter}${pw > 60 ? ' ' + fmt1(c.len * 100) : ''}</text>`;
+      x += pw + 1.5; flip = !flip;
+    }
+    if (W - 1 - x > 2) g += `<rect class="asm-left" x="${x.toFixed(1)}" y="${y}" width="${(W - 1 - x).toFixed(1)}" height="${bh}"/>`;
+    return g;
+  }).join('');
+  return `<svg viewBox="0 0 ${W} ${stock.list.length * (bh + gap)}" role="img" aria-label="${plural(stock.list.length, 'strip')}, the pieces cut from each">${rows}</svg>`;
+}
+/* Each sheet drawn to scale with its parts on it, lettered, and its size. */
+function sheetsSvg(list, SW, SH, label) {
+  const W = 320, k = (W - 2) / SW, h = SH * k + 2;
+  return list.map((s, i) => `<svg viewBox="0 0 ${W} ${h.toFixed(1)}" role="img" aria-label="${label} ${i + 1}, the parts cut from it"><rect class="asm-left" x="1" y="1" width="${W - 2}" height="${(SH * k).toFixed(1)}"/>
+    ${s.cuts.map(c => `<rect class="asm-cut" x="${(1 + c.x * k).toFixed(1)}" y="${(1 + c.y * k).toFixed(1)}" width="${(c.w * k).toFixed(1)}" height="${(c.h * k).toFixed(1)}"/>
+      <text x="${(1 + (c.x + c.w / 2) * k).toFixed(1)}" y="${(1 + (c.y + c.h / 2) * k + 4).toFixed(1)}" text-anchor="middle">${c.letter}</text>`).join('')}</svg>`).join('');
+}
+
+/* ---------- The view ---------- */
+const ASM_MAT = {
+  face: new THREE.MeshLambertMaterial({ color: 0xf6f4ef }),
+  wall: new THREE.MeshBasicMaterial({ color: 0xeceae4 }),
+  edge: new THREE.LineBasicMaterial({ color: 0x141414 }),
+  faint: new THREE.LineBasicMaterial({ color: 0x141414, transparent: true, opacity: 0.28 }),
+  dash: new THREE.LineDashedMaterial({ color: 0x141414, dashSize: 0.02, gapSize: 0.014 }),
+};
+let asm = null, asmState = null, asmAnim = 0;
+/* The view's own renderer, scene, camera and controls, made the first time it opens. It draws on demand, never in a loop. */
+function asmKit() {
+  if (asm) return asm;
+  const el = $('asm-stage'), r = new THREE.WebGLRenderer({ antialias: true });
+  r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  r.setClearColor(0xffffff, 1);
+  el.prepend(r.domElement);
+  const s = new THREE.Scene(), sun = new THREE.DirectionalLight(0xffffff, 1.1);
+  sun.position.set(1, 2, 3);
+  s.add(new THREE.HemisphereLight(0xffffff, 0xdcd8cf, 2.1), sun);
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100), ctl = new OrbitControls(cam, r.domElement);
+  ctl.enableDamping = false;
+  ctl.addEventListener('change', asmDraw);
+  const root = new THREE.Group(), dashes = new THREE.LineSegments(new THREE.BufferGeometry(), ASM_MAT.dash);
+  s.add(root, dashes);
+  asm = { el, r, s, cam, ctl, root, dashes };
+  new ResizeObserver(asmResize).observe(el);
+  return asm;
+}
+function asmResize() {
+  const A = asm; if (!A || $('asm').hidden) return;
+  const w = A.el.clientWidth, h = A.el.clientHeight; if (!w || !h) return;
+  // the steps and the slider float over the bottom (two rows on a phone): the camera centres on the space above them
+  const box = A.el.getBoundingClientRect(), ctl = A.el.querySelector('.asm-ctrl').getBoundingClientRect();
+  A.pad = Math.max(0, Math.min(h * 0.5, box.bottom - ctl.top + 8));
+  A.r.setSize(w, h); A.cam.aspect = w / (h + A.pad); A.cam.setViewOffset(w, h + A.pad, 0, A.pad, w, h); A.cam.updateProjectionMatrix();
+  asmDraw();
+}
+/* Which pieces show, and how: every piece apart on the slider ("All", and the step that cuts them); in a step, those fixed in an
+   earlier one in place (and faint), its own apart, the later ones not yet. Something made several times (the drawers) is shown
+   being made once: its repeats wait for the next step. */
+function asmHow(pc, st) {
+  const s = st.step, step = s && st.kit.steps[s - 1];
+  if (!s || step.all) return 'apart';
+  if (pc.step === s) return pc.rep ? 'hidden' : 'apart';
+  return pc.step < s ? 'fixed' : 'hidden';
+}
+function asmDraw() {
+  const A = asm, st = asmState; if (!A || !st) return;
+  const dash = [], W = A.el.clientWidth, H = A.el.clientHeight;
+  for (const pc of st.pieces) {
+    const how = pc.how = asmHow(pc, st), e = how === 'apart' ? st.e : 0;
+    pc.obj.visible = how !== 'hidden';
+    pc.obj.position.copy(pc.base).addScaledVector(pc.move, e);
+    pc.lines.material = how === 'fixed' ? ASM_MAT.faint : ASM_MAT.edge;
+    pc.at.copy(pc.home).addScaledVector(pc.move, e);
+    if (how === 'apart' && e > 0.03 && pc.move.lengthSq() > 1e-6) dash.push(pc.home.clone(), pc.at.clone());
+  }
+  A.dashes.geometry.dispose();
+  A.dashes.geometry = new THREE.BufferGeometry().setFromPoints(dash);
+  A.dashes.computeLineDistances();
+  A.r.render(A.s, A.cam);
+  // one letter for each kind of piece, as a booklet does (the parts list gives how many): on the one nearest the eye, and only on
+  // pieces coming apart, since those fixed in an earlier step had theirs then
+  const v = new THREE.Vector3(), near = new Map();
+  st.pieces.forEach((pc, i) => {
+    const tag = st.tags[i];
+    v.copy(pc.at).project(A.cam);
+    tag.hidden = true;
+    if (pc.how !== 'apart' || v.z > 1) return;
+    const best = near.get(pc.letter);
+    if (!best || v.z < best.z) near.set(pc.letter, { tag, z: v.z, x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H });
+  });
+  // letters that would cover each other (a drawer's front and the panel on it) move apart, the later one stepping aside
+  const shown = [...near.values()], R = 27;
+  shown.forEach((p, i) => {
+    for (let round = 0; round < 3; round++) {
+      let moved = false;
+      for (const q of shown.slice(0, i)) {
+        let dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy);
+        if (d >= R) continue;
+        if (d < 0.5) { dx = 0; dy = 1; d = 1; }
+        p.x = q.x + dx / d * R; p.y = q.y + dy / d * R; moved = true;
+      }
+      if (!moved) break;
+    }
+    p.tag.style.left = p.x + 'px'; p.tag.style.top = p.y + 'px'; p.tag.hidden = false;
+  });
+}
+/* Glide the pieces apart (e: 0 together, 1 apart). */
+function asmTo(e) {
+  const st = asmState, from = st.e, t0 = performance.now();
+  st.target = e;                                     // where it's heading: what a board or runner chosen meanwhile keeps
+  cancelAnimationFrame(asmAnim);
+  const tick = (now) => {
+    const k = Math.min(1, (now - t0) / 320);
+    st.e = from + (e - from) * (1 - Math.pow(1 - k, 3)); $('asm-x').value = Math.round(st.e * 100);
+    asmDraw();
+    if (k < 1) asmAnim = requestAnimationFrame(tick);
+  };
+  asmAnim = requestAnimationFrame(tick);
+}
+/* Look at all of it, apart: from the kit's side, as close as the whole fits in the space above the steps and the slider. */
+function asmFit() {
+  const A = asm, st = asmState, box = new THREE.Box3();
+  for (const pc of st.pieces) { pc.obj.visible = true; pc.obj.position.copy(pc.base).add(pc.move); }
+  A.root.updateMatrixWorld(true); box.setFromObject(A.root);
+  const c = box.getCenter(new THREE.Vector3()), size = Math.max(0.05, box.getSize(new THREE.Vector3()).length()), dir = st.kit.view.clone().normalize();
+  // the space above the controls, in the canvas's -1..1 from bottom to top: centred at mid, half tall
+  const mid = (A.pad || 0) / (A.el.clientHeight || 1), half = 1 - mid;
+  // each piece's own corners (and the wall's): the box around the whole is mostly empty once it's apart
+  const corners = [];
+  for (const o of A.root.children) {
+    const b = new THREE.Box3().setFromObject(o);
+    if (!b.isEmpty()) for (let i = 0; i < 8; i++) corners.push(new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z));
+  }
+  let dist = size * 2;
+  for (let round = 0; round < 4; round++) {          // closer until the corners just fit (a few rounds: perspective isn't linear)
+    A.cam.position.copy(c).addScaledVector(dir, dist); A.cam.lookAt(c); A.cam.updateMatrixWorld();
+    let m = 0;
+    for (const k of corners) { const p = k.clone().project(A.cam); m = Math.max(m, Math.abs(p.x), Math.abs(p.y - mid) / half); }
+    dist = Math.max(size * 0.6, dist * m / 0.88);
+  }
+  A.cam.position.copy(c).addScaledVector(dir, dist);
+  A.cam.near = dist / 100; A.cam.far = dist * 10; A.cam.updateProjectionMatrix();
+  A.ctl.target.copy(c); A.ctl.update();
+}
+function asmStep(s, e) {
+  const st = asmState; st.step = s;
+  for (const b of $('asm-steps').querySelectorAll('[data-step]')) b.setAttribute('aria-pressed', +b.dataset.step === s);
+  const box = $('asm-now');
+  box.querySelector('b').textContent = s ? `Step ${s} of ${st.kit.steps.length}` : 'All the parts';
+  box.querySelector('p').textContent = s ? st.kit.steps[s - 1].text : 'Take it apart with the slider, or go through it step by step.';
+  asmTo(e ?? (s ? 1 : Math.max(st.e, 0.6)));
+}
+function asmInfo(kit) {
+  const fill = [], f = (t) => `data-af="${fill.push(t) - 1}"`;          // names from shops: set as text
+  const link = ([, q]) => shopLink(amazonSearch(q), WORKSHOP_REF, 'Amazon ↗', ' class="asm-buy"');
+  const parts = kit.parts.map(p => `<div class="asm-row"><span class="asm-tag">${p.letter}</span>
+    <span class="tx"><b>${p.name}</b><small>${p.size}${p.each ? ' · ' + p.each : ''}${p.note ? ' · ' + p.note : ''}</small></span><span class="num">× ${p.count}</span></div>`).join('');
+  const st = kit.stock, plan = st.kind === 'strips'
+    ? `<div class="asm-plan"><span class="asm-prof">${profileSvg(st.prof, '#e7e1d6')}</span><b ${f(st.name)}></b></div>${stripsSvg(st)}`
+    : `${sheetsSvg(st.list, st.main.len, st.main.wid, 'Board')}${sheetsSvg(st.thin, st.back.len, st.back.wid, 'Back board')}`;
+  const total = kit.cost.reduce((t, c) => t + c.amount, 0);
+  const cost = kit.cost.map(c => `<div class="asm-row"><span class="tx"><b ${f(c.text)}></b></span><span class="price">${euro(c.amount)}</span>${shopLink(c.url, c.ref, 'Shop ↗', ' class="asm-buy"')}</div>`).join('');
+  const disc = disclosureFor([{ url: amazonSearch('x'), ref: WORKSHOP_REF }, ...kit.cost.map(c => ({ url: c.url, ref: c.ref }))]);
+  // the boards, each a field that opens the catalogue's boards: wood shops' when they list them, Nido's basic ones meanwhile
+  const field = (which, b, label) => `<div class="field"><span>${label}</span><button type="button" class="pickf" data-board="${which}" aria-haspopup="dialog">
+    <span class="thumb">${b ? boardSvg(b.board) : ''}</span><span class="tx"><b ${f(b ? b.name : 'None')}></b><small ${f(b ? subLine(b.shop, boardText(b.board), priceEach(b.price, 'a sheet')) : '')}></small></span>
+    <svg class="chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>`;
+  const boards = kit.boards ? `<div class="sec-h">Boards</div>${field('main', kit.boards.main, kit.boards.labels.main)}${field('back', kit.boards.back, kit.boards.labels.back)}
+    ${boardList('main').some(b => b.ref.startsWith('shop:')) ? '' : '<p class="note">No wood shop lists its boards in Nido yet: these are Nido’s basic ones, with no price. Shops can list theirs under For shops.</p>'}` : '';
+  // the drawers' runners: one chip each kind, what the chosen kind does under them
+  const runners = kit.runners ? `<div class="sec-h" id="asm-run-h">Runners</div><div class="chips" role="group" aria-labelledby="asm-run-h">${Object.entries(RUNNERS).map(([key, r]) =>
+    `<button type="button" class="chip" data-runner="${key}" aria-pressed="${key === kit.runners}">${r.chip}</button>`).join('')}</div>
+    <p class="note">${RUNNERS[kit.runners].about} Sizes vary between brands: check the runners’ sheet before cutting.</p>` : '';
+  const html = `<div class="asm-now" id="asm-now"><b></b><p></p></div>
+    <div class="sec-h">Parts</div>${kit.alike ? `<p class="note" ${f(kit.alike)}></p>` : ''}<div class="asm-list">${parts}</div>${boards}${runners}
+    <div class="sec-h">${st.kind === 'strips' ? 'Cut from strips' : 'Cut from boards'}</div>${plan}<p class="note" ${f(st.text)}></p>
+    <div class="sec-h">Fixings and supplies</div><div class="asm-list">${kit.supplies.map(([s, amount]) => `<div class="asm-row"><span class="asm-ico">${icon(s[2], 20)}</span><span class="tx"><b>${s[0]}</b><small>${amount}</small></span>${link(s)}</div>`).join('')}</div>
+    <div class="sec-h">Tools</div><div class="asm-list">${kit.tools.map(tl => `<div class="asm-row"><span class="asm-ico">${icon(tl[2], 20)}</span><span class="tx"><b>${tl[0]}</b></span>${link(tl)}</div>`).join('')}</div>
+    <div class="sec-h">Cost</div><div class="asm-list">${cost || '<p class="note">Nothing here has a price in Nido yet.</p>'}
+      ${kit.cost.length ? `<div class="total"><span>Total</span><span class="price">${euro(total)}</span></div>` : ''}</div>
+    <p class="note" ${f(`${kit.unpriced.length ? `Not counted: ${kit.unpriced.join('; ')}. ` : ''}Tools aren’t counted.`)}></p>
+    ${disc ? `<p class="note">${esc(disc)}</p>` : ''}`;
+  return { html, fill };
+}
+/* Open the view on a kit; the room stops drawing until it closes. keep: the same thing made again (another board chosen), so the
+   step, the slider, the camera and the panel's scroll stay where they were. */
+let asmOpener = null;
+function openAssembly(kit, keep = false) {
+  if (!kit) return;
+  const A = asmKit(), was = keep && asmState ? { step: asmState.step, e: asmState.target ?? asmState.e, scroll: $('asm-info').scrollTop } : null;
+  if (!was) asmOpener = document.activeElement;      // focus goes back there on closing
+  disposeTree(A.root); A.root.clear();
+  const size = kit.wall ? Math.max(kit.wall.w, kit.wall.h) : Math.max(...kit.pieces.map(pc => pc.move.length()), 0.3);
+  ASM_MAT.dash.dashSize = size * 0.025; ASM_MAT.dash.gapSize = size * 0.018;
+  if (kit.wall) {                                    // the wall, and the frame's outline pencilled on it
+    const { w, h } = kit.wall, wall = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.5, h + 0.5), ASM_MAT.wall);
+    wall.position.z = -0.001; A.root.add(wall);
+    const ol = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([x, y]) => new THREE.Vector3(x, y, 0.0005))),
+      new THREE.LineDashedMaterial({ color: 0x6a6a66, dashSize: 0.02, gapSize: 0.012 }));
+    ol.material.userData.own = true; ol.computeLineDistances(); A.root.add(ol);
+  }
+  const pieces = kit.pieces.map(pc => {
+    const geo = pc.geo(), obj = new THREE.Group(), lines = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), ASM_MAT.edge);
+    obj.add(new THREE.Mesh(geo, ASM_MAT.face), lines);
+    const base = new THREE.Vector3(), quat = new THREE.Quaternion(), scale = new THREE.Vector3();
+    pc.mat.decompose(base, quat, scale); obj.quaternion.copy(quat);
+    geo.computeBoundingBox();
+    const home = geo.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(pc.mat);
+    A.root.add(obj);
+    return { ...pc, obj, lines, base, home, at: home.clone() };
+  });
+  $('asm-labels').innerHTML = pieces.map(pc => `<span class="asm-tag" hidden>${pc.letter}</span>`).join('');
+  asmState = { kit, step: 0, e: 0, pieces, tags: [...$('asm-labels').children] };
+  $('asm-title').textContent = kit.title; $('asm-sub').textContent = kit.sub;
+  const many = $('asm-many'); many.hidden = !kit.copies; many.textContent = kit.copies ? `× ${kit.copies}` : '';      // a frame made with its linked copies
+  many.title = kit.copies ? `Made ${kit.copies} times: this frame and its linked copies` : '';
+  $('asm-steps').innerHTML = `<button type="button" data-step="0" aria-pressed="true">All</button>` + kit.steps.map((_, i) => `<button type="button" data-step="${i + 1}" aria-pressed="false" aria-label="Step ${i + 1}">${i + 1}</button>`).join('');
+  const { html, fill } = asmInfo(kit), info = $('asm-info');
+  info.innerHTML = html;
+  for (const el of info.querySelectorAll('[data-af]')) el.textContent = fill[+el.dataset.af] || '';
+  $('asm').hidden = false;
+  pauseRoom(true);
+  asmResize();
+  if (was) { asmState.e = was.e; asmStep(Math.min(was.step, kit.steps.length), was.e); info.scrollTop = was.scroll; return; }   // after the step's text is in
+  info.scrollTop = 0; asmFit(); asmStep(0);
+  $('asm-close').focus();
+}
+function closeAssembly() {
+  cancelAnimationFrame(asmAnim);
+  $('asm').hidden = true;
+  if (asm) { disposeTree(asm.root); asm.root.clear(); }
+  asmState = null;
+  pauseRoom(false);
+  if (asmOpener && asmOpener.isConnected) asmOpener.focus();
+  asmOpener = null;
+}
+$('asm-close').addEventListener('click', closeAssembly);
+$('asm-info').addEventListener('click', (e) => {
+  const kit = asmState && asmState.kit; if (!kit || !kit.choose) return;
+  // another kind of runner: the piece takes it and its drawers are made again, the step and the slider kept
+  const r = e.target.closest('[data-runner]');
+  if (r) {
+    const key = r.dataset.runner;
+    if (key === kit.runners || !Object.prototype.hasOwnProperty.call(RUNNERS, key)) return;
+    kit.choose({ runners: key }); openAssembly(kit.source(), true);
+    $('asm-info').querySelector(`[data-runner="${key}"]`)?.focus();
+    return;
+  }
+  const b = e.target.closest('[data-board]'), which = b && b.dataset.board; if (which !== 'main' && which !== 'back') return;
+  pickMaterial({ kind: 'board', title: `Board for the ${kit.boards.labels[which].toLowerCase()}`, list: boardList(which), cur: (kit.boards[which] || {}).ref,
+    onPick: (p) => {
+      if (p && asmState && asmState.kit === kit) { kit.choose({ [which]: p.ref }); openAssembly(kit.source(), true); }
+      $('asm-info').querySelector(`[data-board="${which}"]`)?.focus();
+    } });
+});
+$('asm-steps').addEventListener('click', (e) => { const b = e.target.closest('[data-step]'); if (b && asmState) asmStep(+b.dataset.step); });
+$('asm-x').addEventListener('input', (e) => { if (!asmState) return; cancelAnimationFrame(asmAnim); asmState.e = asmState.target = +e.target.value / 100; asmDraw(); });
+/* While it's open, the keys are its own: Escape closes it, and the studio's shortcuts (R, Delete) wait. */
+window.addEventListener('keydown', (e) => {
+  if ($('asm').hidden || !$('dlg').hidden) return;          // a picker open over it has its own keys
+  if (e.key === 'Escape') { e.preventDefault(); closeAssembly(); }
+  e.stopPropagation();
+}, true);

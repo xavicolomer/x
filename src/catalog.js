@@ -1,7 +1,8 @@
 /* =====================================================================
    Catalogue: vendors, the products they sell and their offers (docs/CATALOG.md).
-   One document per vendor, shops/<id>: { name, url, about, logo, locations[], products[], offers[] }.
+   One document per vendor, shops/<id>: { name, url, about, logo, locations[], products[], offers[], ranges[] }.
    TYPES is the only place that knows what a product type is; the rest of the app reads allProducts().
+   Affiliate tracking is Nido's, set per shop website in Settings (settings/affiliates), not in the vendors' documents.
    ===================================================================== */
 
 /* Units a spec or a price can be in. Units of the same dim convert into each other (to: its size in the base unit). */
@@ -12,7 +13,7 @@ const UNITS = {
   g: { dim: 'mass', to: 0.001, label: 'g' }, kg: { dim: 'mass', to: 1, label: 'kg' },
   'm2/L': { dim: 'coverage', to: 1, label: 'm²/L' },
   piece: { dim: 'count', to: 1, label: 'piece' }, strip: { dim: 'count', to: 1, label: 'strip' }, tin: { dim: 'count', to: 1, label: 'tin' },
-  roll: { dim: 'count', to: 1, label: 'roll' }, pack: { dim: 'count', to: 1, label: 'pack' },
+  roll: { dim: 'count', to: 1, label: 'roll' }, pack: { dim: 'count', to: 1, label: 'pack' }, sheet: { dim: 'count', to: 1, label: 'sheet' },
 };
 const CURRENCIES = { EUR: '€', GBP: '£', USD: '$' };
 const unitLabel = (u) => (UNITS[u] ? UNITS[u].label : u || '');
@@ -72,6 +73,16 @@ const TYPES = {
       return { price: pack ? per('pack') ?? (perM2 !== null ? perM2 * pack : null) : perM2,
         flooring: { tile: p.image, aspect: p.imageAspect, width: num(specOf(p, 'repeat', 'cm', 100), 10, 1000, 100), pack, unit: pack ? 'pack' : 'm2', surface: FLOOR_SURFACES[s] ? s : 'wood' } };
     } },
+  /* Wood to make things from (How it's made cuts cabinets from it): a sheet's length, width and thickness, its material, and whether
+     the shop cuts it to size. Sold by the sheet, or by the m² (then a sheet is its area at that price). */
+  board: { label: 'Board', group: 'wood', sold: ['sheet', 'm2'],
+    specs: [{ key: 'length', label: 'Length', unit: 'mm', need: true }, { key: 'width', label: 'Width', unit: 'mm', need: true }, { key: 'thickness', label: 'Thickness', unit: 'mm', need: true },
+      { key: 'material', label: 'Material', options: BOARD_MATERIALS }, { key: 'cut', label: 'Cuts to size', options: { no: 'No', yes: 'Yes, in the shop' } }],
+    view: (p, per) => {
+      const len = num(specOf(p, 'length', 'm', 2.44), 0.2, 6, 2.44), wid = num(specOf(p, 'width', 'm', 1.22), 0.05, 3, 1.22), perM2 = per('m2'), mat = specOf(p, 'material');
+      return { price: per('sheet') ?? (perM2 !== null ? perM2 * len * wid : null),
+        board: { len, wid, thick: num(specOf(p, 'thickness', 'm', 0.018), 0.002, 0.1, 0.018), material: BOARD_MATERIALS[mat] ? mat : 'pine', cut: specOf(p, 'cut') === 'yes' } };
+    } },
 };
 
 /* ---------- Cleaning what comes from storage (other people's shops: untrusted) ---------- */
@@ -105,23 +116,73 @@ function cleanAffiliate(a) {
   if (a.mode === 'param' && /^[\w-]{1,30}$/.test(a.param || '') && /^[\w.-]{1,60}$/.test(a.value || '')) return { mode: 'param', param: a.param, value: a.value, disclosure };
   return null;
 }
-function affiliateUrl(v, url) {
-  const a = v && v.affiliate;
-  if (!url || !a) return url;
+/* A link with tracking added: a = { mode: 'wrap', template } or { mode: 'param', param, value }. */
+function trackedUrl(a, url) {
+  if (!url || !a || !a.mode) return url;
   let out = url;
   if (a.mode === 'wrap') out = a.template.split('{url}').join(encodeURIComponent(url));
   else { try { const u = new URL(url); u.searchParams.set(a.param, a.value); out = u.toString(); } catch (e) { return url; } }
   return LINK.test(out) ? out : url;
 }
-/* Where a "Shop" link really goes. Rooms keep the plain link; the vendor's tracking is added when the link is drawn,
-   so a new affiliate ID reaches every room already made. ref is a product's "shop:<vendor>:<product>". */
+/* Nido's affiliate programmes (Settings, admins only; settings/affiliates): one per shop website, each adding its tracking to
+   every link to that website, whichever vendor's product it is. hosts: the website's domain, which covers its subdomains
+   (amazon.es is www.amazon.es too). A programme can have no tracking yet and still keep prices on the shop's site (Amazon's rule). */
+const HOST = /^(?=.{3,80}$)([a-z0-9-]+\.)+[a-z]{2,}$/;
+const cleanHost = (h) => String(h || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/?#].*$/, '').replace(/^www\./, '');
+function cleanProgramme(p) {
+  if (!p || typeof p !== 'object') return null;
+  const hosts = [...new Set((Array.isArray(p.hosts) ? p.hosts : []).slice(0, 6).map(cleanHost).filter(h => HOST.test(h)))];
+  if (!hosts.length) return null;
+  const a = cleanAffiliate(p) || { mode: '', disclosure: str(p.disclosure, 300) };
+  return { id: /^[\w-]{1,40}$/.test(p.id || '') ? p.id : newId('a'), name: str(p.name, 60) || hosts[0], hosts, ...a, priceOnSite: !!p.priceOnSite };
+}
+const cleanAffiliates = (d) => ({ programmes: (d && Array.isArray(d.programmes) ? d.programmes.slice(0, 30) : []).map(cleanProgramme).filter(Boolean) });
+const hostOf = (url) => { try { return new URL(url).hostname.toLowerCase(); } catch (e) { return ''; } };
+function programmeFor(url) {
+  const h = typeof url === 'string' ? hostOf(url) : '';
+  return (h && S.affiliates.programmes.find(p => p.hosts.some(x => h === x || h.endsWith('.' + x)))) || null;
+}
+/* Where a "Shop" link really goes. Rooms keep the plain link; the tracking is added when the link is drawn, so a new affiliate
+   ID reaches every room already made: the programme for the link's website, else what the vendor carried before Settings
+   existed. ref is a product's "shop:<vendor>:<product>". */
 const vendorOf = (ref) => (typeof ref === 'string' && ref.startsWith('shop:') ? S.shops.get(ref.split(':')[1]) || null : null);
-const priceOnSite = (ref) => !!(vendorOf(ref) || {}).priceOnSite;
+const priceOnSite = (ref, url) => !!(vendorOf(ref) || {}).priceOnSite || !!(programmeFor(url) || {}).priceOnSite;
 function buyLink(url, ref) {
-  const v = vendorOf(ref), href = affiliateUrl(v, url);
-  return { href, sponsored: !!href && href !== url, vendor: v };
+  const v = vendorOf(ref), prog = programmeFor(url), a = prog && prog.mode ? prog : v && v.affiliate, href = trackedUrl(a, url);
+  return { href, sponsored: !!href && href !== url, vendor: v, disclosure: (a && a.disclosure) || '' };
 }
 const cleanLocation = (l) => (l && typeof l === 'object' && (l.name || l.address) ? { name: str(l.name, 60), address: str(l.address, 160), map: safeUrl(l.map) } : null);
+
+/* A brand's colour chart, kept compact in its vendor document: ranges of colours that share a line name, tin, coverage, coats, finish
+   and link pattern, each colour a row [id, name, code, hex, tin when it differs]. Each colour becomes a paint product and its offer
+   (rangeProducts), marked with its range, so saving the vendor writes the compact ranges, not a thousand products. A link pattern
+   can hold {id}, {code}, {slug} (the name as a page address: "Rojo Inglés" -> rojo-ingles) and {q} (the name as search words). */
+const RANGE_ID = /^[a-z][\w-]{0,15}$/, COLOUR_ID = /^[\w-]{1,30}$/, MAX_CHARTED = 4000;
+const slugOf = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const searchWords = (s) => s.split(/\s+/).filter(Boolean).map(encodeURIComponent).join('+');
+function cleanRange(r) {
+  if (!r || typeof r !== 'object' || !RANGE_ID.test(r.id || '') || !Array.isArray(r.colours)) return null;
+  const colours = r.colours.slice(0, MAX_CHARTED).filter(c => Array.isArray(c) && COLOUR_ID.test(c[0] || '') && HEX.test(c[3] || '')).map(c => {
+    const row = [c[0], str(c[1], 60), str(c[2], 40), c[3].toLowerCase()], tin = num(c[4], 0.1, 30, null);
+    return tin ? [...row, tin] : row;
+  }).filter((c, i, a) => a.findIndex(x => x[0] === c[0]) === i);
+  return { id: r.id, line: str(r.line, 60), about: str(r.about, 600), finish: str(r.finish, 30), tin: num(r.tin, 0.1, 30, 4), coverage: num(r.coverage, 2, 25, 10),
+    coats: num(Math.round(r.coats), 1, 4, 2), link: typeof r.link === 'string' && LINK.test(r.link) && r.link.length <= 300 ? r.link : null, colours };
+}
+const rangeLink = (r, c) => (r.link ? safeUrl(r.link.split('{id}').join(encodeURIComponent(c[0])).split('{code}').join(encodeURIComponent(c[2]))
+  .split('{slug}').join(slugOf(c[1])).split('{q}').join(searchWords(c[1] || c[2]))) : null);
+function rangeProducts(ranges) {
+  const products = [], offers = [], row = (key, label, value, unit) => ({ key, label, value, unit, price: null, currency: 'EUR' });
+  for (const r of ranges) for (const c of r.colours) {
+    if (products.length >= MAX_CHARTED) break;
+    const id = `${r.id}-${c[0]}`.slice(0, 40);
+    products.push({ id, type: 'paint', name: c[1] || c[2] || 'Colour', about: r.about, material: '', unit: 'tin', price: null, currency: 'EUR', color: c[3],
+      image: null, imageAspect: 1, model: null, line: r.line, range: r.id,
+      specs: [row('tin', 'Tin size', c[4] || r.tin, 'L'), row('coverage', 'Covers', r.coverage, 'm2/L'), row('coats', 'Coats', r.coats, ''), row('code', 'Colour code', c[2], ''), row('finish', 'Finish', r.finish, '')] });
+    offers.push({ id: 'o-' + id, productId: id, url: rangeLink(r, c), sku: '', price: null, currency: null, unit: null });
+  }
+  return { products, offers };
+}
 
 /* A product as old shops saved it (kind, sizes in metres, paint / wallpaper / moulding blocks, its own price and link): product + offer. */
 function legacyProduct(p) {
@@ -146,8 +207,11 @@ function cleanVendor(s, id) {
     const old = (Array.isArray(s.products) ? s.products.slice(0, 400) : []).map(legacyProduct);
     products = old.map(x => x.product); offers = old.map(x => x.offer);
   }
+  const ranges = (Array.isArray(s.ranges) ? s.ranges.slice(0, 30) : []).map(cleanRange).filter(Boolean).filter((r, i, a) => a.findIndex(x => x.id === r.id) === i);
+  const charted = rangeProducts(ranges);
   return { id, name: str(s.name, 60, 'Shop'), url: safeUrl(s.url), about: str(s.about, 400), logo: ASSET.test(s.logo || '') ? s.logo : null, curated: !!s.curated,
-    locations: (Array.isArray(s.locations) ? s.locations.slice(0, 20) : []).map(cleanLocation).filter(Boolean), products, offers, updatedAt: num(s.updatedAt, 0, 1e14, 0),
+    locations: (Array.isArray(s.locations) ? s.locations.slice(0, 20) : []).map(cleanLocation).filter(Boolean),
+    products: [...products, ...charted.products], offers: [...offers, ...charted.offers], ranges, updatedAt: num(s.updatedAt, 0, 1e14, 0),
     affiliate: cleanAffiliate(s.affiliate), priceOnSite: !!s.priceOnSite };     // priceOnSite: the shop's rules keep prices on its own site (Amazon)
 }
 const cleanShop = cleanVendor;
@@ -168,28 +232,42 @@ function priceOf(p, o, unit) {
 /* ---------- What the rest of the app reads ---------- */
 /* One product at one offer, in the shape rooms, walls and the shopping list use (and copy into homes). */
 function productView(v, p, o) {
-  const T = TYPES[p.type], per = (u) => priceOf(p, o, u), out = T.view(p, per);
+  const T = TYPES[p.type], per = (u) => priceOf(p, o, u), out = T.view(p, per), onSite = v.priceOnSite || !!(programmeFor(o && o.url) || {}).priceOnSite;
   return { ref: `shop:${v.id}:${p.id}`, id: p.id, kind: p.type, name: p.name, about: p.about, material: p.material, color: p.color, photo: p.type === 'wallpaper' || p.type === 'paint' || p.type === 'flooring' ? null : p.image,
-    image: p.image, model: p.model, w: 0.6, d: 0.6, h: 0.6, ...out, price: v.priceOnSite ? null : out.price ?? null, priceOnSite: v.priceOnSite, currency: (o && o.currency) || p.currency,
-    url: (o && o.url) || null, sku: (o && o.sku) || '', shop: v.name, shopId: v.id, shopUrl: v.url, curated: v.curated, editable: false };
+    image: p.image, model: p.model, w: 0.6, d: 0.6, h: 0.6, ...out, price: onSite ? null : out.price ?? null, priceOnSite: onSite, currency: (o && o.currency) || p.currency,
+    url: (o && o.url) || null, sku: (o && o.sku) || '', shop: v.name, line: p.line || '', shopId: v.id, shopUrl: v.url, curated: v.curated, editable: false };
 }
-/* Every product anyone can use: Nido's basics, then each vendor's offers. */
+/* Every product anyone can use: Nido's basics (furniture and boards), then each vendor's offers, then the tools, fixings and supplies
+   How it's made uses (toolProducts and fixingProducts, assembly.js), last so they don't crowd Everything. The vendors' part is kept
+   until a vendor or Nido's affiliate programmes change (catalogueChanged): a brand's colour chart is over a thousand paints, and the
+   screens ask for the catalogue often. Callers copy a product before changing it (cleanProduct, cleanPaint). */
+let shopViews = null;
+const catalogueChanged = () => { shopViews = null; };
 function allProducts() {
-  const out = BASICS.map(b => ({ ...b })), seen = new Set();
-  for (const [, v] of S.shops) {
-    const byId = new Map(v.products.map(p => [p.id, p]));
-    for (const o of v.offers) { const p = byId.get(o.productId), ref = p && `shop:${v.id}:${p.id}`; if (p && !seen.has(ref)) { seen.add(ref); out.push(productView(v, p, o)); } }
+  if (!shopViews) {
+    shopViews = []; const seen = new Set();
+    for (const [, v] of S.shops) {
+      const byId = new Map(v.products.map(p => [p.id, p]));
+      for (const o of v.offers) { const p = byId.get(o.productId), ref = p && `shop:${v.id}:${p.id}`; if (p && !seen.has(ref)) { seen.add(ref); shopViews.push(productView(v, p, o)); } }
+    }
   }
-  return out;
+  return [...[...BASICS, ...BASIC_BOARDS].map(b => ({ ...b })), ...shopViews, ...toolProducts(), ...fixingProducts()];
 }
 
 /* ---------- Saving a vendor ---------- */
 const myShop = () => S.shops.get(S.uid) || null;
 /* The vendors this person can edit: their own shop, and any vendor at all for Nido's admins. */
 const editableVendors = () => [...S.shops.values()].filter(v => v.id === S.uid || S.isAdmin);
-async function saveVendor(v) {
+async function saveVendor(v) {                // a colour chart's products go back as its compact ranges
+  const own = v.products.filter(p => !p.range), ids = new Set(own.map(p => p.id));
   const body = JSON.parse(JSON.stringify({ name: v.name, url: v.url, about: v.about, logo: v.logo, curated: !!v.curated && S.isAdmin, locations: v.locations,
-    products: v.products, offers: v.offers, affiliate: v.affiliate || null, priceOnSite: !!v.priceOnSite, updatedAt: Date.now() }));
+    products: own, offers: v.offers.filter(o => ids.has(o.productId)), ranges: v.ranges || [], affiliate: v.affiliate || null, priceOnSite: !!v.priceOnSite, updatedAt: Date.now() }));
   await S.db.doc('shops/' + (v.id || S.uid)).set(body);
 }
 const saveShop = saveVendor;
+/* Nido's affiliate programmes, saved by an admin from Settings. */
+async function saveAffiliates(list) {
+  const doc = cleanAffiliates({ programmes: list });
+  await S.db.doc('settings/affiliates').set(JSON.parse(JSON.stringify(doc)));
+  S.affiliates = doc; catalogueChanged();
+}

@@ -16,6 +16,49 @@ function openDialog(html, onClick, onSubmit, opts) {
 function closeDialog() { $('dlg').hidden = true; $('dlg').classList.remove('full'); $('dlg-box').innerHTML = ''; }
 $('dlg').addEventListener('click', (e) => { if (e.target === $('dlg')) closeDialog(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('dlg').hidden) closeDialog(); });
+/*! The icons below are Lucide's (https://lucide.dev), copied from lucide-react 1.25.0:
+    ISC License. Copyright (c) 2026 Lucide Icons and Contributors.
+    Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided
+    that the above copyright notice and this permission notice appear in all copies.
+    THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED
+    WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR
+    CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT,
+    NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE. */
+/* Nido's icons are Lucide's, drawn in the text's colour: the catalogue's groups and the tools. A new one is copied from Lucide too
+   (a node of lucide-react's icons, as SVG), never drawn by hand; where Lucide has none that fits, the toolbox. */
+const ICONS = {
+  lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  'lock-open': '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
+  'layout-grid': '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+  sofa: '<path d="M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3"/><path d="M2 16a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z"/><path d="M4 18v2"/><path d="M20 18v2"/><path d="M12 4v9"/>',
+  'lamp-floor': '<path d="M12 10v12"/><path d="M17.929 7.629A1 1 0 0 1 17 9H7a1 1 0 0 1-.928-1.371l2-5A1 1 0 0 1 9 2h6a1 1 0 0 1 .928.629z"/><path d="M9 22h6"/>',
+  'flower-2': '<path d="M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1"/><circle cx="12" cy="8" r="2"/><path d="M12 10v12"/><path d="M12 22c4.2 0 7-1.667 7-5-4.2 0-7 1.667-7 5Z"/><path d="M12 22c-4.2 0-7-1.667-7-5 4.2 0 7 1.667 7 5Z"/>',
+  'paint-roller': '<rect width="16" height="6" x="2" y="2" rx="2"/><path d="M10 16v-2a2 2 0 0 1 2-2h8a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect width="4" height="6" x="8" y="16" rx="1"/>',
+  wallpaper: '<path d="M12 17v4"/><path d="M8 21h8"/><path d="m9 17 6.1-6.1a2 2 0 0 1 2.81.01L22 15"/><circle cx="8" cy="9" r="2"/><rect x="2" y="3" width="20" height="14" rx="2"/>',
+  'grid-2x2': '<path d="M12 3v18"/><path d="M3 12h18"/><rect x="3" y="3" width="18" height="18" rx="2"/>',
+  hammer: '<path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"/><path d="m18 15 4-4"/><path d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"/>',
+  ruler: '<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/>',
+  'ruler-dimension-line': '<path d="M10 15v-3"/><path d="M14 15v-3"/><path d="M18 15v-3"/><path d="M2 8V4"/><path d="M22 6H2"/><path d="M22 8V4"/><path d="M6 15v-3"/><rect x="2" y="12" width="20" height="8" rx="2"/>',
+  pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+  slice: '<path d="M11 16.586V19a1 1 0 0 1-1 1H2L18.37 3.63a1 1 0 1 1 3 3l-9.663 9.663a1 1 0 0 1-1.414 0L8 14"/>',
+  syringe: '<path d="m18 2 4 4"/><path d="m17 7 3-3"/><path d="M19 9 8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5"/><path d="m9 11 4 4"/><path d="m5 19-3 3"/><path d="m14 4 6 6"/>',
+  eraser: '<path d="M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21"/><path d="m5.082 11.09 8.828 8.828"/>',
+  'triangle-right': '<path d="M22 18a2 2 0 0 1-2 2H3c-1.1 0-1.3-.6-.4-1.3L20.4 4.3c.9-.7 1.6-.4 1.6.7Z"/>',
+  drill: '<path d="M10 18a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H5a3 3 0 0 1-3-3 1 1 0 0 1 1-1z"/><path d="M13 10H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1l-.81 3.242a1 1 0 0 1-.97.758H8"/><path d="M14 4h3a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-3"/><path d="M18 6h4"/><path d="m5 10-2 8"/><path d="m7 18 2-8"/>',
+  toolbox: '<path d="M16 12v4"/><path d="M16 6a2 2 0 0 1 1.414.586l4 4A2 2 0 0 1 22 12v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 .586-1.414l4-4A2 2 0 0 1 8 6z"/><path d="M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M2 14h20"/><path d="M8 12v4"/>',
+  paintbrush: '<path d="m14.622 17.897-10.68-2.913"/><path d="M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z"/><path d="M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15"/>',
+  // fixings and supplies
+  bolt: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><circle cx="12" cy="12" r="4"/>',
+  pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+  'test-tube': '<path d="M14.5 2v17.5c0 1.4-1.1 2.5-2.5 2.5c-1.4 0-2.5-1.1-2.5-2.5V2"/><path d="M8.5 2h7"/><path d="M14.5 16h-5"/>',
+  cylinder: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/>',
+  droplet: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+  'sticky-note': '<path d="M21 9a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z"/><path d="M15 3v5a1 1 0 0 0 1 1h5"/>',
+  'circle-dot': '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/>',
+  package: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/>',
+};
+/* A Lucide icon: size in px; stroke 2 as Lucide draws them (thinner for big pictures). Decorative: its label says what it is. */
+const icon = (name, size = 16, stroke = 2) => `<svg class="ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.toolbox}</svg>`;
 const sizeText = (r) => `${cm(r.w)} × ${cm(r.l)} cm`;
 const homeText = (h) => (h.rooms > 1 ? `${h.rooms} rooms · ${Math.round(h.area)} m²` : `${cm(h.w)} × ${cm(h.l)} cm`);
 const assetSrc = (id) => blobSrc('/_blob/' + id);
@@ -50,11 +93,13 @@ function roomSVG(r, s, ox, oy, wrap) {
 const VIEWS = ['explore', 'rooms', 'catalogue', 'shop'];
 let view = 'explore';
 function route() {
-  const h = location.hash.slice(1);
-  view = VIEWS.includes(h) ? h : 'explore';
+  const h = location.hash.slice(1), join = h.startsWith('join=');
+  view = VIEWS.includes(h) ? h : join ? 'rooms' : 'explore';                    // an invite's link: My homes, then the invite
   for (const v of VIEWS) $('view-' + v).hidden = v !== view;
   for (const a of document.querySelectorAll('[data-nav]')) { if (a.dataset.nav === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+  if (view === 'rooms' && S.connected) loadShared();
   render();
+  if (join) { takeJoin(); if (S.connected) offerJoin(); }
 }
 window.addEventListener('hashchange', route);
 function render() {
@@ -78,7 +123,7 @@ function renderWho() {
     if (!S.uid) { el.innerHTML = '<span>Your homes stay in this browser until you sign in</span><button type="button" class="btn small primary" id="sign-in">Sign in</button>'; return; }
     el.innerHTML = `<button type="button" class="who-btn" id="who-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="who-menu"><img alt="" src="${esc(S.me.avatarUrl)}"><span></span>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-      <div class="menu" id="who-menu" role="menu" aria-labelledby="who-btn" hidden><div class="menu-h"><b></b><small>Signed in</small></div><button type="button" role="menuitem" id="sign-out">Sign out</button></div>`;
+      <div class="menu" id="who-menu" role="menu" aria-labelledby="who-btn" hidden><div class="menu-h"><b></b><small>Signed in</small></div>${S.isAdmin ? '<button type="button" role="menuitem" id="open-settings">Settings</button>' : ''}<button type="button" role="menuitem" id="sign-out">Sign out</button></div>`;
     el.querySelector('#who-btn span').textContent = S.me.name || 'You';
     el.querySelector('.menu-h b').textContent = S.me.name || 'You';
     return;
@@ -139,6 +184,7 @@ async function fillOwners(root) {
 /* ---------- My rooms ---------- */
 let armedDelete = null;
 function renderMyRooms() {
+  renderShared();
   const g = $('my-rooms');
   if (!S.ready.drafts) { g.innerHTML = '<p class="note">Loading your homes…</p>'; return; }
   const list = [...S.drafts.entries()].sort((a, b) => b[1].updatedAt - a[1].updatedAt);
@@ -154,6 +200,37 @@ function renderMyRooms() {
       <div class="row"><button type="button" class="btn small primary" data-edit="${esc(id)}">Open</button><button type="button" class="btn small" data-dup="${esc(id)}">Duplicate</button><button type="button" class="btn small danger" data-del="${esc(id)}">${armedDelete === id ? 'Click again to delete' : 'Delete'}</button></div>
     </div></article>`).join('');
   [...g.querySelectorAll('.card')].forEach((c, i) => { c.querySelector('.t').textContent = list[i][1].name; });
+}
+const homeSize = (r) => (r.rooms.length > 1 ? `${r.rooms.length} rooms · ${Math.round(homeArea(r))} m²` : `${sizeText(r.rooms[0])} · ${cm(r.rooms[0].h)} high`);
+/* Homes other people shared with you (on the web, signed in): open one to change it or to look at it, or leave it. */
+let armedLeave = null, sharedAt = 0;
+function renderShared() {
+  const wrap = $('shared-wrap'), g = $('shared-rooms'), list = [...S.shared.values()].sort((a, b) => b.home.updatedAt - a.home.updatedAt);
+  wrap.hidden = !list.length;
+  g.innerHTML = list.map(s => { const k = esc(`${s.owner}|${s.id}`), r = s.home; return `<article class="card">
+    <button type="button" class="pic" data-open-shared="${k}">${r.cover ? `<img alt="" src="${assetSrc(r.cover)}" onerror="this.remove()">` : `<span class="plan">${planSVG(r)}</span>`}</button>
+    <div class="body"><div class="t"></div>
+      <div class="meta"><span class="num">${homeSize(r)}</span><span class="pill${s.role === 'edit' ? ' live' : ''}">${s.role === 'edit' ? 'You can edit' : 'You can look'}</span></div>
+      <div class="meta"><span data-by></span><span>Saved ${ago(r.updatedAt)}</span></div>
+      <div class="row"><button type="button" class="btn small primary" data-open-shared="${k}">Open</button><button type="button" class="btn small danger" data-leave="${k}">${armedLeave === `${s.owner}|${s.id}` ? 'Click again to leave' : 'Leave'}</button></div>
+    </div></article>`; }).join('');
+  [...g.querySelectorAll('.card')].forEach((c, i) => {
+    c.querySelector('.t').textContent = list[i].home.name; c.querySelector('[data-by]').textContent = `Shared by ${list[i].ownerName}`;
+    c.querySelector('.pic').setAttribute('aria-label', `Open ${list[i].home.name}`);
+  });
+}
+/* The homes shared with you, from the server: at the start, after joining or leaving one, and when My homes opens (at most every
+   30 seconds: nothing polls). */
+async function loadShared(force) {
+  const sh = S.cloud && S.uid && S.cloud.sharing;
+  if (!sh || (!force && Date.now() - sharedAt < 30000)) return;
+  sharedAt = Date.now();
+  try {
+    const list = await sh.shared();
+    S.shared = new Map(list.map(s => [`${s.owner}/${s.id}`, { owner: str(s.owner, 80), id: str(s.id, 60), role: s.role === 'edit' ? 'edit' : 'view', ownerName: str(s.ownerName, 60) || 'Someone', home: cleanHome(s.doc), rev: num(s.rev, 0, 1e12, 0) }]));
+  } catch (e) { sharedAt = 0; }
+  S.ready.shared = true;
+  if (view === 'rooms' && !studio) renderMyRooms();
 }
 function newRoomDialog(after) {
   let tpl = 'empty';
@@ -226,17 +303,23 @@ async function importHomeFile(j, fileName) {
 }
 
 /* ---------- Catalogue ---------- */
-let catKind = 'all', catQ = '';
-/* A link to buy something, with its vendor's affiliate tracking (catalog.js, buyLink); marked sponsored when it has some. */
+/* Lists that can run to thousands (a brand's whole colour chart) are drawn a page at a time, with a button for more. */
+const PAGE = 48;
+let catGroup = 'all', catKind = 'all', catFam = 'all', catQ = '', catLimit = 0;
+/* Who sells a product, with its line when it has one ("Bruguer Dux enamel, gloss"): on cards, and what a paint's copy keeps as its shop. */
+const shopName = (p) => (p.line ? `${p.shop} ${p.line}` : p.shop || '');
+/* "Show more" under a list drawn a page at a time; rest: how many aren't drawn yet. */
+const moreRow = (rest, attr) => (rest > 0 ? `<div class="more" style="grid-column:1/-1"><button type="button" class="btn" ${attr}>Show more</button><span class="note">${rest.toLocaleString()} more</span></div>` : '');
+/* A link to buy something, with Nido's affiliate tracking for its website (catalog.js, buyLink); marked sponsored when it has some. */
 function shopLink(url, ref, label = 'Shop ↗', attrs = '', lead = '') {
   if (!url) return '';
   const { href, sponsored } = buyLink(url, ref);
   return `${lead}<a${attrs} href="${esc(href)}" target="_blank" rel="${sponsored ? 'sponsored noopener' : 'noopener'}">${label}</a>`;
 }
-/* The disclosure for a set of products, when any of their links earn Nido a commission: each vendor's own wording, or Nido's. */
+/* The disclosure for a set of products, when any of their links earn Nido a commission: each programme's own wording, or Nido's. */
 function disclosureFor(items) {
   const out = new Set();
-  for (const { url, ref } of items) { const b = url && buyLink(url, ref); if (b && b.sponsored) out.add(b.vendor.affiliate.disclosure || 'Some shop links earn Nido a commission, at no extra cost to you.'); }
+  for (const { url, ref } of items) { const b = url && buyLink(url, ref); if (b && b.sponsored) out.add(b.disclosure || 'Some shop links earn Nido a commission, at no extra cost to you.'); }
   return [...out].join(' ');
 }
 /* Under a single shop link (a piece's panel, a wall's paint, paper or moulding): its disclosure, when it earns a commission. */
@@ -279,54 +362,135 @@ function productPic(p) {
     : p.kind === 'paint' ? `<span style="position:absolute;inset:0;background:${p.color}"></span><span class="pill" style="position:absolute;left:10px;bottom:10px">${esc((p.paint && p.paint.code) || p.color)}</span>`
     : p.kind === 'wallpaper' && p.wallpaper && p.wallpaper.tile ? `<span style="position:absolute;inset:0;background:url(${assetSrc(p.wallpaper.tile)}) 0 0 / ${p.wallpaper.mural ? 'cover' : '33%'} repeat"></span>`
     : p.kind === 'flooring' ? `<span style="position:absolute;inset:0;background:${p.flooring && p.flooring.pic ? `url(${p.flooring.pic}) center / cover` : p.flooring && p.flooring.tile ? `url(${assetSrc(p.flooring.tile)}) 0 0 / 50% repeat` : p.color}"></span>`
+    : BOUGHT.has(p.kind) ? `<span class="plan">${icon(p.icon, 56, 1.5)}</span>`        // a tool or a fixing: its Lucide icon
     : p.photo ? `<img alt="" loading="lazy" src="${assetSrc(p.photo)}" onerror="this.remove()">`
     : p.kind === 'moulding' && p.moulding ? `<span class="plan">${profileSvg(p.moulding, p.color)}</span>`
+    : p.kind === 'board' && p.board ? `<span class="plan">${boardSvg(p.board)}</span>`
     : `<span class="plan"><svg viewBox="0 0 120 75" width="70%" height="70%" aria-hidden="true"><rect x="${60 - p.w / Math.max(p.w, p.d) * 40}" y="${38 - p.d / Math.max(p.w, p.d) * 28}" width="${p.w / Math.max(p.w, p.d) * 80}" height="${p.d / Math.max(p.w, p.d) * 56}" rx="4" fill="${p.color}" stroke="var(--line)"/></svg></span>`;
 }
 function productDims(p) {
   if (p.nido) return `${FLOOR_SURFACES[p.flooring.surface]} · drawn by Nido`;
   if (p.mine) return p.mine.mural ? 'Your image, as a mural' : `Your image · repeat ${p.mine.width} cm`;
+  if (BOUGHT.has(p.kind)) return p.use || '';
   return p.kind === 'paint' ? (p.paint ? `${p.paint.tinL.toLocaleString()} L tin · ${p.paint.coverage} m²/L${p.paint.finish ? ' · ' + esc(p.paint.finish) : ''}` : '') : p.kind === 'wallpaper' ? (p.wallpaper ? (p.wallpaper.mural ? 'Mural, made to measure' : `Repeat ${p.wallpaper.width} cm · roll ${p.wallpaper.rollW} cm × ${(p.wallpaper.rollL / 100).toLocaleString()} m`) : '')
     : p.kind === 'moulding' ? (p.moulding ? mouldText(p.moulding) : '')
+    : p.kind === 'board' ? (p.board ? boardText(p.board) : '')
     : p.kind === 'flooring' ? (p.flooring ? `${FLOOR_SURFACES[p.flooring.surface]} · ${p.flooring.pack ? `${p.flooring.pack.toLocaleString()} m² a pack` : 'by the m²'}` : '') : `${cm(p.w)} × ${cm(p.d)} × ${cm(p.h)} cm`;
 }
 function productPrice(p) {
-  return p.price !== null ? `<span class="price">${euro(p.price)}${p.kind === 'wallpaper' ? (p.wallpaper && p.wallpaper.unit === 'm2' ? ' /m²' : ' /roll') : p.kind === 'paint' ? ' /tin' : p.kind === 'moulding' ? ' /strip' : p.kind === 'flooring' ? (p.flooring && p.flooring.unit === 'pack' ? ' /pack' : ' /m²') : ''}</span>` : p.priceOnSite ? '<span class="note">Price on the shop’s site</span>' : '';
+  return p.price !== null ? `<span class="price">${euro(p.price)}${p.kind === 'wallpaper' ? (p.wallpaper && p.wallpaper.unit === 'm2' ? ' /m²' : ' /roll') : p.kind === 'paint' ? ' /tin' : p.kind === 'moulding' ? ' /strip' : p.kind === 'board' ? ' /sheet' : p.kind === 'flooring' ? (p.flooring && p.flooring.unit === 'pack' ? ' /pack' : ' /m²') : ''}</span>` : p.priceOnSite ? '<span class="note">Price on the shop’s site</span>' : '';
 }
 function productCard(p, actions, i) {
   const pv = canPreview(p) && i !== undefined;
   return `<article class="card"><div class="pic" ${pv ? `data-pv="${i}" title="Point at it to see it from other sides"` : 'style="cursor:default"'}>${productPic(p)}${pv ? '<img class="pv" alt="" hidden><span class="pill pv-tag" hidden></span>' : ''}</div><div class="body">
     <div class="t" data-name></div><div class="meta"><span data-shop></span>${p.curated ? '<span class="pill" title="Copied from the shop’s website by Nido, not listed by the shop itself">Added by Nido</span>' : ''}${p.model ? '<span class="pill live">3D model</span>' : ''}</div>
-    <div class="meta"><span class="num">${productDims(p)}</span>${productPrice(p)}</div>
+    <div class="meta"><span${BOUGHT.has(p.kind) ? '' : ' class="num"'}>${productDims(p)}</span>${productPrice(p)}</div>
     <div class="row">${actions}${shopLink(p.url, p.ref, "Shop ↗", " class=\"btn small\"", "")}</div></div></article>`;
 }
 /* A moulding's size the way shops label it: face × thickness in mm, and the strip's length. */
 const mm = (m) => Math.round(m * 1000);
 const mouldText = (m) => `${MOULD_SHAPES[m.shape]} · ${mm(m.face)} × ${mm(m.depth)} mm · ${m.len.toLocaleString()} m strip`;
-/* Its cross-section, to scale, for catalogue cards: a half round is drawn as one, a corner as an L. */
+/* A board's sheet the way wood shops label it: material, length × width × thickness in mm, and whether they cut it to size. */
+const boardText = (b) => `${BOARD_MATERIALS[b.material]} · ${mm(b.len)} × ${mm(b.wid)} × ${mm(b.thick)} mm${b.cut ? ' · cut to size' : ''}`;
+const BOARD_COLOURS = { pine: '#e8cf9e', plywood: '#ead8b4', mdf: '#c9a57a', melamine: '#efede7', osb: '#d3b27b', hardboard: '#a8805a' };
+/* A sheet seen from the front, to its proportions, its edge below it as thick as it is (drawn thicker, so a 3 mm one shows). */
+function boardSvg(b) {
+  const k = Math.min(96 / b.len, 52 / b.wid), w = b.len * k, h = b.wid * k, x = 60 - w / 2, y = 35 - h / 2, t = Math.max(2.5, Math.min(7, b.thick * 330));
+  const col = BOARD_COLOURS[b.material] || '#e8cf9e', grain = b.material === 'pine' || b.material === 'plywood' || b.material === 'osb'
+    ? [0.28, 0.52, 0.76].map(f => `<path d="M${x + 4} ${y + h * f} q${w * 0.3} ${-3} ${w * 0.55} 0 t${w * 0.4} 0" fill="none" stroke="#000" stroke-opacity=".1"/>`).join('') : '';
+  return `<svg viewBox="0 0 120 75" width="80%" height="80%" aria-hidden="true"><rect x="${x}" y="${y + h}" width="${w}" height="${t}" fill="${col}" stroke="var(--line)"/><rect x="${x}" y="${y + h}" width="${w}" height="${t}" fill="#000" opacity=".14"/>
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${col}" stroke="var(--line)"/>${grain}</svg>`;
+}
+/* Its cross-section, to scale, for catalogue cards: a half round is drawn as one, a corner as an L (its legs the face and the
+   thickness, as the shop's label gives them). */
 function profileSvg(m, color) {
-  const k = 60 / Math.max(m.face, m.depth * 2), w = m.face * k, d = m.depth * k, x = 60 - w / 2, y = 38 + d / 2;
+  const k = 60 / Math.max(m.face, m.depth * 2), w = m.face * k, d = m.depth * k, x = 60 - w / 2, y = 38 + d / 2, t = Math.min(d * 0.6, Math.max(3, Math.min(w, d) * 0.35));
   const shape = m.shape === 'half' ? `<path d="M${x} ${y} A${w / 2} ${d} 0 0 1 ${x + w} ${y} Z"/>`
-    : m.shape === 'corner' ? `<path d="M${x} ${y} h${w} v${-Math.max(3, d * 0.35)} h${-(w - Math.max(3, d * 0.35))} v${-(d * 2 - Math.max(3, d * 0.35))} h${-Math.max(3, d * 0.35)} Z"/>`
+    : m.shape === 'corner' ? `<path d="M${x} ${y} h${w} v${-t} h${-(w - t)} v${-(d - t)} h${-t} Z"/>`
     : m.shape === 'profiled' ? `<path d="M${x} ${y} h${w} v${-d * 0.45} q${-w * 0.2} 0 ${-w * 0.3} ${-d * 0.55} h${-w * 0.7} Z"/>`
     : `<rect x="${x}" y="${y - d}" width="${w}" height="${d}"/>`;
   return `<svg viewBox="0 0 120 75" width="70%" height="70%" aria-hidden="true"><g fill="${color}" stroke="var(--line)">${shape}</g><line x1="${x - 6}" y1="${y + 0.5}" x2="${x + w + 6}" y2="${y + 0.5}" stroke="var(--muted)" stroke-dasharray="2 2"/></svg>`;
 }
+/* The same cross-section as a technical drawing, for the picker's cards: in ink, hatched as a cut, scaled to fill the card, its width
+   (the face) and thickness measured in mm, the measuring lines outside it with a slash at each end. The flat side, at the bottom, goes
+   on the wall. Each drawing has its own hatch pattern, as SVG ids are shared by the whole page. */
+let techN = 0;
+function profileTech(m) {
+  const id = 'tech' + (++techN), k = Math.min(92 / m.face, 42 / m.depth), w = m.face * k, d = m.depth * k;
+  const x0 = Math.round((160 - w - 46) / 2) + 0.5, x1 = x0 + w, yb = Math.round((100 - d - 25) / 2 + d) + 0.5, yt = yb - d;
+  const t = Math.min(d * 0.6, Math.max(2, Math.min(w, d) * 0.35));
+  const [shape, topX] = m.shape === 'half' ? [`M${x0} ${yb}A${w / 2} ${d} 0 0 1 ${x1} ${yb}Z`, x0 + w / 2]          // topX: where its top is highest
+    : m.shape === 'corner' ? [`M${x0} ${yb}H${x1}V${yb - t}H${x0 + t}V${yt}H${x0}Z`, x0 + t]
+    : m.shape === 'profiled' ? [`M${x0} ${yb}H${x1}V${yb - d * 0.45}Q${x0 + w * 0.8} ${yb - d * 0.45} ${x0 + w * 0.7} ${yt}H${x0}Z`, x0 + w * 0.7]
+    : [`M${x0} ${yb}H${x1}V${yt}H${x0}Z`, x1];
+  const xd = x1 + 11, yd = yb + 11, tick = (x, y) => `M${x - 2.5} ${y + 2.5}l5 -5`;      // the two measuring lines, and their slashes
+  return `<svg viewBox="0 0 160 100" width="100%" height="100%" aria-hidden="true"><defs><pattern id="${id}" width="3.5" height="3.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V3.5" stroke="var(--fg)" stroke-opacity=".3"/></pattern></defs>
+    <path d="${shape}" fill="var(--surface)"/><path d="${shape}" fill="url(#${id})" stroke="var(--fg)" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M${x0} ${yb + 3}V${yd + 3}M${x1} ${yb + 3}V${yd + 3}M${x0} ${yd}H${x1}${tick(x0, yd)}${tick(x1, yd)}M${topX + 3} ${yt}H${xd + 3}M${x1 + 3} ${yb}H${xd + 3}M${xd} ${yt}V${yb}${tick(xd, yt)}${tick(xd, yb)}" fill="none" stroke="var(--fg)" stroke-width=".8"/>
+    <g fill="var(--fg)" style="font: 600 9.5px var(--font-num)"><text x="${(x0 + x1) / 2}" y="${yd + 12}" text-anchor="middle">${mm(m.face)} mm</text><text x="${xd + 5}" y="${(yt + yb) / 2 + 3.5}">${mm(m.depth)} mm</text></g></svg>`;
+}
+/* What the Catalogue and Add furniture sort products into, in the order their chips show: each group holds kinds of KINDS (things
+   put in rooms) or of MATERIALS (what goes on walls and floors, or is cut to make things: boards and mouldings are bought and cut
+   like wood, so they're with the tools, 'tool' being How it's made's tools, toolProducts in assembly.js). A kind no group names
+   (the box shape, or a new one) counts as furniture. The last item: the group's Lucide icon (ICONS). */
+const GROUPS = [
+  ['furniture', 'Furniture', ['sofa', 'bed', 'cot', 'wardrobe', 'dresser', 'bookcase', 'table', 'chair'], 'sofa'],
+  ['lights', 'Lights', ['lamp'], 'lamp-floor'],
+  ['decor', 'Decoration', ['plant', 'rug'], 'flower-2'],
+  ['paint', 'Paint', ['paint'], 'paint-roller'],
+  ['wallpaper', 'Wallpaper', ['wallpaper'], 'wallpaper'],
+  ['flooring', 'Flooring', ['flooring'], 'grid-2x2'],
+  ['wood', 'Wood and tools', ['board', 'moulding', 'tool', 'fixing'], 'hammer'],
+];
+const KIND_LABEL = { plant: 'Plants and planters', moulding: 'Mouldings', board: 'Boards', tool: 'Tools', fixing: 'Fixings and supplies' };
+/* Not put in rooms: materials go on walls and floors; tools, fixings and supplies are only bought (as Amazon searches, with an icon). */
+const BOUGHT = new Set(['tool', 'fixing']);
+const placeable = (p) => !MATERIALS[p.kind] && !BOUGHT.has(p.kind);
+const kindName = (k) => KIND_LABEL[k] || KINDS[k] || MATERIALS[k] || k;
+const groupOf = (kind) => (GROUPS.find(([, , ks]) => ks.includes(kind)) || GROUPS[0])[0];
+const inGroup = (p, sel) => (sel.group === 'all' || groupOf(p.kind) === sel.group) && (sel.kind === 'all' || p.kind === sel.kind);
+/* Two rows of filter chips: the groups, then the chosen group's kinds when it has several (with "All" first). sel: { group, kind };
+   pre: the chips' data attribute prefix, data-<pre>-group and data-<pre>-kind. The chip that had the focus keeps it. */
+function groupChips(el, groups, sel, pre) {
+  const g = groups.find(([id]) => id === sel.group), focus = document.activeElement && el.contains(document.activeElement) ? document.activeElement : null;
+  const chip = (what, v, label, on, ic) => `<button type="button" class="chip" data-${pre}-${what}="${v}" aria-pressed="${on}">${ic ? icon(ic) : ''}${esc(label)}</button>`;
+  el.innerHTML = `<div class="chips" role="group" aria-label="Show">${chip('group', 'all', 'Everything', sel.group === 'all', 'layout-grid')}${groups.map(([id, n, , ic]) => chip('group', id, n, sel.group === id, ic)).join('')}</div>`
+    + (g && g[2].length > 1 ? `<div class="chips" role="group" aria-label="${esc(g[1])}">${chip('kind', 'all', 'All ' + g[1].toLowerCase(), sel.kind === 'all')}${g[2].map(k => chip('kind', k, kindName(k), sel.kind === k)).join('')}</div>` : '');
+  if (focus) {
+    const [what, v] = focus.dataset[pre + 'Group'] ? ['group', focus.dataset[pre + 'Group']] : ['kind', focus.dataset[pre + 'Kind']];
+    el.querySelector(`[data-${pre}-${what}="${v}"]`)?.focus();
+  }
+}
 function catalogueList() {
-  const q = catQ.trim().toLowerCase();
-  return allProducts().filter(p => (catKind === 'all' || p.kind === catKind) && (!q || (p.name + ' ' + p.shop).toLowerCase().includes(q)));
+  const q = catQ.trim().toLowerCase(), sel = { group: catGroup, kind: catKind };
+  return allProducts().filter(p => inGroup(p, sel) && (catGroup !== 'paint' || catFam === 'all' || (p.kind === 'paint' && paintFam(p) === catFam))
+    && (!q || [p.name, p.shop, p.line, p.paint && p.paint.code].join(' ').toLowerCase().includes(q)));
+}
+/* Paint's second row of chips: its colour families, each with a dot of its colour. focus: the family whose chip had the focus. */
+function famChips(el, sel, focus) {
+  el.insertAdjacentHTML('beforeend', `<div class="chips" role="group" aria-label="Colours">${[['all', 'All colours'], ...PAINT_FAMILIES].map(([k, n]) =>
+    `<button type="button" class="chip" data-cat-fam="${k}" aria-pressed="${sel === k}">${k === 'all' ? '' : famDot(k)}${esc(n)}</button>`).join('')}</div>`);
+  if (focus) el.querySelector(`[data-cat-fam="${focus}"]`)?.focus();
 }
 function renderCatalogue() {
-  const kinds = [['all', 'Everything'], ...Object.entries(KINDS).filter(([k]) => k !== 'box'), ['flooring', 'Flooring'], ['wallpaper', 'Wallpaper'], ['paint', 'Paint'], ['moulding', 'Mouldings']];
-  $('cat-kinds').innerHTML = kinds.map(([k, n]) => `<button type="button" class="chip" data-kind="${k}" aria-pressed="${k === catKind}">${esc(n)}</button>`).join('');
-  const list = catalogueList(), g = $('catalogue');
-  if (!list.length) { g.innerHTML = `<div class="empty" style="grid-column:1/-1"><b>Nothing here yet</b><span>${MATERIALS[catKind] ? `No shop has listed ${MATERIALS[catKind].toLowerCase()} yet.` : 'No products match.'} Shops can list theirs under For shops.</span></div>`; return; }
-  g.innerHTML = list.map((p, i) => productCard(p, MATERIALS[p.kind] ? '' : `<button type="button" class="btn small primary" data-place="${esc(p.ref)}">Place in a room</button>`, i)).join('');
-  [...g.querySelectorAll('.card')].forEach((c, i) => { c.querySelector('[data-name]').textContent = list[i].name; c.querySelector('[data-shop]').textContent = list[i].shop; });
+  const famFocus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.catFam : null;
+  groupChips($('cat-kinds'), GROUPS, { group: catGroup, kind: catKind }, 'cat');
+  if (catGroup === 'paint') famChips($('cat-kinds'), catFam, famFocus);
+  const all = catalogueList(), g = $('catalogue');
+  if (!all.length) {                     // a search or a colour that matches nothing, or a kind no shop has listed yet
+    const one = GROUPS.find(([id]) => id === catGroup), k = catKind !== 'all' ? catKind : one && one[2].length === 1 ? one[2][0] : null;
+    g.innerHTML = catQ.trim() || (catGroup === 'paint' && catFam !== 'all') ? '<div class="empty" style="grid-column:1/-1"><b>Nothing matches</b><span>Try another word or colour.</span></div>'
+      : `<div class="empty" style="grid-column:1/-1"><b>Nothing here yet</b><span>${MATERIALS[k] ? `No shop has listed ${MATERIALS[k].toLowerCase()} yet.` : 'No products match.'} Shops can list theirs under For shops.</span></div>`;
+    return;
+  }
+  const list = all.slice(0, catLimit || PAGE);
+  g.innerHTML = list.map((p, i) => productCard(p, !placeable(p) ? '' : `<button type="button" class="btn small primary" data-place="${esc(p.ref)}">Place in a room</button>`, i)).join('')
+    + moreRow(all.length - list.length, 'data-cat-more');
+  [...g.querySelectorAll('.card')].forEach((c, i) => { c.querySelector('[data-name]').textContent = list[i].name; c.querySelector('[data-shop]').textContent = shopName(list[i]); });
   wirePreviews(g, list);
   gridDisclosure(g, list);
 }
-$('cat-q').addEventListener('input', (e) => { catQ = e.target.value; renderCatalogue(); });
+$('cat-q').addEventListener('input', (e) => { catQ = e.target.value; catLimit = 0; renderCatalogue(); });
 function placeInRoomDialog(ref) {
   const rooms = [...S.drafts.entries()].sort((a, b) => b[1].updatedAt - a[1].updatedAt).flatMap(([id, h]) => h.rooms.map(r => ({ id, h, r })));
   openDialog(`<div class="dlg-h"><h2 id="dlg-title">Place in which room?</h2><button type="button" class="btn small" data-close>Close</button></div>
@@ -369,17 +533,15 @@ function renderShop() {
     shopSeen = sig;
     $('shop-name').value = v ? v.name : ''; $('shop-url').value = (v && v.url) || ''; $('shop-about').value = v ? v.about : '';
     renderLocations(v ? v.locations : []);
-    const a = (v && v.affiliate) || {};
-    $('aff-mode').value = a.mode || ''; $('aff-template').value = a.template || ''; $('aff-param').value = a.param || ''; $('aff-value').value = a.value || '';
-    $('aff-disclosure').value = a.disclosure || ''; $('aff-onsite').checked = !!(v && v.priceOnSite);
   }
-  $('aff-box').hidden = !S.isAdmin; syncAffiliate();
+  $('aff-box').hidden = !S.isAdmin;                    // affiliate links are set per website in Settings, for every vendor at once
   const logo = pendingLogo || (v && v.logo);
   $('shop-logo-prev').style.backgroundImage = logo ? `url(${assetSrc(logo)})` : '';
   $('shop-status').textContent = can ? (v ? `Live in the catalogue · ${v.products.length} product${v.products.length === 1 ? '' : 's'}` : own ? 'Save your shop, then add products.' : 'Save this vendor, then add its products.') : (accessNote() || 'Listing products needs Contributor access.');
-  const list = v ? v.products : [], box = $('shop-products');
-  if (!list.length) { box.innerHTML = `<div class="empty"><b>No products yet</b><span>Add a product with its specs, a photo, its price and the link where people buy it.</span></div>`; return; }
-  box.innerHTML = `<div style="overflow-x:auto"><table class="ptable"><thead><tr><th></th><th>Product</th><th>Specs</th><th>Price</th><th></th></tr></thead><tbody>${list.map(p => {
+  const list = v ? v.products.filter(p => !p.range) : [], box = $('shop-products');
+  const charts = v && v.ranges && v.ranges.length ? `<p class="note">Colour charts: ${v.ranges.map(r => `${esc(r.line || r.id)} (${r.colours.length.toLocaleString()})`).join(' · ')}. Each colour is a paint in the catalogue, listed here by chart.</p>` : '';
+  if (!list.length) { box.innerHTML = charts || `<div class="empty"><b>No products yet</b><span>Add a product with its specs, a photo, its price and the link where people buy it.</span></div>`; return; }
+  box.innerHTML = charts + `<div style="overflow-x:auto"><table class="ptable"><thead><tr><th></th><th>Product</th><th>Specs</th><th>Price</th><th></th></tr></thead><tbody>${list.map(p => {
     const o = offerOf(v, p), pr = priceOf(p, o, p.unit);
     return `<tr><td><div class="thumb" style="background-image:${p.image && p.type !== 'paint' ? `url(${assetSrc(p.image)})` : 'none'};background-color:${p.color}"></div></td>
     <td><b data-pn></b><div class="note">${esc(TYPES[p.type].label)}${p.material ? ' · ' + esc(p.material) : ''}${p.model ? ' · 3D model' : ''}</div></td>
@@ -389,9 +551,6 @@ function renderShop() {
   }).join('')}</tbody></table></div>`;
   [...box.querySelectorAll('[data-pn]')].forEach((b, i) => { b.textContent = list[i].name; });
 }
-/* Only the fields of the tracking chosen: a deep-link template, or a parameter and its value. */
-function syncAffiliate() { const m = $('aff-mode').value; $('aff-template-row').hidden = m !== 'wrap'; $('aff-param-row').hidden = m !== 'param'; }
-$('aff-mode').addEventListener('change', syncAffiliate);
 /* Where people can see the products in person: a name, an address and a link to it on a map. */
 function renderLocations(locs) {
   $('shop-locs').innerHTML = locs.map(() => `<div class="locrow"><div class="fields">
@@ -425,15 +584,80 @@ $('shop-form').addEventListener('submit', async (e) => {
   if ($('shop-url').value.trim() && !v.url) { $('shop-status').textContent = 'The website needs to start with https://'; return; }
   const bad = [...$('shop-locs').querySelectorAll('[data-loc="map"]')].find(i => i.value.trim() && !safeUrl(i.value.trim()));
   if (bad) { $('shop-status').textContent = 'Map links need to start with https://'; bad.focus(); return; }
-  if (S.isAdmin) {                       // affiliate tracking is Nido's own, so only admins set it
-    const mode = $('aff-mode').value;
-    v.affiliate = mode ? cleanAffiliate({ mode, template: $('aff-template').value.trim(), param: $('aff-param').value.trim(), value: $('aff-value').value.trim(), disclosure: $('aff-disclosure').value.trim() }) : null;
-    if (mode && !v.affiliate) { $('shop-status').textContent = mode === 'wrap' ? 'The deep link needs to start with https:// and contain {url}.' : 'The parameter and value can only use letters, numbers, dots and dashes.'; return; }
-    v.priceOnSite = $('aff-onsite').checked;
-  }
   try { await saveVendor(v); pendingLogo = null; $('shop-status').textContent = v.curated ? 'Saved. This vendor is in the catalogue.' : 'Saved. Your shop is in the catalogue.'; }
   catch (er) { $('shop-status').textContent = 'Couldn’t save. Check your access and try again.'; }
 });
+/* ---------- Settings, for Nido's admins: the affiliate programmes (catalog.js, docs/CATALOG.md) ----------
+   One programme per shop website: its tracking reaches every link to that website, whichever vendor's product it is. Homes keep
+   plain links and the tracking is added when a link is drawn, so a change here reaches every home at once. Each programme says how
+   many of the catalogue's links it reaches. Names and values are set as values, never as HTML. */
+const NEW_PROGRAMME = { name: '', hosts: [], mode: 'param', param: '', value: '', template: '', disclosure: '', priceOnSite: false };
+function settingsDialog() {
+  if (!S.db) { toast('Settings need a connection to Nido.'); return; }
+  let rows = S.affiliates.programmes.length ? JSON.parse(JSON.stringify(S.affiliates.programmes))
+    : [{ ...NEW_PROGRAMME, name: 'Amazon', hosts: ['amazon.es'], param: 'tag', priceOnSite: true }];
+  const links = allProducts().map(p => p.url).filter(Boolean);
+  const reach = (hosts) => links.filter(u => { const h = hostOf(u); return hosts.some(x => h === x || h.endsWith('.' + x)); }).length;
+  const reachText = (hosts) => { const n = reach(hosts); return hosts.length ? `Reaches ${n.toLocaleString()} link${n === 1 ? '' : 's'} in the catalogue` : 'Type the shop’s website, like amazon.es'; };
+  const own = [...S.shops.values()].filter(v => v.affiliate).map(v => v.name);
+  const read = () => [...$('dlg-box').querySelectorAll('[data-prog]')].map((el, i) => {
+    const v = (k) => el.querySelector(`[data-k="${k}"]`).value.trim();
+    return { id: rows[i] && rows[i].id, name: v('name'), hosts: v('hosts').split(/[\s,]+/).map(cleanHost).filter(Boolean), mode: v('mode'), param: v('param'), value: v('value'),
+      template: v('template'), disclosure: v('disclosure'), priceOnSite: el.querySelector('[data-k="onsite"]').checked };
+  });
+  const field = (i, k, label, attrs) => `<label class="field" for="pg${i}-${k}"><span>${label}</span><span class="in"><input id="pg${i}-${k}" data-k="${k}" ${attrs}></span></label>`;
+  const show = (el) => { const m = el.querySelector('[data-k="mode"]').value; el.querySelector('[data-show="param"]').hidden = m !== 'param'; el.querySelector('[data-show="wrap"]').hidden = m !== 'wrap'; };
+  const draw = () => {
+    $('set-progs').innerHTML = rows.map((p, i) => `<fieldset class="prog" data-prog="${i}"><legend class="vh">Programme ${i + 1}</legend>
+      <div class="fields two">${field(i, 'name', 'Name', 'maxlength="60" placeholder="Amazon"')}${field(i, 'hosts', 'Shop’s website', 'maxlength="160" spellcheck="false" autocapitalize="off" placeholder="amazon.es"')}</div>
+      <label class="field" for="pg${i}-mode"><span>Tracking</span><span class="in"><select id="pg${i}-mode" data-k="mode"><option value="">None yet</option><option value="param">Add a parameter to each link (Amazon)</option><option value="wrap">Send each link through a network’s deep link (Awin, CJ, Impact, Tradedoubler)</option></select></span></label>
+      <div class="fields two" data-show="param">${field(i, 'param', 'Parameter', 'maxlength="30" spellcheck="false" autocapitalize="off" placeholder="tag"')}${field(i, 'value', 'Value', 'maxlength="60" spellcheck="false" autocapitalize="off" placeholder="yourtag-21"')}</div>
+      <div data-show="wrap">${field(i, 'template', 'Deep link, with {url} where the product’s link goes', 'maxlength="400" spellcheck="false" autocapitalize="off" placeholder="https://www.awin1.com/cread.php?awinmid=…&amp;awinaffid=…&amp;ued={url}"')}</div>
+      ${field(i, 'disclosure', 'Disclosure shown with these links', 'maxlength="300" placeholder="Some shop links earn Nido a commission, at no extra cost to you."')}
+      <label class="check" for="pg${i}-onsite"><input type="checkbox" id="pg${i}-onsite" data-k="onsite"><span>Prices stay on the shop’s site (Amazon’s rule): Nido shows none and leaves them out of totals</span></label>
+      <div class="prog-f"><span class="note" data-reach></span><button type="button" class="btn small danger" data-prog-del="${i}">Remove</button></div></fieldset>`).join('')
+      || '<p class="note">No programmes: shop links go out with no tracking.</p>';
+    [...$('set-progs').querySelectorAll('[data-prog]')].forEach((el, i) => {
+      const p = rows[i], set = (k, v) => { el.querySelector(`[data-k="${k}"]`).value = v || ''; };
+      set('name', p.name); set('hosts', p.hosts.join(', ')); set('mode', p.mode); set('param', p.param); set('value', p.value); set('template', p.template); set('disclosure', p.disclosure);
+      el.querySelector('[data-k="onsite"]').checked = !!p.priceOnSite; el.querySelector('[data-reach]').textContent = reachText(p.hosts); show(el);
+    });
+  };
+  const status = (m) => { $('set-status').textContent = m; return false; };
+  const check = (list) => {
+    const seen = new Map();
+    for (const p of list) {
+      const who = p.name || p.hosts[0] || 'A programme';
+      if (!p.hosts.length || !p.hosts.every(h => HOST.test(h))) return status(`${who}: type the shop’s website as its domain, like amazon.es.`);
+      for (const h of p.hosts) { if (seen.has(h)) return status(`${h} is in two programmes. Keep it in one.`); seen.set(h, true); }
+      if (p.mode === 'param' && !(/^[\w-]{1,30}$/.test(p.param) && /^[\w.-]{1,60}$/.test(p.value))) return status(`${who}: the parameter and its value can only use letters, numbers, dots and dashes.`);
+      if (p.mode === 'wrap' && !(LINK.test(p.template) && p.template.includes('{url}'))) return status(`${who}: the deep link needs to start with https:// and contain {url}.`);
+    }
+    return true;
+  };
+  const box = openDialog(`<form style="display:flex;flex-direction:column;gap:14px"><div class="dlg-h"><h2 id="dlg-title">Settings</h2><button type="button" class="btn small" data-close>Close</button></div>
+    <div class="sec-h">Affiliate links</div>
+    <p class="note">Nido adds each programme’s tracking to every link to its shop’s website, whichever vendor’s product it is. Homes keep plain links, so a change here reaches every home.${own.length ? ` <span data-own></span>` : ''}</p>
+    <div id="set-progs" style="display:flex;flex-direction:column;gap:12px"></div>
+    <div><button type="button" class="btn small" data-prog-add>Add a shop’s website</button></div>
+    <p class="note" id="set-status" role="status"></p>
+    <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">Save</button></div></form>`,
+  (e) => {
+    if (e.target.closest('[data-prog-add]')) { rows = [...read(), { ...NEW_PROGRAMME }]; draw(); $('set-progs').querySelector(`[data-prog="${rows.length - 1}"] [data-k="name"]`).focus(); return; }
+    const del = e.target.closest('[data-prog-del]');
+    if (del) { const list = read(); list.splice(+del.dataset.progDel, 1); rows = list; draw(); box.querySelector('[data-prog-add]').focus(); }
+  },
+  async () => {
+    const list = read(); if (!check(list)) return;
+    try { await saveAffiliates(list); closeDialog(); toast('Saved. Shop links use this tracking from now on.'); render(); }
+    catch (er) { status('Couldn’t save. Check that you’re signed in as an admin and try again.'); }
+  });
+  box.style.width = 'min(640px, 100%)';
+  box.onchange = (e) => { const el = e.target.closest('[data-prog]'); if (el && e.target.dataset.k === 'mode') show(el); };
+  box.oninput = (e) => { const el = e.target.closest('[data-prog]'); if (el && e.target.dataset.k === 'hosts') el.querySelector('[data-reach]').textContent = reachText(e.target.value.split(/[\s,]+/).map(cleanHost).filter(h => HOST.test(h))); };
+  if (own.length) box.querySelector('[data-own]').textContent = `${own.join(', ')} still ${own.length === 1 ? 'has its' : 'have their'} own tracking from before; a programme here wins for its website.`;
+  draw();
+}
 async function uploadFile(file, type) {
   if (!S.assets) throw { code: 'not_granted' };
   return S.assets.upload(file, type ? { type } : undefined);
@@ -458,7 +682,7 @@ function productDialog(pid) {
   const p = cur ? JSON.parse(JSON.stringify(cur)) : cleanCatalogProduct({ type: 'moulding' });
   const o = curOffer ? { ...curOffer } : cleanOffer({ productId: p.id });
   let rows = specRows(p.type, p.specs);
-  const typeOpts = [['furniture', 'In rooms'], ['floor', 'On floors'], ['wall', 'On walls']].map(([g, n]) => `<optgroup label="${n}">${Object.entries(TYPES).filter(([, T]) => T.group === g).map(([k, T]) => `<option value="${k}" ${k === p.type ? 'selected' : ''}>${esc(T.label)}</option>`).join('')}</optgroup>`).join('');
+  const typeOpts = [['furniture', 'In rooms'], ['floor', 'On floors'], ['wall', 'On walls'], ['wood', 'To build with']].map(([g, n]) => `<optgroup label="${n}">${Object.entries(TYPES).filter(([, T]) => T.group === g).map(([k, T]) => `<option value="${k}" ${k === p.type ? 'selected' : ''}>${esc(T.label)}</option>`).join('')}</optgroup>`).join('');
   const box = openDialog(`<form id="pf" style="display:flex;flex-direction:column;gap:12px">
     <div class="dlg-h"><h2 id="dlg-title">${cur ? 'Edit product' : 'Add a product'}</h2><button type="button" class="btn small" data-close>Close</button></div>
     <div class="fields two">
@@ -601,8 +825,18 @@ document.addEventListener('click', async (e) => {
   if (t.id === 'sign-in') { S.cloud.signIn(); return; }
   if (t.id === 'who-btn') { whoMenu($('who-menu').hidden); return; }
   if (t.id === 'sign-out') { whoMenu(false); S.cloud.signOut(); return; }
+  if (t.id === 'open-settings' || t.hasAttribute('data-settings')) { if ($('who-menu')) whoMenu(false); settingsDialog(); return; }
   if (t.dataset.edit) { openEditor(t.dataset.edit); return; }
   if (t.dataset.openPub) { const [o, id] = t.dataset.openPub.split('|'); openViewer(o, id); return; }
+  if (t.dataset.openShared) { const [o, id] = t.dataset.openShared.split('|'); openShared(o, id); return; }
+  if (t.dataset.leave) {                 // asks again, like Delete; its owner can invite them back
+    const k = t.dataset.leave;
+    if (armedLeave !== k) { armedLeave = k; renderMyRooms(); setTimeout(() => { if (armedLeave === k) { armedLeave = null; renderMyRooms(); } }, 4000); return; }
+    armedLeave = null; const [o, id] = k.split('|');
+    try { await S.cloud.sharing.leave(o, id); S.shared.delete(`${o}/${id}`); toast('You’ve left it. Its owner can invite you again.'); }
+    catch (er) { toast('Couldn’t leave it just now. Try again.'); }
+    renderMyRooms(); return;
+  }
   if (t.dataset.dup) {                   // a private copy of one of your homes; pictures are shared, they never change
     const src = S.drafts.get(t.dataset.dup); if (!src) return;
     const copy = cleanHome(JSON.parse(JSON.stringify(src)));
@@ -614,7 +848,13 @@ document.addEventListener('click', async (e) => {
     if (armedDelete !== t.dataset.del) { armedDelete = t.dataset.del; renderMyRooms(); setTimeout(() => { if (armedDelete === t.dataset.del) { armedDelete = null; renderMyRooms(); } }, 4000); return; }
     armedDelete = null; await deleteDraft(t.dataset.del); toast('Room deleted.'); renderMyRooms(); return;
   }
-  if (t.dataset.kind) { catKind = t.dataset.kind; renderCatalogue(); return; }
+  if (t.dataset.catGroup) { catGroup = t.dataset.catGroup; catKind = 'all'; catFam = 'all'; catLimit = 0; renderCatalogue(); return; }
+  if (t.dataset.catKind) { catKind = t.dataset.catKind; catLimit = 0; renderCatalogue(); return; }
+  if (t.dataset.catFam) { catFam = t.dataset.catFam; catLimit = 0; renderCatalogue(); return; }
+  if (t.hasAttribute('data-cat-more')) {                 // the next page; the focus goes to its first card
+    const at = $('catalogue').querySelectorAll('.card').length; catLimit = (catLimit || PAGE) + PAGE; renderCatalogue();
+    $('catalogue').querySelectorAll('.card')[at]?.querySelector('a, button')?.focus({ preventScroll: true }); return;
+  }
   if (t.dataset.place) { placeInRoomDialog(t.dataset.place); return; }
   if (t.id === 'add-product') { productDialog(null); return; }
   if (t.dataset.pedit) { productDialog(t.dataset.pedit); return; }
@@ -671,7 +911,30 @@ async function openViewer(owner, id) {
   $('toast').hidden = true;
   openStudio({ mode: 'view', owner, id, home: r, tab: 'list' });
 }
+/* A home someone shared with you, as it is now on the server: to change, or to look at (as a published one). studio.share says
+   whose it is and what you can do; studio.rev is the revision your saves start from. */
+async function openShared(owner, id) {
+  const sh = S.cloud && S.cloud.sharing; if (!sh) return;
+  toast('Opening…');
+  let r = null;
+  try { r = await sh.open(owner, id); }
+  catch (e) {
+    const gone = e && (e.status === 403 || e.status === 404);
+    toast(e && e.status === 404 ? 'Its owner deleted this home.' : e && e.status === 403 ? 'This home isn’t shared with you any more.' : 'Couldn’t open it. Try again.');
+    if (gone) { S.shared.delete(`${owner}/${id}`); if (studio && studio.share && studio.id === id) closeStudio(); else if (!studio) renderMyRooms(); }
+    return;
+  }
+  $('toast').hidden = true;
+  if (!r || !r.doc) return;
+  if (r.role === 'owner') { openEditor(id); return; }             // your own home, from one of your own invites
+  const share = { owner, role: r.role === 'edit' ? 'edit' : 'view', ownerName: str(r.ownerName, 60) || 'Someone' }, home = cleanHome(r.doc), rev = num(r.rev, 0, 1e12, 0);
+  S.shared.set(`${owner}/${id}`, { ...share, id, home, rev });
+  const keep = studio && studio.share && studio.id === id ? studio : null;      // reopened after a change of access: same room
+  openStudio({ mode: share.role === 'edit' ? 'edit' : 'view', id, owner, share, rev, home, focus: keep && keep.room ? keep.room.id : null,
+    tab: share.role === 'edit' ? 'room' : 'list', node: null, wall: 'back', part: 'lo' });
+}
 function closeStudio() {
+  if (studio && studio.version) { const back = studio.version.back; setTool('select'); stMenu(false); openStudio(back); return; }      // a version: back to the home
   if (studio && studio.mode === 'edit') flushSave();
   setTool('select');
   hideRoom(); studio = null;
@@ -776,7 +1039,7 @@ function peekInfo() {
   if (tool === 'measure') { const [a, b] = st.measure || []; return ['Measure', !a ? 'Tap a face, then a second one' : !b ? 'Now tap the second face' : `${cm(measureBetween(a, b).d)} cm`]; }
   if (tool === 'paint') {
     const p = paintSums(), n = p.rows.length;
-    return ['Paint', n ? `${n} surface${n === 1 ? '' : 's'} · ${p.tins} tin${p.tins === 1 ? '' : 's'} of ${st.paint.tinL.toLocaleString(undefined, { maximumFractionDigits: 1 })} L` : 'Tap walls or furniture to add them'];
+    return ['Paint', n ? `${n} surface${n === 1 ? '' : 's'} · ${p.tins} tin${p.tins === 1 ? '' : 's'} of ${st.paint.tinL.toLocaleString(undefined, { maximumFractionDigits: 2 })} L` : 'Tap walls or furniture to add them'];
   }
   const f = selId && findItem(selId);
   if (f) return [f.it.p.name, `${cm(f.it.p.w)} × ${cm(f.it.p.d)} × ${cm(f.it.p.h)} cm`];
@@ -818,14 +1081,103 @@ function changed(rebuild) {
   if (rebuild) { buildRoom(); showSelection(); }
   if (tool === 'paint') renderProps();          // the areas follow edits made in the side panel
   $('st-save').textContent = 'Saving…';
-  clearTimeout(saveTimer); saveTimer = setTimeout(flushSave, 700);
+  studio.dirty = true;
+  clearTimeout(saveTimer); saveTimer = setTimeout(() => flushSave(true), 700);
 }
-function flushSave() {
+/* Saves what changed since the last save, if anything did (opening Share or Versions, closing or downloading save first, and a home
+   merely behind the server mustn't be sent back, or it would be refused for nothing). edited: called by a change (after a refused
+   save, a change asks again). */
+function flushSave(edited) {
   clearTimeout(saveTimer);
-  if (!studio || studio.mode !== 'edit') return;
+  if (!studio || studio.mode !== 'edit' || studio.version || !studio.dirty) return;
   const st = studio;
-  saveDraft(st.id, st.home).then(() => { if (studio === st && $('st-save')) $('st-save').textContent = S.local ? 'Saved in this browser' : (st.home.published ? 'Saved · press Update to refresh Explore' : 'Saved'); });
+  st.dirty = false;
+  if (st.share) { saveShared(st, edited); return; }
+  if (conflicted.has(st.id)) { notSaved(st); if (edited) showConflict(st, conflicted.get(st.id)); return; }
+  saveDraft(st.id, st.home).then(() => {
+    if (studio !== st || !$('st-save')) return;
+    if (conflicted.has(st.id)) { notSaved(st); return; }
+    $('st-save').textContent = S.local ? 'Saved in this browser' : (st.home.published ? 'Saved · press Update to refresh Explore' : 'Saved');
+  });
 }
+const notSaved = (st) => { if (studio === st && $('st-save')) $('st-save').textContent = 'Not saved: it changed somewhere else'; };
+/* A home shared with you that you can edit: one save at a time, each from the revision the last one left; changes made meanwhile go
+   in the next. A refused save (someone saved first) stops saving until you choose (showConflict). */
+function saveShared(st, edited) {
+  if (st.lost) return;
+  if (st.conflict) { notSaved(st); if (edited) showConflict(st, st.conflict); return; }
+  if (st.saving) { st.again = true; return; }
+  st.saving = true; st.again = false;
+  st.home.updatedAt = Date.now();
+  const doc = JSON.parse(JSON.stringify(st.home)), key = `${st.share.owner}/${st.id}`;
+  S.cloud.sharing.save(st.share.owner, st.id, doc, st.rev).then((r) => {
+    st.rev = r.rev;
+    const e = S.shared.get(key); if (e) { e.home = doc; e.rev = r.rev; }
+    if (studio === st && $('st-save') && !st.again) $('st-save').textContent = 'Saved';
+  }, (e) => {
+    if (e && e.code === 'conflict') { st.conflict = e.body || {}; notSaved(st); if (studio === st) showConflict(st, st.conflict); return; }
+    if (e && (e.status === 403 || e.status === 404)) { lostAccess(st, e.status); return; }
+    if (studio === st && $('st-save')) $('st-save').textContent = 'Not saved yet';
+    toast('Couldn’t save just now. Your changes are kept on this page; they’ll save with the next change.');
+  }).finally(() => { st.saving = false; if (st.again && !st.conflict && !st.lost) saveShared(st); });
+}
+/* Its owner took away your editing (you can still look at it, or not even that) or deleted it while you were changing it. */
+function lostAccess(st, status) {
+  st.lost = true;
+  toast(status === 404 ? 'Its owner deleted this home.' : 'Its owner changed what you can do here: your last changes weren’t saved.');
+  if (studio !== st) return;
+  if (status === 404) { S.shared.delete(`${st.share.owner}/${st.id}`); closeStudio(); } else openShared(st.share.owner, st.id);
+}
+/* Someone saved this home after this page opened it: another of your devices or tabs, or someone you share it with. Nothing more is
+   saved until the person chooses: open the newer one, or keep theirs (the newer one becomes a version, so nothing is lost). */
+function showConflict(st, newer) {
+  if (studio !== st || !$('dlg').hidden) return;
+  const box = openDialog(`<div class="dlg-h"><h2 id="dlg-title">This home changed somewhere else</h2></div>
+    <p id="cf-what" style="margin:0"></p>
+    <p class="note">Your changes since then aren’t saved. If you keep yours, the other one stays in Versions, so nothing is lost.</p>
+    <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap"><button type="button" class="btn" data-keep>Keep mine</button><button type="button" class="btn primary" data-theirs>Open the newer one</button></div>`,
+  (e) => {
+    const theirs = e.target.closest('[data-theirs]'), keep = e.target.closest('[data-keep]');
+    if (!theirs && !keep) return;
+    closeDialog();
+    if (theirs) takeTheirs(st, newer); else keepMine(st);
+  });
+  box.querySelector('#cf-what').textContent = `${str(newer.savedByName, 60) || 'Someone'} saved it ${newer.updatedAt ? ago(newer.updatedAt) : 'just now'}, after this page opened it.`;
+}
+function takeTheirs(st, newer) {
+  let doc = null; try { doc = JSON.parse(newer.doc); } catch (e) {}
+  if (!doc) { toast('Couldn’t open the newer one. Reload the page.'); return; }
+  const roomId = st.room && st.room.id, rev = num(newer.rev, 0, 1e12, 0);
+  if (st.share) {
+    st.conflict = null; st.rev = rev; st.home = cleanHome(doc); st.focus = roomId;
+    const e = S.shared.get(`${st.share.owner}/${st.id}`); if (e) { e.home = st.home; e.rev = rev; }
+    if (studio === st) openStudio(st);
+  } else {
+    conflicted.delete(st.id);
+    S.cloud.sharing.adopt(st.id, doc, rev);                       // S.drafts follows, through the drafts listener
+    if (studio === st) openEditor(st.id, roomId);
+  }
+  toast('This is the newer one.');
+}
+async function keepMine(st) {
+  const owner = st.share ? st.share.owner : S.uid, base = st.share ? st.rev : S.cloud.sharing.rev(st.id);
+  st.home.updatedAt = Date.now();
+  try {
+    const r = await S.cloud.sharing.save(owner, st.id, JSON.parse(JSON.stringify(st.home)), base, true);
+    if (st.share) { st.conflict = null; st.rev = r.rev; } else conflicted.delete(st.id);
+    if (studio === st && $('st-save')) $('st-save').textContent = 'Saved';
+    toast('Kept yours. The other one is in Versions.');
+  } catch (e) {
+    if (e && e.code === 'conflict') { if (st.share) st.conflict = e.body || {}; else conflicted.set(st.id, e.body || {}); showConflict(st, e.body || {}); return; }
+    toast('Couldn’t save just now. Try again.');
+  }
+}
+/* An own home's refused save (saveDraft, app-data.js): ask, if it's the one open; otherwise its newer version simply wins. */
+onSaveConflict = (id, newer) => {
+  if (studio && !studio.share && !studio.version && studio.id === id) { notSaved(studio); showConflict(studio, newer); return; }
+  let doc = null; try { doc = JSON.parse(newer.doc); } catch (e) {}
+  if (doc) { conflicted.delete(id); S.cloud.sharing.adopt(id, doc, num(newer.rev, 0, 1e12, 0)); }
+};
 engineHooks.onChange = () => { changed(false); if (studio && studio.tab === 'room') renderPane(); };
 engineHooks.onRoomTap = (id) => { if (studio) focusRoom(id); };
 engineHooks.onRoomMoved = (id, done) => { if (done) { changed(false); if (studio && studio.tab === 'flat') renderPane(); } };
@@ -833,7 +1185,13 @@ engineHooks.onRoomMoved = (id, done) => { if (done) { changed(false); if (studio
 engineHooks.onSelect = (id) => { renderProps(); if (studio && (studio.tab !== 'room' || !studio.node || studio.node === 'furniture')) renderPane(); };
 /* A tap, not a drag, on a piece raises the sheet to show its panel; dragging it leaves the sheet where it is, so the room doesn't
    slide under the finger. */
-engineHooks.onItemTap = () => { if (studio && selId) raiseSheet(); };     // (arranging rooms in the plan selects nothing)
+engineHooks.onItemTap = () => { if (studio && selId) raiseSheet(); };
+engineHooks.onLocked = (what) => toast(what === 'piece' ? 'It’s locked in place. Untick Lock in place in its panel to move it.'
+  : 'This room’s measurements are locked. Untick Lock the measurements on its Name and size page to move it.');
+/* A small lock beside the name of what's locked, in the tree and the lists (the words are for screen readers). */
+const lockMark = (on) => (on ? `<span class="lk">${icon('lock', 12)}<span class="vh">Locked, </span></span>` : '');
+/* The tick that locks a piece or a room's measurements: its lock, open or shut, and what it does. */
+const lockBox = (attr, on, label) => `<label class="check"><input type="checkbox" ${attr} ${on ? 'checked' : ''}><span class="lockl">${icon(on ? 'lock' : 'lock-open', 15)}${label}</span></label>`;     // (arranging rooms in the plan selects nothing)
 /* A wall tapped in the room opens its page (and raises the sheet on phones). "Zoom to this wall" moves the view. */
 engineHooks.onWall = (roomId, wid) => {
   if (!studio || studio.mode !== 'edit') return;
@@ -893,20 +1251,32 @@ function renderStudio() {
   $('st-room').innerHTML = '<option value="">Whole home</option>' + h.rooms.map(x => `<option value="${esc(x.id)}" ${r && r.id === x.id ? 'selected' : ''}></option>`).join('');
   [...$('st-room').options].slice(1).forEach((o, i) => { o.textContent = h.rooms[i].name; });
   if (!r) $('st-room').value = '';
-  const sub = $('st-sub');
-  if (edit) { sub.innerHTML = '<span id="st-save"></span>'; $('st-save').textContent = S.local ? 'Saved in this browser' : 'Saved'; }
+  const sub = $('st-sub'), stale = st.share ? !!st.conflict : conflicted.has(st.id);
+  if (st.version) { sub.innerHTML = '<span id="st-ver"></span>'; $('st-ver').textContent = `As it was ${whenText(st.version.at)}`; }
+  else if (edit) {
+    sub.innerHTML = `${st.share ? '<span id="st-by"></span> · ' : ''}<span id="st-save"></span>`;
+    if (st.share) $('st-by').textContent = `${st.share.ownerName}’s`;
+    $('st-save').textContent = stale ? 'Not saved: it changed somewhere else' : S.local ? 'Saved in this browser' : 'Saved';
+  }
+  else if (st.share) { sub.innerHTML = '<span id="st-by"></span>'; $('st-by').textContent = `${st.share.ownerName}’s · you can look`; }
   else { sub.innerHTML = `<span class="owner" data-owner="${esc(st.owner)}"><img alt="" hidden><span></span></span>`; fillOwners(sub); }
   syncTod();
   syncTools();
-  const acts = $('st-actions'), more = [];
+  // the ⋯ menu: Share and Versions for your own home on the web; Versions and a copy for one shared with you to edit
+  const acts = $('st-actions'), more = [], cloud = !!(S.cloud && S.cloud.sharing && S.uid && !S.local);
+  if (st.version) more.push('<button type="button" role="menuitem" id="st-copy2">Copy to my homes</button>');
+  else if (edit && cloud && !st.share) more.push('<button type="button" role="menuitem" id="st-share">Share…</button>', '<button type="button" role="menuitem" id="st-vers">Versions</button>');
+  else if (edit && st.share) more.push('<button type="button" role="menuitem" id="st-vers">Versions</button>', '<button type="button" role="menuitem" id="st-copy2">Copy to my homes</button>');
   if (S.downloads) more.push('<button type="button" role="menuitem" id="st-dl">Download</button>');
-  if (edit) {
+  if (st.version) acts.innerHTML = moreMenu(more) + '<button type="button" class="btn small primary" id="st-restore"><span class="lbl-long">Restore this version</span><span class="lbl-short">Restore</span></button>';
+  else if (edit && st.share) acts.innerHTML = moreMenu(more);          // only its owner publishes it
+  else if (edit) {
     const canPub = !S.local && S.db;
     if (h.published) more.push('<button type="button" role="menuitem" id="st-unpub">Take out of Explore</button>');
     const pub = h.published ? 'Update in Explore' : 'Publish';
     acts.innerHTML = moreMenu(more) + `<button type="button" class="rbtn primary" id="st-pub" title="${canPub ? pub : 'Publishing needs Contributor access'}" ${canPub ? '' : 'disabled'}>${PUB_ARROW}<span class="vh">${pub}</span></button>`;
   } else {
-    if (S.isAdmin && st.owner !== S.uid) more.push('<button type="button" role="menuitem" class="danger" id="st-remove">Remove from Explore</button>');
+    if (S.isAdmin && st.owner !== S.uid && !st.share) more.push('<button type="button" role="menuitem" class="danger" id="st-remove">Remove from Explore</button>');
     acts.innerHTML = moreMenu(more) + '<button type="button" class="btn small primary" id="st-copy"><span class="lbl-long">Copy to my homes</span><span class="lbl-short">Copy</span></button>';
   }
   const tabs = !edit ? [['list', r ? 'In this room' : 'In this home']] : r ? [['room', 'Room'], ['list', 'Shopping']] : [['flat', 'Rooms'], ['list', 'Shopping']];
@@ -950,16 +1320,149 @@ $('st-actions').addEventListener('click', async (e) => {
   }
   if (b.id === 'st-dl') { flushSave(); exportHome(st.home); return; }
   if (b.id === 'st-unpub') { try { await unpublish(st.id); toast('Taken out of Explore. It’s still in My rooms.'); } catch (er) { toast('Couldn’t unpublish. Try again.'); } if (studio === st) renderStudio(); }
-  if (b.id === 'st-copy') {
+  if (b.id === 'st-copy' || b.id === 'st-copy2') {          // someone's published home, one shared with you, or a version
+    if (st.mode === 'edit') flushSave();
     const id = newId('r'), copy = cleanHome(JSON.parse(JSON.stringify(st.home)));
-    copy.name = ('Copy of ' + st.home.name).slice(0, 60); copy.published = false; copy.cover = null; copy.from = { owner: st.owner, id: st.id, name: st.home.name };
+    copy.name = ('Copy of ' + st.home.name).slice(0, 60); copy.published = false; copy.cover = null; copy.recent = [];
+    copy.from = { owner: st.owner || S.uid, id: st.id, name: st.home.name };
     await saveDraft(id, copy); toast('Copied to My homes. Change the sizes to match yours.'); openEditor(id);
   }
+  if (b.id === 'st-share') { shareDialog(st); return; }
+  if (b.id === 'st-vers') { versionsDialog(st); return; }
+  if (b.id === 'st-restore') { b.disabled = true; restoreVersion(st.version.back, st.version.at); return; }
   if (b.id === 'st-remove') {
     if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Click again to remove'; return; }
     try { await unpublish(st.id, st.owner); toast('Removed from Explore.'); closeStudio(); } catch (er) { toast('Couldn’t remove it.'); }
   }
 });
+
+/* ---------- Sharing and versions (on the web, signed in: S.cloud.sharing) ---------- */
+const whenText = (t) => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const dateText = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+/* Sharing one of your homes. Invite someone: a link that works once, for 7 days, to look at the home or to change it too. Then who
+   has access (what each can do, or remove them) and the invites not used yet (cancel one and its link opens nothing). Only the owner
+   shares; publishing is something else (a copy in Explore for everyone). */
+function shareDialog(st) {
+  const sh = S.cloud.sharing, id = st.id;
+  let role = 'view', armed = null;
+  flushSave();
+  const WHAT = { view: 'They can walk around it, see what’s in it and what it costs, and copy it to their own homes.',
+    edit: 'They can also change it, and look at and restore its versions. Only you can share it, publish it or delete it.' };
+  const box = openDialog(`<div class="dlg-h"><h2 id="dlg-title">Share this home</h2><button type="button" class="btn small" data-close>Close</button></div>
+    <p class="note">Only the people you invite can open it, for as long as you let them. Publishing is something else: it puts a copy in Explore for everyone.</p>
+    <section class="psec"><h3 class="sec-h" id="sh-h">Invite someone</h3>
+      <div class="chips" role="group" aria-labelledby="sh-h"><button type="button" class="chip" data-role="view">Can look</button><button type="button" class="chip" data-role="edit">Can edit</button></div>
+      <p class="note" id="sh-what"></p>
+      <div><button type="button" class="btn primary" data-invite>Create an invite link</button></div>
+      <div class="stack" id="sh-link"></div></section>
+    <section class="psec"><h3 class="sec-h">People with access</h3><div class="list" id="sh-people"><p class="note">Loading…</p></div></section>
+    <section class="psec" id="sh-wait" hidden><h3 class="sec-h">Invites not used yet</h3><div class="list" id="sh-invites"></div></section>`,
+  async (e) => {
+    const c = e.target.closest('[data-role]'); if (c) { role = c.dataset.role; sync(); return; }
+    const inv = e.target.closest('[data-invite]');
+    if (inv) {
+      inv.disabled = true;
+      try { const r = await sh.invite(id, role); showLink(`${location.origin}${location.pathname}#join=${r.token}`, r.role, r.expiresAt); load(); }
+      catch (er) { toast(er && er.status === 409 ? 'Too many invites are waiting: cancel some first.' : 'Couldn’t make an invite just now. Try again.'); }
+      inv.disabled = false; return;
+    }
+    if (e.target.closest('[data-copy]')) {
+      const i = box.querySelector('#sh-url');
+      try { await navigator.clipboard.writeText(i.value); toast('Link copied. Send it to one person: it works once.'); } catch (er) { i.focus(); i.select(); toast('Select the link and copy it.'); }
+      return;
+    }
+    if (e.target.closest('[data-send]')) { try { await navigator.share({ title: st.home.name, url: box.querySelector('#sh-url').value }); } catch (er) {} return; }
+    const rm = e.target.closest('[data-remove]');
+    if (rm) {                             // asks again, like Delete
+      if (armed !== rm.dataset.remove) { armed = rm.dataset.remove; rm.textContent = 'Click again to remove'; return; }
+      armed = null;
+      try { await sh.remove(id, rm.dataset.remove); toast('Removed: they can’t open it any more.'); } catch (er) { toast('Couldn’t remove them just now.'); }
+      load(); return;
+    }
+    const cx = e.target.closest('[data-cancel]');
+    if (cx) { try { await sh.cancel(id, cx.dataset.cancel); toast('Cancelled: that link opens nothing now.'); } catch (er) { toast('Couldn’t cancel it just now.'); } load(); }
+  });
+  box.onchange = async (e) => {
+    const s = e.target.closest('select[data-member]'); if (!s) return;
+    try { await sh.setRole(id, s.dataset.member, s.value); toast(s.value === 'edit' ? 'They can edit it now.' : 'They can look at it now, not change it.'); }
+    catch (er) { toast('Couldn’t change that just now.'); load(); }
+  };
+  box.style.width = 'min(560px, 100%)';
+  const sync = () => {
+    for (const b of box.querySelectorAll('[data-role]')) b.setAttribute('aria-pressed', b.dataset.role === role);
+    box.querySelector('#sh-what').textContent = WHAT[role];
+  };
+  const showLink = (url, r, until) => {
+    box.querySelector('#sh-link').innerHTML = `<label class="field" for="sh-url"><span>Invite link, to ${r === 'edit' ? 'edit' : 'look'}</span><span class="in"><input id="sh-url" readonly></span></label>
+      <div class="addrow"><button type="button" class="btn small" data-copy>Copy</button>${navigator.share ? '<button type="button" class="btn small" data-send>Send…</button>' : ''}</div>
+      <p class="note">It works once, until ${esc(dateText(until))}: whoever opens it first signs in and gets in. Make one link for each person.</p>`;
+    const i = box.querySelector('#sh-url'); i.value = url; i.onfocus = () => i.select();
+  };
+  const load = async () => {
+    let a = null; try { a = await sh.access(id); } catch (er) {}
+    const ppl = box.querySelector('#sh-people'), wait = box.querySelector('#sh-wait'), list = box.querySelector('#sh-invites');
+    if (!ppl) return;                    // closed meanwhile
+    if (!a) { ppl.innerHTML = '<p class="note">Couldn’t load who has access. Close this and try again.</p>'; return; }
+    const ms = a.members || [], ivs = a.invites || [];
+    ppl.innerHTML = '<div class="lrow" style="cursor:default"><span class="tx"><b>You</b><small>Owner</small></span></div>'
+      + ms.map(m => `<div class="lrow" style="cursor:default"><span class="tx"><b data-n></b><small>Since ${esc(dateText(m.addedAt))}</small></span>
+        <span class="in" style="flex:none"><select data-member="${esc(m.member)}"><option value="view" ${m.role === 'view' ? 'selected' : ''}>Can look</option><option value="edit" ${m.role === 'edit' ? 'selected' : ''}>Can edit</option></select></span>
+        <button type="button" class="btn small danger" data-remove="${esc(m.member)}">Remove</button></div>`).join('');
+    [...ppl.querySelectorAll('[data-n]')].forEach((b, i) => { b.textContent = str(ms[i].name, 60) || 'Someone'; });
+    [...ppl.querySelectorAll('select')].forEach((s, i) => s.setAttribute('aria-label', `What ${str(ms[i].name, 60) || 'they'} can do`));
+    wait.hidden = !ivs.length;
+    list.innerHTML = ivs.map(x => `<div class="lrow" style="cursor:default"><span class="tx"><b>To ${x.role === 'edit' ? 'edit' : 'look'}</b><small>Works until ${esc(dateText(x.expiresAt))}</small></span><button type="button" class="btn small" data-cancel="${esc(x.invite)}">Cancel</button></div>`).join('');
+  };
+  sync(); load();
+}
+/* A home's versions, newest first, for its owner and the people who can edit it: look at one, or restore it (the home as it is now
+   is kept as a version first, so a restore can be undone). */
+async function versionsDialog(st) {
+  const owner = st.share ? st.share.owner : S.uid;
+  flushSave();
+  const box = openDialog(`<div class="dlg-h"><h2 id="dlg-title">Versions</h2><button type="button" class="btn small" data-close>Close</button></div>
+    <p class="note">Nido keeps this home as it was before each sitting of changes (at most one every 15 minutes), before a restore, and before a save that replaced someone else’s. Each is kept for 30 days.</p>
+    <div class="list" id="ver-list"><p class="note">Loading…</p></div>`,
+  (e) => {
+    const look = e.target.closest('[data-look]'), back = e.target.closest('[data-restore]');
+    if (look) lookAtVersion(st, look.dataset.look);
+    if (back) { back.disabled = true; restoreVersion(st, back.dataset.restore); }
+  });
+  box.style.width = 'min(560px, 100%)';
+  let list = null; try { list = await S.cloud.sharing.versions(owner, st.id); } catch (er) {}
+  const el = box.querySelector('#ver-list'); if (!el) return;          // closed meanwhile
+  if (!list) { el.innerHTML = '<p class="note">Couldn’t load the versions. Close this and try again.</p>'; return; }
+  if (!list.length) { el.innerHTML = '<p class="note">None yet. The first is kept when someone starts changing it.</p>'; return; }
+  el.innerHTML = list.map(v => `<div class="lrow" style="cursor:default"><span class="tx"><b>${esc(whenText(v.at))}</b><small data-by></small></span>
+    <button type="button" class="btn small" data-look="${num(v.at, 0, 1e14, 0)}">Look</button><button type="button" class="btn small" data-restore="${num(v.at, 0, 1e14, 0)}">Restore</button></div>`).join('');
+  [...el.querySelectorAll('[data-by]')].forEach((s, i) => { const n = str(list[i].byName, 60); s.textContent = n ? `Saved by ${n}` : ''; });
+}
+/* A version, read-only in the studio: back (the top bar's arrow) returns to the home; Restore makes it the home. */
+async function lookAtVersion(st, at) {
+  const owner = st.share ? st.share.owner : S.uid;
+  let v = null; try { v = await S.cloud.sharing.version(owner, st.id, at); } catch (e) { toast(e && e.status === 404 ? 'That version has expired.' : 'Couldn’t open it. Try again.'); return; }
+  if (!v || !v.doc) return;
+  closeDialog();
+  openStudio({ mode: 'view', id: st.id, owner, home: cleanHome(v.doc), tab: 'list', version: { at: num(+at, 0, 1e14, 0), back: st } });
+}
+async function restoreVersion(st, at) {
+  const owner = st.share ? st.share.owner : S.uid;
+  try {
+    const r = await S.cloud.sharing.restore(owner, st.id, at);
+    if (!r.doc) throw {};
+    const roomId = st.room && st.room.id;
+    closeDialog();
+    if (st.share) {
+      st.home = cleanHome(r.doc); st.rev = num(r.rev, 0, 1e12, 0); st.conflict = null; st.focus = roomId;
+      const e = S.shared.get(`${owner}/${st.id}`); if (e) { e.home = st.home; e.rev = st.rev; }
+      openStudio(st);
+    } else { conflicted.delete(st.id); S.drafts.set(st.id, cleanHome(r.doc)); openEditor(st.id, roomId); }     // the runtime has its revision
+    toast('Restored. The home as it was before is in Versions too.');
+  } catch (e) {
+    toast(e && e.code === 'conflict' ? 'Someone saved it just now. Open Versions again to restore.' : e && e.status === 404 ? 'That version has expired.' : 'Couldn’t restore it. Try again.');
+    if (studio && studio.version && $('st-restore')) $('st-restore').disabled = false;
+  }
+}
 
 /* ---------- Side panel ---------- */
 let fills = [];          // untrusted names, set as text after the pane's HTML is in place
@@ -987,13 +1490,16 @@ function syncWallMark() {
   showWall({ r, wid: st.wall, z0, z1 });
 }
 const numField = (label, act, val, extra = '', unit = 'cm', attrs = '') => `<label class="field"><span>${label}</span><span class="in"><input type="number" inputmode="decimal" data-act="${act}" ${extra} value="${val}" ${attrs}><span class="u">${unit}</span></span></label>`;
+/* A page of the panel in parts: each with a line above it and its name in ink, so the page reads as sections rather than one long
+   column of fields with grey labels. title '': the line alone (a closing row of buttons). An empty body leaves nothing. */
+const psec = (title, body) => (body && body.trim() ? `<section class="psec">${title ? `<h4 class="sec-h">${title}</h4>` : ''}${body}</section>` : '');
 let armedRoom = null;
 function flatPane() {
   const h = studio.home;
   return `<label class="field"><span>Home name</span><span class="in"><input data-act="hname" maxlength="60" value="${esc(h.name)}"></span></label>
     <div class="sec-h">Rooms · ${h.rooms.length} · ${Math.round(homeArea(h))} m²</div>
     <div class="list">${h.rooms.map(r => `<button type="button" class="lrow" data-act="focus" data-id="${esc(r.id)}"><span class="thumb" style="display:grid;place-items:center;font-size:10px;font-weight:800;color:var(--muted);line-height:1.1;text-align:center">${Math.round(r.w * r.l)}<br>m²</span>
-      <span class="tx"><b data-fill="${fills.push(r.name) - 1}"></b><small class="num">${sizeText(r)} · ${r.items.length} piece${r.items.length === 1 ? '' : 's'}</small></span></button>`).join('')}</div>
+      <span class="tx"><b data-fill="${fills.push(r.name) - 1}"></b><small class="num">${lockMark(r.lockMeasures)}${sizeText(r)} · ${r.items.length} piece${r.items.length === 1 ? '' : 's'}</small></span></button>`).join('')}</div>
     <button type="button" class="btn primary" data-act="addroom">Add a room</button>
     <p class="note">Tap a room, here or in the 3D view, to work on it on its own. In Plan view, drag rooms to arrange them: they snap together with a 10 cm wall between, and doors cut through both sides.</p>`;
 }
@@ -1152,9 +1658,9 @@ function roomTree() {
   }).join('');
   const items = r.items.map(it => `<button type="button" class="tnode" data-act="sel" data-id="${it.id}" aria-pressed="${selId === it.id}">
       <span class="thumb" style="${it.p.photo ? `background-image:url(${assetSrc(it.p.photo)})` : `background:${it.p.color}`}"></span>
-      <span class="tx"><b data-fill="${fills.push(it.p.name) - 1}"></b><small class="num">${cm(it.p.w)} × ${cm(it.p.d)} × ${cm(it.p.h)} cm</small></span></button>`).join('');
+      <span class="tx"><b data-fill="${fills.push(it.p.name) - 1}"></b><small class="num">${lockMark(it.locked)}${cm(it.p.w)} × ${cm(it.p.d)} × ${cm(it.p.h)} cm</small></span></button>`).join('');
   return `<div class="tree">
-    ${tnode('room', { glyph: 'room' }, r.name, `${sizeText(r)} · ${cm(r.h)} cm high`)}
+    ${tnode('room', { glyph: 'room' }, r.name, `${sizeText(r)} · ${cm(r.h)} cm high${r.lockMeasures ? ' · measurements locked' : ''}`)}
     ${tnode('floor', { style: fl ? (fl.src ? `background-image:url(${blobSrc(fl.src)})` : `background:${fl.color}`) : `background-image:url(${floorPic(r.floor)})` }, 'Floor', fl ? fl.name : FLOORS[r.floor][0])}
     ${walls}
     ${tnode('furniture', { glyph: 'furniture' }, 'Furniture', n ? `${n} piece${n === 1 ? '' : 's'}` : 'None yet')}
@@ -1208,35 +1714,48 @@ function nodePage() {
   const body = k === 'room' ? roomEditor() : k === 'floor' ? floorNote(r) : k === 'furniture' ? furnitureEditor() : k === 'wall' ? wallEditor(a)
     : k === 'part' ? partEditor(a, b) : k === 'frame' ? frameEditor(a) : k === 'rail' ? railEditor(a) : opEditor(a);
   return `<div class="node-top"><button type="button" class="crumb" data-act="nodeback"><span aria-hidden="true">‹</span> <span data-fill="${fills.push(par ? nodeName(par) : r.name) - 1}"></span></button>
-    <h3 class="node-h" data-fill="${fills.push(nodeName(n)) - 1}"></h3>${sub ? `<p class="note">${sub}</p>` : ''}</div>${body}`;
+    <div class="node-row"><h3 class="node-h" data-fill="${fills.push(nodeName(n)) - 1}"></h3>${k === 'frame' ? frameHead(a) : ''}</div>${sub ? `<p class="note">${sub}</p>` : ''}</div>${body}`;
 }
+/* A frame moulding's page, at the top right: what its strips cost (for it and its linked copies, as How it's made counts them, when
+   the shop's moulding has a price) and See how it's made. Other kinds of moulding aren't made from strips, so they have neither. */
+function frameHead(id) {
+  const f = studio.room.frames.find(x => x.id === id); if (!f || f.style !== 'mould') return '';
+  const n = linkCount(f), total = frameKit(f, n, frameName(f)).cost.reduce((t, c) => t + c.amount, 0);
+  return `<div class="head-act">${total > 0 ? `<span class="price">${euro(total)}${n > 1 ? ` <small>${n === 2 ? 'for both' : `for all ${n}`}</small>` : ''}</span>` : ''}<button type="button" class="btn small primary" data-act="khow">${icon('hammer', 15)}See how it’s made</button></div>`;
+}
+/* A room's name and size, and the lock on its measurements: locked, its size, its place in the home's plan and its windows, doors and
+   radiators can't be dragged or changed (nor the room removed), so nothing measured moves by accident. Its finishes, mouldings
+   and furniture stay free; each piece has a lock of its own. */
 function roomEditor() {
-  const r = studio.room;
+  const r = studio.room, lk = !!r.lockMeasures, dis = lk ? 'disabled' : '';
   return `<label class="field"><span>Room name</span><span class="in"><input data-act="rname" maxlength="60" value="${esc(r.name)}"></span></label>
-    <div class="fields">${numField('Width', 'dim', cm(r.w), 'data-k="w" min="100" max="1500" step="1"')}${numField('Length', 'dim', cm(r.l), 'data-k="l" min="100" max="1500" step="1"')}${numField('Ceiling', 'dim', cm(r.h), 'data-k="h" min="200" max="500" step="1"')}</div>
+    <div class="fields">${numField('Width', 'dim', cm(r.w), 'data-k="w" min="100" max="1500" step="1"', 'cm', dis)}${numField('Length', 'dim', cm(r.l), 'data-k="l" min="100" max="1500" step="1"', 'cm', dis)}${numField('Ceiling', 'dim', cm(r.h), 'data-k="h" min="200" max="500" step="1"', 'cm', dis)}</div>
     <p class="note">Width runs along the back and front walls, length along the left and right walls. “From the left” is measured facing the wall.</p>
-    <div class="sec-h">This home</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn small" data-act="addroom">Add another room</button><button type="button" class="btn small" data-act="rdup">Duplicate this room</button>${studio.home.rooms.length > 1 ? `<button type="button" class="btn small danger" data-act="rdel">${armedRoom === r.id ? 'Click again to remove this room' : 'Remove this room'}</button>` : ''}</div>`;
+    ${lockBox('data-act="rlock"', lk, 'Lock the measurements')}
+    <p class="note">${lk ? 'Locked: the room’s size, its place in the plan, and its windows, doors and radiators can’t be dragged or changed. Untick to change them.'
+      : 'Once they match the real room, lock them, so nothing measured gets dragged or changed by accident: the room’s size, its place in the plan, and its windows, doors and radiators.'}</p>
+    ${psec('This home', `<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn small" data-act="addroom">Add another room</button><button type="button" class="btn small" data-act="rdup">Duplicate this room</button>${studio.home.rooms.length > 1 && !lk ? `<button type="button" class="btn small danger" data-act="rdel">${armedRoom === r.id ? 'Click again to remove this room' : 'Remove this room'}</button>` : ''}</div>`)}`;
 }
 function furnitureEditor() {
   const r = studio.room;
   return `<button type="button" class="btn primary" data-act="addfurn">Add furniture</button>
     <div class="list">${r.items.map(it => `<button type="button" class="lrow" data-act="sel" data-id="${it.id}" aria-pressed="${selId === it.id}">
       <span class="thumb" style="${it.p.photo ? `background-image:url(${assetSrc(it.p.photo)})` : `background-color:${it.p.color}`}"></span>
-      <span class="tx"><b data-fill="${fills.push(it.p.name) - 1}"></b><small class="num">${cm(it.p.w)} × ${cm(it.p.d)} × ${cm(it.p.h)} cm</small></span></button>`).join('') || '<p class="note">Nothing yet. Add a sofa, a bed or anything from a shop.</p>'}</div>
+      <span class="tx"><b data-fill="${fills.push(it.p.name) - 1}"></b><small class="num">${lockMark(it.locked)}${cm(it.p.w)} × ${cm(it.p.d)} × ${cm(it.p.h)} cm</small></span></button>`).join('') || '<p class="note">Nothing yet. Add a sofa, a bed or anything from a shop.</p>'}</div>
     ${r.items.length ? '<p class="note">Tap a piece to rotate, copy or remove it, or drag it in the room.</p>' : ''}`;
 }
 function opEditor(id) {
-  const o = studio.room.openings.find(x => x.id === id);
-  return `<label class="field"><span>Wall</span><span class="in"><select data-act="op" data-id="${o.id}" data-k="wall">${WALL_IDS.map(w => `<option value="${w}" ${w === o.wall ? 'selected' : ''}>${WALL_NAMES[w]}</option>`).join('')}</select></span></label>
+  const o = studio.room.openings.find(x => x.id === id), lk = !!studio.room.lockMeasures, dis = lk ? 'disabled' : '';
+  return `<label class="field"><span>Wall</span><span class="in"><select data-act="op" data-id="${o.id}" data-k="wall" ${dis}>${WALL_IDS.map(w => `<option value="${w}" ${w === o.wall ? 'selected' : ''}>${WALL_NAMES[w]}</option>`).join('')}</select></span></label>
     <div class="fields two">
-      ${numField('From the left', 'op', cm(o.off), `data-id="${o.id}" data-k="off" min="0" step="1"`)}
-      ${numField('Width', 'op', cm(o.w), `data-id="${o.id}" data-k="w" min="20" step="1"`)}
-      ${numField('Height', 'op', cm(o.h), `data-id="${o.id}" data-k="h" min="10" step="1"`)}
-      ${o.kind === 'door' ? '' : numField(o.kind === 'window' ? 'Sill height' : 'From the floor', 'op', cm(o.y), `data-id="${o.id}" data-k="y" min="0" step="1"`)}
+      ${numField('From the left', 'op', cm(o.off), `data-id="${o.id}" data-k="off" min="0" step="1"`, 'cm', dis)}
+      ${numField('Width', 'op', cm(o.w), `data-id="${o.id}" data-k="w" min="20" step="1"`, 'cm', dis)}
+      ${numField('Height', 'op', cm(o.h), `data-id="${o.id}" data-k="h" min="10" step="1"`, 'cm', dis)}
+      ${o.kind === 'door' ? '' : numField(o.kind === 'window' ? 'Sill height' : 'From the floor', 'op', cm(o.y), `data-id="${o.id}" data-k="y" min="0" step="1"`, 'cm', dis)}
     </div>
-    <p class="note">“From the left” is measured facing the wall. You can also drag it in the room, along this wall or onto another: its distances to the wall's ends, the floor and the ceiling show as it moves.</p>
-    <div><button type="button" class="btn small danger" data-act="opdel" data-id="${o.id}">Remove this ${OP_KINDS[o.kind].toLowerCase()}</button></div>`;
+    ${lk ? `<p class="note"><span class="lk">${icon('lock', 12)}</span>The room’s measurements are locked, so this ${OP_KINDS[o.kind].toLowerCase()} stays where it is.</p><div><button type="button" class="btn small" data-act="runlock">Unlock the measurements</button></div>`
+      : `<p class="note">“From the left” is measured facing the wall. You can also drag it in the room, along this wall or onto another: its distances to the wall's ends, the floor and the ceiling show as it moves.</p>
+    <div><button type="button" class="btn small danger" data-act="opdel" data-id="${o.id}">Remove this ${OP_KINDS[o.kind].toLowerCase()}</button></div>`}`;
 }
 
 /* Shopping list: furniture grouped by product, flooring packs from the rooms, wallpaper rolls, paint tins and moulding strips from the walls. */
@@ -1249,8 +1768,12 @@ function shopping(home) {
   const papers = new Map();
   for (const r of rooms) for (const f of roomFinishes(r)) if (f.type === 'image' && f.img && f.img.ref) papers.set(f.img.ref, f.img);
   const paperRows = [...papers.values()].map(img => ({ img, plan: paperPlan(rooms, img) })).filter(x => x.plan.uses.length);
-  const paints = new Map();
-  for (const r of rooms) for (const f of roomFinishes(r)) { for (const m of [f.paint, f.type === 'image' && f.base]) if (m && !paints.has(paintKey(m))) paints.set(paintKey(m), m); }   // the first wall names the line
+  const paints = new Map(), addPaint = (m) => { if (m && !paints.has(paintKey(m))) paints.set(paintKey(m), m); };     // the first wall names the line
+  for (const r of rooms) {
+    for (const f of roomFinishes(r)) { addPaint(f.paint); if (f.type === 'image') addPaint(f.base); }
+    for (const f of r.frames) addPaint(f.paint);                 // mouldings and painted panels
+    for (const wid of WALL_IDS) addPaint(r.walls[wid].trimPaint);  // rails
+  }
   const paintRows = [...paints.values()].map(paint => ({ paint, plan: paintPlan(rooms, paint) })).filter(x => x.plan.tins);
   const moulds = new Map();
   for (const r of rooms) { for (const wid of WALL_IDS) if (r.walls[wid].railM) moulds.set(r.walls[wid].railM.ref, r.walls[wid].railM); for (const f of r.frames) if (f.style === 'mould' && f.moulding) moulds.set(f.moulding.ref, f.moulding); }
@@ -1260,7 +1783,7 @@ function shopping(home) {
   const floorRows = [...floors.values()].map(fl => ({ fl, plan: floorPlan(rooms, fl) }));
   let total = 0, missing = 0;
   let onSite = 0;
-  for (const g of groups.values()) { if (g.p.price !== null) total += g.p.price * g.n; else if (priceOnSite(g.p.ref)) onSite++; else if (!g.p.ref.startsWith('basic:')) missing++; }
+  for (const g of groups.values()) { if (g.p.price !== null) total += g.p.price * g.n; else if (priceOnSite(g.p.ref, g.p.url)) onSite++; else if (!g.p.ref.startsWith('basic:')) missing++; }
   for (const x of paperRows) if (x.plan.cost !== null) total += x.plan.cost;
   for (const x of paintRows) if (x.plan.cost !== null) total += x.plan.cost;
   for (const x of mouldRows) if (x.plan.cost !== null) total += x.plan.cost;
@@ -1272,22 +1795,22 @@ function listPane() {
   const rows = s.groups.map(g => `<div class="lrow" style="cursor:default">
       <span class="thumb" style="${g.p.photo ? `background-image:url(${assetSrc(g.p.photo)})` : `background-color:${g.p.color}`}"></span>
       <span class="tx"><b data-gname></b><small><span data-gshop></span>${g.n > 1 ? ` · ${g.n} ×` : ''}</small></span>
-      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">${g.p.price !== null ? `<span class="price">${euro(g.p.price * g.n)}</span>` : priceOnSite(g.p.ref) ? '<small class="note">Price at the shop</small>' : '<small class="note">—</small>'}${shopLink(g.p.url, g.p.ref, "Shop ↗", " style=\"font-size:12px\"", "")}</span></div>`).join('');
+      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">${g.p.price !== null ? `<span class="price">${euro(g.p.price * g.n)}</span>` : priceOnSite(g.p.ref, g.p.url) ? '<small class="note">Price at the shop</small>' : '<small class="note">—</small>'}${shopLink(g.p.url, g.p.ref, "Shop ↗", " style=\"font-size:12px\"", "")}</span></div>`).join('');
   const papers = s.paperRows.map(x => `<div class="lrow" style="cursor:default"><span class="thumb" style="background-image:url(${blobSrc(x.img.src)})"></span>
       <span class="tx"><b data-pname></b><small>${x.plan.text}</small></span>
-      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">${x.plan.cost !== null ? `<span class="price">${euro(x.plan.cost)}</span>` : priceOnSite(x.img.ref) ? '<small class="note">Price at the shop</small>' : ''}${shopLink(x.img.url, x.img.ref, "Shop ↗", " style=\"font-size:12px\"", "")}</span></div>`).join('');
+      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">${x.plan.cost !== null ? `<span class="price">${euro(x.plan.cost)}</span>` : priceOnSite(x.img.ref, x.img.url) ? '<small class="note">Price at the shop</small>' : ''}${shopLink(x.img.url, x.img.ref, "Shop ↗", " style=\"font-size:12px\"", "")}</span></div>`).join('');
   return `${view ? `<p class="note">Everything in this ${r.rooms.length > 1 ? 'home' : 'room'}, with the prices the shops listed when it was furnished. Tap a piece to see it.</p>` : r.rooms.length > 1 ? '<p class="note">Everything in every room of this home.</p>' : ''}
     <div class="sec-h">Furniture</div><div class="list">${rows || '<p class="note">No furniture yet.</p>'}</div>
     ${s.floorRows.length ? `<div class="sec-h">Flooring</div><div class="list">${s.floorRows.map(x => `<div class="lrow" style="cursor:default"><span class="thumb" style="${x.fl.src ? `background-image:url(${blobSrc(x.fl.src)})` : `background-color:${x.fl.color}`}"></span>
       <span class="tx"><b data-fname></b><small>${x.plan.text}</small></span>
-      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">${x.plan.cost !== null ? `<span class="price">${euro(x.plan.cost)}</span>` : priceOnSite(x.fl.ref) ? '<small class="note">Price at the shop</small>' : ''}${shopLink(x.fl.url, x.fl.ref, "Shop ↗", " style=\"font-size:12px\"", "")}</span></div>`).join('')}</div>` : ''}
+      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">${x.plan.cost !== null ? `<span class="price">${euro(x.plan.cost)}</span>` : priceOnSite(x.fl.ref, x.fl.url) ? '<small class="note">Price at the shop</small>' : ''}${shopLink(x.fl.url, x.fl.ref, "Shop ↗", " style=\"font-size:12px\"", "")}</span></div>`).join('')}</div>` : ''}
     ${papers ? `<div class="sec-h">Wallpaper</div><div class="list">${papers}</div>` : ''}
     ${s.paintRows.length ? `<div class="sec-h">Paint</div><div class="list">${s.paintRows.map(x => `<div class="lrow" style="cursor:default"><span class="thumb" style="background-color:${x.paint.color || '#ddd'}"></span>
       <span class="tx"><b data-ptname></b><small>${x.plan.text}</small></span>
-      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">${x.plan.cost !== null ? `<span class="price">${euro(x.plan.cost)}</span>` : priceOnSite(x.paint.ref) ? '<small class="note">Price at the shop</small>' : ''}${shopLink(x.paint.url, x.paint.ref, "Shop ↗", " style=\"font-size:12px\"", "")}</span></div>`).join('')}</div>` : ''}
+      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">${x.plan.cost !== null ? `<span class="price">${euro(x.plan.cost)}</span>` : priceOnSite(x.paint.ref, x.paint.url) ? '<small class="note">Price at the shop</small>' : ''}${shopLink(x.paint.url, x.paint.ref, "Shop ↗", " style=\"font-size:12px\"", "")}</span></div>`).join('')}</div>` : ''}
     ${s.mouldRows.length ? `<div class="sec-h">Mouldings</div><div class="list">${s.mouldRows.map(x => `<div class="lrow" style="cursor:default"><span class="thumb" style="display:grid;place-items:center">${profileSvg(x.m, '#d8c3a0')}</span>
       <span class="tx"><b data-mname></b><small>${mm(x.m.face)} × ${mm(x.m.depth)} mm · ${x.plan.text}</small></span>
-      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">${x.plan.cost !== null ? `<span class="price">${euro(x.plan.cost)}</span>` : priceOnSite(x.m.ref) ? '<small class="note">Price at the shop</small>' : ''}${shopLink(x.m.url, x.m.ref, "Shop ↗", " style=\"font-size:12px\"", "")}</span></div>`).join('')}</div>` : ''}
+      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">${x.plan.cost !== null ? `<span class="price">${euro(x.plan.cost)}</span>` : priceOnSite(x.m.ref, x.m.url) ? '<small class="note">Price at the shop</small>' : ''}${shopLink(x.m.url, x.m.ref, "Shop ↗", " style=\"font-size:12px\"", "")}</span></div>`).join('')}</div>` : ''}
     <div class="total"><span>Total</span><span class="price">${euro(s.total)}</span></div>
     <p class="note">${s.missing ? `${s.missing} product${s.missing === 1 ? ' has' : 's have'} no price listed. ` : ''}Generic pieces from Nido basics have no price.${s.onSite ? ` ${s.onSite} product${s.onSite === 1 ? ' shows its' : 's show their'} price only on the shop’s site, so the total leaves ${s.onSite === 1 ? 'it' : 'them'} out.` : ''}${papers ? ' Wallpaper includes 10 cm per strip to trim, rounded up to the pattern repeat.' : ''}</p>
     ${(() => { const d = disclosureFor([...s.groups.map(g => g.p), ...s.floorRows.map(x => x.fl), ...s.paperRows.map(x => x.img), ...s.paintRows.map(x => x.paint), ...s.mouldRows.map(x => x.m)]); return d ? `<p class="note">${esc(d)}</p>` : ''; })()}`;
@@ -1315,7 +1838,9 @@ function wallpapers() {
   for (const r of [studio.home, ...S.drafts.values()].flatMap(h => h.rooms)) for (const f of roomFinishes(r)) if (f.img && !f.img.ref) mine.set(f.img.src, f.img);
   return { shopWp, mine: [...mine.values()] };
 }
-function finishEditor(f, slot, title) {
+/* A finish (a wall's, a part's, the inside of a moulding): its kind, then what that kind needs. It goes in a section of the page
+   (psec), which names it. */
+function finishEditor(f, slot) {
   const tw = FIN_TYPES.map(([t, n]) => `<button type="button" data-act="ftype" data-slot="${slot}" data-v="${t}" aria-pressed="${f.type === t}">${n}</button>`).join('');
   let body = '';
   if (f.type === 'paint' || f.type === 'panel') {
@@ -1339,14 +1864,14 @@ function finishEditor(f, slot, title) {
       ${cur ? `<p class="note">${cur.mural ? 'A mural: one picture stretched to cover this part of the wall.' : `One repeat is ${cur.width} cm wide.`}${shopLink(cur.url, cur.ref, 'See it in the shop ↗', '', ' ')}</p>${linkDisclosure(cur.url, cur.ref)}` : '<p class="note">Pick a paper, or upload a photo of a sample.</p>'}
       ${cur && !cur.mural && !cur.ref ? numField('Repeat width', 'fsize', f.imgW, `data-slot="${slot}" min="5" max="400" step="1"`) : ''}`;
   }
-  return `<div class="finish"><div class="fin-h">${title}</div><div class="types">${tw}</div>${body}</div>`;
+  return `<div class="types" role="group" aria-label="Kind of finish">${tw}</div>${body}`;
 }
 /* A shop's moulding for the panel frames or the rail, and how many strips of it the whole home needs. */
-function mouldPick(act, cur, label) {
+function mouldPick(act, cur) {
   const list = allProducts().filter(p => p.kind === 'moulding' && p.moulding);
   const listed = cur && list.some(p => p.ref === cur.ref);
   const plan = cur && mouldingPlan(studio.home.rooms, cur);
-  return `${pickField(label, 'pickmould', `data-v="${act}"`, cur && { html: profileSvg(cur, '#d8c3a0'), name: cur.name + (listed ? '' : ' (no longer listed)'),
+  return `${pickField('', 'pickmould', `data-v="${act}"`, cur && { html: profileSvg(cur, '#d8c3a0'), name: cur.name + (listed ? '' : ' (no longer listed)'),
     sub: subLine(cur.shop, `${mm(cur.face)} × ${mm(cur.depth)} mm`, priceEach(cur.price, 'a strip')) }, ['Any moulding, not from a shop', inShops(list.length, list.length === 1 ? 'moulding' : 'mouldings')])}
     ${plan ? `<div>${plan.text}</div>${plan.cost !== null ? `<div class="price">${euro(plan.cost)}</div>` : ''}
     <p class="note">Across the whole home: each frame side and rail stretch cut from ${cur.len.toLocaleString()} m strips, corners mitred, 5 mm lost a cut.${shopLink(cur.url, cur.ref, "Shop ↗", "", " ")}</p>${linkDisclosure(cur.url, cur.ref)}` : ''}`;
@@ -1354,50 +1879,66 @@ function mouldPick(act, cur, label) {
 /* What can be added to a wall or a part of it, as buttons under its lines. */
 function addRow(wid, key) {
   const cfg = studio.room.walls[wid], split = cfg.layout === 'split', b = (act, v, label, extra = '') => `<button type="button" class="btn small${extra.includes('data-danger') ? ' danger' : ''}" data-act="${act}" data-v="${v}" data-wall="${wid}" ${extra}>${label}</button>`;
-  const here = key ? [] : Object.entries(OP_KINDS).map(([k, n]) => b('opadd', k, 'Add ' + n.toLowerCase()));
+  const here = key || studio.room.lockMeasures ? [] : Object.entries(OP_KINDS).map(([k, n]) => b('opadd', k, 'Add ' + n.toLowerCase()));
   if (key || !split) here.push(framesOn(studio.room, wid, key).length ? b('framesdel', key || 'lo', 'Remove the mouldings', 'data-danger="1"') : b('framesadd', key || 'lo', 'Add mouldings or panels'));
   if (!key && split && !cfg.rail) here.push(b('railadd', '', 'Add a rail'));
-  return here.length ? `<div class="addrow">${here.join('')}</div>` : '';
+  const lockNote = !key && studio.room.lockMeasures ? `<p class="note"><span class="lk">${icon('lock', 12)}</span>The room’s measurements are locked, so no windows, doors or radiators can be added.</p>` : '';
+  return lockNote + (here.length ? `<div class="addrow">${here.join('')}</div>` : '');
 }
 /* A wall: how it's laid out (one part, or split in two at a height), its finish when it's one part, and what's on it. */
 function wallEditor(wid) {
   const r = studio.room, cfg = r.walls[wid], split = cfg.layout === 'split', z = cfg.lo, kids = wallKids(r, wid);
   return `<div class="pair"><button type="button" class="btn small" data-act="wallzoom">Zoom to this wall</button><button type="button" class="btn small" data-act="wallroom">Whole room</button></div>
-    <div class="seg wide" role="group" aria-label="Layout"><button type="button" data-act="layout" data-v="whole" aria-pressed="${!split}">One part</button><button type="button" data-act="layout" data-v="split" aria-pressed="${split}">Split in two</button></div>
-    ${split ? numField('Split height', 'split', cm(cfg.split), 'min="20" max="400" step="1"') : `${finishEditor(z.f, 'f', 'Finish')}${paperNote(z.f)}${baseNote(z.f, 'f')}${paintNote(z.f)}`}
-    <div class="sec-h">On this wall</div>
-    ${kids ? `<div class="tree">${kids}</div>` : '<p class="note">Nothing yet.</p>'}
-    ${addRow(wid)}
-    <button type="button" class="btn" data-act="allwalls">Use this wall on all four walls</button>`;
+    ${psec('Layout', `<div class="seg wide" role="group" aria-label="Layout"><button type="button" data-act="layout" data-v="whole" aria-pressed="${!split}">One part</button><button type="button" data-act="layout" data-v="split" aria-pressed="${split}">Split in two</button></div>
+      ${split ? numField('Split height', 'split', cm(cfg.split), 'min="20" max="400" step="1"') : ''}`)}
+    ${split ? '' : psec('Finish', `${finishEditor(z.f, 'f')}${paperNote(z.f)}${baseNote(z.f, 'f')}${paintNote(z.f)}`)}
+    ${psec('On this wall', `${kids ? `<div class="tree">${kids}</div>` : '<p class="note">Nothing yet.</p>'}${addRow(wid)}`)}
+    ${psec('', '<button type="button" class="btn" data-act="allwalls">Use this wall on all four walls</button>')}`;
 }
 /* One part of a split wall: its finish and its mouldings. */
 function partEditor(wid, key) {
   const z = studio.room.walls[wid][key], fr = frameNodes(studio.room, wid, key);
-  return `${finishEditor(z.f, 'f', 'Finish')}${paperNote(z.f)}${baseNote(z.f, 'f')}${paintNote(z.f)}
-    ${fr ? `<div class="sec-h">On this part</div><div class="tree">${fr}</div>` : ''}
-    ${addRow(wid, key)}`;
+  return `${psec('Finish', `${finishEditor(z.f, 'f')}${paperNote(z.f)}${baseNote(z.f, 'f')}${paintNote(z.f)}`)}
+    ${psec('On this part', `${fr ? `<div class="tree">${fr}</div>` : ''}${addRow(wid, key)}`)}`;
 }
-/* One moulding: what it is and how big (shared with the copies linked to it), where it is (its own), what's inside it, and copies. */
+/* One moulding: its kind, then its parts: the shop's moulding, its colour, its size and place (its own), what's inside it, and copies.
+   All but its place it shares with the copies linked to it. A padded panel is fabric, so its colour is any colour rather than a
+   paint; a painted panel is its own inside, so its paint sits with the choice between a plain colour and a finish of its own. */
 function frameEditor(id) {
   const f = curFrame(); if (!f) return '';
-  const n = linkCount(f), soft = f.style === 'soft';
+  const r = studio.room, n = linkCount(f), soft = f.style === 'soft', tops = f.style === 'tops';
+  const inside = (same) => `<div class="seg wide" role="group" aria-label="${tops ? 'Panel' : 'Inside'}"><button type="button" data-act="kinner" data-v="same" aria-pressed="${!f.inner}">${same}</button><button type="button" data-act="kinner" data-v="own" aria-pressed="${!!f.inner}">Its own finish</button></div>
+    ${f.inner ? finishEditor(f.inner, 'in') + paperNote(f.inner) + baseNote(f.inner, 'in') + paintNote(f.inner) : ''}`;
+  const paint = trimPaintField('pickkpaint', 'kcolor', f.paint, f.mould, { color: frameColor({ ...f, mould: null }, r.walls[f.wall][partOf(r, f)]),
+    name: 'Same as the wall', sub: tops ? 'A shade darker than the wall around it' : 'The colour of the wall around it' });
   return `<div class="seg wide" role="group" aria-label="Kind">${FRAME_STYLES.map(([k, nm]) => `<button type="button" data-act="kstyle" data-v="${k}" aria-pressed="${f.style === k}">${nm}</button>`).join('')}</div>
-    ${f.style === 'mould' ? mouldPick('fmould', f.moulding, 'Moulding') : ''}
-    <span class="note">${soft || f.style === 'tops' ? 'Panel colour' : 'Moulding colour'}</span>${swatchRow('kcolor', f.mould, '', true)}
-    <div class="fields two">${numField('Width', 'kdim', cm(f.w), 'data-k="w" min="5" max="1500" step="1"')}${numField('Height', 'kdim', cm(f.h), 'data-k="h" min="5" max="500" step="1"')}
+    ${f.style === 'mould' ? psec('Moulding', `${mouldPick('fmould', f.moulding)}`) : ''}
+    ${soft ? psec('Fabric colour', swatchRow('kcolor', f.mould, '', true)) : tops ? psec('Panel', inside('Plain colour') + (f.inner ? '' : paint)) : psec('Colour', paint)}
+    ${psec('Size and place', `<div class="fields two">${numField('Width', 'kdim', cm(f.w), 'data-k="w" min="5" max="1500" step="1"')}${numField('Height', 'kdim', cm(f.h), 'data-k="h" min="5" max="500" step="1"')}
       ${numField('From the left', 'kpos', cm(f.u), 'data-k="u" min="0" max="1500" step="1"')}${numField('From the floor', 'kpos', cm(f.v), 'data-k="v" min="0" max="500" step="1"')}</div>
-    ${!soft ? `<div class="seg wide" role="group" aria-label="Inside"><button type="button" data-act="kinner" data-v="same" aria-pressed="${!f.inner}">${f.style === 'tops' ? 'Plain colour' : 'Same as the wall'}</button><button type="button" data-act="kinner" data-v="own" aria-pressed="${!!f.inner}">Its own finish</button></div>` : ''}
-    ${f.inner && !soft ? finishEditor(f.inner, 'in', f.style === 'tops' ? 'Panel finish' : 'Inside the frame') + paperNote(f.inner) + baseNote(f.inner, 'in') + paintNote(f.inner) : ''}
-    <p class="note">${n > 1 ? `Linked with ${n - 1} other${n === 2 ? '' : 's'}: its kind, moulding, colour, size and inside are theirs too, so a change here changes them all; its place is its own. ` : ''}“From the left” is measured facing the wall. You can also drag it in the room, along this wall or onto another.</p>
-    <div class="addrow"><button type="button" class="btn small" data-act="kdup">Duplicate</button><button type="button" class="btn small" data-act="klink">Linked copy</button>${n > 1 ? '<button type="button" class="btn small" data-act="kunlink">Unlink</button>' : ''}<button type="button" class="btn small danger" data-act="kdel">Remove</button></div>`;
+      <p class="note">“From the left” is measured facing the wall. You can also drag it in the room, along this wall or onto another.</p>`)}
+    ${soft || tops ? '' : psec('Inside', inside('Same as the wall'))}
+    ${psec('', `${n > 1 ? `<p class="note">Linked with ${n - 1} other${n === 2 ? '' : 's'}: its kind, moulding, colour, size and inside are theirs too, so a change here changes them all; its place is its own.</p>` : ''}
+      <div class="addrow"><button type="button" class="btn small" data-act="kdup">Duplicate</button><button type="button" class="btn small" data-act="klink">Linked copy</button>${n > 1 ? '<button type="button" class="btn small" data-act="kunlink">Unlink</button>' : ''}<button type="button" class="btn small danger" data-act="kdel">Remove</button></div>`)}`;
 }
-/* The rail where a split wall changes finish: its shape, moulding and colour. */
+/* The rail where a split wall changes finish: its shape, then its moulding and its colour. */
 function railEditor(wid) {
   const cfg = studio.room.walls[wid];
   return `<div class="seg wide" role="group" aria-label="Rail shape">${RAIL_STYLES.map(([k, n]) => `<button type="button" data-act="railStyle" data-v="${k}" aria-pressed="${cfg.railStyle === k}">${n}</button>`).join('')}</div>
-    ${cfg.railStyle === 'straight' ? mouldPick('railmould', cfg.railM, 'Rail moulding') : ''}
-    <span class="note">Rail colour</span>${swatchRow('trim', cfg.trim || '#fbfbf9', '', false)}
-    <div><button type="button" class="btn small danger" data-act="raildel" data-wall="${wid}">Remove the rail</button></div>`;
+    ${cfg.railStyle === 'straight' ? psec('Moulding', mouldPick('railmould', cfg.railM)) : ''}
+    ${psec('Colour', trimPaintField('picktrim', 'trim', cfg.trimPaint, cfg.trim, { color: '#fbfbf9', name: 'Like the skirting board', sub: 'White · not from a shop' }))}
+    ${psec('', `<div><button type="button" class="btn small danger" data-act="raildel" data-wall="${wid}">Remove the rail</button></div>`)}`;
+}
+/* A moulding's or a rail's colour: a paint from the library (Nido's or a shop's ready-made colours; its tins go on the shopping list),
+   the colour it takes with none (auto: { color, name, sub }), or any colour typed in. The hex field is empty for the first two. */
+function trimPaintField(pickAct, hexAct, paint, color, auto) {
+  const cur = paint ? { thumb: `background:${color || paint.color}`, name: paint.name, sub: subLine(paint.shop, paint.code, priceEach(paint.price, `a ${paint.tinL.toLocaleString()} L tin`)) }
+    : color ? { thumb: `background:${color}`, name: 'Your own colour', sub: `${color} · not from a shop` }
+    : { thumb: `background:${auto.color}`, name: auto.name, sub: auto.sub };
+  return `${pickField('', pickAct, '', cur)}
+    ${paint && paint.url ? `<p class="note">${shopLink(paint.url, paint.ref, 'See it in the shop ↗')}</p>${linkDisclosure(paint.url, paint.ref)}` : ''}
+    <label class="field"><span>Or type any colour</span><span class="in hexin"><input type="text" data-act="${hexAct}" data-hex="1" value="${paint ? '' : color || ''}" placeholder="#rrggbb" maxlength="20" spellcheck="false"></span></label>
+    ${paint ? paintBox(paint) : ''}`;
 }
 /* A wall's area between two heights: its length × the height, minus the windows and doors in it (radiators are painted behind). */
 function wallPartArea(r, wid, z0, z1) {
@@ -1414,17 +1955,38 @@ function wallPartArea(r, wid, z0, z1) {
 function mouldingPieces(rooms, m) {
   const pieces = [];
   for (const r of rooms) for (const wid of WALL_IDS) {
-    const cfg = r.walls[wid], len = wid === 'back' || wid === 'front' ? r.w : r.l;
-    const blocks = r.openings.filter(o => o.wall === wid).map(o => ({ u0: o.off, u1: o.off + o.w, v0: o.kind === 'door' ? 0 : o.y, v1: (o.kind === 'door' ? 0 : o.y) + o.h }));
+    const cfg = r.walls[wid];
     for (const f of r.frames) if (f.wall === wid && f.style === 'mould' && f.moulding && f.moulding.ref === m.ref) pieces.push(f.w + m.face, f.w + m.face, f.h + m.face, f.h + m.face);
-    if (cfg.layout === 'split' && cfg.rail && cfg.railStyle === 'straight' && cfg.railM && cfg.railM.ref === m.ref && cfg.split < r.h - 0.03) {
-      const y = cfg.split;
-      let cur = 0;
-      for (const o of blocks.filter(o => o.v0 < y + 0.03 && o.v1 > y - 0.03).sort((a, b) => a.u0 - b.u0)) { if (o.u0 - 0.045 - cur > 0.01) pieces.push(o.u0 - 0.045 - cur); cur = o.u1 + 0.045; }
-      if (len - cur > 0.01) pieces.push(len - cur);
-    }
+    if (cfg.railStyle === 'straight' && cfg.railM && cfg.railM.ref === m.ref) pieces.push(...railRuns(r, wid));
   }
   return pieces;
+}
+/* A rail's lengths, in metres: along its wall between the windows and doors it meets, 4.5 cm clear of each, the way the 3D draws it.
+   None when the wall isn't split, has no rail, or the rail would sit at the ceiling. */
+function railRuns(r, wid) {
+  const cfg = r.walls[wid], len = frameLen(r, wid), runs = [];
+  if (cfg.layout !== 'split' || !cfg.rail || cfg.split >= r.h - 0.03) return runs;
+  const y = cfg.split, blocks = r.openings.filter(o => o.wall === wid).map(o => ({ u0: o.off, u1: o.off + o.w, v0: o.kind === 'door' ? 0 : o.y, v1: (o.kind === 'door' ? 0 : o.y) + o.h }));
+  let cur = 0;
+  for (const o of blocks.filter(o => o.v0 < y + 0.03 && o.v1 > y - 0.03).sort((a, b) => a.u0 - b.u0)) { if (o.u0 - 0.045 - cur > 0.01) runs.push(o.u0 - 0.045 - cur); cur = o.u1 + 0.045; }
+  if (len - cur > 0.01) runs.push(len - cur);
+  return runs;
+}
+/* What a paint covers on a moulding, in m²: the front and both edges of its strips (the back is on the wall), at the size the 3D
+   draws it (a shop's moulding at its own; any other 35 × 16 mm); on a painted panel, its face. Padded panels are fabric. */
+function framePaintArea(f) {
+  if (f.style === 'soft') return 0;
+  const ry = Math.min(f.w / 2, f.h * 0.45), rx = f.w / 2;        // the round top of an arch or a painted panel, as the 3D draws it
+  if (f.style === 'tops') return f.inner ? 0 : f.w * (f.h - ry) + Math.PI * rx * ry / 2;
+  const m = f.style === 'mould' && f.moulding, face = m ? m.face : 0.035, depth = m ? m.depth : 0.016, girth = face + 2 * depth;
+  if (f.style === 'arch') return (2 * (f.h - ry) + f.w + Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry))) / 2) * girth;
+  return 2 * (f.w + f.h + 2 * face) * girth;
+}
+/* What a paint covers on a rail, in m²: its lengths × its front and edges (a shop's moulding at its own size, a plain one 45 × 22 mm;
+   scallops and waves about 8 cm round). */
+function railPaintArea(r, wid) {
+  const cfg = r.walls[wid], m = cfg.railM, girth = cfg.railStyle !== 'straight' ? 0.08 : m ? m.face + 2 * m.depth : 0.045 + 2 * 0.022;
+  return railRuns(r, wid).reduce((a, b) => a + b, 0) * girth;
 }
 /* Strips to buy: longest piece first, each cut from the first strip with room left (5 mm lost a cut).
    A piece longer than a strip takes whole strips joined end to end, then the rest like any other piece. */
@@ -1441,32 +2003,44 @@ function mouldingPlan(rooms, m) {
   return { pieces: pieces.length, metres, strips, cost: m.price !== null ? strips * m.price : null,
     text: `${strips} strip${strips === 1 ? '' : 's'} of ${fmt(m.len)} m · ${pieces.length} piece${pieces.length === 1 ? '' : 's'}, ${fmt(metres)} m in all` };
 }
-/* Litres of a shop's paint across the whole room: wall area (minus windows and doors) × coats ÷ coverage, in whole tins. */
+/* Litres of a shop's paint across the whole home: the area it covers (walls minus windows and doors, the insides of mouldings, and
+   the mouldings, painted panels and rails painted with it) × coats ÷ coverage, in whole tins. */
 function paintPlan(rooms, paint) {
   let area = 0;
-  const uses = (f) => f && (f.type === 'image' ? f.base : (f.type === 'paint' || f.type === 'panel') && f.paint) && paintKey(f.type === 'image' ? f.base : f.paint) === paintKey(paint);
+  const key = paintKey(paint), same = (m) => !!m && paintKey(m) === key;
+  const uses = (f) => !!f && same(f.type === 'image' ? f.base : (f.type === 'paint' || f.type === 'panel') && f.paint);
   for (const r of rooms) {
     for (const wid of WALL_IDS) {
       const cfg = r.walls[wid];
       const parts = cfg.layout === 'split' ? [['lo', 0, Math.min(cfg.split, r.h)], ['hi', Math.min(cfg.split, r.h), r.h]] : [['lo', 0, r.h]];
-      for (const [key, z0, z1] of parts) if (uses(cfg[key].f)) area += wallPartArea(r, wid, z0, z1);
+      for (const [k, z0, z1] of parts) if (uses(cfg[k].f)) area += wallPartArea(r, wid, z0, z1);
+      if (same(cfg.trimPaint)) area += railPaintArea(r, wid);
     }
-    for (const f of r.frames) if (f.style !== 'soft' && uses(f.inner)) area += f.w * f.h;      // the inside of a moulding
+    for (const f of r.frames) {
+      if (f.style !== 'soft' && uses(f.inner)) area += f.w * f.h;      // the inside of a moulding
+      if (same(f.paint)) area += framePaintArea(f);                    // the moulding itself, or a painted panel
+    }
   }
   const litres = area * paint.coats / paint.coverage, tins = area > 0.01 ? Math.ceil(litres / paint.tinL - 1e-6) : 0;
-  const fmt = (v) => v.toLocaleString(undefined, { maximumFractionDigits: 1 });
+  const fmt = (v) => v.toLocaleString(undefined, { maximumFractionDigits: 1 });       // a tin's size as the shop labels it: 0.75 L, not 0.8
   return { area, litres, tins, cost: paint.price !== null ? tins * paint.price : null,
-    text: `${tins} tin${tins === 1 ? '' : 's'} of ${fmt(paint.tinL)} L · ${fmt(litres)} L for ${fmt(area)} m², ${paint.coats} coat${paint.coats === 1 ? '' : 's'}` };
+    text: `${tins} tin${tins === 1 ? '' : 's'} of ${paint.tinL.toLocaleString(undefined, { maximumFractionDigits: 2 })} L · ${fmt(litres)} L for ${fmt(area)} m², ${paint.coats} coat${paint.coats === 1 ? '' : 's'}` };
 }
 function paintNote(f) {
   const paint = f && (f.type === 'paint' || f.type === 'panel') && f.paint;
-  if (!paint) return '';
+  return paint ? paintBox(paint) : '';
+}
+/* How much of one shop's paint the whole home needs, under the field that picks it (a wall's, a moulding's, a rail's). */
+function paintBox(paint) {
   const plan = paintPlan(studio.home.rooms, paint);
-  return `<div class="finish"><div class="fin-h">How much paint</div><div>${plan.text}</div>${plan.cost !== null ? `<div class="price">${euro(plan.cost)}</div>` : ''}<p class="note">Across the whole home, windows and doors left out. Coverage and tin size from the shop.</p></div>`;
+  return `<div class="finish"><div class="fin-h">How much paint</div><div>${plan.text}</div>${plan.cost !== null ? `<div class="price">${euro(plan.cost)}</div>` : ''}<p class="note">Across the whole home: every wall, moulding and rail painted with it, windows and doors left out. Coverage and tin size from the shop.</p></div>`;
 }
 /* Paint on the wall before the paper goes up. Any paint unless a shop's is picked: one coat, 10 m² a litre, 4 L tins.
    Walls papered over the same base paint add up, like any other paint. */
 const anyBase = (coats = 1) => cleanPaint({ ref: 'base:any', name: 'Paint under the wallpaper', tinL: 4, coverage: 10, coats });
+/* The library's ready-made paints (not mixed to a code in the shop), and one of them as a moulding or a rail keeps it. */
+const readyPaints = () => allProducts().filter(p => p.kind === 'paint' && p.paint && !p.paint.mix);
+const shopPaint = (p) => cleanPaint({ ref: p.ref, name: p.name, shop: shopName(p), url: p.url, price: p.price, color: p.color, ...p.paint });
 function baseNote(f, slot) {
   if (!f || f.type !== 'image') return '';
   const b = f.base;
@@ -1580,6 +2154,9 @@ async function paneEvent(e) {
   if (type === 'click' && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'LABEL')) return;
   if (type === 'input' && !(t.type === 'color' || t.dataset.hex)) return;
   const rerender = () => renderPane();
+  if (act === 'rlock' && type === 'change') { if (t.checked) r.lockMeasures = true; else delete r.lockMeasures; changed(false); rerender(); return; }
+  if (act === 'runlock') { delete r.lockMeasures; changed(false); rerender(); toast('The measurements are unlocked.'); return; }
+  if (r && r.lockMeasures && ['dim', 'op', 'opadd', 'opdel', 'rdel'].includes(act)) { rerender(); return; }
   // room
   if (act === 'dim' && type === 'change') {
     const v = +t.value / 100, k = t.dataset.k, lim = { w: [1, 15], l: [1, 15], h: [2, 5] }[k];
@@ -1638,7 +2215,7 @@ async function paneEvent(e) {
   if (act === 'rdup') {                  // same size, walls, windows and furniture; new ids so nothing is shared with the original
     if (studio.home.rooms.length >= 24) { toast('A home can have at most 24 rooms.'); return; }
     const copy = JSON.parse(JSON.stringify(r));
-    copy.id = newId('room'); copy.name = copyName(r.name, studio.home.rooms.map(x => x.name));
+    copy.id = newId('room'); copy.name = copyName(r.name, studio.home.rooms.map(x => x.name)); delete copy.lockMeasures;     // the copy is to be moved
     for (const o of copy.openings) o.id = newId('o');
     for (const it of copy.items) it.id = newId('i');
     const links = new Map();              // its mouldings stay linked among themselves, not to the original's
@@ -1675,11 +2252,25 @@ async function paneEvent(e) {
     return;
   }
   const hexVal = () => (t.dataset.hex ? (parseHex(t.value) || null) : t.tagName === 'INPUT' ? t.value : t.dataset.v);
-  if (act === 'trim') { const h = hexVal(); if (!h && t.dataset.hex) return; cfg.trim = h || null; changed(true); if (type !== 'input') rerender(); return; }
+  if (act === 'trim') { const h = hexVal(); if (!h && t.dataset.hex) return; cfg.trim = h || null; cfg.trimPaint = null; changed(true); if (type !== 'input') rerender(); return; }
+  if (act === 'picktrim') {               // the rail's paint: one of the library's ready-made colours, or white like the skirting
+    pickMaterial({ kind: 'paint', title: 'Paint for the rail', list: readyPaints(), cur: cfg.trimPaint ? cfg.trimPaint.ref : cfg.trim ? 'own' : null,
+      none: ['Like the skirting board', 'White, as Nido draws the skirting; not on the shopping list'],
+      onPick: (p) => { cfg.trimPaint = p ? shopPaint(p) : null; cfg.trim = cfg.trimPaint && cfg.trimPaint.color; if (!cfg.trim) cfg.trimPaint = cfg.trim = null; changed(true); renderPane(); } });
+    return;
+  }
   // a moulding: what it is and how big (its linked copies follow: changed() syncs them), where it is, copies of it
   const fr = curFrame();
+  if (fr && act === 'khow') { openAssembly(frameKit(fr, linkCount(fr), frameName(fr))); return; }       // assembly.js
   if (fr && act === 'kstyle') { fr.style = t.dataset.v; changed(true); rerender(); return; }
-  if (fr && act === 'kcolor') { const h = hexVal(); if (!h && t.dataset.hex && t.value) return; fr.mould = h || null; changed(true); if (type !== 'input') rerender(); return; }
+  // its colour: any colour (a swatch, Auto or one typed in; emptying the field gives it the wall's again), or a paint from the library
+  if (fr && act === 'kcolor') { const h = hexVal(); if (!h && t.dataset.hex && (t.value || type === 'input')) return; fr.mould = h || null; fr.paint = null; changed(true); if (type !== 'input') rerender(); return; }
+  if (fr && act === 'pickkpaint') {
+    pickMaterial({ kind: 'paint', title: fr.style === 'tops' ? 'Paint for the panel' : 'Paint for the moulding', list: readyPaints(), cur: fr.paint ? fr.paint.ref : fr.mould ? 'own' : null,
+      none: ['Same as the wall', 'It takes the colour of the wall around it; not on the shopping list'],
+      onPick: (p) => { fr.paint = p ? shopPaint(p) : null; fr.mould = fr.paint && fr.paint.color; if (!fr.mould) fr.paint = fr.mould = null; changed(true); renderPane(); } });
+    return;
+  }
   if (fr && act === 'kinner') { fr.inner = t.dataset.v === 'own' ? (fr.inner || defaultFinish({ color: '#d9a195' })) : null; changed(true); rerender(); return; }
   if (fr && (act === 'kdim' || act === 'kpos') && type === 'change') {
     const v = +t.value / 100, k = t.dataset.k, len = frameLen(r, fr.wall);
@@ -1725,8 +2316,8 @@ async function paneEvent(e) {
     pickMaterial({ kind: 'paint', title: 'Paint', cur: f.paint && f.paint.ref, none: ['Your own colour', 'Not from a shop: type any colour code in the panel'],
       onPick: (p) => {
         if (!p) f.paint = null;
-        else if (p.paint.mix) f.paint = cleanPaint({ ref: p.ref, name: p.name, shop: p.shop, url: p.url, price: p.price, ...p.paint, mix: true, color: f.color, code: f.paint && f.paint.mix ? f.paint.code : '' });
-        else { f.color = p.color; f.paint = cleanPaint({ ref: p.ref, name: p.name, shop: p.shop, url: p.url, price: p.price, color: p.color, ...p.paint }); }
+        else if (p.paint.mix) f.paint = cleanPaint({ ref: p.ref, name: p.name, shop: shopName(p), url: p.url, price: p.price, ...p.paint, mix: true, color: f.color, code: f.paint && f.paint.mix ? f.paint.code : '' });
+        else { f.color = p.color; f.paint = cleanPaint({ ref: p.ref, name: p.name, shop: shopName(p), url: p.url, price: p.price, color: p.color, ...p.paint }); }
         changed(true); renderPane();
         if (p && p.paint.mix) { const c = $('pane').querySelector(`[data-act="fcode"][data-slot="${slot}"]`); if (c && !c.value) c.focus(); }
       } });
@@ -1737,7 +2328,7 @@ async function paneEvent(e) {
   if (act === 'pickbase' && f.base) {
     pickMaterial({ kind: 'paint', title: 'Paint under the wallpaper', list: allProducts().filter(p => p.kind === 'paint' && p.paint && !p.paint.mix),
       cur: f.base.ref !== 'base:any' ? f.base.ref : null, none: ['Any paint', '10 m² a litre and 4 L tins assumed'],
-      onPick: (p) => { f.base = p ? cleanPaint({ ref: p.ref, name: p.name, shop: p.shop, url: p.url, price: p.price, color: p.color, ...p.paint, coats: f.base.coats }) : anyBase(f.base.coats); changed(true); renderPane(); } });
+      onPick: (p) => { f.base = p ? cleanPaint({ ref: p.ref, name: p.name, shop: shopName(p), url: p.url, price: p.price, color: p.color, ...p.paint, coats: f.base.coats }) : anyBase(f.base.coats); changed(true); renderPane(); } });
     return;
   }
   if (act === 'fbasecoats' && type === 'change' && f.base) { const n = parseInt(t.value, 10); if (n >= 1 && n <= 4) f.base.coats = n; changed(true); rerender(); return; }
@@ -1782,22 +2373,24 @@ $('pane').addEventListener('keydown', (e) => { const l = e.target.closest('label
 
 /* ---------- Furniture: add, inspect, rotate ---------- */
 function pickFurnitureDialog() {
-  let kind = 'all', q = '';
+  let sel = { group: 'all', kind: 'all' }, q = '';
+  const PLACED = GROUPS.filter(([, , ks]) => ks.every(k => KINDS[k]));        // what goes in a room: furniture, lights, decoration
   const draw = () => {
-    const list = allProducts().filter(p => !MATERIALS[p.kind] && (kind === 'all' || p.kind === kind) && (!q || (p.name + ' ' + p.shop).toLowerCase().includes(q)));
+    groupChips($('pick-chips'), PLACED, sel, 'pk');
+    const list = allProducts().filter(p => placeable(p) && inGroup(p, sel) && (!q || (p.name + ' ' + p.shop).toLowerCase().includes(q)));
     const g = $('pick-grid');
     g.innerHTML = list.map((p, i) => productCard(p, `<button type="button" class="btn small primary" data-add="${esc(p.ref)}">Add</button>`, i)).join('') || '<p class="note">No products match.</p>';
     [...g.querySelectorAll('.card')].forEach((c, i) => { c.querySelector('[data-name]').textContent = list[i].name; c.querySelector('[data-shop]').textContent = list[i].shop; });
     wirePreviews(g, list);
     gridDisclosure(g, list);
-    for (const b of $('dlg-box').querySelectorAll('[data-pk]')) b.setAttribute('aria-pressed', b.dataset.pk === kind);
   };
   const box = openDialog(`<div class="dlg-top"><div class="dlg-h"><h2 id="dlg-title">Add furniture</h2><button type="button" class="btn small" data-close>Done</button></div>
     <label class="in" for="pick-q"><input id="pick-q" type="search" placeholder="Search products or shops" aria-label="Search products or shops"></label>
-    <div class="chips">${[['all', 'Everything'], ...Object.entries(KINDS).filter(([k]) => k !== 'box')].map(([k, n]) => `<button type="button" class="chip" data-pk="${k}" aria-pressed="${k === 'all'}">${esc(n)}</button>`).join('')}</div></div>
+    <div class="chip-rows" id="pick-chips"></div></div>
     <div class="grid" id="pick-grid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))"></div>`,
   (e) => {
-    const k = e.target.closest('[data-pk]'); if (k) { kind = k.dataset.pk; draw(); return; }
+    const g = e.target.closest('[data-pk-group]'); if (g) { sel = { group: g.dataset.pkGroup, kind: 'all' }; draw(); return; }
+    const k = e.target.closest('[data-pk-kind]'); if (k) { sel = { ...sel, kind: k.dataset.pkKind }; draw(); return; }
     const a = e.target.closest('[data-add]'); if (a) { addProduct(a.dataset.add); toast('Added to the room. Drag it into place.'); }
   }, null, { full: true });
   box.oninput = (e) => { if (e.target.id === 'pick-q') { q = e.target.value.trim().toLowerCase(); draw(); } };
@@ -1807,11 +2400,39 @@ function pickFurnitureDialog() {
 
 /* ---------- Picking a material: flooring, paint, wallpaper, moulding ---------- */
 /* What tells one material's products apart, for the dialog's one row of filters (shown when there are two kinds or more). */
+/* A paint's colour family, worked out from its colour alone, so every brand's chart sorts the same way: near-greys by how light
+   they are, warm muted colours as beiges and browns, the rest by hue (light reds are pinks). For the pickers' and the Catalogue's
+   chips; a paint mixed to any code in the shop is 'any'. */
+const PAINT_FAMILIES = [['white', 'Whites'], ['grey', 'Greys and blacks'], ['neutral', 'Beiges and browns'], ['yellow', 'Yellows'], ['orange', 'Oranges'],
+  ['red', 'Reds'], ['pink', 'Pinks'], ['purple', 'Purples'], ['blue', 'Blues'], ['green', 'Greens']];
+const FAMILY_DOTS = { white: '#f3f0e8', grey: '#8e9193', neutral: '#c4a684', yellow: '#efcd55', orange: '#e48a3e', red: '#c0392f', pink: '#e7a2b4', purple: '#8566a6', blue: '#4b7db3', green: '#5c9a5a' };
+function paintFamily(hex) {
+  const n = parseInt(String(hex).slice(1), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), c = max - min, l = (max + min) / 2, s = c === 0 ? 0 : c / (1 - Math.abs(2 * l - 1));
+  const h = c === 0 ? 0 : 60 * (max === r ? ((g - b) / c + 6) % 6 : max === g ? (b - r) / c + 2 : (r - g) / c + 4);
+  if (c < 0.06 || s < 0.08) return l > 0.85 ? 'white' : 'grey';
+  if (l > 0.87 && c < 0.13) return 'white';                                  // off-whites with a hint of colour
+  if (h >= 14 && h < 52 && (s < 0.4 || l < 0.4 || (l > 0.78 && s < 0.75))) return 'neutral';
+  if (h < 12 || h >= 342) return l > 0.7 ? 'pink' : 'red';
+  if (h < 40) return 'orange';
+  if (h < 68) return 'yellow';
+  if (h < 168) return 'green';
+  if (h < 248) return 'blue';                                                // lavender-blues stay blue; violets and lilacs are purple
+  if (h < 315) return 'purple';
+  return l > 0.55 ? 'pink' : 'red';
+}
+const famCache = new Map();
+const paintFam = (p) => (p.paint && p.paint.mix ? 'any' : famCache.get(p.color) || (famCache.set(p.color, paintFamily(p.color)), famCache.get(p.color)));
+const famDot = (k) => `<span class="dot" style="background:${FAMILY_DOTS[k] || 'linear-gradient(90deg,#ece6d8,#c9d6cf,#e3b9a8,#b4c3d3)'}" aria-hidden="true"></span>`;
+const FAMILY_NAME = Object.fromEntries(PAINT_FAMILIES);
+/* The order a material's filter chips come in, where it matters. */
+const FACET_ORDER = { paint: [...PAINT_FAMILIES.map(([k]) => k), 'any'] };
 const MATERIAL_FACETS = {
   flooring: (p) => [p.flooring.surface, FLOOR_SURFACES[p.flooring.surface]],
-  paint: (p) => (p.paint.mix ? ['mix', 'Mixed in the shop'] : ['ready', 'Ready-made colours']),
+  paint: (p) => { const k = paintFam(p); return [k, k === 'any' ? 'Any colour, mixed in the shop' : FAMILY_NAME[k]]; },
   wallpaper: (p) => (p.mine ? ['mine', 'Your images'] : p.wallpaper.mural ? ['mural', 'Murals'] : ['roll', 'By the roll']),
   moulding: (p) => [p.moulding.shape, MOULD_SHAPES[p.moulding.shape]],
+  board: (p) => [p.board.material, BOARD_MATERIALS[p.board.material]],
 };
 /* Choices that aren't a shop's, in the same pickers as the shops' products: the floors Nido draws, and the wallpaper images
    you uploaded. (Paint has no such list: until a paint shop is in Nido, the provisional Nido Paint brand stands in.) */
@@ -1828,42 +2449,96 @@ const nidoFloors = () => Object.entries(FLOORS).map(([k, [name]]) => ({ ref: 'ni
   flooring: { pic: floorPic(k), surface: k === 'tile' ? 'tile' : k === 'carpet' ? 'carpet' : 'wood' } }));
 const myPapers = () => wallpapers().mine.map(m => ({ ref: 'mine:' + m.src, kind: 'wallpaper', mine: m, name: m.name, shop: 'Your image', price: null, url: null,
   wallpaper: { tile: m.src.slice(7), mural: m.mural, width: m.width } }));
-/* The shops' products of one material as option cards: search, filters, tap one to choose it. Full screen on phones.
+/* What the home in the studio uses, for the pickers' "In this home": first what was picked for it lately, newest first (home.recent,
+   kept by noteUsed), then the rest of what it uses, room by room. Only products in the picker's own list, at most eight. */
+const MATERIAL_PLURAL = { wallpaper: 'wallpapers', paint: 'paints', moulding: 'mouldings', flooring: 'floors', board: 'boards' };
+function usedRefs(h, kind) {
+  const out = [], finish = (f) => {
+    if (kind === 'paint') out.push(f.type === 'image' ? f.base && f.base.ref : (f.type === 'paint' || f.type === 'panel') && f.paint && f.paint.ref);
+    if (kind === 'wallpaper' && f.type === 'image' && f.img) out.push(f.img.ref || 'mine:' + f.img.src);
+  };
+  for (const r of h.rooms) {
+    if (kind === 'flooring') out.push(r.flooring ? r.flooring.ref : 'nido:floor:' + r.floor);
+    for (const wid of WALL_IDS) {
+      const cfg = r.walls[wid], split = cfg.layout === 'split';
+      finish(cfg.lo.f); if (split) finish(cfg.hi.f);
+      if (split && cfg.rail && kind === 'paint' && cfg.trimPaint) out.push(cfg.trimPaint.ref);
+      if (split && cfg.rail && kind === 'moulding' && cfg.railStyle === 'straight' && cfg.railM) out.push(cfg.railM.ref);
+    }
+    for (const fr of r.frames) {
+      if (kind === 'moulding' && fr.style === 'mould' && fr.moulding) out.push(fr.moulding.ref);
+      if (kind === 'paint' && fr.style !== 'soft' && fr.paint) out.push(fr.paint.ref);
+      if (fr.style !== 'soft' && fr.inner) finish(fr.inner);
+    }
+    if (kind === 'board') for (const it of r.items) if (it.p.make) out.push(it.p.make.main, it.p.make.back);
+  }
+  return out.filter(Boolean);
+}
+function recentIn(kind, all) {
+  const h = studio && studio.home; if (!h) return [];
+  const byRef = new Map(all.map(p => [p.ref, p]));
+  return [...new Set([...(h.recent || []), ...usedRefs(h, kind)])].map(ref => byRef.get(ref)).filter(Boolean).slice(0, 8);
+}
+/* A material picked for the person's own home goes to the front of its recent list; the change that follows the pick saves it. */
+function noteUsed(ref) {
+  const h = studio && studio.mode === 'edit' && studio.home;
+  if (h && ref) h.recent = cleanRecent([ref, ...(h.recent || [])]);
+}
+/* The shops' products of one material as option cards: search, filters, tap one to choose it. Full screen on phones. With nothing
+   searched or filtered, what the home uses comes first ("In this home"), then everything. A moulding's card is its measured drawing;
+   with a mouse on it, the strip in wood as the 3D draws it (productPreview, made when the picker opens and kept).
    o: { kind, title, cur: the chosen ref, list: the products (default: all of that kind), none: [label, note] for "not from a shop",
    upload(file): offers a card to upload your own, onPick(product, or null for none) } */
 function pickMaterial(o) {
   const all = (o.list || allProducts().filter(p => p.kind === o.kind)).filter(p => p[o.kind]);
-  const facets = new Map(all.map(MATERIAL_FACETS[o.kind])), fromShops = all.some(p => p.ref.startsWith('shop:'));
-  let facet = 'all', q = '';
+  const order = FACET_ORDER[o.kind], facets = new Map([...new Map(all.map(MATERIAL_FACETS[o.kind]))].sort((a, b) => (order ? order.indexOf(a[0]) - order.indexOf(b[0]) : 0)));
+  const fromShops = all.some(p => p.ref.startsWith('shop:'));
+  const here = recentIn(o.kind, all), wood = o.kind === 'moulding' && matchMedia('(hover: hover) and (pointer: fine)').matches;
+  let facet = 'all', q = '', limit = PAGE;
   const draw = () => {
-    const list = all.filter(p => (facet === 'all' || MATERIAL_FACETS[o.kind](p)[0] === facet)
-      && (!q || [p.name, p.shop, p.material, p.paint && p.paint.code].join(' ').toLowerCase().includes(q)));
+    const found = all.filter(p => (facet === 'all' || MATERIAL_FACETS[o.kind](p)[0] === facet)
+      && (!q || [p.name, p.shop, p.line, p.material, p.paint && p.paint.code].join(' ').toLowerCase().includes(q)));
+    const list = found.slice(0, limit), recent = facet === 'all' && !q ? here : [], shown = [...recent, ...list];
     const extra = (on, inner, label, note, attrs) => `<button type="button" class="opt" ${attrs} aria-pressed="${on}"><span class="pic"><span class="plan" aria-hidden="true">${inner}</span>${on ? '<span class="pill live on">✓ Chosen</span>' : ''}</span>
       <span class="body"><span class="t">${esc(label)}</span><span class="meta">${esc(note)}</span></span></button>`;
     const up = o.upload && (facet === 'all' || facet === 'mine') && !q ? extra(false, '+', 'Upload a photo of a sample', 'One repeat, cut so it tiles, or a whole mural', 'data-upload') : '';
     const none = o.none && facet === 'all' && !q ? extra(!o.cur, '—', o.none[0], o.none[1], 'data-pick=""') : '';
+    const card = (p, i) => {
+      const on = p.ref === o.cur, m = o.kind === 'moulding' && p.moulding;
+      return `<button type="button" class="opt" data-pick="${esc(p.ref)}" aria-pressed="${on}"><span class="pic"${m ? ` data-tex="${i}"` : ''}>${m ? `<span class="plan">${profileTech(m)}</span>${wood ? '<img class="pv" alt="">' : ''}` : productPic(p)}${on ? '<span class="pill live on">✓ Chosen</span>' : ''}</span>
+      <span class="body"><span class="t" data-name></span><span class="meta" data-shop></span><span class="meta"><span class="num">${productDims(p)}</span>${productPrice(p)}</span></span></button>`;
+    };
+    const head = (t) => `<h3 class="sec-h opts-h">${t}</h3>`;
     const g = $('pick-grid');
-    g.innerHTML = up + none + list.map(p => { const on = p.ref === o.cur; return `<button type="button" class="opt" data-pick="${esc(p.ref)}" aria-pressed="${on}"><span class="pic">${productPic(p)}${on ? '<span class="pill live on">✓ Chosen</span>' : ''}</span>
-      <span class="body"><span class="t" data-name></span><span class="meta" data-shop></span><span class="meta"><span class="num">${productDims(p)}</span>${productPrice(p)}</span></span></button>`; }).join('')
-      + (!list.length && (facet !== 'all' || q) ? '<p class="note" style="grid-column:1/-1">Nothing matches. Try another word or filter.</p>' : '')
+    g.innerHTML = (recent.length ? head('In this home') + recent.map(card).join('') + head(`All ${MATERIAL_PLURAL[o.kind] || 'of them'}`) : '')
+      + up + none + list.map((p, i) => card(p, recent.length + i)).join('') + moreRow(found.length - list.length, 'data-more')
+      + (!found.length && (facet !== 'all' || q) ? '<p class="note" style="grid-column:1/-1">Nothing matches. Try another word or filter.</p>' : '')
       + (!fromShops && facet === 'all' && !q ? `<p class="note" style="grid-column:1/-1">No shop has listed ${MATERIALS[o.kind].toLowerCase()} yet. Shops can list theirs under For shops.</p>` : '');
-    [...g.querySelectorAll('[data-name]')].forEach((el, i) => { el.textContent = list[i].name; });
-    [...g.querySelectorAll('[data-shop]')].forEach((el, i) => { el.textContent = list[i].shop; });
+    [...g.querySelectorAll('[data-name]')].forEach((el, i) => { el.textContent = shown[i].name; });
+    [...g.querySelectorAll('[data-shop]')].forEach((el, i) => { el.textContent = shopName(shown[i]); });
+    if (wood) for (const pic of g.querySelectorAll('.pic[data-tex]')) {
+      const img = pic.querySelector('img.pv');
+      productPreview(shown[+pic.dataset.tex], '3q').then(url => { img.src = url; img.classList.add('ready'); }).catch(() => {});
+    }
     for (const b of $('dlg-box').querySelectorAll('[data-facet]')) b.setAttribute('aria-pressed', b.dataset.facet === facet);
   };
   const box = openDialog(`<div class="dlg-top"><div class="dlg-h"><h2 id="dlg-title">${esc(o.title)}</h2><button type="button" class="btn small" data-close>Close</button></div>
     <label class="in" for="pick-q"><input id="pick-q" type="search" placeholder="Search by name or shop${o.kind === 'paint' ? ', or a colour code' : ''}" aria-label="Search ${esc(o.title.toLowerCase())}"></label>
-    ${facets.size > 1 ? `<div class="chips">${[['all', 'All'], ...facets].map(([k, n]) => `<button type="button" class="chip" data-facet="${esc(k)}" aria-pressed="${k === 'all'}">${esc(n)}</button>`).join('')}</div>` : ''}</div>
+    ${facets.size > 1 ? `<div class="chips">${[['all', 'All'], ...facets].map(([k, n]) => `<button type="button" class="chip" data-facet="${esc(k)}" aria-pressed="${k === 'all'}">${o.kind === 'paint' && k !== 'all' ? famDot(k) : ''}${esc(n)}</button>`).join('')}</div>` : ''}</div>
     <div class="opts" id="pick-grid"></div>${o.upload ? '<input type="file" id="pick-up" class="vh" accept="image/*">' : ''}`,
   (e) => {
-    const c = e.target.closest('[data-facet]'); if (c) { facet = c.dataset.facet; draw(); return; }
+    const c = e.target.closest('[data-facet]'); if (c) { facet = c.dataset.facet; limit = PAGE; draw(); return; }
+    if (e.target.closest('[data-more]')) {                // the next page; the focus goes to its first card
+      const at = $('pick-grid').querySelectorAll('[data-pick]').length; limit += PAGE; draw();
+      $('pick-grid').querySelectorAll('[data-pick]')[at]?.focus({ preventScroll: true }); return;
+    }
     if (e.target.closest('[data-upload]')) { $('pick-up').click(); return; }
     const b = e.target.closest('[data-pick]'); if (!b) return;
     const p = b.dataset.pick ? all.find(x => x.ref === b.dataset.pick) : null;
     if (b.dataset.pick && !p) return;
-    closeDialog(); o.onPick(p);
+    closeDialog(); if (p) noteUsed(p.ref); o.onPick(p);
   }, null, { full: true });
-  box.oninput = (e) => { if (e.target.id === 'pick-q') { q = e.target.value.trim().toLowerCase(); draw(); } };
+  box.oninput = (e) => { if (e.target.id === 'pick-q') { q = e.target.value.trim().toLowerCase(); limit = PAGE; draw(); } };
   box.onchange = (e) => { if (e.target.id === 'pick-up' && e.target.files[0]) { const file = e.target.files[0]; closeDialog(); o.upload(file); } };
   box.style.width = 'min(860px, 100%)';
   draw();
@@ -1977,7 +2652,7 @@ function toolPanel(el) {
     el.innerHTML = head('Paint') + (!rows.length ? '<p class="note">Tap walls or furniture to add them. Tap one again to take it off.</p>'
       : `<div class="list">${rows.map((x, n) => `<div class="surf"><span class="tx"><b ${fill(x.i.name)}></b><small ${fill(x.i.where)}></small></span><span class="num">${fmt(x.i.area)} m²</span><button type="button" class="btn small" data-tl="off" data-n="${n}" aria-label="Take off">×</button></div>`).join('')}</div>`)
       + `<div class="fields two">${field('Coats', 'coats', P.coats, 'min="1" max="4" step="1"', '')}${field('Covers', 'coverage', P.coverage, 'min="2" max="25" step="0.5"', 'm²/L')}${field('Tin size', 'tinL', P.tinL, 'min="0.1" max="30" step="0.25"', 'L')}</div>`
-      + (rows.length ? `<div class="total"><span>${tins} tin${tins === 1 ? '' : 's'} of ${fmt(P.tinL)} L</span><span class="num">${fmt(litres)} L</span></div>
+      + (rows.length ? `<div class="total"><span>${tins} tin${tins === 1 ? '' : 's'} of ${P.tinL.toLocaleString(undefined, { maximumFractionDigits: 2 })} L</span><span class="num">${fmt(litres)} L</span></div>
         <p class="note">${fmt(area)} m² × ${P.coats} coat${P.coats === 1 ? '' : 's'} ÷ ${fmt(P.coverage)} m²/L. Windows and doors left out. The tin says how much it covers: wall paint is often 10–12 m²/L, furniture paint more.</p>` : '');
   }
   for (const n of el.querySelectorAll('[data-tf]')) n.textContent = names[+n.dataset.tf] || '';
@@ -2009,16 +2684,21 @@ function drawProps() {
   if (toolOn) { el.hidden = false; toolPanel(el); return; }
   const found = studio && selId && findItem(selId), it = found && found.it;
   if (!it) { el.hidden = true; return; }
-  const edit = studio.mode === 'edit', p = it.p, canSize = edit && p.editable;
+  const edit = studio.mode === 'edit', locked = !!it.locked, p = it.p, canSize = edit && p.editable && !locked;
+  /* What it costs, at the top right: to make it (How it's made's total, when its boards have prices), or the shop's price. */
+  const how = canTakeApart(p), made = how ? cabinetKit(p).cost.reduce((t, c) => t + c.amount, 0) : 0;
+  const cost = made > 0 ? `${euro(made)} <small>to make</small>` : !how && p.price !== null ? euro(p.price) : '';
   el.hidden = false;
-  el.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><h3 id="pr-name"></h3><button type="button" class="btn small" data-pr="close" aria-label="Close">×</button></div>
+  el.innerHTML = `<div class="pr-head"><div class="pr-top"><h3 id="pr-name"></h3><button type="button" class="btn small" data-pr="close" aria-label="Close">×</button></div>
+      ${cost || how ? `<div class="head-act">${cost ? `<span class="price">${cost}</span>` : ''}${how ? `<button type="button" class="btn small primary" data-pr="how">${icon('hammer', 15)}See how it’s made</button>` : ''}</div>` : ''}</div>
     ${p.photo ? `<img alt="" src="${assetSrc(p.photo)}" style="border-radius:10px;aspect-ratio:4/3;object-fit:cover;width:100%;background:var(--surface-2)" onerror="this.remove()">` : ''}
     ${p.ref.startsWith('shop:') && (allProducts().find(x => x.ref === p.ref) || {}).curated ? '<p class="note">Copied from the shop’s website by Nido. Check the link for today’s price.</p>' : ''}
-    <dl class="kv"><dt>Shop</dt><dd id="pr-shop"></dd><dt>Size</dt><dd class="num">${cm(p.w)} × ${cm(p.d)} × ${cm(p.h)} cm</dd>${p.price !== null ? `<dt>Price</dt><dd class="price">${euro(p.price)}</dd>` : ''}</dl>
+    <dl class="kv"><dt>Shop</dt><dd id="pr-shop"></dd><dt>Size</dt><dd class="num">${cm(p.w)} × ${cm(p.d)} × ${cm(p.h)} cm</dd></dl>
     ${shopLink(p.url, p.ref, "See it in the shop ↗", " class=\"btn small\"", "")}${linkDisclosure(p.url, p.ref)}
     ${canSize ? `<div class="fields">${numField('Width', 'pw', cm(p.w), 'data-k="w" min="5" max="800"')}${numField('Depth', 'pw', cm(p.d), 'data-k="d" min="5" max="800"')}${numField('Height', 'pw', cm(p.h), 'data-k="h" min="1" max="400"')}</div>
       <div class="swatches">${PRESETS.map(([n, c]) => `<button type="button" class="dot" data-pr="color" data-v="${c}" title="${n}" aria-label="${n}" aria-pressed="${p.color === c}" style="background:${c}"></button>`).join('')}<label class="in" style="width:44px"><input type="color" data-pr="colorpick" value="${p.color}" aria-label="Any colour" style="height:26px;padding:2px;border:0"></label></div>` : ''}
-    ${edit ? `<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn small" data-pr="rot">Rotate 90°</button><button type="button" class="btn small" data-pr="dup">Duplicate</button><button type="button" class="btn small danger" data-pr="del">Remove</button></div>` : ''}`;
+    ${edit ? `${lockBox('data-pr="lock"', locked, 'Lock in place')}${locked ? '<p class="note">Locked: it can’t be dragged, rotated, resized, recoloured or removed. Untick to change it.</p>' : ''}
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${locked ? '' : '<button type="button" class="btn small" data-pr="rot">Rotate 90°</button>'}<button type="button" class="btn small" data-pr="dup">Duplicate</button>${locked ? '' : '<button type="button" class="btn small danger" data-pr="del">Remove</button>'}</div>` : ''}`;
   $('pr-name').textContent = p.name; $('pr-shop').textContent = p.shop || '—';
 }
 async function propsEvent(e) {
@@ -2027,10 +2707,21 @@ async function propsEvent(e) {
   const found = findItem(selId); if (!found) return;
   const it = found.it, room = found.r; ctx(room);
   const k = t.dataset.pr;
+  if (k === 'lock') { if (e.type === 'change') { if (t.checked) it.locked = true; else delete it.locked; changed(false); renderProps(); renderPane(); } return; }
+  if (it.locked && (['rot', 'del', 'color', 'colorpick'].includes(k) || t.dataset.act === 'pw')) { renderProps(); return; }      // locked: nothing changes it
   if (e.type === 'click') {
     if (k === 'close') { selectItem(null); return; }
+    if (k === 'how') {                                  // assembly.js; a locked piece's choices there aren't kept
+      const mine = studio.mode === 'edit' && !it.locked, piece = mine ? it.p : JSON.parse(JSON.stringify(it.p));
+      openAssembly(cabinetKit(piece, (change) => {
+        const make = cleanMake({ ...piece.make, ...change });
+        if (make) piece.make = make; else delete piece.make;
+        if (mine) { buildItem(it); changed(false); }
+      }));
+      return;
+    }
     if (k === 'rot') { it.rot = (it.rot + 1) % 4; const c = clampItem(room, it); it.x = c.x; it.z = c.z; placeItem(it); showSelection(); changed(false); return; }
-    if (k === 'dup') { const c2 = JSON.parse(JSON.stringify(it)); c2.id = newId('i'); c2.x += 0.3; c2.z += 0.3; const c = clampItem(room, c2); c2.x = c.x; c2.z = c.z; room.items.push(c2); syncItems(); selectItem(c2.id); changed(false); return; }
+    if (k === 'dup') { const c2 = JSON.parse(JSON.stringify(it)); delete c2.locked; c2.id = newId('i'); c2.x += 0.3; c2.z += 0.3; const c = clampItem(room, c2); c2.x = c.x; c2.z = c.z; room.items.push(c2); syncItems(); selectItem(c2.id); changed(false); return; }
     if (k === 'del') { room.items = room.items.filter(i => i !== it); syncItems(); selectItem(null); changed(false); renderPane(); return; }
     if (k === 'color') { it.p.color = t.dataset.v; buildItem(it); syncLamps(); changed(false); renderProps(); return; }
   }
@@ -2049,13 +2740,58 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); $('props').querySelector('[data-pr="del"]')?.click(); }
 });
 
-/* ---------- Boot ---------- */
-route();
-connect().then(() => {
+/* ---------- An invite's link: #join=<token> ---------- */
+let joinToken = null;
+function takeJoin() { const m = /^#join=([\w-]{20,100})$/.exec(location.hash); if (m) joinToken = m[1]; }
+/* What the invite opens, then, with a yes, the home: the invite is used then, not before. Signed out, sign in first (the sign-in page
+   brings the link back). Once read, the link leaves the address bar, so a reload doesn't ask again. Someone it's already shared with
+   just opens the home, unless the invite lets them do more. */
+async function offerJoin() {
+  const token = joinToken; if (!token) return;
+  const sh = S.cloud && S.cloud.sharing;
+  if (!sh) { joinToken = null; toast('Invites open in Nido on the web.'); return; }
+  if (!S.uid) {
+    openDialog(`<div class="dlg-h"><h2 id="dlg-title">You’re invited to a home</h2><button type="button" class="btn small" data-close>Not now</button></div>
+      <p style="margin:0">Sign in, or make an account, to open it. The invite works once: it’s yours when you open it.</p>
+      <div style="display:flex;justify-content:flex-end"><button type="button" class="btn primary" data-signin>Sign in</button></div>`,
+    (e) => { if (e.target.closest('[data-signin]')) S.cloud.signIn(); });
+    return;
+  }
+  joinToken = null;
+  history.replaceState(null, '', location.pathname + '#rooms');
+  let info = null; try { info = await sh.peek(token); } catch (e) {}
+  if (!info) {
+    openDialog(`<div class="dlg-h"><h2 id="dlg-title">This invite can’t be used</h2></div>
+      <p style="margin:0">It has been used already, it has expired (invites last 7 days), or its home was deleted. Ask for a new one.</p>
+      <div style="display:flex;justify-content:flex-end"><button type="button" class="btn primary" data-close>OK</button></div>`);
+    return;
+  }
+  if (info.current === 'owner') { openEditor(info.id); return; }
+  if (info.current === 'edit' || info.current === info.role) { openShared(info.owner, info.id); return; }
+  const box = openDialog(`<div class="dlg-h"><h2 id="dlg-title">Open this home?</h2><button type="button" class="btn small" data-close>Not now</button></div>
+    <p style="margin:0" id="jn-what"></p>
+    <p class="note">The invite is used when you open it, so it won’t work for anyone else.</p>
+    <div style="display:flex;justify-content:flex-end"><button type="button" class="btn primary" data-accept>Open it</button></div>`,
+  async (e) => {
+    const a = e.target.closest('[data-accept]'); if (!a) return;
+    a.disabled = true;
+    try { const r = await sh.accept(token); closeDialog(); await loadShared(true); openShared(r.owner, r.id); }
+    catch (er) { closeDialog(); toast(er && er.status === 404 ? 'This invite has been used or has expired. Ask for a new one.' : 'Couldn’t open it just now. Try the link again.'); }
+  });
+  box.querySelector('#jn-what').textContent = `${str(info.ownerName, 60) || 'Someone'} invites you to ${info.role === 'edit' ? 'look at and change' : 'look at'} “${str(info.homeName, 60) || 'a home'}”.`;
+}
+
+/* ---------- Boot ----------
+   Once every file has run (assembly.js comes after this one, and the Catalogue lists its tools), not as this file ends. */
+queueMicrotask(() => { route(); connect().then(() => {
   if (S.offline) {           // the same app, kept on this computer
     $('explore-intro').textContent = 'Homes you’ve published on this computer. Open one to walk around it, see what’s in it and what it costs, or copy it as a start for a new one.';
     $('rooms-intro').textContent = 'A single room or a whole flat, kept in this browser. Download a home to keep a copy or send it to someone; open their files with “Open a file”.';
     $('shop-intro').textContent = 'Add products with their real sizes, price and link, then place them in your homes. Wallpaper and paint work out how many rolls or tins you need.';
   }
-  render();
-});
+  if (S.cloud) $('rooms-intro').textContent = 'A single room or a whole flat. Only you, and the people you share one with, see these. Publishing puts a copy in Explore, with a picture of the view you’re looking at.';
+  S.connected = true;
+  loadShared(true);
+  // an invite's link, also when it's back from the sign-in page (which brings the address's #join= back only now): route() offers it
+  if (location.hash.startsWith('#join=')) route(); else render();
+}); });

@@ -97,9 +97,18 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 
 /* filters */
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.chip { border: 1px solid var(--line); background: var(--surface); border-radius: var(--r-btn); padding: 5px 12px; cursor: pointer; font-weight: 600; font-size: 12.5px; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: var(--r-btn); padding: 5px 12px; cursor: pointer; font-weight: 600; font-size: 12.5px;
+  display: inline-flex; align-items: center; gap: 6px; }
+.chip .ico, .asm-ico .ico { flex: none; }
+/* a lock: in the tick that sets it, and small beside what's locked */
+.lockl { display: inline-flex; align-items: center; gap: 6px; }
+.lk { display: inline-flex; vertical-align: -2px; margin-right: 4px; }
+.asm-ico { flex: none; display: grid; place-items: center; width: 24px; color: var(--muted); }
 .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.search { flex: 1; min-width: 200px; max-width: 360px; }
+/* groups, then (for a group of several kinds) its kinds on a second row: the Catalogue and Add furniture */
+.chip-rows { display: flex; flex-direction: column; gap: 8px; flex: 1 1 320px; min-width: 0; }
+/* the Catalogue's search: at least 200 px (.in's min-width: 0 would let the chips squeeze it), so on a phone it takes a line of its own */
+.in.search { flex: 1 1 200px; min-width: 200px; max-width: 360px; }
 
 /* forms */
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -123,6 +132,14 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 .uploader { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .uploader .thumb { width: 64px; height: 64px; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* a paint family's chip: a dot of its colour */
+.chip .dot { width: 11px; height: 11px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .14); flex: none; }
+/* under a list drawn a page at a time */
+.more { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 8px 0; }
+/* Settings: one affiliate programme */
+.prog { border: 1px solid var(--line); border-radius: var(--r-panel); padding: 12px; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.prog-f { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.aff-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
 /* dialog */
 .dlg-back { position: fixed; inset: 0; background: rgba(20, 20, 20, .28); z-index: 60; display: grid; place-items: center; padding: 16px; }
@@ -139,6 +156,11 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 .opt .pic { aspect-ratio: 16 / 10; position: relative; display: block; background: var(--surface-2); overflow: hidden; }
 .opt .pic .plan { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 20px; }
 .opt .pic .on { position: absolute; top: 8px; right: 8px; z-index: 2; }
+/* a moulding's card: its measured drawing; with a mouse on the card, the strip in wood as the 3D draws it */
+.opt .pic img.pv { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: contain; background: var(--surface-2); opacity: 0; transition: opacity .15s; pointer-events: none; }
+.opt:hover .pic img.pv.ready, .opt:focus-visible .pic img.pv.ready { opacity: 1; }
+/* "In this home", then "All paints": headings across the cards */
+.opts-h { grid-column: 1 / -1; margin: 4px 0 -2px; }
 .opt .body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 4px; }
 .opt .t { font-weight: 800; font-size: 13.5px; overflow-wrap: anywhere; }
 .opt .meta { color: var(--muted); font-size: 12px; display: flex; gap: 4px 10px; flex-wrap: wrap; align-items: center; }
@@ -207,7 +229,12 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 .side .tabs button { flex: 1; border: 0; background: transparent; padding: 7px 4px; border-radius: var(--r-btn); font-weight: 700; color: var(--muted); cursor: pointer; font-size: 12.5px; }
 .side .tabs button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
 .side .pane { overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; flex: 1; }
-.sec-h { font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.sec-h { margin: 0; font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--fg); }
+/* a page of the panel in parts: a line above each and its name in ink (.sec-h), set apart from the fields' grey labels */
+.psec { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.stack { display: flex; flex-direction: column; gap: 8px; } .stack:empty { display: none; }
+/* My homes: the homes other people shared with you, under yours */
+#shared-wrap:not([hidden]) { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
 .list { display: flex; flex-direction: column; gap: 6px; }
 .lrow { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: var(--r-panel); border: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: left; width: 100%; }
 .lrow:hover { background: var(--surface-2); }
@@ -234,6 +261,15 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 .tadd:hover { background: var(--surface-2); }
 /* a line's own page: the way back up, its name */
 .node-top { display: flex; flex-direction: column; gap: 2px; }
+/* The header of a page in the side panel and of a piece's panel stays put while the rest scrolls under it: the way back and the name
+   on the left, and on the right what it costs and See how it's made. It reaches the panel's edges over its padding, and sticks at the
+   panel's very top: a sticky element stays inside its scroller's padding, so its top is minus that padding. */
+.node-top, .pr-head { position: sticky; top: -14px; z-index: 3; background: var(--surface); margin: -14px -14px 0; padding: 14px 14px 10px; box-shadow: 0 1px 0 var(--line); }
+.pr-head { display: flex; flex-direction: column; gap: 8px; }
+.pr-top { display: flex; justify-content: space-between; gap: 8px; align-items: start; }
+.node-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.head-act { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-left: auto; }
+.head-act .price small { font-weight: 600; color: var(--muted); }
 .crumb { align-self: flex-start; display: inline-flex; gap: 4px; align-items: center; min-height: 44px; margin: -6px 0 -6px -6px; padding: 4px 6px; font: inherit; font-size: 13px; font-weight: 700; color: var(--accent); background: transparent; border: 0; border-radius: var(--r-panel); cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crumb:hover { background: var(--surface-2); }
 .node-h { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; }
@@ -289,6 +325,7 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
   .side .tabs button { min-height: 44px; }
   .side.with-props .tabs, .side.with-props .pane { display: none; }
   .side .props { position: static; width: auto; max-height: none; flex: 1; min-height: 0; overflow: auto; box-shadow: none; border-radius: 0; padding: 4px 16px 16px; }
+  .side .props .pr-head { top: -4px; margin: -4px -16px 0; padding: 4px 16px 10px; }
   .side .pane, .side .props { padding-bottom: calc(16px + var(--sheet-full) - var(--sheet-rest)); }
   .fit { bottom: 12px; transform: translateY(calc(-1 * var(--sheet-h))); transition: transform .28s var(--ease), opacity .2s; }
   #studio.dragging .side, #studio.dragging .fit, #studio.still .side, #studio.still .fit { transition: none; }      /* following a finger; opening */
@@ -305,6 +342,52 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
   .dlg-back.full .chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad); scrollbar-width: none; }
   .dlg-back.full .chips > * { flex: none; white-space: nowrap; }
   .opts, .dlg-back.full .grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px; }
+}
+/* ---------- How it's made: the assembly view, over the studio (the room stops drawing under it) ---------- */
+.asm { position: fixed; inset: 0; z-index: 55; background: var(--bg); display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto minmax(0, 1fr); }
+/* the bar: Close at the left, the name centred over the whole view (an empty cell at the right as wide as Close keeps it centred),
+   and beside the name how many are made alike ("× 3" for a frame with two linked copies) */
+.asm-bar { grid-column: 1 / -1; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 10px; border-bottom: 1px solid var(--line);
+  padding: calc(8px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px)); }
+.ibtn { flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--fg); cursor: pointer; }
+.ibtn:hover { background: var(--surface-2); }
+.asm-name { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.asm-t { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; min-width: 0; }
+.asm-t .pill { flex: none; }
+.asm-name b { font-size: 16px; font-weight: 800; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asm-name small { color: var(--muted); font-size: 12.5px; }
+.asm-stage { position: relative; min-height: 0; overflow: hidden; }
+.asm-stage canvas { display: block; touch-action: none; outline: none; }
+.asm-labels { position: absolute; inset: 0; pointer-events: none; }
+.asm-tag { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--fg); color: var(--fg); font-weight: 800; font-size: 12px; line-height: 1; }
+.asm-labels .asm-tag { position: absolute; transform: translate(-50%, -50%); }
+.asm-ctrl { position: absolute; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; pointer-events: none; }
+.asm-ctrl > * { pointer-events: auto; }
+.asm-ctrl .seg { background: var(--surface-2); }
+.asm-ctrl .seg button { min-width: 36px; min-height: 36px; }
+.asm-x { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-btn); padding: 4px 14px; min-height: 44px; }
+.asm-x input { width: 150px; accent-color: var(--accent); }
+.asm-info { overflow: auto; border-left: 1px solid var(--line); padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) 16px; display: flex; flex-direction: column; gap: 12px; }
+.asm-now { border: 1px solid var(--line); border-radius: var(--r-panel); padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.asm-now b { font-size: 12.5px; color: var(--accent); }
+.asm-now p { margin: 0; font-size: 14px; }
+.asm-list { display: flex; flex-direction: column; gap: 4px; }
+.asm-row { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.asm-row:last-child { border-bottom: 0; }
+.asm-row .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.asm-row .tx b { font-size: 13px; }
+.asm-row .tx small { color: var(--muted); font-size: 12px; }
+.asm-buy { flex: none; font-size: 12.5px; font-weight: 700; padding: 10px 0 10px 8px; }
+.asm-plan { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.asm-prof { width: 44px; height: 30px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--r-media); background: var(--surface-2); }
+.asm-info > svg { width: 100%; height: auto; display: block; flex: none; }
+.asm-info > svg text { font: 700 9px var(--font-ui); fill: var(--fg); }
+.asm-cut { fill: #f3eee4; stroke: var(--fg); stroke-width: 1; }
+.asm-left { fill: var(--surface-2); stroke: var(--line); stroke-width: 1; }
+@media (max-width: 760px) {
+  .asm { grid-template-columns: 1fr; grid-template-rows: auto minmax(300px, 54%) minmax(0, 1fr); }
+  .asm-info { border-left: 0; border-top: 1px solid var(--line); }
+  .asm-x input { width: 110px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -351,18 +434,22 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
       </div>
     </div>
     <div class="grid" id="my-rooms"></div>
+    <section id="shared-wrap" hidden>
+      <h2>Shared with you</h2>
+      <div class="grid" id="shared-rooms"></div>
+    </section>
   </section>
 
   <section class="view" id="view-catalogue" hidden>
     <div class="head">
       <div>
         <h1>Catalogue</h1>
-        <p>Furniture, flooring, wallpaper and paint from shops on Nido, with their real sizes. Place any of them in your rooms; the shopping list adds up the prices and links back to the shop.</p>
+        <p>Furniture, lights, decoration, flooring, wallpaper and paint from shops on Nido, with their real sizes, and the wood and tools to make and fit things. Place them in your rooms; the shopping list adds up the prices and links back to the shop.</p>
       </div>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-      <label class="in search" for="cat-q"><input id="cat-q" type="search" placeholder="Search products or shops" aria-label="Search products or shops"></label>
-      <div class="chips" id="cat-kinds"></div>
+      <label class="in search" for="cat-q"><input id="cat-q" type="search" placeholder="Search products, shops or colour codes" aria-label="Search products, shops or colour codes"></label>
+      <div class="chip-rows" id="cat-kinds"></div>
     </div>
     <div class="grid" id="catalogue"></div>
   </section>
@@ -385,14 +472,7 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
         <div class="sec-h">Shops to visit</div>
         <div id="shop-locs" style="display:flex;flex-direction:column;gap:10px"></div>
         <div><button type="button" class="btn small" id="loc-add">Add a shop to visit</button></div>
-        <div id="aff-box" hidden style="display:flex;flex-direction:column;gap:10px">
-          <div class="sec-h">Affiliate links · Nido admins</div>
-          <label class="field" for="aff-mode"><span>Tracking</span><span class="in"><select id="aff-mode"><option value="">None</option><option value="wrap">Wrap each link (Awin, CJ, Impact, Tradedoubler)</option><option value="param">Add a parameter (Amazon)</option></select></span></label>
-          <label class="field" for="aff-template" id="aff-template-row"><span>Deep link, with {url} where the product's link goes</span><span class="in"><input id="aff-template" maxlength="400" spellcheck="false" placeholder="https://www.awin1.com/cread.php?awinmid=…&amp;awinaffid=…&amp;ued={url}"></span></label>
-          <div class="fields two" id="aff-param-row"><label class="field" for="aff-param"><span>Parameter</span><span class="in"><input id="aff-param" maxlength="30" spellcheck="false" placeholder="tag"></span></label><label class="field" for="aff-value"><span>Value</span><span class="in"><input id="aff-value" maxlength="60" spellcheck="false" placeholder="yourtag-21"></span></label></div>
-          <label class="field" for="aff-disclosure"><span>Disclosure shown with these links</span><span class="in"><input id="aff-disclosure" maxlength="300" placeholder="Some shop links earn Nido a commission, at no extra cost to you."></span></label>
-          <label class="check" for="aff-onsite"><input type="checkbox" id="aff-onsite"><span>Prices stay on the shop's own site (Amazon's rules); the shopping list leaves them out</span></label>
-        </div>
+        <div id="aff-box" hidden class="aff-note"><span class="note">Affiliate links are set for each shop’s website in Settings, for every vendor at once.</span><button type="button" class="btn small" data-settings>Settings</button></div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn primary" type="submit">Save</button><span class="note" id="shop-status"></span></div>
       </form>
       <div class="box-card">
@@ -446,6 +526,22 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
   <div class="hint" id="st-hint"></div>
 </div>
 
+<!-- How it's made: a frame moulding or a cabinet taken apart like an assembly booklet, its parts, cut plan, fixings, tools and cost. -->
+<div class="asm" id="asm" hidden role="dialog" aria-modal="true" aria-labelledby="asm-title">
+  <div class="asm-bar">
+    <button type="button" class="ibtn asm-close" id="asm-close" aria-label="Close" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    <div class="asm-name"><span class="asm-t"><b id="asm-title"></b><span class="pill live num" id="asm-many" hidden></span></span><small id="asm-sub"></small></div>
+    <span aria-hidden="true"></span>
+  </div>
+  <div class="asm-stage" id="asm-stage">
+    <div class="asm-labels" id="asm-labels" aria-hidden="true"></div>
+    <div class="asm-ctrl">
+      <div class="seg" role="group" aria-label="Step" id="asm-steps"></div>
+      <label class="asm-x"><span>Together</span><input type="range" id="asm-x" min="0" max="100" value="0" aria-label="How far apart"><span>Apart</span></label>
+    </div>
+  </div>
+  <div class="asm-info" id="asm-info"></div>
+</div>
 <div class="dlg-back" id="dlg" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title" id="dlg-box"></div></div>
 <div class="toast" id="toast" hidden role="status"></div>
 

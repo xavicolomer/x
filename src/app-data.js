@@ -38,7 +38,7 @@ function cleanPaint(m) {
 /* Paints that are the same purchase: the same product, and for a mixed one the same colour code. */
 const paintKey = (m) => m.ref + (m.mix ? '|' + String(m.code || '').trim().toLowerCase() : '');
 const defaultZone = (over) => ({ f: defaultFinish(), ...over });       // a wall, or one part of a split wall: its finish (mouldings are the room's own objects)
-const defaultWall = () => ({ layout: 'whole', split: 1.0, rail: true, trim: null, railStyle: 'straight', railSize: 0.09, railM: null, lo: defaultZone(), hi: defaultZone() });
+const defaultWall = () => ({ layout: 'whole', split: 1.0, rail: true, trim: null, trimPaint: null, railStyle: 'straight', railSize: 0.09, railM: null, lo: defaultZone(), hi: defaultZone() });
 function cleanImg(m) {
   if (!m || typeof m !== 'object' || !BLOB.test(m.src || '')) return null;
   return { src: m.src, aspect: num(m.aspect, 0.05, 20, 1), width: num(m.width, 5, 400, 60), mural: !!m.mural, name: str(m.name, 120, 'Wallpaper'),
@@ -66,17 +66,18 @@ function cleanZone(z, def) {
 /* ---------- Mouldings ----------
    Each moulding is an object of its room (room.frames): a frame, an arch, a padded or a painted panel on a wall. Its place is its own:
    the wall, u from the wall's left end facing it to its left edge, v from the floor to its bottom edge. The rest (LINKED: its kind,
-   size, shop's moulding, colour and the finish inside) it shares with the copies linked to it, the frames with the same link, in any
-   room of the home: change one and they all change (syncLinked in the studio; cleanHome keeps them alike). */
-const LINKED = ['style', 'w', 'h', 'moulding', 'mould', 'inner'];
+   size, shop's moulding, colour and the paint it comes from, and the finish inside) it shares with the copies linked to it, the frames
+   with the same link, in any room of the home: change one and they all change (syncLinked in the studio; cleanHome keeps them alike).
+   mould: its colour, or null for the wall's; paint: the library's paint that colour is (cleanPaint), or null for a colour typed in. */
+const LINKED = ['style', 'w', 'h', 'moulding', 'mould', 'paint', 'inner'];
 const frameLen = (r, wid) => (wid === 'back' || wid === 'front' ? r.w : r.l);
 function cleanFrame(f, r) {
   if (!f || typeof f !== 'object' || !WALL_IDS.includes(f.wall)) return null;
   const len = frameLen(r, f.wall), idOk = (v) => /^[\w-]{1,40}$/.test(v || '');
-  const w = Math.min(num(f.w, 0.05, 15, 0.6), len), h = Math.min(num(f.h, 0.05, 5, 0.6), r.h);
+  const w = Math.min(num(f.w, 0.05, 15, 0.6), len), h = Math.min(num(f.h, 0.05, 5, 0.6), r.h), mould = HEX.test(f.mould || '') ? f.mould : null;
   return { id: idOk(f.id) ? f.id : newId('f'), link: idOk(f.link) ? f.link : newId('k'), wall: f.wall,
     u: clamp(num(f.u, -1, 16, 0), 0, Math.max(0, len - w)), v: clamp(num(f.v, -1, 6, 0.2), 0, Math.max(0, r.h - h)), w, h,
-    style: FRAME_NAMES[f.style] ? f.style : 'mould', moulding: cleanMoulding(f.moulding), mould: HEX.test(f.mould || '') ? f.mould : null,
+    style: FRAME_NAMES[f.style] ? f.style : 'mould', moulding: cleanMoulding(f.moulding), mould, paint: mould ? cleanPaint(f.paint) : null,
     inner: f.inner ? cleanFinish(f.inner, defaultFinish()) : null };
 }
 /* Make frame f like frame a (they're linked): the shared values copied, its own place kept inside its wall. */
@@ -115,18 +116,34 @@ function legacyFrames(r, wid, raw) {
 }
 function cleanWall(w) {
   const d = defaultWall(); w = w && typeof w === 'object' ? w : {};
+  const trim = HEX.test(w.trim || '') ? w.trim : null;                // the rail's colour (null: white, like the skirting) and its paint
   return { layout: w.layout === 'split' ? 'split' : 'whole', split: num(w.split, 0.2, 3, d.split), rail: w.rail !== false,
-    trim: HEX.test(w.trim || '') ? w.trim : null, railStyle: RAIL_STYLES.some(([k]) => k === w.railStyle) ? w.railStyle : 'straight',
+    trim, trimPaint: trim ? cleanPaint(w.trimPaint) : null, railStyle: RAIL_STYLES.some(([k]) => k === w.railStyle) ? w.railStyle : 'straight',
     railSize: num(w.railSize, 0.04, 0.3, 0.09), railM: cleanMoulding(w.railM), lo: cleanZone(w.lo, d.lo), hi: cleanZone(w.hi, d.hi) };
 }
 
 /* ---------- Products ---------- */
 /* What goes on walls and floors rather than in the room, sold by the roll, the tin, the strip or the pack. */
-const MATERIALS = { wallpaper: 'Wallpaper', paint: 'Paint', moulding: 'Moulding', flooring: 'Flooring' };
+const MATERIALS = { wallpaper: 'Wallpaper', paint: 'Paint', moulding: 'Moulding', flooring: 'Flooring', board: 'Boards' };
 const MOULD_SHAPES = { flat: 'Flat strip', half: 'Half round', profiled: 'Profiled', corner: 'Corner' };
+const BOARD_MATERIALS = { pine: 'Pine', plywood: 'Birch plywood', mdf: 'MDF', melamine: 'Melamine-faced board', osb: 'OSB', hardboard: 'Hardboard' };
 const FLOOR_SURFACES = { wood: 'Wood or laminate', tile: 'Tiles or stone', vinyl: 'Vinyl, linoleum or cork', cement: 'Microcement, concrete or resin', carpet: 'Carpet' };
 /* How each surface takes the light (roughness, clearcoat), and whether it's laid in pieces (planks, tiles) so the way it's laid changes the waste. */
 const SURFACE_LOOK = { wood: [0.6, 0.2, true], tile: [0.35, 0.45, true], vinyl: [0.55, 0.12, true], cement: [0.7, 0.15, false], carpet: [1, 0, false] };
+/* The runners a piece with drawers can have, chosen in How it's made (assembly.js) and kept with the piece. gap: the space between the
+   drawer and its opening each side, so the drawer is twice that narrower: ball-bearing runners take 12.7 mm (to 13.2), rollers 12.5,
+   so 13 suits both. Hidden ones sit under the drawer, 5 mm each side; its bottom goes 13 mm up from the sides' lower edges and it's
+   10 mm shorter than the runners. Push to open has no knobs or handles. These are the usual sizes; each brand's sheet has its own,
+   so the view says to check it before cutting. q: the Amazon search for them. */
+const RUNNERS = {
+  ball: { chip: 'Ball-bearing', about: 'On the drawer’s sides; it comes out all the way.', name: 'Ball-bearing drawer runners', q: 'guias cajon telescopicas bolas', gap: 0.013 },
+  soft: { chip: 'Soft-close', about: 'Ball-bearing, on the drawer’s sides; they pull it shut gently over the last few centimetres.', name: 'Soft-close drawer runners', q: 'guias cajon telescopicas cierre suave', gap: 0.013 },
+  push: { chip: 'Push to open', about: 'Ball-bearing, on the drawer’s sides, with a catch instead of knobs: push the front and the drawer springs out.', name: 'Push-to-open drawer runners', q: 'guias cajon telescopicas push to open', gap: 0.013, push: true },
+  hidden: { chip: 'Hidden, soft-close', about: 'Under the drawer, out of sight; it comes out all the way and closes gently.', name: 'Hidden soft-close drawer runners', q: 'guias ocultas cajon cierre suave', gap: 0.005, under: true },
+  hiddenPush: { chip: 'Hidden, push to open', about: 'Under the drawer, out of sight, with no knobs: push the front and it springs out.', name: 'Hidden push-to-open drawer runners', q: 'guias ocultas cajon push to open', gap: 0.005, under: true, push: true },
+  rollers: { chip: 'Rollers', about: 'The cheapest: wheels under the drawer’s sides; it comes out three quarters of the way and closes itself at the end.', name: 'Roller drawer runners', q: 'guias cajon rodillos', gap: 0.013, rollers: true },
+};
+const runnerOf = (p) => { const k = p && p.make && p.make.runners; return Object.prototype.hasOwnProperty.call(RUNNERS, k) ? RUNNERS[k] : RUNNERS.soft; };
 /* A shop's flooring laid in a room: its picture and the width it shows, how much a pack covers, the price (per pack, or per m² when
    there's no pack), and the room's own extra for cuts. Enough to draw it and count packs. */
 function cleanFlooring(m) {
@@ -141,13 +158,20 @@ function cleanMoulding(m) {
   if (!m || typeof m !== 'object' || typeof m.ref !== 'string' || !m.ref) return null;
   return { ref: str(m.ref, 140), name: str(m.name, 80, 'Moulding'), shop: str(m.shop, 60), url: safeUrl(m.url), price: num(m.price, 0, 100000, null), ...mouldSize(m) };
 }
+/* How a piece Nido can take apart is made, as chosen in How it's made: its drawers' runners, and the boards for its box and its back
+   by their catalogue refs (only ever looked up among the boards, never shown as they are). Null when nothing was chosen. */
+function cleanMake(m) {
+  if (!m || typeof m !== 'object') return null;
+  const out = { runners: Object.prototype.hasOwnProperty.call(RUNNERS, m.runners) ? m.runners : null, main: str(m.main, 140) || null, back: str(m.back, 140) || null };
+  return out.runners || out.main || out.back ? out : null;
+}
 function cleanProduct(p) {
   p = p && typeof p === 'object' ? p : {};
-  const kind = KINDS[p.kind] || MATERIALS[p.kind] ? p.kind : 'box';
+  const kind = KINDS[p.kind] || MATERIALS[p.kind] ? p.kind : 'box', make = cleanMake(p.make);
   return { kind, name: str(p.name, 80, 'Item'), w: num(p.w, 0.05, 8, 0.6), d: num(p.d, 0.05, 8, 0.6), h: num(p.h, 0.004, 4, 0.6),
     color: HEX.test(p.color || '') ? p.color : '#d4dad5', photo: ASSET.test(p.photo || '') ? p.photo : null, model: ASSET.test(p.model || '') ? p.model : null,
     price: num(p.price, 0, 1000000, null), url: safeUrl(p.url), shop: str(p.shop, 60), shopId: str(p.shopId, 80), ref: str(p.ref, 140),
-    editable: !!p.editable };
+    editable: !!p.editable, ...(make ? { make } : {}) };
 }
 /* Shops, their products and offers: catalog.js. */
 
@@ -169,7 +193,7 @@ const OP_KINDS = { window: 'Window', door: 'Door', radiator: 'Radiator' };
 function cleanRoom(src) {
   src = src && typeof src === 'object' ? src : {};
   const r = { id: /^[\w-]{1,40}$/.test(src.id || '') ? src.id : newId('room'), x: num(src.x, -80, 80, 0), z: num(src.z, -80, 80, 0), name: str(src.name, 60, 'Untitled room'), notes: str(src.notes, 600), w: num(src.w, 1, 15, 3.5), l: num(src.l, 1, 15, 4), h: num(src.h, 2, 5, 2.5),
-    floor: FLOORS[src.floor] ? src.floor : 'oak', flooring: cleanFlooring(src.flooring), evening: !!src.evening, openings: [], walls: {}, items: [],
+    floor: FLOORS[src.floor] ? src.floor : 'oak', flooring: cleanFlooring(src.flooring), evening: !!src.evening, ...(src.lockMeasures ? { lockMeasures: true } : {}), openings: [], walls: {}, items: [],
     updatedAt: num(src.updatedAt, 0, 1e14, 0), published: !!src.published, cover: ASSET.test(src.cover || '') ? src.cover : null,
     from: src.from && typeof src.from === 'object' ? { owner: str(src.from.owner, 80), id: str(src.from.id, 60), name: str(src.from.name, 60) } : null };
   for (const o of Array.isArray(src.openings) ? src.openings.slice(0, 30) : []) {
@@ -186,10 +210,17 @@ function cleanRoom(src) {
     if (!it || typeof it !== 'object') continue;
     const p = cleanProduct(it.p);
     if (MATERIALS[p.kind]) continue;
-    r.items.push({ id: str(it.id, 40) || newId('i'), x: num(it.x, -10, 10, 0), z: num(it.z, -10, 10, 0), rot: [0, 1, 2, 3].includes(it.rot) ? it.rot : 0, p });
+    r.items.push({ id: str(it.id, 40) || newId('i'), x: num(it.x, -10, 10, 0), z: num(it.z, -10, 10, 0), rot: [0, 1, 2, 3].includes(it.rot) ? it.rot : 0, p, ...(it.locked ? { locked: true } : {}) });
   }
   return r;
 }
+/* Boards to make things from, until wood shops list their own: generic sheets with no price and no link, like the basic furniture.
+   How it's made cuts its cabinets from them (assembly.js). */
+const BASIC_BOARDS = [
+  ['board-pine18', 'Pine board, 18 mm', 0.018, 'pine'], ['board-ply18', 'Birch plywood, 18 mm', 0.018, 'plywood'],
+  ['board-mdf18', 'MDF, 18 mm', 0.018, 'mdf'], ['board-hdf3', 'Hardboard, 3 mm', 0.003, 'hardboard'],
+].map(([id, name, thick, material]) => ({ id, ref: 'basic:' + id, kind: 'board', name, board: { len: 2.44, wid: 1.22, thick, material, cut: false },
+  price: null, url: null, shop: 'Nido basics', shopId: '', photo: null, color: '#e8cf9e', editable: false }));
 const basic = (id, over = {}) => ({ ...BASICS.find(b => b.id === id), ...over });
 const item = (id, x, z, rot = 0, over) => ({ id: newId('i'), x, z, rot, p: basic(id, over) });
 /* Starting points. The nursery is laid out like a real 300 × 380 cm room. */
@@ -248,7 +279,9 @@ function makeHome(tplKey, name, w, l, h) {
   const t = TEMPLATES[tplKey] || TEMPLATES.empty;
   return cleanHome({ name, rooms: [roomFrom(TEMPLATES[tplKey] ? tplKey : 'empty', tplKey === 'empty' ? name : t.name, w, l, h)] });
 }
-/* A home: one or more rooms. Older saves were a single room. */
+/* A home: one or more rooms. Older saves were a single room. recent: the refs of the catalogue's materials picked for it lately,
+   newest first (the pickers show them first); never your own uploads, which are listed in the pickers anyway. */
+const cleanRecent = (v) => (Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && x && !x.startsWith('mine:')).map(x => x.slice(0, 160)))].slice(0, 20) : []);
 function cleanHome(src) {
   src = src && typeof src === 'object' ? src : {};
   const rooms = Array.isArray(src.rooms) && src.rooms.length ? src.rooms.slice(0, 24).map(cleanRoom) : [cleanRoom({ ...src, x: 0, z: 0 })];
@@ -259,7 +292,7 @@ function cleanHome(src) {
     if (fids.has(f.id)) f.id = newId('f'); fids.add(f.id);
     if (firsts.has(f.link)) copyLinked(firsts.get(f.link), f, r); else firsts.set(f.link, f);
   }
-  return { v: 2, name: str(src.name, 60, rooms[0].name), rooms, evening: !!src.evening, updatedAt: num(src.updatedAt, 0, 1e14, 0), published: !!src.published,
+  return { v: 2, name: str(src.name, 60, rooms[0].name), rooms, evening: !!src.evening, recent: cleanRecent(src.recent), updatedAt: num(src.updatedAt, 0, 1e14, 0), published: !!src.published,
     cover: ASSET.test(src.cover || '') ? src.cover : null,
     from: src.from && typeof src.from === 'object' ? { owner: str(src.from.owner, 80), id: str(src.from.id, 60), name: str(src.from.name, 60) } : null };
 }
@@ -325,7 +358,9 @@ function roomSummary(home, id) {
 
 /* ---------- Shared store ---------- */
 const S = { db: null, user: null, assets: null, uid: null, canWrite: null, isAdmin: false, local: false,
-  homes: new Map(), shops: new Map(), drafts: new Map(), ready: { homes: false, shops: false, drafts: false }, profiles: {} };
+  homes: new Map(), shops: new Map(), drafts: new Map(), ready: { homes: false, shops: false, drafts: false, shared: false }, profiles: {},
+  shared: new Map(),                     // homes others shared with you (on the web only): "owner/id" -> { owner, id, role, ownerName, home, rev }
+  affiliates: { programmes: [] } };      // Nido's affiliate programmes, per shop website (Settings; cleanAffiliates in catalog.js)
 const LOCAL_KEY = 'nido-drafts-v1';
 function localDrafts() { try { return JSON.parse(localStorage.getItem(LOCAL_KEY) || '{}') || {}; } catch (e) { return {}; } }
 function saveLocalDrafts() { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(Object.fromEntries(S.drafts))); } catch (e) {} }
@@ -374,8 +409,9 @@ async function connect() {
   S.db.collection('shops').onSnapshot((snap) => {
     S.shops.clear();
     for (const d of snap.docs) S.shops.set(d.id, cleanShop(d.data(), d.id));
-    S.ready.shops = true; render();
+    catalogueChanged(); S.ready.shops = true; render();
   }, () => { S.ready.shops = true; render(); });
+  S.db.doc('settings/affiliates').get().then((d) => { S.affiliates = cleanAffiliates(d && d.exists ? d.data() : null); catalogueChanged(); render(); }).catch(() => {});
   if (!S.local) S.db.collection('data/users/' + S.uid).onSnapshot((snap) => {
     for (const ch of snap.docChanges()) {
       if (ch.type === 'removed') S.drafts.delete(ch.doc.id);
@@ -384,12 +420,16 @@ async function connect() {
     S.ready.drafts = true; render();
   }, () => { S.ready.drafts = true; render(); });
 }
-/* Drafts: one write at a time per room, the latest state wins. */
-const pending = new Map();
+/* Drafts: one write at a time per room, the latest state wins. On the web each save carries the revision it started from, and one
+   made from an older copy (another tab or device saved since) is refused: then nothing more is sent for that home until the person
+   chooses, in the studio, between the newer home and theirs (conflicted: id -> the newer one, { rev, doc, savedByName, updatedAt }). */
+const pending = new Map(), conflicted = new Map();
+let onSaveConflict = null;               // the studio's: (id, newer)
 function saveDraft(id, room) {
   room.updatedAt = Date.now();
   S.drafts.set(id, room);
   if (S.local) { saveLocalDrafts(); return Promise.resolve(); }
+  if (conflicted.has(id)) return Promise.resolve();
   const job = { room };
   const prev = pending.get(id);
   pending.set(id, job);
@@ -398,7 +438,10 @@ function saveDraft(id, room) {
     let j = job;
     while (j) {
       try { await S.db.collection('data/users/' + S.uid).doc(id).set(JSON.parse(JSON.stringify(j.room))); }
-      catch (e) { if (e && e.code === 'invalid_argument') { S.local = true; saveLocalDrafts(); toast('Saving in this browser only: your access here is view-only.'); } else toast('Couldn’t save just now. Your changes are kept on this page; they’ll save with the next change.'); }
+      catch (e) {
+        if (e && e.code === 'conflict') { conflicted.set(id, e.body || {}); if (onSaveConflict) onSaveConflict(id, e.body || {}); break; }
+        if (e && e.code === 'invalid_argument') { S.local = true; saveLocalDrafts(); toast('Saving in this browser only: your access here is view-only.'); } else toast('Couldn’t save just now. Your changes are kept on this page; they’ll save with the next change.');
+      }
       j = j.next;
     }
     pending.delete(id);
@@ -418,7 +461,8 @@ async function publish(id, room, coverBlob) {
   if (coverBlob && S.assets) {
     try { const up = await S.assets.upload(coverBlob, { type: 'image/jpeg' }); cover = up.id; } catch (e) { /* keep the old picture */ }
   }
-  const pub = JSON.parse(JSON.stringify({ ...room, cover, published: true, updatedAt: Date.now() }));
+  const { recent, ...shown } = room;                 // what the owner picked lately stays in their draft
+  const pub = JSON.parse(JSON.stringify({ ...shown, cover, published: true, updatedAt: Date.now() }));
   await S.db.doc(`homes/${S.uid}/rooms/${id}`).set(pub);
   const list = (S.homes.get(S.uid) || []).filter(x => x.id !== id).map(({ owner, ...x }) => x);
   list.unshift(roomSummary(cleanHome(pub), id));

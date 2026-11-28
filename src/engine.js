@@ -398,7 +398,8 @@ function buildDresser(p) {
   put(g, rbox(w, h - legH, d, 0.02, m), 0, legH + (h - legH) / 2, 0);
   const n = Math.max(1, Math.min(5, Math.round((h - legH) / 0.25))), bot = legH + 0.02, top = h - 0.03, fh = (top - bot) / n;
   for (let i = 1; i < n; i++) put(g, box(w - 0.05, 0.006, 0.004, groove, false), 0, bot + i * fh, d / 2 + 0.001);
-  for (let i = 0; i < n; i++) put(g, box(Math.min(0.12, w * 0.3), 0.012, 0.004, groove, false), 0, bot + (i + 1) * fh - 0.03, d / 2 + 0.001);
+  if (!runnerOf(p).push)                                 // a handle on each drawer, unless its runners open it with a push
+    for (let i = 0; i < n; i++) put(g, box(Math.min(0.12, w * 0.3), 0.012, 0.004, groove, false), 0, bot + (i + 1) * fh - 0.03, d / 2 + 0.001);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.015, legH, 14), m);
     leg.castShadow = true; put(g, leg, sx * (w / 2 - 0.05), legH / 2, sz * (d / 2 - 0.05));
@@ -532,7 +533,7 @@ function previewKit() {
 function mouldingShape(m) {
   const w = m.face, d = m.depth, s = new THREE.Shape();
   if (m.shape === 'half') { s.moveTo(-w / 2, 0); s.absellipse(0, 0, w / 2, d, Math.PI, 0, true); s.lineTo(-w / 2, 0); }
-  else if (m.shape === 'corner') { const t = Math.max(0.003, Math.min(d, w) * 0.35); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, t); s.lineTo(-w / 2 + t, t); s.lineTo(-w / 2 + t, d * 2); s.lineTo(-w / 2, d * 2); s.lineTo(-w / 2, 0); }
+  else if (m.shape === 'corner') { const t = Math.min(d * 0.6, Math.max(0.003, Math.min(d, w) * 0.35)); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, t); s.lineTo(-w / 2 + t, t); s.lineTo(-w / 2 + t, d); s.lineTo(-w / 2, d); s.lineTo(-w / 2, 0); }
   else if (m.shape === 'profiled') { s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, d * 0.45); s.quadraticCurveTo(w * 0.3, d * 0.45, w * 0.2, d); s.lineTo(-w / 2, d); s.lineTo(-w / 2, 0); }
   else { s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, d); s.lineTo(-w / 2, d); s.lineTo(-w / 2, 0); }
   return s;
@@ -713,8 +714,11 @@ function showWall(m) {
 const canvas = renderer.domElement;
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
 let drag = null, down = null;
+/* A press on something locked (a piece, or a room whose measurements are locked, and its windows, doors and radiators): it stays put
+   and the drag turns the view; once the pointer has moved, onLocked says why, once a press. */
+let lockedTry = null;
 const engineHooks = { onSelect: () => {}, onWall: () => {}, onChange: () => {}, onRoomTap: () => {}, onRoomMoved: () => {}, onToolTap: () => {}, onItemTap: () => {}, onBlankTap: () => {},
-  onOpening: () => {}, onOpMoved: () => {}, onFrame: () => {}, onFrameMoved: () => {} };
+  onOpening: () => {}, onOpMoved: () => {}, onFrame: () => {}, onFrameMoved: () => {}, onLocked: () => {} };
 function aim(e) {
   const r = canvas.getBoundingClientRect();
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -841,7 +845,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (!HOME || (e.pointerType === 'mouse' && e.button !== 0)) return;
   aim(e);
   down = { x: e.clientX, y: e.clientY };
-  tween = null;
+  tween = null; lockedTry = null;
   if (tool !== 'select') return;               // Measure and Paint act on a tap, in endDrag
   const p = pick();
   if (!p) return;
@@ -851,16 +855,19 @@ canvas.addEventListener('pointerdown', (e) => {
     selectItem(p.item);
     if (!editable) return;
     const f = findItem(p.item);
+    if (f.it.locked) { lockedTry = { what: 'piece', x: e.clientX, y: e.clientY }; return; }
     drag = { id: p.item, pid: e.pointerId, ox: f.r.x + f.it.x - p.point.x, oz: f.r.z + f.it.z - p.point.z };
     floorPlane.constant = -p.point.y;
   } else if ((p.op || p.frame) && editable && focus === p.room) {      // a window, door, radiator or moulding: it slides along the walls
     const kind = p.op ? 'op' : 'frame', r = roomById(p.room), t = r && wallThing(r, kind, p.op || p.frame);
     if (!t) return;
+    if (kind === 'op' && r.lockMeasures) { lockedTry = { what: 'measures', x: e.clientX, y: e.clientY }; return; }
     const f = frameOf(r, t.wall), u = p.point.clone().sub(roomOffset(r).add(f.o)).dot(uDirOf(f.rot));
     drag = { kind, id: t.o.id, wroom: r.id, pid: e.pointerId, du: t.u + t.w / 2 - u, dv: t.v + t.h / 2 - p.point.y, at: t.wall,   // where on it it was held
       wall0: t.wall, cu0: t.u + t.w / 2, cv0: t.v + t.h / 2 };                                                                  // and where it started
   } else if (p.floor && arranging) {
     const r = roomById(p.floor);
+    if (r.lockMeasures) { lockedTry = { what: 'measures', x: e.clientX, y: e.clientY }; return; }
     drag = { room: r.id, pid: e.pointerId, ox: r.x - p.point.x, oz: r.z - p.point.z };
     floorPlane.constant = 0;
   } else return;
@@ -869,6 +876,7 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 canvas.addEventListener('pointermove', (e) => {
   aim(e);
+  if (lockedTry && Math.hypot(e.clientX - lockedTry.x, e.clientY - lockedTry.y) > 8) { engineHooks.onLocked(lockedTry.what); lockedTry = null; }
   if (drag && e.pointerId === drag.pid) {
     if (drag.kind) { dragThing(e); return; }
     if (!ray.ray.intersectPlane(floorPlane, hit)) return;
@@ -890,9 +898,11 @@ canvas.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse') return;
   if (tool !== 'select') { canvas.style.cursor = 'crosshair'; return; }
   const p = pick();
-  canvas.style.cursor = p && editable && (p.op || p.frame) && p.room === focus ? 'move' : p && (p.item || (editable && (p.wall || p.op || p.frame))) ? 'pointer' : p && p.floor && editable && mode === 'plan' && !focus && HOME && HOME.rooms.length > 1 ? 'move' : 'grab';
+  const fixed = p && p.op && (roomById(p.room) || {}).lockMeasures;      // a window, door or radiator of a room whose measurements are locked
+  canvas.style.cursor = p && editable && (p.op || p.frame) && p.room === focus && !fixed ? 'move' : p && (p.item || (editable && (p.wall || p.op || p.frame))) ? 'pointer' : p && p.floor && editable && mode === 'plan' && !focus && HOME && HOME.rooms.length > 1 && !(roomById(p.floor) || {}).lockMeasures ? 'move' : 'grab';
 });
 function endDrag(e) {
+  lockedTry = null;
   if (drag && e.pointerId === drag.pid) {
     const d = drag; drag = null; controls().enabled = true;
     try { canvas.releasePointerCapture(e.pointerId); } catch (er) {}
@@ -1156,9 +1166,11 @@ function applyTheme() {
 }
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-let running = false;
+let running = false, roomPaused = false;
+/* The room stops drawing while something covers it all (the assembly view), and starts again. */
+function pauseRoom(on) { roomPaused = !!on; lastFrame = 0; }
 renderer.setAnimationLoop((now) => {
-  if (!running || !HOME) return;
+  if (!running || roomPaused || !HOME) return;
   const dt = lastFrame ? Math.min(100, now - lastFrame) : 16;
   lastFrame = now;
   if (padNow.l !== padLeft || padNow.t !== padTop || padNow.b !== padBottom) {     // the view's centre follows a panel that moved

@@ -17,6 +17,7 @@ import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations
 import * as budgets from 'aws-cdk-lib/aws-budgets';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { ROUTES } from '../lambda/api.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -33,6 +34,7 @@ export class NidoStack extends Stack {
       partitionKey: { name: 'PK', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'SK', type: dynamodb.AttributeType.STRING },
       billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,      // no provisioned capacity: pay per read and write
+      timeToLiveAttribute: 'expiresAt',                         // invites and old versions delete themselves, free of charge
       removalPolicy: removal,
     });
     table.addGlobalSecondaryIndex({
@@ -114,12 +116,8 @@ export class NidoStack extends Stack {
     // ----- routes: public reads, signed-in writes -----
     const integration = new HttpLambdaIntegration('ApiIntegration', fn);
     const authorizer = new HttpJwtAuthorizer('Jwt', `https://cognito-idp.${this.region}.amazonaws.com/${pool.userPoolId}`, { jwtAudience: [client.userPoolClientId] });
-    const route = (method, path, auth) => api.addRoutes({ path, methods: [method], integration, ...(auth ? { authorizer } : {}) });
-    const M = apigw.HttpMethod;
-    route(M.GET, '/api/homes'); route(M.GET, '/api/homes/{owner}/{id}'); route(M.GET, '/api/shops');
-    route(M.PUT, '/api/homes/{id}', true); route(M.DELETE, '/api/homes/{owner}/{id}', true);
-    route(M.GET, '/api/me/drafts', true); route(M.PUT, '/api/me/drafts/{id}', true); route(M.DELETE, '/api/me/drafts/{id}', true);
-    route(M.PUT, '/api/shops/me', true); route(M.PUT, '/api/shops/{id}', true); route(M.POST, '/api/uploads', true);
+    // the API's own list (lambda/api.mjs, ROUTES), so the two can't drift apart; signed-in ones go through Cognito
+    for (const [method, path, auth] of ROUTES) api.addRoutes({ path, methods: [apigw.HttpMethod[method]], integration, ...(auth ? { authorizer } : {}) });
 
     // ----- the app itself, plus the config it reads to find the API and sign-in -----
     new s3deploy.BucketDeployment(this, 'DeploySite', {

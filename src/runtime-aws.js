@@ -67,7 +67,11 @@ function awsRuntime(cfg) {
     if (t) headers.authorization = 'Bearer ' + t;
     if (body !== undefined) headers['content-type'] = 'application/json';
     const r = await fetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-    if (!r.ok) throw { code: r.status === 400 || r.status === 401 || r.status === 403 ? 'invalid_argument' : r.status === 413 ? 'too_large' : 'unavailable', status: r.status };
+    if (!r.ok) {                         // 409: someone saved first (its body holds their home); 404: gone; 403: not yours to do
+      const err = { code: r.status === 409 ? 'conflict' : r.status === 404 ? 'not_found' : r.status === 400 || r.status === 401 || r.status === 403 ? 'invalid_argument' : r.status === 413 ? 'too_large' : 'unavailable', status: r.status };
+      if (r.status === 409 || r.status === 404 || r.status === 403) { try { err.body = await r.json(); } catch (e) {} }
+      throw err;
+    }
     return r.json();
   }
 
@@ -83,6 +87,10 @@ function awsRuntime(cfg) {
   };
   const emit = (kind, prev) => { const entries = [...cache[kind]]; for (const l of listeners[kind]) l(qsnap(entries, prev)); };
   const parse = (s) => { try { return JSON.parse(s); } catch (e) { return null; } };
+  /* Each of your homes' revision as this page has it. A save sends it, so one made from an older copy (another tab or device) is
+     refused rather than overwriting newer work. It changes only with this page's own saves, a reload of the newer home or a restore. */
+  const revs = new Map();
+  const setDraft = (id, data) => { const prev = cache.drafts && new Map(cache.drafts); (cache.drafts || (cache.drafts = new Map())).set(id, data); emit('drafts', prev); };
   async function refresh(kind) {
     try {
       const prev = cache[kind];
@@ -97,7 +105,9 @@ function awsRuntime(cfg) {
       } else if (kind === 'shops') {
         cache.shops = new Map((await api('GET', '/shops')).shops.map(s => [s.id, parse(s.doc)]).filter(([, d]) => d));
       } else {
-        cache.drafts = new Map((await api('GET', '/me/drafts')).drafts.map(s => [s.id, parse(s.doc)]).filter(([, d]) => d));
+        const list = (await api('GET', '/me/drafts')).drafts;
+        for (const s of list) if (!revs.has(s.id)) revs.set(s.id, s.rev || 0);
+        cache.drafts = new Map(list.map(s => [s.id, parse(s.doc)]).filter(([, d]) => d));
       }
       emit(kind, prev);
     } catch (e) { /* keep what's on screen; the next refresh tries again */ }
@@ -115,6 +125,7 @@ function awsRuntime(cfg) {
     if (s[0] === 'homes' && s.length === 4 && s[2] === 'rooms') return { kind: 'home', owner: s[1], id: s[3] };
     if (s[0] === 'homes' && s.length === 2) return { kind: 'homeList', owner: s[1] };
     if (s[0] === 'shops' && s.length === 2) return { kind: 'shop', id: s[1] };
+    if (s[0] === 'settings' && s.length === 2) return { kind: 'setting', id: s[1] };          // Nido's settings: everyone reads, admins write
     return { kind: 'unknown' };
   };
   const docRef = (path) => {
@@ -125,21 +136,24 @@ function awsRuntime(cfg) {
         if (r.kind === 'home') { try { const x = await api('GET', `/homes/${encodeURIComponent(r.owner)}/${encodeURIComponent(r.id)}`); if (x.ownerName) names.set(r.owner, x.ownerName); return snap(r.id, parse(x.doc) || undefined); } catch (e) { if (e.status === 404) return snap(r.id, undefined); throw e; } }
         if (r.kind === 'draft') return snap(r.id, cache.drafts && cache.drafts.get(r.id));
         if (r.kind === 'shop') return snap(r.id, cache.shops && cache.shops.get(r.id));
+        if (r.kind === 'setting') { const x = await api('GET', `/settings/${encodeURIComponent(r.id)}`); return snap(r.id, (x.doc && parse(x.doc)) || undefined); }
         return snap(r.id, undefined);
       },
       async set(data) {
-        if (r.kind === 'draft') {
-          const prev = cache.drafts && new Map(cache.drafts); (cache.drafts || (cache.drafts = new Map())).set(r.id, data); emit('drafts', prev);
-          await api('PUT', `/me/drafts/${encodeURIComponent(r.id)}`, { doc: data }); return;
+        if (r.kind === 'draft') {             // a 409 (someone saved first) reaches the app as { code: 'conflict', body }
+          setDraft(r.id, data);
+          const res = await api('PUT', `/me/drafts/${encodeURIComponent(r.id)}`, { doc: data, baseRev: revs.get(r.id) || 0 });
+          revs.set(r.id, res.rev); return;
         }
         if (r.kind === 'home') { await api('PUT', `/homes/${encodeURIComponent(r.id)}`, { home: data, summary: roomSummary(cleanHome(data), r.id) }); refresh('homes'); return; }
         if (r.kind === 'homeList') { refresh('homes'); return; }           // the server keeps the published list
         if (r.kind === 'shop') { await api('PUT', r.id === me() ? '/shops/me' : `/shops/${encodeURIComponent(r.id)}`, { doc: data }); refresh('shops'); return; }
+        if (r.kind === 'setting') { await api('PUT', `/settings/${encodeURIComponent(r.id)}`, { doc: data }); return; }
         throw { code: 'invalid_argument', message: 'not available' };
       },
       async update(data) { const cur = await this.get(); return this.set({ ...(cur.data() || {}), ...data }); },
       async delete() {
-        if (r.kind === 'draft') { const prev = cache.drafts && new Map(cache.drafts); cache.drafts && cache.drafts.delete(r.id); emit('drafts', prev); await api('DELETE', `/me/drafts/${encodeURIComponent(r.id)}`); return; }
+        if (r.kind === 'draft') { const prev = cache.drafts && new Map(cache.drafts); cache.drafts && cache.drafts.delete(r.id); revs.delete(r.id); emit('drafts', prev); await api('DELETE', `/me/drafts/${encodeURIComponent(r.id)}`); return; }
         if (r.kind === 'home') { await api('DELETE', `/homes/${encodeURIComponent(r.owner)}/${encodeURIComponent(r.id)}`); refresh('homes'); return; }
       },
       onSnapshot(next) { this.get().then(next, () => {}); return () => {}; },
@@ -184,9 +198,40 @@ function awsRuntime(cfg) {
       return { status: 'saved' };
     },
   };
+  /* ----- sharing a home, homes shared with you, and versions (only here: the offline and claude.ai runtimes have no shared
+     server). Docs arrive parsed; the app cleans them like everything else it reads. owner: whose home it is (you, for yours). ----- */
+  const enc = encodeURIComponent, at = (owner, id) => `/drafts/${enc(owner)}/${enc(id)}`;
+  const sharing = {
+    rev: (id) => revs.get(id) || 0,
+    /* one of your homes as the server has it now (after a conflict, or a restore): this page continues from it */
+    adopt(id, data, rev) { revs.set(id, rev); setDraft(id, data); },
+    async shared() { return ((await api('GET', '/me/shared')).shared || []).map(s => ({ ...s, doc: parse(s.doc) })).filter(s => s.doc); },
+    leave: (owner, id) => api('DELETE', `/me/shared/${enc(owner)}/${enc(id)}`),
+    async open(owner, id) { const r = await api('GET', at(owner, id)); return { ...r, doc: parse(r.doc) }; },
+    /* a save of anyone's home you can edit: baseRev the revision you have; force keeps yours over a newer one (which becomes a version) */
+    async save(owner, id, data, baseRev, force = false) {
+      const r = await api('PUT', at(owner, id), { doc: data, baseRev, force });
+      if (owner === me()) { revs.set(id, r.rev); setDraft(id, data); }
+      return r;
+    },
+    invite: (id, role) => api('POST', `/me/drafts/${enc(id)}/invites`, { role }),
+    access: (id) => api('GET', `/me/drafts/${enc(id)}/access`),
+    setRole: (id, member, role) => api('PUT', `/me/drafts/${enc(id)}/members/${enc(member)}`, { role }),
+    remove: (id, member) => api('DELETE', `/me/drafts/${enc(id)}/members/${enc(member)}`),
+    cancel: (id, invite) => api('DELETE', `/me/drafts/${enc(id)}/invites/${enc(invite)}`),
+    peek: (token) => api('POST', '/invites/peek', { token }),
+    accept: (token) => api('POST', '/invites/accept', { token }),
+    async versions(owner, id) { return (await api('GET', at(owner, id) + '/versions')).versions || []; },
+    async version(owner, id, when) { const r = await api('GET', `${at(owner, id)}/versions/${enc(when)}`); return { ...r, doc: parse(r.doc) }; },
+    async restore(owner, id, when) {
+      const r = await api('POST', `${at(owner, id)}/versions/${enc(when)}/restore`), doc = parse(r.doc);
+      if (owner === me() && doc) { revs.set(id, r.rev); setDraft(id, doc); }
+      return { ...r, doc };
+    },
+  };
   return {
     use: async (name) => ({ db, user, assets, downloads }[name] || null),
-    ready: finishSignIn, signIn, signOut,
+    ready: finishSignIn, signIn, signOut, sharing,
     get signedIn() { return !!me(); },
   };
 }
