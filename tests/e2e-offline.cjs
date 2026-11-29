@@ -1,7 +1,7 @@
 const { chromium } = require('playwright');
 (async () => {
   const path = require('path'), fs = require('fs');
-  const file = 'file://' + path.resolve(__dirname, '..', 'dist', 'nido.html');
+  const file = 'file://' + path.resolve(__dirname, '..', 'dist', 'kobo.html');
   const out = path.join(__dirname, 'output'); fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader'] });
   const run = async (label, fn, userDir) => {

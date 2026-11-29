@@ -1,4 +1,4 @@
-# Nido on AWS
+# Kobo on AWS
 
 A proof-of-concept setup where everything is paid per use. Nothing runs, or bills, by the hour.
 
@@ -11,8 +11,9 @@ A proof-of-concept setup where everything is paid per use. Nothing runs, or bill
 | Sign-in | Cognito, Lite plan, its hosted sign-in page | Free allowance of monthly users. |
 | Logs | CloudWatch | Kept for one week. |
 | IKEA catalogue | Bundled in the Lambda | Stores nothing, needs no seeding. |
+| Own address (optional) | Route 53 records, and an ACM certificate in us-east-1 | The certificate is free and renews itself. Lookups of an address that points at CloudFront are free; the domain's zone costs $0.50 a month. |
 
-There's no VPC, NAT gateway, custom domain or WAF; each of those costs money every month whether it's used or not. With a handful of testers, the whole thing typically costs well under a dollar a month, mostly within AWS's free allowances. Check current prices for your region before relying on that.
+There's no VPC, NAT gateway or WAF; each of those costs money every month whether it's used or not. An own address costs a little every month too (its zone, plus the domain's yearly fee), so it's optional: see [Own address](#own-address). With a handful of testers, the rest typically costs well under a dollar a month, mostly within AWS's free allowances. Check current prices for your region before relying on that.
 
 ## Deploy
 
@@ -26,8 +27,8 @@ npm run build
 # then the infrastructure
 cd infra
 npm install
-npx cdk bootstrap                                  # once per account and region
-npx cdk deploy -c budgetEmail=you@example.com      # optional: an email at 50% and 100% of $5 a month
+npx cdk bootstrap                                     # once per account and region (with an own address, us-east-1 too)
+npx cdk deploy --all -c budgetEmail=you@example.com   # optional: an email at 50% and 100% of $5 a month
 ```
 
 The deploy prints `SiteUrl`: open it and sign up. To moderate Explore (take anyone's home out of it), add yourself to the `admins` group:
@@ -46,13 +47,41 @@ Options, passed as `-c name=value`:
 | `budgetUsd` | `5` | Monthly amount for the budget alert |
 | `keepData` | `false` | `true` keeps the table, user pool and uploads when the stack is destroyed |
 | `rateLimit`, `burstLimit` | `10`, `20` | API requests per second |
-| `authDomainPrefix` | `nido-<account id>` | Prefix of the Cognito sign-in page address (must be unique worldwide) |
+| `authDomainPrefix` | `kobo-<account id>`; `cdk.json` sets `kobo-design` | Prefix of the Cognito sign-in page address (must be unique worldwide) |
 | `devOrigins` | none | Extra addresses allowed to sign in, e.g. `http://localhost:8080` |
+| `domain` | none; `cdk.json` sets this deployment's, `app.kobo.design` | The site's own address: see [Own address](#own-address) |
+| `zone` | the `domain` itself; `cdk.json` sets `kobo.design` | The Route 53 zone the address goes in |
+| `googleSignIn` | `false`; `cdk.json` sets `true` | Offers Google on the sign-in page: see [Google sign-in](#google-sign-in) |
+
+## Own address
+
+With `domain` set (this deployment: `app.kobo.design`, in the zone `kobo.design`, whose own name is kept for a landing page), the deploy also:
+
+- makes a certificate for the address in a second stack, `KoboCert`, in us-east-1, because CloudFront takes certificates only from there. ACM proves the address with a record in its Route 53 zone and renews the certificate by itself. The main stack reads the certificate from `KoboCert`'s outputs (`Fn::GetStackOutput`: `cdk.json` makes CDK's cross-stack references `weak`), so no export ties the two stacks together; `cdk deploy --all` deploys them in order.
+- has CloudFront answer at the address, and points the address at it in the zone (A and AAAA alias records).
+- lets sign-in send people back to the address. CloudFront's own address (`CdnUrl` in the output) keeps working, sign-in included; browsers keep sign-ins and saved data per address, so the two don't share them.
+
+Before the first deploy with it:
+
+- The zone (`zone`, or the address itself when that's left out) must be a public zone in Route 53, in the same account; registering the domain through Route 53 makes it. Until it exists, `cdk` stops at the lookup ("Found zones: []").
+- Bootstrap us-east-1 as well: `npx cdk bootstrap` does every region the app uses.
+
+CDK saves what it looked up (the zone) in `cdk.context.json`, which git ignores because it names the AWS account. To drop the address, remove `domain` from `cdk.json`, deploy, then delete `KoboCert` (`aws cloudformation delete-stack --stack-name KoboCert --region us-east-1`).
+
+## Google sign-in
+
+With `googleSignIn` set, Cognito's sign-in page offers Google next to the email form. The Google provider itself is added by hand, once, so its secret stays out of this repository and the stack's templates:
+
+1. In Google Cloud, create an OAuth client of the type Web application. Its authorized JavaScript origin is the sign-in address (`SignInUrl` in the deploy's output), and its authorized redirect URI is that address followed by `/oauth2/idpresponse`. Add `amazoncognito.com` to the consent screen's authorized domains. Until the app is published, only its test users can sign in with Google; publishing needs a home page and a privacy policy link on the consent screen, and with only the basic scopes (openid, email, profile) no review by Google.
+2. In the Cognito console, in the user pool's social and external providers, add Google with that client's ID and secret, the scopes `openid email profile`, and these attributes: `email` from `email`, `email_verified` from `email_verified`, `name` from `name`.
+3. Deploy. Until the provider exists, the deploy stops with "The provider Google does not exist".
+
+Someone who signed up with an email address and then signs in with Google gets a second, empty account. To join them, link the Google identity to the first account with `aws cognito-idp admin-link-provider-for-user`. It needs the Google account's id: sign in with Google once, note the new user's name (`Google_<id>`), delete that user, then link.
 
 ## Remove it
 
 ```bash
-npx cdk destroy
+npx cdk destroy --all
 ```
 
 This deletes everything, homes and uploads included, unless you deployed with `-c keepData=true`.
@@ -81,7 +110,7 @@ One table, keys `PK` and `SK`, and one index `GSI1`:
 | `USER#<owner>` | `VERS#<id>#<time>` | A version of a home: when, and who saved it | |
 | `VERDOC#<owner>#<id>#<time>` | `DOC` | That version's home | |
 | `SHOP#<sub>` | `SHOP` | A shop and its products | `SHOPS` / id |
-| `SETTING#<id>` | `SETTING` | One of Nido's settings (`SETTINGS` in `lambda/api.mjs`: `affiliates`, the affiliate programmes). Everyone reads it, admins write it | |
+| `SETTING#<id>` | `SETTING` | One of Kobo's settings (`SETTINGS` in `lambda/api.mjs`: `affiliates`, the affiliate programmes). Everyone reads it, admins write it | |
 
 Homes, shops and settings are stored as JSON text. The app checks and cleans everything it reads, and the API limits each document to 350 KB.
 

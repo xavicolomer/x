@@ -1,4 +1,4 @@
-/* Nido API: one Lambda behind an HTTP API, one DynamoDB table (on-demand), uploads straight to S3.
+/* Kobo API: one Lambda behind an HTTP API, one DynamoDB table (on-demand), uploads straight to S3.
 
    Table layout (PK, SK):
      USER#<sub>      DRAFT#<id>              a person's home: theirs, and the people they share it with   doc, rev, savedBy, savedByName, lastVer
@@ -10,7 +10,7 @@
      USER#<owner>    VERS#<id>#<time>        a version of a home: when, and who saved it   at, byName, expiresAt
      VERDOC#<owner>#<id>#<time>  DOC         that version's doc                            doc, expiresAt
      SHOP#<id>       SHOP                    a shop and its products; GSI1 = SHOPS / id    doc
-     SETTING#<id>    SETTING                 one of Nido's settings (SETTINGS), admins'    doc, editedBy
+     SETTING#<id>    SETTING                 one of Kobo's settings (SETTINGS), admins'    doc, editedBy
    Documents are stored as JSON strings: the app validates and cleans everything it reads.
    expiresAt (seconds) is the table's time to live: DynamoDB deletes invites and versions some time after it passes, so the API
    checks it too. An invite's link holds a random token; the table keeps only its SHA-256, so the table alone opens nothing.
@@ -22,7 +22,7 @@ import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
 import { randomBytes, createHash } from 'node:crypto';
 import ikea from '../../src/data/ikea-es.json' with { type: 'json' };
 import serveiEstacio from '../../src/data/servei-estacio.json' with { type: 'json' };
-import nidoPaint from '../../src/data/nido-paint.json' with { type: 'json' };
+import koboPaint from '../../src/data/kobo-paint.json' with { type: 'json' };
 import bruguer from '../../src/data/bruguer.json' with { type: 'json' };
 import titanlux from '../../src/data/titanlux.json' with { type: 'json' };
 
@@ -35,12 +35,12 @@ const DAY = 864e5;
 export const INVITE_DAYS = 7, VERSION_DAYS = 30, VERSION_GAP = 15 * 60e3, MAX_MEMBERS = 50, MAX_PENDING = 20;
 const ROLES = new Set(['view', 'edit']);
 
-/* Catalogues that ship with the app (read-only, so they cost nothing to store). Nido Paint is provisional: a stand-in
+/* Catalogues that ship with the app (read-only, so they cost nothing to store). Kobo Paint is provisional: a stand-in
    brand for wall paint, linking to Amazon. Bruguer and Titanlux are the brands' colour charts, kept compact as ranges of
    colours (docs/CATALOG.md); the app turns each colour into a product. */
-export const BUILTIN_SHOPS = [['ikea-es', ikea], ['servei-estacio', serveiEstacio], ['nido-paint', nidoPaint], ['bruguer', bruguer], ['titanlux', titanlux]]
+export const BUILTIN_SHOPS = [['ikea-es', ikea], ['servei-estacio', serveiEstacio], ['kobo-paint', koboPaint], ['bruguer', bruguer], ['titanlux', titanlux]]
   .map(([id, doc]) => ({ id, doc: JSON.stringify(doc) }));
-/* Nido's own settings, one document each, which everyone reads and only admins write. affiliates: the affiliate programmes
+/* Kobo's own settings, one document each, which everyone reads and only admins write. affiliates: the affiliate programmes
    whose tracking the app adds to links to each shop's website (Settings, in the app). */
 export const SETTINGS = new Set(['affiliates']);
 
@@ -294,17 +294,17 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
           return json(200, { ok: true, rev: item.rev, doc: v.doc });
         }
         case 'PUT /api/shops/me':
-        case 'PUT /api/shops/{id}': {             // your own shop; admins can also keep a vendor that isn't on Nido itself
+        case 'PUT /api/shops/{id}': {             // your own shop; admins can also keep a vendor that isn't on Kobo itself
           const id = route === 'PUT /api/shops/me' ? u.sub : p.id;
-          if (id !== u.sub && !u.admin) return fail(403, 'Only Nido’s admins can edit another vendor');
+          if (id !== u.sub && !u.admin) return fail(403, 'Only Kobo’s admins can edit another vendor');
           const b = readBody(ev), doc = b && docString(b.doc);
           if (!doc) return fail(400, 'The shop is missing or too big');
-          await db.send(new PutCommand({ TableName: table, Item: { PK: `SHOP#${id}`, SK: 'SHOP', GSI1PK: 'SHOPS', GSI1SK: id, id, owner: id === u.sub ? u.sub : 'nido', editedBy: u.sub, doc, updatedAt: now() } }));
+          await db.send(new PutCommand({ TableName: table, Item: { PK: `SHOP#${id}`, SK: 'SHOP', GSI1PK: 'SHOPS', GSI1SK: id, id, owner: id === u.sub ? u.sub : 'kobo', editedBy: u.sub, doc, updatedAt: now() } }));
           return json(200, { ok: true });
         }
         case 'PUT /api/settings/{id}': {
           if (!SETTINGS.has(p.id)) return fail(404, 'No such setting');
-          if (!u.admin) return fail(403, 'Only Nido’s admins can change its settings');
+          if (!u.admin) return fail(403, 'Only Kobo’s admins can change its settings');
           const b = readBody(ev), doc = b && docString(b.doc);
           if (!doc) return fail(400, 'The settings are missing or too big');
           await put({ PK: `SETTING#${p.id}`, SK: 'SETTING', doc, editedBy: u.sub, updatedAt: now() });

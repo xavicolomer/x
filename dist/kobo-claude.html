@@ -1,4 +1,4 @@
-<title>Nido Rooms</title>
+<title>Kobo</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232c6b58' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 11.5 12 7.5l5 4V17H7z'/%3E%3C/svg%3E">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -188,6 +188,10 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 .sbar .btn { min-height: 44px; padding: 0 16px; font-size: 13px; }
 .stitle { min-width: 0; padding: 0 4px; }
 .sacts { display: flex; align-items: center; gap: 8px; }
+/* Undo and redo: two plain buttons in one chip, as tall as the round ones beside it */
+.chipbox.undo { padding: 0; gap: 0; }
+.undo .ibtn { border-radius: var(--r-panel); }
+.undo .ibtn:disabled { opacity: .35; cursor: default; background: transparent; }
 /* the room's name, and under it "Saved" or whose room it is; with several rooms it's the face of the rooms menu (a select laid over it) */
 .stname { position: relative; min-width: 0; display: flex; flex-direction: column; justify-content: center; min-height: 44px; padding: 0 6px; border-radius: var(--r-panel); }
 .stname-t { display: flex; align-items: center; gap: 4px; min-width: 0; font-weight: 800; font-size: 15px; letter-spacing: -.01em; line-height: 1.25; }
@@ -384,6 +388,31 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 .asm-info > svg text { font: 700 9px var(--font-ui); fill: var(--fg); }
 .asm-cut { fill: #f3eee4; stroke: var(--fg); stroke-width: 1; }
 .asm-left { fill: var(--surface-2); stroke: var(--line); stroke-width: 1; }
+/* Project a wall (projector.js): the How it's made layout, a black stage for the pictures (what's shown at its top right, the
+   pictures' arrows at its foot), and the picture alone, full screen, for the projector */
+.pj-stage { position: relative; min-height: 0; overflow: hidden; background: #000; }
+.pj-stage canvas { display: block; width: 100%; height: 100%; }
+.pj-show { position: absolute; top: 12px; right: 12px; }
+.pj-nav { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 4px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-btn); padding: 4px 6px; }
+.pj-nav[hidden] { display: none; }
+.pj-nav .ibtn { width: 36px; height: 36px; }
+.pj-nav .ibtn:disabled { opacity: .35; cursor: default; }
+.pj-nav span { min-width: 104px; padding: 0 8px; text-align: center; font-size: 12.5px; font-weight: 700; }
+.pj-p { margin: 0; font-size: 14px; }
+.pj-map { width: 100%; height: auto; display: block; }
+.pj-map .pj-wall { fill: var(--surface-2); stroke: var(--fg); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.pj-map .pj-op { fill: var(--bg); stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.pj-map .pj-tile { fill: none; stroke: var(--accent); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.pj-map .pj-tile.on { fill: var(--accent); fill-opacity: .2; stroke-width: 2; stroke-dasharray: none; }
+.pj-map text { fill: var(--fg); font-family: var(--font-ui); font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+.pj-full { position: fixed; inset: 0; z-index: 90; background: #000; cursor: none; }
+.pj-full[hidden] { display: none; }
+.pj-full canvas { display: block; width: 100%; height: 100%; }
+.pj-keys { position: absolute; left: 16px; bottom: 16px; max-width: min(620px, calc(100% - 32px)); color: #ddd; background: rgba(0, 0, 0, .78); border: 1px solid #333;
+  border-radius: 10px; padding: 10px 14px; font: 13px/1.6 var(--font-ui); transition: opacity .5s; pointer-events: none; }
+.pj-keys[data-off] { opacity: 0; }
+.pj-keys b { color: #fff; }
 @media (max-width: 760px) {
   .asm { grid-template-columns: 1fr; grid-template-rows: auto minmax(300px, 54%) minmax(0, 1fr); }
   .asm-info { border-left: 0; border-top: 1px solid var(--line); }
@@ -394,9 +423,9 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 
 <header class="top">
   <div class="top-in">
-    <a class="logo" href="#explore" aria-label="Nido Rooms home">
+    <a class="logo" href="#explore" aria-label="Kobo home">
       <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 11.5 12 7.5l5 4V17H7z"/></svg>
-      <b>Nido</b>
+      <b>Kobo</b>
     </a>
     <nav class="nav" aria-label="Sections">
       <a href="#explore" data-nav="explore">Explore</a>
@@ -444,7 +473,7 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
     <div class="head">
       <div>
         <h1>Catalogue</h1>
-        <p>Furniture, lights, decoration, flooring, wallpaper and paint from shops on Nido, with their real sizes, and the wood and tools to make and fit things. Place them in your rooms; the shopping list adds up the prices and links back to the shop.</p>
+        <p>Furniture, lights, decoration, flooring, wallpaper and paint from shops on Kobo, with their real sizes, and the wood and tools to make and fit things. Place them in your rooms; the shopping list adds up the prices and links back to the shop.</p>
       </div>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
@@ -542,6 +571,25 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
   </div>
   <div class="asm-info" id="asm-info"></div>
 </div>
+<!-- Project a wall: a guide and the finished wall, as pictures for a projector pointed at the real one (projector.js). -->
+<div class="asm pj" id="pj" hidden role="dialog" aria-modal="true" aria-labelledby="pj-title">
+  <div class="asm-bar">
+    <button type="button" class="ibtn" id="pj-close" aria-label="Close" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    <div class="asm-name"><span class="asm-t"><b id="pj-title">Project this wall</b></span><small id="pj-sub"></small></div>
+    <span aria-hidden="true"></span>
+  </div>
+  <div class="pj-stage" id="pj-stage">
+    <canvas id="pj-view" aria-hidden="true"></canvas>
+    <div class="seg pj-show" role="group" aria-label="Show"><button type="button" data-pjshow="guide" aria-pressed="true">Guide</button><button type="button" data-pjshow="result" aria-pressed="false">Result</button></div>
+    <div class="pj-nav" id="pj-nav" hidden>
+      <button type="button" class="ibtn" id="pj-prev" aria-label="Picture before" title="Picture before"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+      <span id="pj-count" class="num" aria-live="polite"></span>
+      <button type="button" class="ibtn" id="pj-next" aria-label="Next picture" title="Next picture"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    </div>
+  </div>
+  <div class="asm-info" id="pj-info"></div>
+</div>
+<div class="pj-full" id="pj-full" hidden><canvas id="pj-fc"></canvas><div class="pj-keys" id="pj-keys" role="status"></div></div>
 <div class="dlg-back" id="dlg" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title" id="dlg-box"></div></div>
 <div class="toast" id="toast" hidden role="status"></div>
 
@@ -557,13 +605,13 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-const SHOP_SEEDS = { 'ikea-es': {"name": "IKEA España", "url": "https://www.ikea.com/es/es/", "curated": true, "about": "Products, sizes and prices copied from ikea.com/es by Nido on 20 November 2026. Not listed by IKEA itself. Prices change: check the link before buying.", "logo": null, "products": [{"id": "ikea-30248537", "kind": "cot", "name": "SNIGLAR cuna, haya", "w": 1.24, "d": 0.66, "h": 0.8, "color": "#d8cbb5", "price": 69.99, "url": "https://www.ikea.com/es/es/p/sniglar-cuna-haya-30248537/", "about": "60x120 cm"}, {"id": "ikea-00248567", "kind": "cot", "name": "SUNDVIK cuna, blanco", "w": 1.25, "d": 0.67, "h": 0.85, "color": "#f3f2ed", "price": 149.0, "url": "https://www.ikea.com/es/es/p/sundvik-cuna-blanco-00248567/", "about": "60x120 cm"}, {"id": "ikea-10248519", "kind": "cot", "name": "GULLIVER cuna, blanco", "w": 1.24, "d": 0.66, "h": 0.8, "color": "#f3f2ed", "price": 129.0, "url": "https://www.ikea.com/es/es/p/gulliver-cuna-blanco-10248519/", "about": "60x120 cm"}, {"id": "ikea-50314809", "kind": "cot", "name": "ÄLSKVÄRD cuna, abedul/blanco", "w": 1.26, "d": 0.65, "h": 0.93, "color": "#dcc29b", "price": 269.0, "url": "https://www.ikea.com/es/es/p/alskvard-cuna-abedul-blanco-50314809/", "about": "60x120 cm"}, {"id": "ikea-90483584", "kind": "cot", "name": "MYLLRA cuna con cajón, blanco", "w": 1.24, "d": 0.7, "h": 0.97, "color": "#f3f2ed", "price": 349.0, "url": "https://www.ikea.com/es/es/p/myllra-cuna-con-cajon-blanco-90483584/", "about": "60x120 cm"}, {"id": "ikea-20045205", "kind": "dresser", "name": "SNIGLAR cambiador, haya/blanco", "w": 0.72, "d": 0.53, "h": 0.87, "color": "#f3f2ed", "price": 39.99, "url": "https://www.ikea.com/es/es/p/sniglar-cambiador-haya-blanco-20045205/", "about": "53x72x87 cm"}, {"id": "ikea-30591299", "kind": "dresser", "name": "SUNDVIK cómoda con cambiador, blanco", "w": 0.79, "d": 0.78, "h": 1.08, "color": "#f3f2ed", "price": 199.0, "url": "https://www.ikea.com/es/es/p/sundvik-comoda-con-cambiador-blanco-30591299/", "about": "78x79x99 cm"}, {"id": "ikea-20307037", "kind": "dresser", "name": "GULLIVER cambiador, blanco", "w": 0.82, "d": 0.54, "h": 0.93, "color": "#f3f2ed", "price": 89.99, "url": "https://www.ikea.com/es/es/p/gulliver-cambiador-blanco-20307037/", "about": "82x54x93 cm"}, {"id": "ikea-00586751", "kind": "bed", "name": "VEVELSTAD estructura de cama, blanco", "w": 1.41, "d": 1.97, "h": 0.27, "color": "#f3f2ed", "price": 89.99, "url": "https://www.ikea.com/es/es/p/vevelstad-estructura-cama-blanco-00586751/", "about": "135x190 cm"}, {"id": "ikea-s29902933", "kind": "bed", "name": "BRIMNES estructura de cama con almacenaje, blanco/Luröy", "w": 1.46, "d": 2.06, "h": 0.47, "color": "#f3f2ed", "price": 199.0, "url": "https://www.ikea.com/es/es/p/brimnes-estructura-cama-con-almacenaje-blanco-luroy-s29902933/", "about": "140x200 cm"}, {"id": "ikea-s59175955", "kind": "bed", "name": "MALM estructura de cama con 2 cajones, blanco", "w": 1.56, "d": 2.09, "h": 1.0, "color": "#f3f2ed", "price": 184.0, "url": "https://www.ikea.com/es/es/p/malm-estructura-cama-con-2-cajones-blanco-s59175955/", "about": "140x200 cm"}, {"id": "ikea-20586750", "kind": "bed", "name": "VEVELSTAD estructura cama, blanco", "w": 1.11, "d": 1.97, "h": 0.27, "color": "#f3f2ed", "price": 79.99, "url": "https://www.ikea.com/es/es/p/vevelstad-estructura-cama-blanco-20586750/", "about": "105x190 cm"}, {"id": "ikea-20400691", "kind": "bed", "name": "BRIMNES estructura de cama con almacenaje, blanco", "w": 0.96, "d": 2.06, "h": 0.47, "color": "#f3f2ed", "price": 169.0, "url": "https://www.ikea.com/es/es/p/brimnes-estructura-cama-con-almacenaje-blanco-20400691/", "about": "90x200 cm"}, {"id": "ikea-s29931596", "kind": "bed", "name": "MALM estructura de cama, blanco", "w": 1.56, "d": 2.09, "h": 1.0, "color": "#f3f2ed", "price": 139.0, "url": "https://www.ikea.com/es/es/p/malm-estructura-cama-blanco-s29931596/", "about": "140x200 cm"}, {"id": "ikea-40407922", "kind": "wardrobe", "name": "BRIMNES armario con 3 puertas, blanco", "w": 1.17, "d": 0.5, "h": 1.9, "color": "#f3f2ed", "price": 139.0, "url": "https://www.ikea.com/es/es/p/brimnes-armario-con-3-puertas-blanco-40407922/", "about": "117x50x190 cm"}, {"id": "ikea-00441758", "kind": "wardrobe", "name": "KLEPPSTAD armario con 3 puertas, blanco", "w": 1.17, "d": 0.55, "h": 1.76, "color": "#f3f2ed", "price": 109.0, "url": "https://www.ikea.com/es/es/p/kleppstad-armario-con-3-puertas-blanco-00441758/", "about": "117x55x176 cm"}, {"id": "ikea-40400478", "kind": "wardrobe", "name": "BRIMNES armario con 2 puertas, blanco", "w": 0.78, "d": 0.5, "h": 1.9, "color": "#f3f2ed", "price": 99.99, "url": "https://www.ikea.com/es/es/p/brimnes-armario-con-2-puertas-blanco-40400478/", "about": "78x50x190 cm"}, {"id": "ikea-80437234", "kind": "wardrobe", "name": "KLEPPSTAD armario con 2 puertas, blanco", "w": 0.79, "d": 0.55, "h": 1.76, "color": "#f3f2ed", "price": 84.99, "url": "https://www.ikea.com/es/es/p/kleppstad-armario-con-2-puertas-blanco-80437234/", "about": "79x55x176 cm"}, {"id": "ikea-s49602981", "kind": "wardrobe", "name": "LASTARE combinación armario, blanco", "w": 0.6, "d": 0.62, "h": 2.01, "color": "#f3f2ed", "price": 82.0, "url": "https://www.ikea.com/es/es/p/lastare-combinacion-armario-blanco-s49602981/", "about": "60x62x201 cm"}, {"id": "ikea-s89606915", "kind": "wardrobe", "name": "PAX / FORSAND combinación armario, beige grisáceo beige grisáceo/efecto roble", "w": 1.7, "d": 0.6, "h": 2.364, "color": "#d8cbb5", "price": 507.0, "url": "https://www.ikea.com/es/es/p/pax-forsand-combinacion-armario-beige-grisaceo-beige-grisaceo-efecto-roble-s89606915/", "about": "170x60x236 cm"}, {"id": "ikea-70627550", "kind": "dresser", "name": "STORKLINTA cómoda 6 cajones, blanco", "w": 1.4, "d": 0.5, "h": 0.75, "color": "#f3f2ed", "price": 149.0, "url": "https://www.ikea.com/es/es/p/storklinta-comoda-6-cajones-blanco-70627550/", "about": "140x50x75 cm"}, {"id": "ikea-60630478", "kind": "dresser", "name": "LILLBERGET cómoda de 5 cajones, blanco", "w": 0.7, "d": 0.43, "h": 1.08, "color": "#f3f2ed", "price": 89.99, "url": "https://www.ikea.com/es/es/p/lillberget-comoda-5-cajones-blanco-60630478/", "about": "70x43x108 cm"}, {"id": "ikea-20627557", "kind": "dresser", "name": "STORKLINTA cómoda de 6 cajones, marrón oscuro/efecto roble", "w": 0.7, "d": 0.5, "h": 1.2, "color": "#6e4a33", "price": 129.0, "url": "https://www.ikea.com/es/es/p/storklinta-comoda-6-cajones-marron-oscuro-efecto-roble-20627557/", "about": "70x50x120 cm"}, {"id": "ikea-80424745", "kind": "dresser", "name": "HEMNES cómoda de 3 cajones, tinte blanco", "w": 1.08, "d": 0.5, "h": 0.96, "color": "#ece8df", "price": 199.0, "url": "https://www.ikea.com/es/es/p/hemnes-comoda-3-cajones-tinte-blanco-80424745/", "about": "108x96 cm"}, {"id": "ikea-70627531", "kind": "dresser", "name": "STORKLINTA cómoda de 3 cajones, efecto roble", "w": 0.7, "d": 0.5, "h": 0.75, "color": "#cfa77a", "price": 79.0, "url": "https://www.ikea.com/es/es/p/storklinta-comoda-3-cajones-efecto-roble-70627531/", "about": "70x50x75 cm"}, {"id": "ikea-80627149", "kind": "dresser", "name": "ANKARUDDEN cómoda de 4 cajones, efecto roble", "w": 0.8, "d": 0.48, "h": 1.07, "color": "#cfa77a", "price": 159.0, "url": "https://www.ikea.com/es/es/p/ankarudden-comoda-4-cajones-efecto-roble-80627149/", "about": "80x48x107 cm"}, {"id": "ikea-40627684", "kind": "dresser", "name": "FÅGELFJÄLLET mesita de noche, hueso", "w": 0.42, "d": 0.41, "h": 0.56, "color": "#ece6da", "price": 39.99, "url": "https://www.ikea.com/es/es/p/fagelfjallet-mesita-noche-hueso-40627684/", "about": "42x41x56 cm"}, {"id": "ikea-00576318", "kind": "dresser", "name": "KNARREVIK mesita de noche, negro", "w": 0.37, "d": 0.28, "h": 0.45, "color": "#2f2f2f", "price": 9.99, "url": "https://www.ikea.com/es/es/p/knarrevik-mesita-noche-negro-00576318/", "about": "37x28x45 cm"}, {"id": "ikea-10234942", "kind": "dresser", "name": "BRIMNES mesita de noche, blanco", "w": 0.41, "d": 0.39, "h": 0.53, "color": "#f3f2ed", "price": 39.99, "url": "https://www.ikea.com/es/es/p/brimnes-mesita-noche-blanco-10234942/", "about": "39x41x53 cm"}, {"id": "ikea-60561743", "kind": "dresser", "name": "GULLABERG mesita de noche, con 1 cajón con estante/gris", "w": 0.53, "d": 0.43, "h": 0.69, "color": "#9a9a98", "price": 49.99, "url": "https://www.ikea.com/es/es/p/gullaberg-mesita-noche-con-1-cajon-con-estante-gris-60561743/", "about": "53x43x69 cm"}, {"id": "ikea-80275887", "kind": "bookcase", "name": "KALLAX estantería, blanco", "w": 0.765, "d": 0.39, "h": 1.465, "color": "#f3f2ed", "price": 54.99, "url": "https://www.ikea.com/es/es/p/kallax-estanteria-blanco-80275887/", "about": "77x147 cm"}, {"id": "ikea-20436713", "kind": "bookcase", "name": "BAGGEBO librería, blanco", "w": 0.5, "d": 0.25, "h": 1.6, "color": "#f3f2ed", "price": 27.99, "url": "https://www.ikea.com/es/es/p/baggebo-libreria-blanco-20436713/", "about": "50x25x160 cm"}, {"id": "ikea-50481172", "kind": "bookcase", "name": "BAGGEBO estantería, metal/blanco", "w": 0.6, "d": 0.25, "h": 1.16, "color": "#f3f2ed", "price": 19.99, "url": "https://www.ikea.com/es/es/p/baggebo-estanteria-metal-blanco-50481172/", "about": "60x25x116 cm"}, {"id": "ikea-00275848", "kind": "bookcase", "name": "KALLAX estantería, blanco", "w": 0.415, "d": 0.39, "h": 1.465, "color": "#f3f2ed", "price": 39.99, "url": "https://www.ikea.com/es/es/p/kallax-estanteria-blanco-00275848/", "about": "42x147 cm"}, {"id": "ikea-20522046", "kind": "bookcase", "name": "BILLY librería, blanco", "w": 0.8, "d": 0.28, "h": 2.02, "color": "#f3f2ed", "price": 59.99, "url": "https://www.ikea.com/es/es/p/billy-libreria-blanco-20522046/", "about": "80x28x202 cm"}, {"id": "ikea-60282186", "kind": "bookcase", "name": "LACK estantería de pared, blanco", "w": 0.3, "d": 0.28, "h": 1.9, "color": "#f3f2ed", "price": 89.99, "url": "https://www.ikea.com/es/es/p/lack-estanteria-pared-blanco-60282186/", "about": "30x190 cm"}, {"id": "ikea-s39574865", "kind": "bookcase", "name": "TROFAST combinación de almacenaje con cajas, pino tte claro/blanco", "w": 0.93, "d": 0.44, "h": 0.52, "color": "#d8b98c", "price": 113.0, "url": "https://www.ikea.com/es/es/p/trofast-combinacion-almacenaje-con-cajas-pino-tte-claro-blanco-s39574865/", "about": "93x44x52 cm"}, {"id": "ikea-s59574459", "kind": "bookcase", "name": "TROFAST combinación de almacenaje con cajas, blanco/blanco", "w": 0.99, "d": 0.44, "h": 0.56, "color": "#f3f2ed", "price": 73.0, "url": "https://www.ikea.com/es/es/p/trofast-combinacion-almacenaje-con-cajas-blanco-blanco-s59574459/", "about": "99x44x56 cm"}, {"id": "ikea-s49440597", "kind": "sofa", "name": "KIVIK sofá de 3 plazas, Tibbleby beis/gris", "w": 2.28, "d": 0.95, "h": 0.83, "color": "#d3c6b0", "price": 429.0, "url": "https://www.ikea.com/es/es/p/kivik-sofa-3-plazas-tibbleby-beis-gris-s49440597/", "about": ""}, {"id": "ikea-s59509001", "kind": "sofa", "name": "EKTORP sofá de 3 plazas, Hakebo verde grisáceo", "w": 2.18, "d": 0.88, "h": 0.88, "color": "#8a9a7a", "price": 449.0, "url": "https://www.ikea.com/es/es/p/ektorp-sofa-3-plazas-hakebo-verde-grisaceo-s59509001/", "about": ""}, {"id": "ikea-10618501", "kind": "sofa", "name": "GULLVALLA sofá de 3 plazas, Silkeryd gris beige", "w": 1.82, "d": 0.83, "h": 0.78, "color": "#9a9a98", "price": 229.0, "url": "https://www.ikea.com/es/es/p/gullvalla-sofa-3-plazas-silkeryd-gris-beige-10618501/", "about": ""}, {"id": "ikea-s79489634", "kind": "sofa", "name": "HYLTARP sofá de 3 plazas, Gransel natural", "w": 2.32, "d": 0.93, "h": 0.91, "color": "#cdb995", "price": 699.0, "url": "https://www.ikea.com/es/es/p/hyltarp-sofa-3-plazas-gransel-natural-s79489634/", "about": ""}, {"id": "ikea-80541594", "kind": "sofa", "name": "BÅRSLÖV sofá cama 3 plazas con chaiselongue, Tibbleby beis/gris", "w": 2.36, "d": 1.53, "h": 0.9, "color": "#d3c6b0", "price": 699.0, "url": "https://www.ikea.com/es/es/p/barslov-sofa-cama-3-plazas-con-chaiselongue-tibbleby-beis-gris-80541594/", "about": ""}, {"id": "ikea-s39240787", "kind": "sofa", "name": "POÄNG sillón, chapa abedul/Knisa beige claro", "w": 0.68, "d": 0.82, "h": 1.0, "color": "#dcc29b", "price": 69.0, "url": "https://www.ikea.com/es/es/p/poang-sillon-chapa-abedul-knisa-beige-claro-s39240787/", "about": ""}, {"id": "ikea-60506898", "kind": "sofa", "name": "EKENÄSET sillón, roble/Gunnared beige", "w": 0.64, "d": 0.78, "h": 0.76, "color": "#cfa77a", "price": 229.0, "url": "https://www.ikea.com/es/es/p/ekenaset-sillon-roble-gunnared-beige-60506898/", "about": ""}, {"id": "ikea-20343224", "kind": "sofa", "name": "STRANDMON sillón orejero, Nordvalla gris oscuro", "w": 0.82, "d": 0.96, "h": 1.01, "color": "#6a6c6c", "price": 199.0, "url": "https://www.ikea.com/es/es/p/strandmon-sillon-orejero-nordvalla-gris-oscuro-20343224/", "about": ""}, {"id": "ikea-00438553", "kind": "sofa", "name": "MUREN sillón relax reclinable, Remmarn gris claro", "w": 0.85, "d": 0.94, "h": 0.97, "color": "#bdbdb8", "price": 299.0, "url": "https://www.ikea.com/es/es/p/muren-sillon-relax-reclinable-remmarn-gris-claro-00438553/", "about": ""}, {"id": "ikea-s99608235", "kind": "table", "name": "SKÅLSTA mesa, efecto roble/forma de U negro-gris", "w": 1.4, "d": 0.8, "h": 0.75, "color": "#cfa77a", "price": 129.0, "url": "https://www.ikea.com/es/es/p/skalsta-mesa-efecto-roble-forma-u-negro-gris-s99608235/", "about": "140x80 cm"}, {"id": "ikea-s39578509", "kind": "table", "name": "VIHALS mesa, blanco/blanco", "w": 1.25, "d": 0.74, "h": 0.75, "color": "#f3f2ed", "price": 59.0, "url": "https://www.ikea.com/es/es/p/vihals-mesa-blanco-blanco-s39578509/", "about": "125x74 cm"}, {"id": "ikea-40593882", "kind": "table", "name": "TONSTAD mesa extensible, chapa roble", "w": 1.4, "d": 0.85, "h": 0.75, "color": "#cfa77a", "price": 299.0, "url": "https://www.ikea.com/es/es/p/tonstad-mesa-extensible-chapa-roble-40593882/", "about": "140/196x85 cm"}, {"id": "ikea-70294339", "kind": "table", "name": "LISABO mesa, chapa fresno", "w": 1.4, "d": 0.78, "h": 0.74, "color": "#d6bf9a", "price": 139.0, "url": "https://www.ikea.com/es/es/p/lisabo-mesa-chapa-fresno-70294339/", "about": "140x78 cm"}, {"id": "ikea-80213074", "kind": "table", "name": "MICKE escritorio, blanco", "w": 1.05, "d": 0.5, "h": 0.75, "color": "#f3f2ed", "price": 79.99, "url": "https://www.ikea.com/es/es/p/micke-escritorio-blanco-80213074/", "about": "105x50 cm"}, {"id": "ikea-s69416817", "kind": "table", "name": "LAGKAPTEN / ALEX escritorio, blanco", "w": 1.2, "d": 0.6, "h": 0.73, "color": "#f3f2ed", "price": 96.0, "url": "https://www.ikea.com/es/es/p/lagkapten-alex-escritorio-blanco-s69416817/", "about": "120x60 cm"}, {"id": "ikea-30582445", "kind": "table", "name": "KALLAX escritorio, blanco", "w": 1.11, "d": 0.39, "h": 0.77, "color": "#f3f2ed", "price": 49.99, "url": "https://www.ikea.com/es/es/p/kallax-escritorio-blanco-30582445/", "about": "111x39 cm"}, {"id": "ikea-s29932181", "kind": "table", "name": "LINNMON / ADILS mesa, blanco", "w": 1.0, "d": 0.6, "h": 0.74, "color": "#f3f2ed", "price": 30.0, "url": "https://www.ikea.com/es/es/p/linnmon-adils-mesa-blanco-s29932181/", "about": "100x60 cm"}, {"id": "ikea-90449905", "kind": "table", "name": "LACK mesa de centro, blanco", "w": 0.9, "d": 0.55, "h": 0.45, "color": "#f3f2ed", "price": 19.99, "url": "https://www.ikea.com/es/es/p/lack-mesa-centro-blanco-90449905/", "about": "90x55 cm"}, {"id": "ikea-30604348", "kind": "table", "name": "VITTSJÖ mesa de centro, beige claro/vidrio", "w": 0.75, "d": 0.75, "h": 0.45, "color": "#d8cbb5", "price": 49.99, "url": "https://www.ikea.com/es/es/p/vittsjo-mesa-centro-beige-claro-vidrio-30604348/", "about": "75 cm"}, {"id": "ikea-80449901", "kind": "table", "name": "LACK mesa de centro, blanco", "w": 1.18, "d": 0.78, "h": 0.45, "color": "#f3f2ed", "price": 49.99, "url": "https://www.ikea.com/es/es/p/lack-mesa-centro-blanco-80449901/", "about": "118x78 cm"}, {"id": "ikea-10605424", "kind": "chair", "name": "SANDSBERG silla, blanco", "w": 0.39, "d": 0.47, "h": 0.77, "color": "#f3f2ed", "price": 12.99, "url": "https://www.ikea.com/es/es/p/sandsberg-silla-blanco-10605424/", "about": ""}, {"id": "ikea-90350937", "kind": "chair", "name": "TEODORES silla, blanco", "w": 0.46, "d": 0.54, "h": 0.8, "color": "#f3f2ed", "price": 30.0, "url": "https://www.ikea.com/es/es/p/teodores-silla-blanco-90350937/", "about": ""}, {"id": "ikea-10586251", "kind": "chair", "name": "BÄSTBOLL silla gaming, negro/Mjuk negro", "w": 0.69, "d": 0.69, "h": 1.4, "color": "#2f2f2f", "price": 349.0, "url": "https://www.ikea.com/es/es/p/bastboll-silla-gaming-negro-mjuk-negro-10586251/", "about": ""}, {"id": "ikea-70519763", "kind": "chair", "name": "GRÖNSTA silla, interior/exterior blanco", "w": 0.54, "d": 0.48, "h": 0.79, "color": "#f3f2ed", "price": 45.0, "url": "https://www.ikea.com/es/es/p/gronsta-silla-interior-exterior-blanco-70519763/", "about": ""}, {"id": "ikea-60561936", "kind": "lamp", "name": "RÖDFLIK lámpara de pie/lectura, beige claro", "w": 0.16, "d": 0.16, "h": 1.4, "color": "#d8cbb5", "price": 29.99, "url": "https://www.ikea.com/es/es/p/rodflik-lampara-pie-lectura-beige-claro-60561936/", "about": ""}, {"id": "ikea-10430368", "kind": "lamp", "name": "BARLAST lámpara de pie, negro/blanco", "w": 0.3, "d": 0.3, "h": 1.5, "color": "#f3f2ed", "price": 9.99, "url": "https://www.ikea.com/es/es/p/barlast-lampara-pie-negro-blanco-10430368/", "about": "150 cm"}, {"id": "ikea-30566737", "kind": "lamp", "name": "STRANDAD lámpara de pie, blanco/negro", "w": 0.21, "d": 0.21, "h": 1.12, "color": "#f3f2ed", "price": 9.99, "url": "https://www.ikea.com/es/es/p/strandad-lampara-pie-blanco-negro-30566737/", "about": ""}, {"id": "ikea-30405042", "kind": "lamp", "name": "LAUTERS lámpara de pie, fresno/blanco", "w": 0.37, "d": 0.37, "h": 1.51, "color": "#f3f2ed", "price": 59.99, "url": "https://www.ikea.com/es/es/p/lauters-lampara-pie-fresno-blanco-30405042/", "about": ""}, {"id": "ikea-50425529", "kind": "rug", "name": "STOENSE alfombra, pelo corto, hueso", "w": 1.7, "d": 2.4, "h": 0.01, "color": "#ece6da", "price": 59.99, "url": "https://www.ikea.com/es/es/p/stoense-alfombra-pelo-corto-hueso-50425529/", "about": "170x240 cm"}, {"id": "ikea-40456757", "kind": "rug", "name": "TIPHEDE alfombra, natural/negro", "w": 1.2, "d": 1.8, "h": 0.01, "color": "#cdb995", "price": 9.99, "url": "https://www.ikea.com/es/es/p/tiphede-alfombra-natural-negro-40456757/", "about": "120x180 cm"}, {"id": "ikea-50277393", "kind": "rug", "name": "LOHALS alfombra, natural", "w": 1.6, "d": 2.3, "h": 0.01, "color": "#cdb995", "price": 69.99, "url": "https://www.ikea.com/es/es/p/lohals-alfombra-natural-50277393/", "about": "160x230 cm"}, {"id": "ikea-20203563", "kind": "rug", "name": "MORUM alfombra para interior y exterior, beige", "w": 1.6, "d": 2.3, "h": 0.01, "color": "#d8cbb5", "price": 49.99, "url": "https://www.ikea.com/es/es/p/morum-alfombra-interior-exterior-beige-20203563/", "about": "160x230 cm"}, {"id": "ikea-10605075", "kind": "rug", "name": "ÄRENDE alfombra, pelo largo, hueso", "w": 1.2, "d": 1.8, "h": 0.01, "color": "#ece6da", "price": 29.99, "url": "https://www.ikea.com/es/es/p/arende-alfombra-pelo-largo-hueso-10605075/", "about": "120x180 cm"}, {"id": "ikea-60497078", "kind": "rug", "name": "ONSEVIG alfombra, pelo corto, multicolor", "w": 1.6, "d": 2.35, "h": 0.01, "color": "#c9a58f", "price": 79.99, "url": "https://www.ikea.com/es/es/p/onsevig-alfombra-pelo-corto-multicolor-60497078/", "about": "160x235 cm"}, {"id": "ikea-00615249", "kind": "plant", "name": "FEJKA planta artificial, interior/exterior colgante/eucalipto", "w": 0.3, "d": 0.3, "h": 0.58, "color": "#6f8f5c", "price": 2.99, "url": "https://www.ikea.com/es/es/p/fejka-planta-artificial-interior-exterior-colgante-eucalipto-00615249/", "about": "9 cm"}, {"id": "ikea-40610607", "kind": "plant", "name": "FEJKA planta artificial, interior/exterior/bambú", "w": 0.42, "d": 0.42, "h": 1.8, "color": "#6f8f5c", "price": 49.99, "url": "https://www.ikea.com/es/es/p/fejka-planta-artificial-interior-exterior-bambu-40610607/", "about": "21 cm"}], "updatedAt": 1795193335761}, 'servei-estacio': {
+const SHOP_SEEDS = { 'ikea-es': {"name": "IKEA España", "url": "https://www.ikea.com/es/es/", "curated": true, "about": "Products, sizes and prices copied from ikea.com/es by Kobo on 20 November 2026. Not listed by IKEA itself. Prices change: check the link before buying.", "logo": null, "products": [{"id": "ikea-30248537", "kind": "cot", "name": "SNIGLAR cuna, haya", "w": 1.24, "d": 0.66, "h": 0.8, "color": "#d8cbb5", "price": 69.99, "url": "https://www.ikea.com/es/es/p/sniglar-cuna-haya-30248537/", "about": "60x120 cm"}, {"id": "ikea-00248567", "kind": "cot", "name": "SUNDVIK cuna, blanco", "w": 1.25, "d": 0.67, "h": 0.85, "color": "#f3f2ed", "price": 149.0, "url": "https://www.ikea.com/es/es/p/sundvik-cuna-blanco-00248567/", "about": "60x120 cm"}, {"id": "ikea-10248519", "kind": "cot", "name": "GULLIVER cuna, blanco", "w": 1.24, "d": 0.66, "h": 0.8, "color": "#f3f2ed", "price": 129.0, "url": "https://www.ikea.com/es/es/p/gulliver-cuna-blanco-10248519/", "about": "60x120 cm"}, {"id": "ikea-50314809", "kind": "cot", "name": "ÄLSKVÄRD cuna, abedul/blanco", "w": 1.26, "d": 0.65, "h": 0.93, "color": "#dcc29b", "price": 269.0, "url": "https://www.ikea.com/es/es/p/alskvard-cuna-abedul-blanco-50314809/", "about": "60x120 cm"}, {"id": "ikea-90483584", "kind": "cot", "name": "MYLLRA cuna con cajón, blanco", "w": 1.24, "d": 0.7, "h": 0.97, "color": "#f3f2ed", "price": 349.0, "url": "https://www.ikea.com/es/es/p/myllra-cuna-con-cajon-blanco-90483584/", "about": "60x120 cm"}, {"id": "ikea-20045205", "kind": "dresser", "name": "SNIGLAR cambiador, haya/blanco", "w": 0.72, "d": 0.53, "h": 0.87, "color": "#f3f2ed", "price": 39.99, "url": "https://www.ikea.com/es/es/p/sniglar-cambiador-haya-blanco-20045205/", "about": "53x72x87 cm"}, {"id": "ikea-30591299", "kind": "dresser", "name": "SUNDVIK cómoda con cambiador, blanco", "w": 0.79, "d": 0.78, "h": 1.08, "color": "#f3f2ed", "price": 199.0, "url": "https://www.ikea.com/es/es/p/sundvik-comoda-con-cambiador-blanco-30591299/", "about": "78x79x99 cm"}, {"id": "ikea-20307037", "kind": "dresser", "name": "GULLIVER cambiador, blanco", "w": 0.82, "d": 0.54, "h": 0.93, "color": "#f3f2ed", "price": 89.99, "url": "https://www.ikea.com/es/es/p/gulliver-cambiador-blanco-20307037/", "about": "82x54x93 cm"}, {"id": "ikea-00586751", "kind": "bed", "name": "VEVELSTAD estructura de cama, blanco", "w": 1.41, "d": 1.97, "h": 0.27, "color": "#f3f2ed", "price": 89.99, "url": "https://www.ikea.com/es/es/p/vevelstad-estructura-cama-blanco-00586751/", "about": "135x190 cm"}, {"id": "ikea-s29902933", "kind": "bed", "name": "BRIMNES estructura de cama con almacenaje, blanco/Luröy", "w": 1.46, "d": 2.06, "h": 0.47, "color": "#f3f2ed", "price": 199.0, "url": "https://www.ikea.com/es/es/p/brimnes-estructura-cama-con-almacenaje-blanco-luroy-s29902933/", "about": "140x200 cm"}, {"id": "ikea-s59175955", "kind": "bed", "name": "MALM estructura de cama con 2 cajones, blanco", "w": 1.56, "d": 2.09, "h": 1.0, "color": "#f3f2ed", "price": 184.0, "url": "https://www.ikea.com/es/es/p/malm-estructura-cama-con-2-cajones-blanco-s59175955/", "about": "140x200 cm"}, {"id": "ikea-20586750", "kind": "bed", "name": "VEVELSTAD estructura cama, blanco", "w": 1.11, "d": 1.97, "h": 0.27, "color": "#f3f2ed", "price": 79.99, "url": "https://www.ikea.com/es/es/p/vevelstad-estructura-cama-blanco-20586750/", "about": "105x190 cm"}, {"id": "ikea-20400691", "kind": "bed", "name": "BRIMNES estructura de cama con almacenaje, blanco", "w": 0.96, "d": 2.06, "h": 0.47, "color": "#f3f2ed", "price": 169.0, "url": "https://www.ikea.com/es/es/p/brimnes-estructura-cama-con-almacenaje-blanco-20400691/", "about": "90x200 cm"}, {"id": "ikea-s29931596", "kind": "bed", "name": "MALM estructura de cama, blanco", "w": 1.56, "d": 2.09, "h": 1.0, "color": "#f3f2ed", "price": 139.0, "url": "https://www.ikea.com/es/es/p/malm-estructura-cama-blanco-s29931596/", "about": "140x200 cm"}, {"id": "ikea-40407922", "kind": "wardrobe", "name": "BRIMNES armario con 3 puertas, blanco", "w": 1.17, "d": 0.5, "h": 1.9, "color": "#f3f2ed", "price": 139.0, "url": "https://www.ikea.com/es/es/p/brimnes-armario-con-3-puertas-blanco-40407922/", "about": "117x50x190 cm"}, {"id": "ikea-00441758", "kind": "wardrobe", "name": "KLEPPSTAD armario con 3 puertas, blanco", "w": 1.17, "d": 0.55, "h": 1.76, "color": "#f3f2ed", "price": 109.0, "url": "https://www.ikea.com/es/es/p/kleppstad-armario-con-3-puertas-blanco-00441758/", "about": "117x55x176 cm"}, {"id": "ikea-40400478", "kind": "wardrobe", "name": "BRIMNES armario con 2 puertas, blanco", "w": 0.78, "d": 0.5, "h": 1.9, "color": "#f3f2ed", "price": 99.99, "url": "https://www.ikea.com/es/es/p/brimnes-armario-con-2-puertas-blanco-40400478/", "about": "78x50x190 cm"}, {"id": "ikea-80437234", "kind": "wardrobe", "name": "KLEPPSTAD armario con 2 puertas, blanco", "w": 0.79, "d": 0.55, "h": 1.76, "color": "#f3f2ed", "price": 84.99, "url": "https://www.ikea.com/es/es/p/kleppstad-armario-con-2-puertas-blanco-80437234/", "about": "79x55x176 cm"}, {"id": "ikea-s49602981", "kind": "wardrobe", "name": "LASTARE combinación armario, blanco", "w": 0.6, "d": 0.62, "h": 2.01, "color": "#f3f2ed", "price": 82.0, "url": "https://www.ikea.com/es/es/p/lastare-combinacion-armario-blanco-s49602981/", "about": "60x62x201 cm"}, {"id": "ikea-s89606915", "kind": "wardrobe", "name": "PAX / FORSAND combinación armario, beige grisáceo beige grisáceo/efecto roble", "w": 1.7, "d": 0.6, "h": 2.364, "color": "#d8cbb5", "price": 507.0, "url": "https://www.ikea.com/es/es/p/pax-forsand-combinacion-armario-beige-grisaceo-beige-grisaceo-efecto-roble-s89606915/", "about": "170x60x236 cm"}, {"id": "ikea-70627550", "kind": "dresser", "name": "STORKLINTA cómoda 6 cajones, blanco", "w": 1.4, "d": 0.5, "h": 0.75, "color": "#f3f2ed", "price": 149.0, "url": "https://www.ikea.com/es/es/p/storklinta-comoda-6-cajones-blanco-70627550/", "about": "140x50x75 cm"}, {"id": "ikea-60630478", "kind": "dresser", "name": "LILLBERGET cómoda de 5 cajones, blanco", "w": 0.7, "d": 0.43, "h": 1.08, "color": "#f3f2ed", "price": 89.99, "url": "https://www.ikea.com/es/es/p/lillberget-comoda-5-cajones-blanco-60630478/", "about": "70x43x108 cm"}, {"id": "ikea-20627557", "kind": "dresser", "name": "STORKLINTA cómoda de 6 cajones, marrón oscuro/efecto roble", "w": 0.7, "d": 0.5, "h": 1.2, "color": "#6e4a33", "price": 129.0, "url": "https://www.ikea.com/es/es/p/storklinta-comoda-6-cajones-marron-oscuro-efecto-roble-20627557/", "about": "70x50x120 cm"}, {"id": "ikea-80424745", "kind": "dresser", "name": "HEMNES cómoda de 3 cajones, tinte blanco", "w": 1.08, "d": 0.5, "h": 0.96, "color": "#ece8df", "price": 199.0, "url": "https://www.ikea.com/es/es/p/hemnes-comoda-3-cajones-tinte-blanco-80424745/", "about": "108x96 cm"}, {"id": "ikea-70627531", "kind": "dresser", "name": "STORKLINTA cómoda de 3 cajones, efecto roble", "w": 0.7, "d": 0.5, "h": 0.75, "color": "#cfa77a", "price": 79.0, "url": "https://www.ikea.com/es/es/p/storklinta-comoda-3-cajones-efecto-roble-70627531/", "about": "70x50x75 cm"}, {"id": "ikea-80627149", "kind": "dresser", "name": "ANKARUDDEN cómoda de 4 cajones, efecto roble", "w": 0.8, "d": 0.48, "h": 1.07, "color": "#cfa77a", "price": 159.0, "url": "https://www.ikea.com/es/es/p/ankarudden-comoda-4-cajones-efecto-roble-80627149/", "about": "80x48x107 cm"}, {"id": "ikea-40627684", "kind": "dresser", "name": "FÅGELFJÄLLET mesita de noche, hueso", "w": 0.42, "d": 0.41, "h": 0.56, "color": "#ece6da", "price": 39.99, "url": "https://www.ikea.com/es/es/p/fagelfjallet-mesita-noche-hueso-40627684/", "about": "42x41x56 cm"}, {"id": "ikea-00576318", "kind": "dresser", "name": "KNARREVIK mesita de noche, negro", "w": 0.37, "d": 0.28, "h": 0.45, "color": "#2f2f2f", "price": 9.99, "url": "https://www.ikea.com/es/es/p/knarrevik-mesita-noche-negro-00576318/", "about": "37x28x45 cm"}, {"id": "ikea-10234942", "kind": "dresser", "name": "BRIMNES mesita de noche, blanco", "w": 0.41, "d": 0.39, "h": 0.53, "color": "#f3f2ed", "price": 39.99, "url": "https://www.ikea.com/es/es/p/brimnes-mesita-noche-blanco-10234942/", "about": "39x41x53 cm"}, {"id": "ikea-60561743", "kind": "dresser", "name": "GULLABERG mesita de noche, con 1 cajón con estante/gris", "w": 0.53, "d": 0.43, "h": 0.69, "color": "#9a9a98", "price": 49.99, "url": "https://www.ikea.com/es/es/p/gullaberg-mesita-noche-con-1-cajon-con-estante-gris-60561743/", "about": "53x43x69 cm"}, {"id": "ikea-80275887", "kind": "bookcase", "name": "KALLAX estantería, blanco", "w": 0.765, "d": 0.39, "h": 1.465, "color": "#f3f2ed", "price": 54.99, "url": "https://www.ikea.com/es/es/p/kallax-estanteria-blanco-80275887/", "about": "77x147 cm"}, {"id": "ikea-20436713", "kind": "bookcase", "name": "BAGGEBO librería, blanco", "w": 0.5, "d": 0.25, "h": 1.6, "color": "#f3f2ed", "price": 27.99, "url": "https://www.ikea.com/es/es/p/baggebo-libreria-blanco-20436713/", "about": "50x25x160 cm"}, {"id": "ikea-50481172", "kind": "bookcase", "name": "BAGGEBO estantería, metal/blanco", "w": 0.6, "d": 0.25, "h": 1.16, "color": "#f3f2ed", "price": 19.99, "url": "https://www.ikea.com/es/es/p/baggebo-estanteria-metal-blanco-50481172/", "about": "60x25x116 cm"}, {"id": "ikea-00275848", "kind": "bookcase", "name": "KALLAX estantería, blanco", "w": 0.415, "d": 0.39, "h": 1.465, "color": "#f3f2ed", "price": 39.99, "url": "https://www.ikea.com/es/es/p/kallax-estanteria-blanco-00275848/", "about": "42x147 cm"}, {"id": "ikea-20522046", "kind": "bookcase", "name": "BILLY librería, blanco", "w": 0.8, "d": 0.28, "h": 2.02, "color": "#f3f2ed", "price": 59.99, "url": "https://www.ikea.com/es/es/p/billy-libreria-blanco-20522046/", "about": "80x28x202 cm"}, {"id": "ikea-60282186", "kind": "bookcase", "name": "LACK estantería de pared, blanco", "w": 0.3, "d": 0.28, "h": 1.9, "color": "#f3f2ed", "price": 89.99, "url": "https://www.ikea.com/es/es/p/lack-estanteria-pared-blanco-60282186/", "about": "30x190 cm"}, {"id": "ikea-s39574865", "kind": "bookcase", "name": "TROFAST combinación de almacenaje con cajas, pino tte claro/blanco", "w": 0.93, "d": 0.44, "h": 0.52, "color": "#d8b98c", "price": 113.0, "url": "https://www.ikea.com/es/es/p/trofast-combinacion-almacenaje-con-cajas-pino-tte-claro-blanco-s39574865/", "about": "93x44x52 cm"}, {"id": "ikea-s59574459", "kind": "bookcase", "name": "TROFAST combinación de almacenaje con cajas, blanco/blanco", "w": 0.99, "d": 0.44, "h": 0.56, "color": "#f3f2ed", "price": 73.0, "url": "https://www.ikea.com/es/es/p/trofast-combinacion-almacenaje-con-cajas-blanco-blanco-s59574459/", "about": "99x44x56 cm"}, {"id": "ikea-s49440597", "kind": "sofa", "name": "KIVIK sofá de 3 plazas, Tibbleby beis/gris", "w": 2.28, "d": 0.95, "h": 0.83, "color": "#d3c6b0", "price": 429.0, "url": "https://www.ikea.com/es/es/p/kivik-sofa-3-plazas-tibbleby-beis-gris-s49440597/", "about": ""}, {"id": "ikea-s59509001", "kind": "sofa", "name": "EKTORP sofá de 3 plazas, Hakebo verde grisáceo", "w": 2.18, "d": 0.88, "h": 0.88, "color": "#8a9a7a", "price": 449.0, "url": "https://www.ikea.com/es/es/p/ektorp-sofa-3-plazas-hakebo-verde-grisaceo-s59509001/", "about": ""}, {"id": "ikea-10618501", "kind": "sofa", "name": "GULLVALLA sofá de 3 plazas, Silkeryd gris beige", "w": 1.82, "d": 0.83, "h": 0.78, "color": "#9a9a98", "price": 229.0, "url": "https://www.ikea.com/es/es/p/gullvalla-sofa-3-plazas-silkeryd-gris-beige-10618501/", "about": ""}, {"id": "ikea-s79489634", "kind": "sofa", "name": "HYLTARP sofá de 3 plazas, Gransel natural", "w": 2.32, "d": 0.93, "h": 0.91, "color": "#cdb995", "price": 699.0, "url": "https://www.ikea.com/es/es/p/hyltarp-sofa-3-plazas-gransel-natural-s79489634/", "about": ""}, {"id": "ikea-80541594", "kind": "sofa", "name": "BÅRSLÖV sofá cama 3 plazas con chaiselongue, Tibbleby beis/gris", "w": 2.36, "d": 1.53, "h": 0.9, "color": "#d3c6b0", "price": 699.0, "url": "https://www.ikea.com/es/es/p/barslov-sofa-cama-3-plazas-con-chaiselongue-tibbleby-beis-gris-80541594/", "about": ""}, {"id": "ikea-s39240787", "kind": "sofa", "name": "POÄNG sillón, chapa abedul/Knisa beige claro", "w": 0.68, "d": 0.82, "h": 1.0, "color": "#dcc29b", "price": 69.0, "url": "https://www.ikea.com/es/es/p/poang-sillon-chapa-abedul-knisa-beige-claro-s39240787/", "about": ""}, {"id": "ikea-60506898", "kind": "sofa", "name": "EKENÄSET sillón, roble/Gunnared beige", "w": 0.64, "d": 0.78, "h": 0.76, "color": "#cfa77a", "price": 229.0, "url": "https://www.ikea.com/es/es/p/ekenaset-sillon-roble-gunnared-beige-60506898/", "about": ""}, {"id": "ikea-20343224", "kind": "sofa", "name": "STRANDMON sillón orejero, Nordvalla gris oscuro", "w": 0.82, "d": 0.96, "h": 1.01, "color": "#6a6c6c", "price": 199.0, "url": "https://www.ikea.com/es/es/p/strandmon-sillon-orejero-nordvalla-gris-oscuro-20343224/", "about": ""}, {"id": "ikea-00438553", "kind": "sofa", "name": "MUREN sillón relax reclinable, Remmarn gris claro", "w": 0.85, "d": 0.94, "h": 0.97, "color": "#bdbdb8", "price": 299.0, "url": "https://www.ikea.com/es/es/p/muren-sillon-relax-reclinable-remmarn-gris-claro-00438553/", "about": ""}, {"id": "ikea-s99608235", "kind": "table", "name": "SKÅLSTA mesa, efecto roble/forma de U negro-gris", "w": 1.4, "d": 0.8, "h": 0.75, "color": "#cfa77a", "price": 129.0, "url": "https://www.ikea.com/es/es/p/skalsta-mesa-efecto-roble-forma-u-negro-gris-s99608235/", "about": "140x80 cm"}, {"id": "ikea-s39578509", "kind": "table", "name": "VIHALS mesa, blanco/blanco", "w": 1.25, "d": 0.74, "h": 0.75, "color": "#f3f2ed", "price": 59.0, "url": "https://www.ikea.com/es/es/p/vihals-mesa-blanco-blanco-s39578509/", "about": "125x74 cm"}, {"id": "ikea-40593882", "kind": "table", "name": "TONSTAD mesa extensible, chapa roble", "w": 1.4, "d": 0.85, "h": 0.75, "color": "#cfa77a", "price": 299.0, "url": "https://www.ikea.com/es/es/p/tonstad-mesa-extensible-chapa-roble-40593882/", "about": "140/196x85 cm"}, {"id": "ikea-70294339", "kind": "table", "name": "LISABO mesa, chapa fresno", "w": 1.4, "d": 0.78, "h": 0.74, "color": "#d6bf9a", "price": 139.0, "url": "https://www.ikea.com/es/es/p/lisabo-mesa-chapa-fresno-70294339/", "about": "140x78 cm"}, {"id": "ikea-80213074", "kind": "table", "name": "MICKE escritorio, blanco", "w": 1.05, "d": 0.5, "h": 0.75, "color": "#f3f2ed", "price": 79.99, "url": "https://www.ikea.com/es/es/p/micke-escritorio-blanco-80213074/", "about": "105x50 cm"}, {"id": "ikea-s69416817", "kind": "table", "name": "LAGKAPTEN / ALEX escritorio, blanco", "w": 1.2, "d": 0.6, "h": 0.73, "color": "#f3f2ed", "price": 96.0, "url": "https://www.ikea.com/es/es/p/lagkapten-alex-escritorio-blanco-s69416817/", "about": "120x60 cm"}, {"id": "ikea-30582445", "kind": "table", "name": "KALLAX escritorio, blanco", "w": 1.11, "d": 0.39, "h": 0.77, "color": "#f3f2ed", "price": 49.99, "url": "https://www.ikea.com/es/es/p/kallax-escritorio-blanco-30582445/", "about": "111x39 cm"}, {"id": "ikea-s29932181", "kind": "table", "name": "LINNMON / ADILS mesa, blanco", "w": 1.0, "d": 0.6, "h": 0.74, "color": "#f3f2ed", "price": 30.0, "url": "https://www.ikea.com/es/es/p/linnmon-adils-mesa-blanco-s29932181/", "about": "100x60 cm"}, {"id": "ikea-90449905", "kind": "table", "name": "LACK mesa de centro, blanco", "w": 0.9, "d": 0.55, "h": 0.45, "color": "#f3f2ed", "price": 19.99, "url": "https://www.ikea.com/es/es/p/lack-mesa-centro-blanco-90449905/", "about": "90x55 cm"}, {"id": "ikea-30604348", "kind": "table", "name": "VITTSJÖ mesa de centro, beige claro/vidrio", "w": 0.75, "d": 0.75, "h": 0.45, "color": "#d8cbb5", "price": 49.99, "url": "https://www.ikea.com/es/es/p/vittsjo-mesa-centro-beige-claro-vidrio-30604348/", "about": "75 cm"}, {"id": "ikea-80449901", "kind": "table", "name": "LACK mesa de centro, blanco", "w": 1.18, "d": 0.78, "h": 0.45, "color": "#f3f2ed", "price": 49.99, "url": "https://www.ikea.com/es/es/p/lack-mesa-centro-blanco-80449901/", "about": "118x78 cm"}, {"id": "ikea-10605424", "kind": "chair", "name": "SANDSBERG silla, blanco", "w": 0.39, "d": 0.47, "h": 0.77, "color": "#f3f2ed", "price": 12.99, "url": "https://www.ikea.com/es/es/p/sandsberg-silla-blanco-10605424/", "about": ""}, {"id": "ikea-90350937", "kind": "chair", "name": "TEODORES silla, blanco", "w": 0.46, "d": 0.54, "h": 0.8, "color": "#f3f2ed", "price": 30.0, "url": "https://www.ikea.com/es/es/p/teodores-silla-blanco-90350937/", "about": ""}, {"id": "ikea-10586251", "kind": "chair", "name": "BÄSTBOLL silla gaming, negro/Mjuk negro", "w": 0.69, "d": 0.69, "h": 1.4, "color": "#2f2f2f", "price": 349.0, "url": "https://www.ikea.com/es/es/p/bastboll-silla-gaming-negro-mjuk-negro-10586251/", "about": ""}, {"id": "ikea-70519763", "kind": "chair", "name": "GRÖNSTA silla, interior/exterior blanco", "w": 0.54, "d": 0.48, "h": 0.79, "color": "#f3f2ed", "price": 45.0, "url": "https://www.ikea.com/es/es/p/gronsta-silla-interior-exterior-blanco-70519763/", "about": ""}, {"id": "ikea-60561936", "kind": "lamp", "name": "RÖDFLIK lámpara de pie/lectura, beige claro", "w": 0.16, "d": 0.16, "h": 1.4, "color": "#d8cbb5", "price": 29.99, "url": "https://www.ikea.com/es/es/p/rodflik-lampara-pie-lectura-beige-claro-60561936/", "about": ""}, {"id": "ikea-10430368", "kind": "lamp", "name": "BARLAST lámpara de pie, negro/blanco", "w": 0.3, "d": 0.3, "h": 1.5, "color": "#f3f2ed", "price": 9.99, "url": "https://www.ikea.com/es/es/p/barlast-lampara-pie-negro-blanco-10430368/", "about": "150 cm"}, {"id": "ikea-30566737", "kind": "lamp", "name": "STRANDAD lámpara de pie, blanco/negro", "w": 0.21, "d": 0.21, "h": 1.12, "color": "#f3f2ed", "price": 9.99, "url": "https://www.ikea.com/es/es/p/strandad-lampara-pie-blanco-negro-30566737/", "about": ""}, {"id": "ikea-30405042", "kind": "lamp", "name": "LAUTERS lámpara de pie, fresno/blanco", "w": 0.37, "d": 0.37, "h": 1.51, "color": "#f3f2ed", "price": 59.99, "url": "https://www.ikea.com/es/es/p/lauters-lampara-pie-fresno-blanco-30405042/", "about": ""}, {"id": "ikea-50425529", "kind": "rug", "name": "STOENSE alfombra, pelo corto, hueso", "w": 1.7, "d": 2.4, "h": 0.01, "color": "#ece6da", "price": 59.99, "url": "https://www.ikea.com/es/es/p/stoense-alfombra-pelo-corto-hueso-50425529/", "about": "170x240 cm"}, {"id": "ikea-40456757", "kind": "rug", "name": "TIPHEDE alfombra, natural/negro", "w": 1.2, "d": 1.8, "h": 0.01, "color": "#cdb995", "price": 9.99, "url": "https://www.ikea.com/es/es/p/tiphede-alfombra-natural-negro-40456757/", "about": "120x180 cm"}, {"id": "ikea-50277393", "kind": "rug", "name": "LOHALS alfombra, natural", "w": 1.6, "d": 2.3, "h": 0.01, "color": "#cdb995", "price": 69.99, "url": "https://www.ikea.com/es/es/p/lohals-alfombra-natural-50277393/", "about": "160x230 cm"}, {"id": "ikea-20203563", "kind": "rug", "name": "MORUM alfombra para interior y exterior, beige", "w": 1.6, "d": 2.3, "h": 0.01, "color": "#d8cbb5", "price": 49.99, "url": "https://www.ikea.com/es/es/p/morum-alfombra-interior-exterior-beige-20203563/", "about": "160x230 cm"}, {"id": "ikea-10605075", "kind": "rug", "name": "ÄRENDE alfombra, pelo largo, hueso", "w": 1.2, "d": 1.8, "h": 0.01, "color": "#ece6da", "price": 29.99, "url": "https://www.ikea.com/es/es/p/arende-alfombra-pelo-largo-hueso-10605075/", "about": "120x180 cm"}, {"id": "ikea-60497078", "kind": "rug", "name": "ONSEVIG alfombra, pelo corto, multicolor", "w": 1.6, "d": 2.35, "h": 0.01, "color": "#c9a58f", "price": 79.99, "url": "https://www.ikea.com/es/es/p/onsevig-alfombra-pelo-corto-multicolor-60497078/", "about": "160x235 cm"}, {"id": "ikea-00615249", "kind": "plant", "name": "FEJKA planta artificial, interior/exterior colgante/eucalipto", "w": 0.3, "d": 0.3, "h": 0.58, "color": "#6f8f5c", "price": 2.99, "url": "https://www.ikea.com/es/es/p/fejka-planta-artificial-interior-exterior-colgante-eucalipto-00615249/", "about": "9 cm"}, {"id": "ikea-40610607", "kind": "plant", "name": "FEJKA planta artificial, interior/exterior/bambú", "w": 0.42, "d": 0.42, "h": 1.8, "color": "#6f8f5c", "price": 49.99, "url": "https://www.ikea.com/es/es/p/fejka-planta-artificial-interior-exterior-bambu-40610607/", "about": "21 cm"}], "updatedAt": 1795193335761}, 'servei-estacio': {
  "name": "Servei Estació",
- "url": null,
+ "url": "https://serveiestacio.com",
  "curated": true,
- "about": "Hardware and DIY store in Barcelona. Wood mouldings and strips, sold by the 2.4 m length.",
+ "about": "Hardware and DIY store in Barcelona. Wood mouldings and strips in the shop, sold by the 2.4 m length; white polystyrene wall mouldings online, in 2 m strips.",
  "logo": null,
- "updatedAt": 1795478400000,
+ "updatedAt": 1795953600000,
  "products": [
   {
    "id": "se-liston-5x33-haya",
@@ -718,13 +766,43 @@ const SHOP_SEEDS = { 'ikea-es': {"name": "IKEA España", "url": "https://www.ike
     "shape": "flat"
    },
    "about": "Shelf label: Tapajuntas Ch 825 Malupa 240x0,7x3,5. Price on the shelf label in the shop, November 2026."
+  },
+  {
+   "id": "se-guardasilla-co1-40x20",
+   "kind": "moulding",
+   "name": "Guardasilla NMC CO1 40 × 20 mm, blanca",
+   "price": 15.4,
+   "color": "#f4f2ec",
+   "url": "https://serveiestacio.com/es/guardasilla-moldura-pared-blanco-40x20x2000-mm.html",
+   "moulding": {
+    "face": 0.04,
+    "depth": 0.02,
+    "len": 2,
+    "shape": "profiled"
+   },
+   "about": "Wall moulding NMC Decoflair CO1, white high-density polystyrene, ready for water-based paint; glued with Decoflair CM 500. Sold online in 2 m strips (SKU 224182). Price on serveiestacio.com, November 2026."
+  },
+  {
+   "id": "se-guardasilla-cl1-40x15",
+   "kind": "moulding",
+   "name": "Guardasilla NMC CL1 40 × 15 mm, blanca",
+   "price": 14.85,
+   "color": "#f4f2ec",
+   "url": "https://serveiestacio.com/es/guardasilla-moldura-pared-blanco-40x15x2000-mm.html",
+   "moulding": {
+    "face": 0.04,
+    "depth": 0.015,
+    "len": 2,
+    "shape": "profiled"
+   },
+   "about": "Wall moulding NMC Decoflair CL1, white high-density polystyrene, ready for water-based paint; glued with Decoflair CM 500. Sold online in 2 m strips (SKU 224181). Price on serveiestacio.com, November 2026."
   }
  ]
-}, 'nido-paint': {
- "name": "Nido Paint",
+}, 'kobo-paint': {
+ "name": "Kobo Paint",
  "url": "https://www.amazon.es/s?k=pintura+pared+mate",
  "curated": true,
- "about": "Provisional: a stand-in brand for wall paint until a paint shop’s own catalogue is in Nido. Each colour links to matching paints on Amazon; Nido’s admins add the affiliate tag in the vendor form.",
+ "about": "Provisional: a stand-in brand for wall paint until a paint shop’s own catalogue is in Kobo. Each colour links to matching paints on Amazon; Kobo’s admins add the affiliate tag in the vendor form.",
  "logo": null,
  "locations": [],
  "products": [
@@ -1580,7 +1658,7 @@ const SHOP_SEEDS = { 'ikea-es': {"name": "IKEA España", "url": "https://www.ike
 ["gamuza","Gamuza","","#956a43"],
 ["gamuza-oscuro","Gamuza Oscuro","","#71461c"],
 ["pardo","Pardo","","#4f2e1f"],
-["tabaco","Tabaco","","#35231e"]],"about":"Bruguer’s synthetic enamel, gloss: for wood and metal, indoors and out (mouldings, doors, rails, radiators). Nido counts 750 ml tins; the link searches Amazon for it."},{"id":"dux-s","line":"Dux enamel, satin","finish":"Satin","tin":0.75,"coverage":12,"coats":2,"link":"https://www.amazon.es/s?k=Bruguer+Dux+satinado+{q}","colours":[["marfil-suave","Marfil Suave","","#edd6c0"],
+["tabaco","Tabaco","","#35231e"]],"about":"Bruguer’s synthetic enamel, gloss: for wood and metal, indoors and out (mouldings, doors, rails, radiators). Kobo counts 750 ml tins; the link searches Amazon for it."},{"id":"dux-s","line":"Dux enamel, satin","finish":"Satin","tin":0.75,"coverage":12,"coats":2,"link":"https://www.amazon.es/s?k=Bruguer+Dux+satinado+{q}","colours":[["marfil-suave","Marfil Suave","","#edd6c0"],
 ["blanco-hueso","Blanco Hueso","","#e7d8b3"],
 ["blanco","Blanco","","#ffffff"],
 ["rojo-amapola","Rojo Amapola","","#cd242b"],
@@ -1592,8 +1670,8 @@ const SHOP_SEEDS = { 'ikea-es': {"name": "IKEA España", "url": "https://www.ike
 ["verde-carruajes","Verde Carruajes","","#17332f"],
 ["azul-cobalto","Azul Cobalto","","#19425c"],
 ["gris-perla","Gris Perla","","#91a0a1"],
-["negro","Negro","","#231f20"]],"about":"Bruguer’s synthetic enamel, satin: for wood and metal, indoors and out (mouldings, doors, rails, radiators). Nido counts 750 ml tins; the link searches Amazon for it."},{"id":"dux-m","line":"Dux enamel, matt","finish":"Matt","tin":0.75,"coverage":12,"coats":2,"link":"https://www.amazon.es/s?k=Bruguer+Dux+mate+{q}","colours":[["blanco","Blanco","","#ffffff"],
-["negro","Negro","","#231f20"]],"about":"Bruguer’s synthetic enamel, matt: for wood and metal, indoors and out (mouldings, doors, rails, radiators). Nido counts 750 ml tins; the link searches Amazon for it."},{"id":"acr-b","line":"Acrylic Multisuperficie, gloss","finish":"Gloss","tin":0.75,"coverage":12,"coats":2,"link":"https://www.amazon.es/s?k=Bruguer+Acrylic+multisuperficie+brillante+{q}","colours":[["blanco-permanente","Blanco Permanente","","#ffffff",4],
+["negro","Negro","","#231f20"]],"about":"Bruguer’s synthetic enamel, satin: for wood and metal, indoors and out (mouldings, doors, rails, radiators). Kobo counts 750 ml tins; the link searches Amazon for it."},{"id":"dux-m","line":"Dux enamel, matt","finish":"Matt","tin":0.75,"coverage":12,"coats":2,"link":"https://www.amazon.es/s?k=Bruguer+Dux+mate+{q}","colours":[["blanco","Blanco","","#ffffff"],
+["negro","Negro","","#231f20"]],"about":"Bruguer’s synthetic enamel, matt: for wood and metal, indoors and out (mouldings, doors, rails, radiators). Kobo counts 750 ml tins; the link searches Amazon for it."},{"id":"acr-b","line":"Acrylic Multisuperficie, gloss","finish":"Gloss","tin":0.75,"coverage":12,"coats":2,"link":"https://www.amazon.es/s?k=Bruguer+Acrylic+multisuperficie+brillante+{q}","colours":[["blanco-permanente","Blanco Permanente","","#ffffff",4],
 ["marfil","Marfil","","#fff8d1"],
 ["amarillo-limon","Amarillo Limón","","#ffde3b"],
 ["verde-primavera","Verde Primavera","","#037223"],
@@ -1660,7 +1738,7 @@ const SHOP_SEEDS = { 'ikea-es': {"name": "IKEA España", "url": "https://www.ike
 ["amarillo-limon","Amarillo Limón","","#eef497"],
 ["rojo-amapola","Rojo Amapola","","#da0000"],
 ["naranja-teja","Naranja Teja","","#e47427"],
-["beige-bizcocho","Beige Bizcocho","","#f7f2cc"]],"about":"Bruguer’s paint for kitchen and bathroom tiles: renews them with no building work. Nido counts 750 ml tins; the link searches Amazon for it."}]}, 'titanlux': {"name":"Titanlux","url":"https://www.titanlux.es","curated":true,"logo":null,"locations":[],"affiliate":null,"priceOnSite":true,"updatedAt":1795737600000,"about":"Titan’s paints and enamels (Industrias Titan, now AkzoNobel). Its Carta Premier, mixed in the shop: codes and colours are copied from Titanlux’s colour finder; colours on a screen are only close, so check a tester before you buy.","products":[],"offers":[],"ranges":[{"id":"tp","line":"Carta Premier","finish":"","tin":4,"coverage":10,"coats":2,"link":"https://www.titanlux.es/es/encuentratucolor","colours":[["1","Amarillo TP-1","TP-1","#f1eee2"],
+["beige-bizcocho","Beige Bizcocho","","#f7f2cc"]],"about":"Bruguer’s paint for kitchen and bathroom tiles: renews them with no building work. Kobo counts 750 ml tins; the link searches Amazon for it."}]}, 'titanlux': {"name":"Titanlux","url":"https://www.titanlux.es","curated":true,"logo":null,"locations":[],"affiliate":null,"priceOnSite":true,"updatedAt":1795737600000,"about":"Titan’s paints and enamels (Industrias Titan, now AkzoNobel). Its Carta Premier, mixed in the shop: codes and colours are copied from Titanlux’s colour finder; colours on a screen are only close, so check a tester before you buy.","products":[],"offers":[],"ranges":[{"id":"tp","line":"Carta Premier","finish":"","tin":4,"coverage":10,"coats":2,"link":"https://www.titanlux.es/es/encuentratucolor","colours":[["1","Amarillo TP-1","TP-1","#f1eee2"],
 ["2","Amarillo TP-2","TP-2","#f3eed9"],
 ["3","Amarillo TP-3","TP-3","#f3ecd1"],
 ["4","Piedra TP-4","TP-4","#e3dec9"],
@@ -2513,7 +2591,7 @@ const SHOP_SEEDS = { 'ikea-es': {"name": "IKEA España", "url": "https://www.ike
 ["851","Verde suave TP-851","TP-851","#8c854b"],
 ["852","Verde suave TP-852","TP-852","#766e3d"]],"about":"A colour of Titanlux’s Carta Premier, mixed in the shop in the Titan paint you choose there. Ask for it by its code. The link opens Titanlux’s colour finder."}]} };
 /* =====================================================================
-   Nido 3D engine: one renderer shared by the editor and the room viewer.
+   Kobo 3D engine: one renderer shared by the editor and the room viewer.
    Room coordinates in metres: x across the window wall (W), z along the side walls (L),
    origin at the floor centre, the "back" wall at z = -L/2.
    ===================================================================== */
@@ -3496,6 +3574,16 @@ function syncItems() {
 function placeItem(it) { const g = meshes.get(it.id); if (g) { g.position.set(it.x, 0, it.z); g.rotation.y = it.rot * Math.PI / 2; } }
 
 /* ---------- Day and evening ---------- */
+/* A lamp's light (a placed lamp's `light`, cleanLight in app-data.js): its colour as a bulb's colour temperature, and how bright
+   it is. Warm and Normal are how every lamp shone before there was a choice. */
+const LAMP_TONES = { warm: ['Warm', 2700, [1, 0.78, 0.55]], neutral: ['Neutral', 4000, [1, 0.88, 0.74]], cool: ['Cool', 6500, [0.9, 0.95, 1]] };
+const LAMP_LEVELS = { dim: ['Dim', 2.5], normal: ['Normal', 6], bright: ['Bright', 12] };
+const hasKey = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+function lampLight(it) {
+  const l = it.light || {};
+  return { color: new THREE.Color(...LAMP_TONES[hasKey(LAMP_TONES, l.tone) ? l.tone : 'warm'][2]),
+    power: LAMP_LEVELS[hasKey(LAMP_LEVELS, l.level) ? l.level : 'normal'][1] };
+}
 const lampLights = new THREE.Group();
 scene.add(lampLights);
 function syncLamps() {
@@ -3514,9 +3602,10 @@ function syncLamps() {
       const g = meshes.get(it.id); if (!g || it.p.kind !== 'lamp') continue;
       let info = null; g.traverse(o => { if (o.userData.lamp) info = o.userData.lamp; });
       if (!info) continue;
-      info.mat.emissive.copy(ev ? warm : new THREE.Color(0)); info.mat.emissiveIntensity = ev ? 1.1 : 0;
+      const light = lampLight(it);                 // the shade glows in its light's colour, a little brighter for a brighter bulb
+      info.mat.emissive.copy(ev ? light.color : new THREE.Color(0)); info.mat.emissiveIntensity = ev ? 1.1 * Math.sqrt(light.power / 6) : 0;
       if (ev && visible && n < 8) {
-        const pl = new THREE.PointLight(warm, 6, 0, 2);
+        const pl = new THREE.PointLight(light.color, light.power, 0, 2);
         pl.position.set(r.x + it.x, info.y, r.z + it.z);
         pl.userData.item = it.id;
         if (n < 2) { pl.castShadow = true; pl.shadow.mapSize.set(512, 512); pl.shadow.camera.near = 0.04; pl.shadow.camera.far = 8; pl.shadow.bias = -0.0012; pl.shadow.normalBias = 0.02; pl.shadow.camera.updateProjectionMatrix(); }
@@ -4079,6 +4168,54 @@ function captureCover() {
   });
 }
 
+/* ---------- A wall as a projector sees it (projector.js) ---------- */
+/* What's on a wall, in its own metres: u along it from its left end as seen from inside the room, v up from the floor.
+   Its doors and windows (with the neighbours' that cut through it), its radiators, its layout and the room's frames on it. */
+function wallPlan(r, wid) {
+  const was = R; ctx(r);
+  const plan = { len: wallLen(wid), h: H, cfg: r.walls[wid],
+    ops: wallOps(wid).map(o => ({ u0: o.u0, u1: o.u1, v0: o.v0, v1: o.v1, kind: o.o.kind })),
+    rads: (r.openings || []).filter(o => o.wall === wid && o.kind === 'radiator').map(o => ({ u0: o.off, u1: o.off + o.w, v0: o.y, v1: o.y + o.h })),
+    frames: (r.frames || []).filter(f => f.wall === wid) };
+  if (was) ctx(was);
+  return plan;
+}
+/* Parts of a wall (rects: [{ u0, u1, v0, v1 }] in wall metres) drawn square to it, px × py pixels each: the wall whole, nothing
+   standing in the room, no highlights, and an even light that keeps the paint's own colour (no sun, no lamps), a little light from
+   above so mouldings still read. What a projector puts back on the real wall. Returns one canvas per part. */
+function renderWallParts(r, wid, rects, px, py) {
+  const was = R; ctx(r);
+  const F = frameOf(r, wid);
+  const hide = [selBox, wallSel, measureGroup, markGroup, dimLines, lampLights, ...[...views.values()].map(v => v.items)].filter(o => o.visible);
+  for (const o of hide) o.visible = false;
+  const w = walls.find(x => x.roomId === r.id && x.id === wid), fullWas = w ? w.full.visible : true;
+  if (w) { w.full.visible = true; w.cut.visible = false; }
+  const light = [hemi.intensity, amb.intensity, sun.visible, scene.environmentIntensity, renderer.toneMappingExposure];
+  hemi.intensity = 0; amb.intensity = 2.4; sun.visible = false; scene.environmentIntensity = 0.15; renderer.toneMappingExposure = 1;
+  const key = new THREE.DirectionalLight(0xffffff, 0.9);
+  scene.add(key, key.target);
+  const pr = renderer.getPixelRatio(), size = renderer.getSize(new THREE.Vector2());
+  renderer.setPixelRatio(1); renderer.setSize(px, py, false);
+  const cam2 = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 1);
+  const out = rects.map(({ u0, u1, v0, v1 }) => {
+    const mid = roomOffset(r).add(wallPointOf(r, wid, (u0 + u1) / 2, (v0 + v1) / 2, 0));
+    Object.assign(cam2, { left: -(u1 - u0) / 2, right: (u1 - u0) / 2, top: (v1 - v0) / 2, bottom: -(v1 - v0) / 2 });
+    cam2.position.copy(mid).addScaledVector(F.n, 0.6); cam2.up.set(0, 1, 0); cam2.lookAt(mid); cam2.updateProjectionMatrix();
+    key.position.copy(mid).addScaledVector(F.n, 1).add(new THREE.Vector3(0, 1.2, 0)); key.target.position.copy(mid);
+    renderer.render(scene, cam2);
+    const c = document.createElement('canvas'); c.width = px; c.height = py;
+    c.getContext('2d').drawImage(renderer.domElement, 0, 0);       // straight away: the drawing buffer isn't kept
+    return c;
+  });
+  scene.remove(key, key.target); key.dispose();
+  renderer.setPixelRatio(pr); renderer.setSize(size.x, size.y, false);
+  [hemi.intensity, amb.intensity, sun.visible, scene.environmentIntensity, renderer.toneMappingExposure] = light;
+  if (w) { w.full.visible = fullWas; w.cut.visible = !fullWas; }
+  for (const o of hide) o.visible = true;
+  if (was) ctx(was);
+  return out;
+}
+
 /* =====================================================================
    Offline runtime. When the page isn't running inside claude.ai there is no shared
    database, sign-in or upload service, so this provides the same calls the app uses
@@ -4091,16 +4228,29 @@ const localRuntime = (() => {
   let idb = null, persistent = true;
   const openIdb = () => new Promise((res) => {
     try {
-      const r = indexedDB.open('nido-offline', 1);
+      const r = indexedDB.open('kobo-offline', 1);
       r.onupgradeneeded = () => { r.result.createObjectStore('docs'); r.result.createObjectStore('blobs'); };
       r.onsuccess = () => res(r.result);
       r.onerror = () => res(null);
     } catch (e) { res(null); }
   });
-  const all = (store) => new Promise((res) => {
+  /* FROM_NIDO (app-data.js): when Kobo was Nido, this browser kept the offline homes in 'nido-offline'. Opened only when it
+     exists, so a browser that never had it doesn't get an empty one. */
+  const openNidoIdb = () => new Promise((res) => {
+    try {
+      if (!indexedDB.databases) { res(null); return; }
+      indexedDB.databases().then((list) => {
+        if (!list.some(d => d.name === 'nido-offline')) { res(null); return; }
+        const r = indexedDB.open('nido-offline');
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => res(null);
+      }, () => res(null));
+    } catch (e) { res(null); }
+  });
+  const all = (store, db = idb) => new Promise((res) => {
     const out = new Map();
     try {
-      const req = idb.transaction(store).objectStore(store).openCursor();
+      const req = db.transaction(store).objectStore(store).openCursor();
       req.onsuccess = () => { const c = req.result; if (c) { out.set(c.key, c.value); c.continue(); } else res(out); };
       req.onerror = () => res(out);
     } catch (e) { res(out); }
@@ -4115,6 +4265,12 @@ const localRuntime = (() => {
     if (idb) {
       for (const [k, v] of await all('docs')) docs.set(k, v);
       for (const [k, v] of await all('blobs')) { blobs.set(k, v); urls.set(k, URL.createObjectURL(v)); }
+      const nido = docs.size ? null : await openNidoIdb();      // a first visit as Kobo: bring Nido's homes across, once
+      if (nido) {
+        for (const [k, v] of await all('docs', nido)) if (k !== 'shops/nido-paint') { docs.set(k, v); await put('docs', k, v); }
+        for (const [k, v] of await all('blobs', nido)) { blobs.set(k, v); urls.set(k, URL.createObjectURL(v)); await put('blobs', k, v); }
+        nido.close();
+      }
     }
     // the bundled catalogues, refreshed when the bundled copy is newer
     if (typeof SHOP_SEEDS !== 'undefined') for (const [id, seed] of Object.entries(SHOP_SEEDS)) {
@@ -4196,13 +4352,13 @@ const localRuntime = (() => {
 /* =====================================================================
    AWS runtime: used when the page is served with a config.json that names an API (see infra/).
    Provides the same calls as the claude.ai platform and the offline runtime (db, user, assets, downloads),
-   backed by the Nido API (Lambda + DynamoDB), S3 uploads and Cognito sign-in.
+   backed by the Kobo API (Lambda + DynamoDB), S3 uploads and Cognito sign-in.
    To keep costs per use, nothing polls fast: shared lists refresh on load, after your own changes,
    when you come back to the tab, and every five minutes while it's open.
    ===================================================================== */
 function awsRuntime(cfg) {
   const base = cfg.apiBase || '/api';
-  const AUTH_KEY = 'nido-auth', PKCE_KEY = 'nido-pkce';
+  const AUTH_KEY = 'kobo-auth', PKCE_KEY = 'kobo-pkce';
   const store = { get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
   const decode = (jwt) => { try { const p = jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); return JSON.parse(decodeURIComponent(escape(atob(p + '==='.slice((p.length + 3) % 4))))); } catch (e) { return null; } };
   let auth = store.get(AUTH_KEY);        // { id, refresh, exp, claims }
@@ -4320,7 +4476,7 @@ function awsRuntime(cfg) {
     if (s[0] === 'homes' && s.length === 4 && s[2] === 'rooms') return { kind: 'home', owner: s[1], id: s[3] };
     if (s[0] === 'homes' && s.length === 2) return { kind: 'homeList', owner: s[1] };
     if (s[0] === 'shops' && s.length === 2) return { kind: 'shop', id: s[1] };
-    if (s[0] === 'settings' && s.length === 2) return { kind: 'setting', id: s[1] };          // Nido's settings: everyone reads, admins write
+    if (s[0] === 'settings' && s.length === 2) return { kind: 'setting', id: s[1] };          // Kobo's settings: everyone reads, admins write
     return { kind: 'unknown' };
   };
   const docRef = (path) => {
@@ -4432,7 +4588,7 @@ function awsRuntime(cfg) {
 }
 
 /* =====================================================================
-   Nido data: room model, templates, the starter catalogue and the shared store.
+   Kobo data: room model, templates, the starter catalogue and the shared store.
    Shared store layout (db):
      homes/<person>                 { rooms: [summary…] }            published homes, one list per person
      homes/<person>/rooms/<home>    full home (one or more rooms)     readable by everyone
@@ -4591,12 +4747,18 @@ function cleanMoulding(m) {
   if (!m || typeof m !== 'object' || typeof m.ref !== 'string' || !m.ref) return null;
   return { ref: str(m.ref, 140), name: str(m.name, 80, 'Moulding'), shop: str(m.shop, 60), url: safeUrl(m.url), price: num(m.price, 0, 100000, null), ...mouldSize(m) };
 }
-/* How a piece Nido can take apart is made, as chosen in How it's made: its drawers' runners, and the boards for its box and its back
+/* How a piece Kobo can take apart is made, as chosen in How it's made: its drawers' runners, and the boards for its box and its back
    by their catalogue refs (only ever looked up among the boards, never shown as they are). Null when nothing was chosen. */
 function cleanMake(m) {
   if (!m || typeof m !== 'object') return null;
   const out = { runners: Object.prototype.hasOwnProperty.call(RUNNERS, m.runners) ? m.runners : null, main: str(m.main, 140) || null, back: str(m.back, 140) || null };
   return out.runners || out.main || out.back ? out : null;
+}
+/* A lamp's light (engine.js: LAMP_TONES, LAMP_LEVELS): kept only when it isn't the usual warm, normal one, as { light }. */
+function cleanLight(l) {
+  const tone = l && hasKey(LAMP_TONES, l.tone) && l.tone !== 'warm' ? l.tone : null;
+  const level = l && hasKey(LAMP_LEVELS, l.level) && l.level !== 'normal' ? l.level : null;
+  return tone || level ? { light: { ...(tone ? { tone } : {}), ...(level ? { level } : {}) } } : {};
 }
 function cleanProduct(p) {
   p = p && typeof p === 'object' ? p : {};
@@ -4619,7 +4781,7 @@ const BASICS = [
   ['lamp', 'lamp', 'Paper floor lamp', 0.26, 0.26, 1.4, '#f6f2ea'], ['rug', 'rug', 'Rug 120 × 170', 1.2, 1.7, 0.01, '#d9a195'],
   ['rugbig', 'rug', 'Rug 200 × 300', 2.0, 3.0, 0.01, '#cbbfae'], ['plant', 'plant', 'Plant in a pot', 0.45, 0.45, 1.1, '#7d9a6a'],
   ['box', 'box', 'Box, any size', 0.6, 0.6, 0.6, '#d4dad5'],
-].map(([id, kind, name, w, d, h, color]) => ({ id, ref: 'basic:' + id, kind, name, w, d, h, color, price: null, url: null, shop: 'Nido basics', shopId: '', photo: null, model: null, editable: true }));
+].map(([id, kind, name, w, d, h, color]) => ({ id, ref: 'basic:' + id, kind, name, w, d, h, color, price: null, url: null, shop: 'Kobo basics', shopId: '', photo: null, model: null, editable: true }));
 
 /* ---------- Rooms ---------- */
 const OP_KINDS = { window: 'Window', door: 'Door', radiator: 'Radiator' };
@@ -4643,7 +4805,8 @@ function cleanRoom(src) {
     if (!it || typeof it !== 'object') continue;
     const p = cleanProduct(it.p);
     if (MATERIALS[p.kind]) continue;
-    r.items.push({ id: str(it.id, 40) || newId('i'), x: num(it.x, -10, 10, 0), z: num(it.z, -10, 10, 0), rot: [0, 1, 2, 3].includes(it.rot) ? it.rot : 0, p, ...(it.locked ? { locked: true } : {}) });
+    r.items.push({ id: str(it.id, 40) || newId('i'), x: num(it.x, -10, 10, 0), z: num(it.z, -10, 10, 0), rot: [0, 1, 2, 3].includes(it.rot) ? it.rot : 0, p, ...(it.locked ? { locked: true } : {}),
+      ...(p.kind === 'lamp' ? cleanLight(it.light) : {}) });
   }
   return r;
 }
@@ -4653,7 +4816,7 @@ const BASIC_BOARDS = [
   ['board-pine18', 'Pine board, 18 mm', 0.018, 'pine'], ['board-ply18', 'Birch plywood, 18 mm', 0.018, 'plywood'],
   ['board-mdf18', 'MDF, 18 mm', 0.018, 'mdf'], ['board-hdf3', 'Hardboard, 3 mm', 0.003, 'hardboard'],
 ].map(([id, name, thick, material]) => ({ id, ref: 'basic:' + id, kind: 'board', name, board: { len: 2.44, wid: 1.22, thick, material, cut: false },
-  price: null, url: null, shop: 'Nido basics', shopId: '', photo: null, color: '#e8cf9e', editable: false }));
+  price: null, url: null, shop: 'Kobo basics', shopId: '', photo: null, color: '#e8cf9e', editable: false }));
 const basic = (id, over = {}) => ({ ...BASICS.find(b => b.id === id), ...over });
 const item = (id, x, z, rot = 0, over) => ({ id: newId('i'), x, z, rot, p: basic(id, over) });
 /* Starting points. The nursery is laid out like a real 300 × 380 cm room. */
@@ -4715,8 +4878,21 @@ function makeHome(tplKey, name, w, l, h) {
 /* A home: one or more rooms. Older saves were a single room. recent: the refs of the catalogue's materials picked for it lately,
    newest first (the pickers show them first); never your own uploads, which are listed in the pickers anyway. */
 const cleanRecent = (v) => (Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && x && !x.startsWith('mine:')).map(x => x.slice(0, 160)))].slice(0, 20) : []);
+/* FROM_NIDO: Kobo was called Nido until 2026-11-29, and what people kept from then still opens. Homes and files name Nido's
+   paint vendor (nido-paint), its own floors (nido:floor:) and its shop names, and files say app 'nido-home' (or the old
+   planner's 'nido-room'); a browser may hold drafts under nido-drafts-v1, the first-visit flag nido-tools-named, and the
+   offline app's homes in the nido-offline database (runtime-local.js). fromNido turns the names inside a home into Kobo's. */
+const FROM_NIDO = [[/"shop:nido-paint:/g, '"shop:kobo-paint:'], [/"nido:floor:/g, '"kobo:floor:'], [/"nido-paint"/g, '"kobo-paint"'],
+  [/"Nido basics"/g, '"Kobo basics"'], [/"Nido Paint"/g, '"Kobo Paint"']];
+function fromNido(src) {
+  const s = JSON.stringify(src);
+  if (!/nido/i.test(s)) return src;
+  let t = s;
+  for (const [a, b] of FROM_NIDO) t = t.replace(a, b);
+  return JSON.parse(t);
+}
 function cleanHome(src) {
-  src = src && typeof src === 'object' ? src : {};
+  src = src && typeof src === 'object' ? fromNido(src) : {};
   const rooms = Array.isArray(src.rooms) && src.rooms.length ? src.rooms.slice(0, 24).map(cleanRoom) : [cleanRoom({ ...src, x: 0, z: 0 })];
   const ids = new Set();
   for (const r of rooms) { if (ids.has(r.id)) r.id = newId('room'); ids.add(r.id); delete r.evening; delete r.published; delete r.cover; delete r.updatedAt; delete r.from; delete r.notes; }
@@ -4758,7 +4934,7 @@ function clampItem(r, it) {
   const lx = -r.w / 2 + f.w / 2, hx = r.w / 2 - f.w / 2, lz = -r.l / 2 + f.d / 2, hz = r.l / 2 - f.d / 2;
   return { x: lx > hx ? 0 : clamp(it.x, lx, hx), z: lz > hz ? 0 : clamp(it.z, lz, hz) };
 }
-/* A layout file downloaded from the earlier single-room planner (or a Nido room file). */
+/* A layout file downloaded from the earlier single-room planner, or one of its own room files (app 'nido-room': FROM_NIDO). */
 function fromPlannerFile(text) {
   let j; try { j = JSON.parse(text); } catch (e) { return null; }
   if (j && j.app === 'nido-room' && j.room) return cleanHome(j.room);
@@ -4786,16 +4962,16 @@ function fromPlannerFile(text) {
 function roomSummary(home, id) {
   const all = home.rooms.flatMap(r => r.items), b = homeBox(home);
   return { id, name: home.name, w: b.w, l: b.l, h: home.rooms[0].h, rooms: home.rooms.length, area: homeArea(home), cover: home.cover, items: all.length,
-    shops: [...new Set(all.map(i => i.p.shop).filter(s => s && s !== 'Nido basics'))].slice(0, 6), total: shopping(home).total, updatedAt: home.updatedAt };
+    shops: [...new Set(all.map(i => i.p.shop).filter(s => s && s !== 'Kobo basics'))].slice(0, 6), total: shopping(home).total, updatedAt: home.updatedAt };
 }
 
 /* ---------- Shared store ---------- */
 const S = { db: null, user: null, assets: null, uid: null, canWrite: null, isAdmin: false, local: false,
   homes: new Map(), shops: new Map(), drafts: new Map(), ready: { homes: false, shops: false, drafts: false, shared: false }, profiles: {},
   shared: new Map(),                     // homes others shared with you (on the web only): "owner/id" -> { owner, id, role, ownerName, home, rev }
-  affiliates: { programmes: [] } };      // Nido's affiliate programmes, per shop website (Settings; cleanAffiliates in catalog.js)
-const LOCAL_KEY = 'nido-drafts-v1';
-function localDrafts() { try { return JSON.parse(localStorage.getItem(LOCAL_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  affiliates: { programmes: [] } };      // Kobo's affiliate programmes, per shop website (Settings; cleanAffiliates in catalog.js)
+const LOCAL_KEY = 'kobo-drafts-v1', LOCAL_KEY_NIDO = 'nido-drafts-v1';      // the old key still reads (FROM_NIDO)
+function localDrafts() { try { return JSON.parse(localStorage.getItem(LOCAL_KEY) || localStorage.getItem(LOCAL_KEY_NIDO) || '{}') || {}; } catch (e) { return {}; } }
 function saveLocalDrafts() { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(Object.fromEntries(S.drafts))); } catch (e) {} }
 async function connect() {
   // inside claude.ai the platform provides these; on a site with a config.json naming an API, the AWS runtime;
@@ -4824,7 +5000,7 @@ async function connect() {
     const waiting = Object.entries(localDrafts());
     if (waiting.length) {
       for (const [k, v] of waiting) await saveDraft(k, cleanHome(v));
-      try { localStorage.removeItem(LOCAL_KEY); } catch (e) {}
+      try { localStorage.removeItem(LOCAL_KEY); localStorage.removeItem(LOCAL_KEY_NIDO); } catch (e) {}
       setTimeout(() => toast(`Moved ${waiting.length} home${waiting.length === 1 ? '' : 's'} from this browser into your account.`), 500);
     }
   }
@@ -4946,7 +5122,7 @@ function selfContainedGltf(text) {
    Catalogue: vendors, the products they sell and their offers (docs/CATALOG.md).
    One document per vendor, shops/<id>: { name, url, about, logo, locations[], products[], offers[], ranges[] }.
    TYPES is the only place that knows what a product type is; the rest of the app reads allProducts().
-   Affiliate tracking is Nido's, set per shop website in Settings (settings/affiliates), not in the vendors' documents.
+   Affiliate tracking is Kobo's, set per shop website in Settings (settings/affiliates), not in the vendors' documents.
    ===================================================================== */
 
 /* Units a spec or a price can be in. Units of the same dim convert into each other (to: its size in the base unit). */
@@ -5050,7 +5226,7 @@ function cleanOffer(o) {
   return { id: /^[\w-]{1,40}$/.test(o.id || '') ? o.id : newId('o'), productId: o.productId, url: safeUrl(o.url), sku: str(o.sku, 40),
     price: num(o.price, 0, 1e6, null), currency: CURRENCIES[o.currency] ? o.currency : null, unit: UNITS[o.unit] ? o.unit : null };
 }
-/* Affiliate tracking Nido adds to a vendor's links (docs/CATALOG.md): wrap the link in a network's deep link
+/* Affiliate tracking Kobo adds to a vendor's links (docs/CATALOG.md): wrap the link in a network's deep link
    (Awin, CJ, Impact, Tradedoubler: a template with {url}), or add a parameter (Amazon: tag=yourtag-21). */
 const LINK = /^https:\/\/[^\s"'<>]+$/;
 function cleanAffiliate(a) {
@@ -5068,7 +5244,7 @@ function trackedUrl(a, url) {
   else { try { const u = new URL(url); u.searchParams.set(a.param, a.value); out = u.toString(); } catch (e) { return url; } }
   return LINK.test(out) ? out : url;
 }
-/* Nido's affiliate programmes (Settings, admins only; settings/affiliates): one per shop website, each adding its tracking to
+/* Kobo's affiliate programmes (Settings, admins only; settings/affiliates): one per shop website, each adding its tracking to
    every link to that website, whichever vendor's product it is. hosts: the website's domain, which covers its subdomains
    (amazon.es is www.amazon.es too). A programme can have no tracking yet and still keep prices on the shop's site (Amazon's rule). */
 const HOST = /^(?=.{3,80}$)([a-z0-9-]+\.)+[a-z]{2,}$/;
@@ -5181,9 +5357,9 @@ function productView(v, p, o) {
     image: p.image, model: p.model, w: 0.6, d: 0.6, h: 0.6, ...out, price: onSite ? null : out.price ?? null, priceOnSite: onSite, currency: (o && o.currency) || p.currency,
     url: (o && o.url) || null, sku: (o && o.sku) || '', shop: v.name, line: p.line || '', shopId: v.id, shopUrl: v.url, curated: v.curated, editable: false };
 }
-/* Every product anyone can use: Nido's basics (furniture and boards), then each vendor's offers, then the tools, fixings and supplies
+/* Every product anyone can use: Kobo's basics (furniture and boards), then each vendor's offers, then the tools, fixings and supplies
    How it's made uses (toolProducts and fixingProducts, assembly.js), last so they don't crowd Everything. The vendors' part is kept
-   until a vendor or Nido's affiliate programmes change (catalogueChanged): a brand's colour chart is over a thousand paints, and the
+   until a vendor or Kobo's affiliate programmes change (catalogueChanged): a brand's colour chart is over a thousand paints, and the
    screens ask for the catalogue often. Callers copy a product before changing it (cleanProduct, cleanPaint). */
 let shopViews = null;
 const catalogueChanged = () => { shopViews = null; };
@@ -5200,7 +5376,7 @@ function allProducts() {
 
 /* ---------- Saving a vendor ---------- */
 const myShop = () => S.shops.get(S.uid) || null;
-/* The vendors this person can edit: their own shop, and any vendor at all for Nido's admins. */
+/* The vendors this person can edit: their own shop, and any vendor at all for Kobo's admins. */
 const editableVendors = () => [...S.shops.values()].filter(v => v.id === S.uid || S.isAdmin);
 async function saveVendor(v) {                // a colour chart's products go back as its compact ranges
   const own = v.products.filter(p => !p.range), ids = new Set(own.map(p => p.id));
@@ -5209,7 +5385,7 @@ async function saveVendor(v) {                // a colour chart's products go ba
   await S.db.doc('shops/' + (v.id || S.uid)).set(body);
 }
 const saveShop = saveVendor;
-/* Nido's affiliate programmes, saved by an admin from Settings. */
+/* Kobo's affiliate programmes, saved by an admin from Settings. */
 async function saveAffiliates(list) {
   const doc = cleanAffiliates({ programmes: list });
   await S.db.doc('settings/affiliates').set(JSON.parse(JSON.stringify(doc)));
@@ -5217,7 +5393,7 @@ async function saveAffiliates(list) {
 }
 
 /* =====================================================================
-   Nido screens: Explore, My rooms, Catalogue, For shops, and the 3D studio.
+   Kobo screens: Explore, My rooms, Catalogue, For shops, and the 3D studio.
    ===================================================================== */
 let toastTimer = 0;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4200); }
@@ -5242,7 +5418,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('dlg'
     WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR
     CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT,
     NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE. */
-/* Nido's icons are Lucide's, drawn in the text's colour: the catalogue's groups and the tools. A new one is copied from Lucide too
+/* Kobo's icons are Lucide's, drawn in the text's colour: the catalogue's groups and the tools. A new one is copied from Lucide too
    (a node of lucide-react's icons, as SVG), never drawn by hand; where Lucide has none that fits, the toolbox. */
 const ICONS = {
   lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
@@ -5273,6 +5449,8 @@ const ICONS = {
   droplet: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
   'sticky-note': '<path d="M21 9a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z"/><path d="M15 3v5a1 1 0 0 0 1 1h5"/>',
   'circle-dot': '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/>',
+  'undo-2': '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>',
+  'redo-2': '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/>',
   package: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/>',
 };
 /* A Lucide icon: size in px; stroke 2 as Lucide draws them (thinner for big pictures). Decorative: its label says what it is. */
@@ -5353,8 +5531,8 @@ function renderWho() {
 }
 function accessNote() {
   if (S.cloud) return S.uid ? '' : 'Sign in to keep your homes in your account and publish them. You can look around everything without one.';
-  if (S.offline) return localRuntime.persistent ? '' : 'This browser isn’t letting Nido keep data (a private window, or storage turned off). Download your homes before closing it.';
-  if (!S.db) return 'You’re trying Nido without a connection to the shared gallery. Rooms you make stay in this browser.';
+  if (S.offline) return localRuntime.persistent ? '' : 'This browser isn’t letting Kobo keep data (a private window, or storage turned off). Download your homes before closing it.';
+  if (!S.db) return 'You’re trying Kobo without a connection to the shared gallery. Rooms you make stay in this browser.';
   if (!S.uid) return 'Sign in to save rooms and publish them. You can still look around every room here.';
   if (S.canWrite === false) return 'You can look around and copy rooms into this browser. To publish rooms or list products, ask the owner of this page for Contributor access.';
   if (S.slow && !S.ready.homes) return 'The gallery is taking a while to load. It will appear here when it does.';
@@ -5371,7 +5549,7 @@ function renderExplore() {
   const g = $('gallery');
   if (!S.ready.homes) { g.innerHTML = '<p class="note">Loading rooms…</p>'; return; }
   if (!rooms.length) {
-    g.innerHTML = `<div class="empty" style="grid-column:1/-1"><b>No homes published yet</b><span>${S.offline ? 'Draw a room or a whole flat from its measurements, furnish it, then press Publish to keep it here. Homes opened from files appear in My homes.' : S.cloud ? 'Draw a room or a whole flat from its measurements, furnish it, then press Publish. Everyone who opens Nido will see it here.' : 'Draw a room or a whole flat from its measurements, furnish it, then press Publish. It will appear here for everyone with access to this page.'}</span><button type="button" class="btn primary" data-new-room>Draw your first room</button></div>`;
+    g.innerHTML = `<div class="empty" style="grid-column:1/-1"><b>No homes published yet</b><span>${S.offline ? 'Draw a room or a whole flat from its measurements, furnish it, then press Publish to keep it here. Homes opened from files appear in My homes.' : S.cloud ? 'Draw a room or a whole flat from its measurements, furnish it, then press Publish. Everyone who opens Kobo will see it here.' : 'Draw a room or a whole flat from its measurements, furnish it, then press Publish. It will appear here for everyone with access to this page.'}</span><button type="button" class="btn primary" data-new-room>Draw your first room</button></div>`;
     return;
   }
   g.innerHTML = rooms.map(r => `<article class="card">
@@ -5488,7 +5666,7 @@ $('import-file').addEventListener('change', async (e) => {
   if (!file) return;
   const text = await file.text();
   let j = null; try { j = JSON.parse(text); } catch (er) {}
-  if (j && j.app === 'nido-home' && j.home) { await importHomeFile(j, file.name); return; }
+  if (j && (j.app === 'kobo-home' || j.app === 'nido-home') && j.home) { await importHomeFile(j, file.name); return; }      // nido-home: FROM_NIDO
   const r = fromPlannerFile(text);
   if (!r) { toast(`${file.name} isn’t a room file from the planner.`); return; }
   r.name = file.name.replace(/\.json$/i, '').slice(0, 60) || r.name;
@@ -5504,7 +5682,7 @@ async function exportHome(home) {
     try { const res = await fetch(assetSrc(id)); if (!res.ok) continue; const b = await res.blob(); if (b.size) assets[id] = await blobToDataUrl(b); } catch (er) {}
   }
   const name = (home.name || 'home').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'home';
-  try { await S.downloads.save({ filename: `${name}.nido.json`, data: JSON.stringify({ app: 'nido-home', v: 2, exportedAt: new Date().toISOString(), home, assets }) }); toast('Downloaded. Open it in Nido on any computer with “Open a file”.'); }
+  try { await S.downloads.save({ filename: `${name}.kobo.json`, data: JSON.stringify({ app: 'kobo-home', v: 2, exportedAt: new Date().toISOString(), home, assets }) }); toast('Downloaded. Open it in Kobo on any computer with “Open a file”.'); }
   catch (er) { if (!er || er.code !== 'declined') toast('Couldn’t download the file.'); }
 }
 async function importHomeFile(j, fileName) {
@@ -5528,16 +5706,16 @@ let catGroup = 'all', catKind = 'all', catFam = 'all', catQ = '', catLimit = 0;
 const shopName = (p) => (p.line ? `${p.shop} ${p.line}` : p.shop || '');
 /* "Show more" under a list drawn a page at a time; rest: how many aren't drawn yet. */
 const moreRow = (rest, attr) => (rest > 0 ? `<div class="more" style="grid-column:1/-1"><button type="button" class="btn" ${attr}>Show more</button><span class="note">${rest.toLocaleString()} more</span></div>` : '');
-/* A link to buy something, with Nido's affiliate tracking for its website (catalog.js, buyLink); marked sponsored when it has some. */
+/* A link to buy something, with Kobo's affiliate tracking for its website (catalog.js, buyLink); marked sponsored when it has some. */
 function shopLink(url, ref, label = 'Shop ↗', attrs = '', lead = '') {
   if (!url) return '';
   const { href, sponsored } = buyLink(url, ref);
   return `${lead}<a${attrs} href="${esc(href)}" target="_blank" rel="${sponsored ? 'sponsored noopener' : 'noopener'}">${label}</a>`;
 }
-/* The disclosure for a set of products, when any of their links earn Nido a commission: each programme's own wording, or Nido's. */
+/* The disclosure for a set of products, when any of their links earn Kobo a commission: each programme's own wording, or Kobo's. */
 function disclosureFor(items) {
   const out = new Set();
-  for (const { url, ref } of items) { const b = url && buyLink(url, ref); if (b && b.sponsored) out.add(b.disclosure || 'Some shop links earn Nido a commission, at no extra cost to you.'); }
+  for (const { url, ref } of items) { const b = url && buyLink(url, ref); if (b && b.sponsored) out.add(b.disclosure || 'Some shop links earn Kobo a commission, at no extra cost to you.'); }
   return [...out].join(' ');
 }
 /* Under a single shop link (a piece's panel, a wall's paint, paper or moulding): its disclosure, when it earns a commission. */
@@ -5587,7 +5765,7 @@ function productPic(p) {
     : `<span class="plan"><svg viewBox="0 0 120 75" width="70%" height="70%" aria-hidden="true"><rect x="${60 - p.w / Math.max(p.w, p.d) * 40}" y="${38 - p.d / Math.max(p.w, p.d) * 28}" width="${p.w / Math.max(p.w, p.d) * 80}" height="${p.d / Math.max(p.w, p.d) * 56}" rx="4" fill="${p.color}" stroke="var(--line)"/></svg></span>`;
 }
 function productDims(p) {
-  if (p.nido) return `${FLOOR_SURFACES[p.flooring.surface]} · drawn by Nido`;
+  if (p.kobo) return `${FLOOR_SURFACES[p.flooring.surface]} · drawn by Kobo`;
   if (p.mine) return p.mine.mural ? 'Your image, as a mural' : `Your image · repeat ${p.mine.width} cm`;
   if (BOUGHT.has(p.kind)) return p.use || '';
   return p.kind === 'paint' ? (p.paint ? `${p.paint.tinL.toLocaleString()} L tin · ${p.paint.coverage} m²/L${p.paint.finish ? ' · ' + esc(p.paint.finish) : ''}` : '') : p.kind === 'wallpaper' ? (p.wallpaper ? (p.wallpaper.mural ? 'Mural, made to measure' : `Repeat ${p.wallpaper.width} cm · roll ${p.wallpaper.rollW} cm × ${(p.wallpaper.rollL / 100).toLocaleString()} m`) : '')
@@ -5601,7 +5779,7 @@ function productPrice(p) {
 function productCard(p, actions, i) {
   const pv = canPreview(p) && i !== undefined;
   return `<article class="card"><div class="pic" ${pv ? `data-pv="${i}" title="Point at it to see it from other sides"` : 'style="cursor:default"'}>${productPic(p)}${pv ? '<img class="pv" alt="" hidden><span class="pill pv-tag" hidden></span>' : ''}</div><div class="body">
-    <div class="t" data-name></div><div class="meta"><span data-shop></span>${p.curated ? '<span class="pill" title="Copied from the shop’s website by Nido, not listed by the shop itself">Added by Nido</span>' : ''}${p.model ? '<span class="pill live">3D model</span>' : ''}</div>
+    <div class="t" data-name></div><div class="meta"><span data-shop></span>${p.curated ? '<span class="pill" title="Copied from the shop’s website by Kobo, not listed by the shop itself">Added by Kobo</span>' : ''}${p.model ? '<span class="pill live">3D model</span>' : ''}</div>
     <div class="meta"><span${BOUGHT.has(p.kind) ? '' : ' class="num"'}>${productDims(p)}</span>${productPrice(p)}</div>
     <div class="row">${actions}${shopLink(p.url, p.ref, "Shop ↗", " class=\"btn small\"", "")}</div></div></article>`;
 }
@@ -5737,10 +5915,10 @@ const SPEC_GRID = 'display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1
 function renderShop() {
   const can = !S.local && S.db, v = curVendor(), own = !vendorId || vendorId === S.uid;
   $('vendor-pick-wrap').hidden = !S.isAdmin;
-  if (S.isAdmin) {                       // admins keep vendors that aren't on Nido themselves
+  if (S.isAdmin) {                       // admins keep vendors that aren't on Kobo themselves
     const others = [...S.shops.values()].filter(x => x.id !== S.uid), pick = $('vendor-pick');
     pick.innerHTML = '<option value="">Your shop</option>' + others.map(x => `<option value="${esc(x.id)}"></option>`).join('') + (vendorId && !v ? `<option value="${esc(vendorId)}"></option>` : '') + '<option value="+">New vendor…</option>';
-    [...pick.options].forEach(o => { const x = S.shops.get(o.value); if (x && o.value) o.textContent = x.name + (x.curated ? ' · added by Nido' : ''); else if (o.value === vendorId && !x) o.textContent = 'New vendor (not saved yet)'; });
+    [...pick.options].forEach(o => { const x = S.shops.get(o.value); if (x && o.value) o.textContent = x.name + (x.curated ? ' · added by Kobo' : ''); else if (o.value === vendorId && !x) o.textContent = 'New vendor (not saved yet)'; });
     pick.value = own ? '' : vendorId;
   }
   $('shop-title').textContent = own ? 'Your shop' : 'Vendor';
@@ -5784,7 +5962,7 @@ $('vendor-pick').addEventListener('change', (e) => {
   if (e.target.value !== '+') { vendorId = e.target.value || null; pendingLogo = null; renderShop(); return; }
   openDialog(`<form style="display:flex;flex-direction:column;gap:12px"><div class="dlg-h"><h2 id="dlg-title">New vendor</h2><button type="button" class="btn small" data-close>Close</button></div>
     <label class="field" for="nv-name"><span>Vendor name</span><span class="in"><input id="nv-name" maxlength="60" required placeholder="Bruguer"></span></label>
-    <p class="note">A shop, a brand or a marketplace that isn't on Nido itself. It shows in the catalogue as added by Nido.</p>
+    <p class="note">A shop, a brand or a marketplace that isn't on Kobo itself. It shows in the catalogue as added by Kobo.</p>
     <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">Continue</button></div></form>`, null, () => {
     const name = $('nv-name').value.trim(); if (!name) return;
     let id = name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'vendor', n = 2;
@@ -5805,13 +5983,13 @@ $('shop-form').addEventListener('submit', async (e) => {
   try { await saveVendor(v); pendingLogo = null; $('shop-status').textContent = v.curated ? 'Saved. This vendor is in the catalogue.' : 'Saved. Your shop is in the catalogue.'; }
   catch (er) { $('shop-status').textContent = 'Couldn’t save. Check your access and try again.'; }
 });
-/* ---------- Settings, for Nido's admins: the affiliate programmes (catalog.js, docs/CATALOG.md) ----------
+/* ---------- Settings, for Kobo's admins: the affiliate programmes (catalog.js, docs/CATALOG.md) ----------
    One programme per shop website: its tracking reaches every link to that website, whichever vendor's product it is. Homes keep
    plain links and the tracking is added when a link is drawn, so a change here reaches every home at once. Each programme says how
    many of the catalogue's links it reaches. Names and values are set as values, never as HTML. */
 const NEW_PROGRAMME = { name: '', hosts: [], mode: 'param', param: '', value: '', template: '', disclosure: '', priceOnSite: false };
 function settingsDialog() {
-  if (!S.db) { toast('Settings need a connection to Nido.'); return; }
+  if (!S.db) { toast('Settings need a connection to Kobo.'); return; }
   let rows = S.affiliates.programmes.length ? JSON.parse(JSON.stringify(S.affiliates.programmes))
     : [{ ...NEW_PROGRAMME, name: 'Amazon', hosts: ['amazon.es'], param: 'tag', priceOnSite: true }];
   const links = allProducts().map(p => p.url).filter(Boolean);
@@ -5831,8 +6009,8 @@ function settingsDialog() {
       <label class="field" for="pg${i}-mode"><span>Tracking</span><span class="in"><select id="pg${i}-mode" data-k="mode"><option value="">None yet</option><option value="param">Add a parameter to each link (Amazon)</option><option value="wrap">Send each link through a network’s deep link (Awin, CJ, Impact, Tradedoubler)</option></select></span></label>
       <div class="fields two" data-show="param">${field(i, 'param', 'Parameter', 'maxlength="30" spellcheck="false" autocapitalize="off" placeholder="tag"')}${field(i, 'value', 'Value', 'maxlength="60" spellcheck="false" autocapitalize="off" placeholder="yourtag-21"')}</div>
       <div data-show="wrap">${field(i, 'template', 'Deep link, with {url} where the product’s link goes', 'maxlength="400" spellcheck="false" autocapitalize="off" placeholder="https://www.awin1.com/cread.php?awinmid=…&amp;awinaffid=…&amp;ued={url}"')}</div>
-      ${field(i, 'disclosure', 'Disclosure shown with these links', 'maxlength="300" placeholder="Some shop links earn Nido a commission, at no extra cost to you."')}
-      <label class="check" for="pg${i}-onsite"><input type="checkbox" id="pg${i}-onsite" data-k="onsite"><span>Prices stay on the shop’s site (Amazon’s rule): Nido shows none and leaves them out of totals</span></label>
+      ${field(i, 'disclosure', 'Disclosure shown with these links', 'maxlength="300" placeholder="Some shop links earn Kobo a commission, at no extra cost to you."')}
+      <label class="check" for="pg${i}-onsite"><input type="checkbox" id="pg${i}-onsite" data-k="onsite"><span>Prices stay on the shop’s site (Amazon’s rule): Kobo shows none and leaves them out of totals</span></label>
       <div class="prog-f"><span class="note" data-reach></span><button type="button" class="btn small danger" data-prog-del="${i}">Remove</button></div></fieldset>`).join('')
       || '<p class="note">No programmes: shop links go out with no tracking.</p>';
     [...$('set-progs').querySelectorAll('[data-prog]')].forEach((el, i) => {
@@ -5855,7 +6033,7 @@ function settingsDialog() {
   };
   const box = openDialog(`<form style="display:flex;flex-direction:column;gap:14px"><div class="dlg-h"><h2 id="dlg-title">Settings</h2><button type="button" class="btn small" data-close>Close</button></div>
     <div class="sec-h">Affiliate links</div>
-    <p class="note">Nido adds each programme’s tracking to every link to its shop’s website, whichever vendor’s product it is. Homes keep plain links, so a change here reaches every home.${own.length ? ` <span data-own></span>` : ''}</p>
+    <p class="note">Kobo adds each programme’s tracking to every link to its shop’s website, whichever vendor’s product it is. Homes keep plain links, so a change here reaches every home.${own.length ? ` <span data-own></span>` : ''}</p>
     <div id="set-progs" style="display:flex;flex-direction:column;gap:12px"></div>
     <div><button type="button" class="btn small" data-prog-add>Add a shop’s website</button></div>
     <p class="note" id="set-status" role="status"></p>
@@ -6094,6 +6272,7 @@ let studio = null, saveTimer = 0;
 /* studio.home is the whole home; studio.room the room being worked on, or null for the whole home. */
 function openStudio(st) {
   studio = st;
+  histReset();
   const one = st.home.rooms.length === 1;
   studio.room = st.focus ? st.home.rooms.find(r => r.id === st.focus) || null : one ? st.home.rooms[0] : null;
   document.body.classList.add('studio-open');
@@ -6155,7 +6334,7 @@ function closeStudio() {
   if (studio && studio.version) { const back = studio.version.back; setTool('select'); stMenu(false); openStudio(back); return; }      // a version: back to the home
   if (studio && studio.mode === 'edit') flushSave();
   setTool('select');
-  hideRoom(); studio = null;
+  hideRoom(); studio = null; histReset();
   $('studio').hidden = true; $('props').hidden = true;
   stMenu(false); endNames();
   document.body.classList.remove('studio-open');
@@ -6281,7 +6460,7 @@ const moreMenu = (items) => (items.length ? `<span class="menuwrap"><button type
 /* The round buttons have their names beside them on the first visit, until one is tapped or a few seconds pass. */
 let namesTimer = 0;
 function nameTools() {
-  try { if (localStorage.getItem('nido-tools-named') === '1') return; } catch (e) { return; }
+  try { if (localStorage.getItem('kobo-tools-named') === '1' || localStorage.getItem('nido-tools-named') === '1') return; } catch (e) { return; }      // FROM_NIDO
   studioEl.classList.add('named');
   clearTimeout(namesTimer); namesTimer = setTimeout(endNames, 6000);
 }
@@ -6289,7 +6468,7 @@ function endNames() {
   clearTimeout(namesTimer);
   if (!studioEl.classList.contains('named')) return;
   studioEl.classList.remove('named');
-  try { localStorage.setItem('nido-tools-named', '1'); } catch (e) {}
+  try { localStorage.setItem('kobo-tools-named', '1'); } catch (e) {}
 }
 for (const el of studioEl.querySelectorAll('.rbtn')) el.addEventListener('click', endNames);
 $('st-fit').addEventListener('click', () => { if (studio) resetView(true); });
@@ -6301,7 +6480,54 @@ function changed(rebuild) {
   $('st-save').textContent = 'Saving…';
   studio.dirty = true;
   clearTimeout(saveTimer); saveTimer = setTimeout(() => flushSave(true), 700);
+  if (hist && hist.st === studio) { hist.dirty = true; clearTimeout(histTimer); histTimer = setTimeout(histCommit, UNDO_SETTLE); syncUndo(); }
 }
+/* ---------- Undo and redo, while the home is open here ----------
+   The steps are the home's rooms and name as each change left them. Changes close together (a drag, typing a size, a slider) settle
+   into one step. Kept out: whether it's published, its cover, the evening light and the recent materials, which aren't edits to undo. */
+const UNDO_MAX = 60, UNDO_SETTLE = 450;
+let hist = null, histTimer = 0;
+const histSnap = (h) => JSON.stringify({ name: h.name, rooms: h.rooms });
+function histReset() {
+  clearTimeout(histTimer);
+  hist = studio && studio.mode === 'edit' && !studio.version ? { st: studio, past: [], future: [], cur: histSnap(studio.home), dirty: false } : null;
+}
+function histCommit() {
+  clearTimeout(histTimer);
+  if (!hist || hist.st !== studio) return;
+  hist.dirty = false;
+  const s = histSnap(studio.home);
+  if (s !== hist.cur) { hist.past.push(hist.cur); if (hist.past.length > UNDO_MAX) hist.past.shift(); hist.cur = s; hist.future = []; }
+  syncUndo();
+}
+function histStep(back) {
+  if (!hist || hist.st !== studio || studio.mode !== 'edit') return;
+  histCommit();                                   // a change still settling is a step of its own
+  const from = back ? hist.past : hist.future;
+  if (!from.length) return;
+  (back ? hist.future : hist.past).push(hist.cur);
+  hist.cur = from.pop();
+  const doc = JSON.parse(hist.cur), h = studio.home, roomId = studio.room && studio.room.id;
+  h.name = doc.name; h.rooms = doc.rooms;         // the same home object: the drafts list and the engine see the change
+  studio.room = roomId ? h.rooms.find(r => r.id === roomId) || null : null;
+  if (selId && !findItem(selId)) selectItem(null);
+  changed(true);
+  if (roomId && !studio.room) focusRoom(null); else renderStudio();      // the room you were in was the step: back to the whole home
+  clearTimeout(histTimer); hist.cur = histSnap(h); hist.dirty = false;  // as the step left it (linked mouldings tidied)
+  syncUndo();
+}
+function syncUndo() {
+  const ok = !!hist && hist.st === studio, u = $('st-undo'), r = $('st-redo');
+  if (u) u.disabled = !(ok && (hist.past.length || hist.dirty));
+  if (r) r.disabled = !(ok && hist.future.length && !hist.dirty);
+}
+/* Ctrl+Z (⌘Z on a Mac) undoes; Ctrl+Shift+Z or Ctrl+Y redoes. Not in a field: it has its own. */
+document.addEventListener('keydown', (e) => {
+  if (!studio || studio.mode !== 'edit' || !(e.ctrlKey || e.metaKey) || e.altKey || !$('dlg').hidden) return;
+  if (e.target && e.target.closest && e.target.closest('input, textarea, select')) return;
+  const k = (e.key || '').toLowerCase();
+  if (k === 'z' || k === 'y') { e.preventDefault(); histStep(k === 'z' && !e.shiftKey); }
+});
 /* Saves what changed since the last save, if anything did (opening Share or Versions, closing or downloading save first, and a home
    merely behind the server mustn't be sent back, or it would be refused for nothing). edited: called by a change (after a refused
    save, a change asks again). */
@@ -6487,16 +6713,17 @@ function renderStudio() {
   else if (edit && st.share) more.push('<button type="button" role="menuitem" id="st-vers">Versions</button>', '<button type="button" role="menuitem" id="st-copy2">Copy to my homes</button>');
   if (S.downloads) more.push('<button type="button" role="menuitem" id="st-dl">Download</button>');
   if (st.version) acts.innerHTML = moreMenu(more) + '<button type="button" class="btn small primary" id="st-restore"><span class="lbl-long">Restore this version</span><span class="lbl-short">Restore</span></button>';
-  else if (edit && st.share) acts.innerHTML = moreMenu(more);          // only its owner publishes it
+  else if (edit && st.share) acts.innerHTML = UNDO_BTNS + moreMenu(more);          // only its owner publishes it
   else if (edit) {
     const canPub = !S.local && S.db;
     if (h.published) more.push('<button type="button" role="menuitem" id="st-unpub">Take out of Explore</button>');
     const pub = h.published ? 'Update in Explore' : 'Publish';
-    acts.innerHTML = moreMenu(more) + `<button type="button" class="rbtn primary" id="st-pub" title="${canPub ? pub : 'Publishing needs Contributor access'}" ${canPub ? '' : 'disabled'}>${PUB_ARROW}<span class="vh">${pub}</span></button>`;
+    acts.innerHTML = UNDO_BTNS + moreMenu(more) + `<button type="button" class="rbtn primary" id="st-pub" title="${canPub ? pub : 'Publishing needs Contributor access'}" ${canPub ? '' : 'disabled'}>${PUB_ARROW}<span class="vh">${pub}</span></button>`;
   } else {
     if (S.isAdmin && st.owner !== S.uid && !st.share) more.push('<button type="button" role="menuitem" class="danger" id="st-remove">Remove from Explore</button>');
     acts.innerHTML = moreMenu(more) + '<button type="button" class="btn small primary" id="st-copy"><span class="lbl-long">Copy to my homes</span><span class="lbl-short">Copy</span></button>';
   }
+  syncUndo();
   const tabs = !edit ? [['list', r ? 'In this room' : 'In this home']] : r ? [['room', 'Room'], ['list', 'Shopping']] : [['flat', 'Rooms'], ['list', 'Shopping']];
   if (!tabs.some(([k]) => k === st.tab)) st.tab = tabs[0][0];
   $('side-tabs').innerHTML = tabs.map(([k, n]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${st.tab === k}">${n}</button>`).join('');
@@ -6524,9 +6751,12 @@ $('side-tabs').addEventListener('click', (e) => {     // the Room tab, tapped ag
   if (b.dataset.tab === 'room' && studio.tab === 'room') studio.node = null;
   studio.tab = b.dataset.tab; renderStudio();
 });
+/* Undo and redo: actions, so two buttons, together in one chip at the top right while you edit (UI_CONTROLS.md). */
+const UNDO_BTNS = `<div class="chipbox undo" role="group" aria-label="Undo and redo"><button type="button" class="ibtn" id="st-undo" aria-label="Undo" title="Undo" disabled>${icon('undo-2', 20)}</button><button type="button" class="ibtn" id="st-redo" aria-label="Redo" title="Redo" disabled>${icon('redo-2', 20)}</button></div>`;
 $('st-actions').addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const st = studio;
+  if (b.id === 'st-undo' || b.id === 'st-redo') { histStep(b.id === 'st-undo'); return; }
   if (b.id === 'st-more') { stMenu($('st-menu').hidden); return; }
   if (b.closest('#st-menu') && b.id !== 'st-remove') stMenu(false);      // Remove asks again, so its menu stays open
   if (b.id === 'st-pub') {
@@ -6639,7 +6869,7 @@ async function versionsDialog(st) {
   const owner = st.share ? st.share.owner : S.uid;
   flushSave();
   const box = openDialog(`<div class="dlg-h"><h2 id="dlg-title">Versions</h2><button type="button" class="btn small" data-close>Close</button></div>
-    <p class="note">Nido keeps this home as it was before each sitting of changes (at most one every 15 minutes), before a restore, and before a save that replaced someone else’s. Each is kept for 30 days.</p>
+    <p class="note">Kobo keeps this home as it was before each sitting of changes (at most one every 15 minutes), before a restore, and before a save that replaced someone else’s. Each is kept for 30 days.</p>
     <div class="list" id="ver-list"><p class="note">Loading…</p></div>`,
   (e) => {
     const look = e.target.closest('[data-look]'), back = e.target.closest('[data-restore]');
@@ -7030,7 +7260,7 @@ function listPane() {
       <span class="tx"><b data-mname></b><small>${mm(x.m.face)} × ${mm(x.m.depth)} mm · ${x.plan.text}</small></span>
       <span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">${x.plan.cost !== null ? `<span class="price">${euro(x.plan.cost)}</span>` : priceOnSite(x.m.ref, x.m.url) ? '<small class="note">Price at the shop</small>' : ''}${shopLink(x.m.url, x.m.ref, "Shop ↗", " style=\"font-size:12px\"", "")}</span></div>`).join('')}</div>` : ''}
     <div class="total"><span>Total</span><span class="price">${euro(s.total)}</span></div>
-    <p class="note">${s.missing ? `${s.missing} product${s.missing === 1 ? ' has' : 's have'} no price listed. ` : ''}Generic pieces from Nido basics have no price.${s.onSite ? ` ${s.onSite} product${s.onSite === 1 ? ' shows its' : 's show their'} price only on the shop’s site, so the total leaves ${s.onSite === 1 ? 'it' : 'them'} out.` : ''}${papers ? ' Wallpaper includes 10 cm per strip to trim, rounded up to the pattern repeat.' : ''}</p>
+    <p class="note">${s.missing ? `${s.missing} product${s.missing === 1 ? ' has' : 's have'} no price listed. ` : ''}Generic pieces from Kobo basics have no price.${s.onSite ? ` ${s.onSite} product${s.onSite === 1 ? ' shows its' : 's show their'} price only on the shop’s site, so the total leaves ${s.onSite === 1 ? 'it' : 'them'} out.` : ''}${papers ? ' Wallpaper includes 10 cm per strip to trim, rounded up to the pattern repeat.' : ''}</p>
     ${(() => { const d = disclosureFor([...s.groups.map(g => g.p), ...s.floorRows.map(x => x.fl), ...s.paperRows.map(x => x.img), ...s.paintRows.map(x => x.paint), ...s.mouldRows.map(x => x.m)]); return d ? `<p class="note">${esc(d)}</p>` : ''; })()}`;
 }
 function fillListNames() {
@@ -7107,6 +7337,7 @@ function addRow(wid, key) {
 function wallEditor(wid) {
   const r = studio.room, cfg = r.walls[wid], split = cfg.layout === 'split', z = cfg.lo, kids = wallKids(r, wid);
   return `<div class="pair"><button type="button" class="btn small" data-act="wallzoom">Zoom to this wall</button><button type="button" class="btn small" data-act="wallroom">Whole room</button></div>
+    <button type="button" class="btn small" data-act="wallproject">Project this wall</button>
     ${psec('Layout', `<div class="seg wide" role="group" aria-label="Layout"><button type="button" data-act="layout" data-v="whole" aria-pressed="${!split}">One part</button><button type="button" data-act="layout" data-v="split" aria-pressed="${split}">Split in two</button></div>
       ${split ? numField('Split height', 'split', cm(cfg.split), 'min="20" max="400" step="1"') : ''}`)}
     ${split ? '' : psec('Finish', `${finishEditor(z.f, 'f')}${paperNote(z.f)}${baseNote(z.f, 'f')}${paintNote(z.f)}`)}
@@ -7147,7 +7378,7 @@ function railEditor(wid) {
     ${psec('Colour', trimPaintField('picktrim', 'trim', cfg.trimPaint, cfg.trim, { color: '#fbfbf9', name: 'Like the skirting board', sub: 'White · not from a shop' }))}
     ${psec('', `<div><button type="button" class="btn small danger" data-act="raildel" data-wall="${wid}">Remove the rail</button></div>`)}`;
 }
-/* A moulding's or a rail's colour: a paint from the library (Nido's or a shop's ready-made colours; its tins go on the shopping list),
+/* A moulding's or a rail's colour: a paint from the library (Kobo's or a shop's ready-made colours; its tins go on the shopping list),
    the colour it takes with none (auto: { color, name, sub }), or any colour typed in. The hex field is empty for the first two. */
 function trimPaintField(pickAct, hexAct, paint, color, auto) {
   const cur = paint ? { thumb: `background:${color || paint.color}`, name: paint.name, sub: subLine(paint.shop, paint.code, priceEach(paint.price, `a ${paint.tinL.toLocaleString()} L tin`)) }
@@ -7301,12 +7532,12 @@ function floorPlan(rooms, fl) {
   const m2 = Math.ceil(need * 10 - 1e-6) / 10;
   return { area, m2, cost: fl.price !== null ? m2 * fl.price : null, text: `${fmt(m2)} m² · ${fmt(area)} m² of floor${tail}` };
 }
-/* The room's floor: one field that opens the picker (Nido's floors and the shops'), and for a shop's, what the whole home needs. */
+/* The room's floor: one field that opens the picker (Kobo's floors and the shops'), and for a shop's, what the whole home needs. */
 function floorNote(r) {
   const fl = r.flooring, many = studio.home.rooms.length > 1;
   const pick = pickField('', 'pickfloor', '', fl ? { thumb: fl.src ? `background-image:url(${blobSrc(fl.src)})` : `background:${fl.color}`,
     name: fl.name, sub: subLine(fl.shop, priceEach(fl.price, fl.pack ? `a pack of ${fl.pack.toLocaleString()} m²` : 'a m²')) }
-    : { thumb: `background-image:url(${floorPic(r.floor)})`, name: FLOORS[r.floor][0], sub: 'Nido basics · drawn by Nido, no shop' });
+    : { thumb: `background-image:url(${floorPic(r.floor)})`, name: FLOORS[r.floor][0], sub: 'Kobo basics · drawn by Kobo, no shop' });
   if (!fl) return pick;
   const plan = floorPlan(studio.home.rooms, fl), link = shopLink(fl.url, fl.ref, 'See it in the shop ↗');
   return `${pick}<div class="finish"><div class="fin-h">How much flooring</div>
@@ -7389,9 +7620,9 @@ async function paneEvent(e) {
     if (studio.home.rooms.length === 1) studio.home.rooms[0].name = studio.home.name;
     changed(false); renderStudio(); return;
   }
-  if (act === 'pickfloor') {             // one of Nido's floors, or a shop's
-    pickMaterial({ kind: 'flooring', title: 'Floor', list: [...nidoFloors(), ...allProducts().filter(p => p.kind === 'flooring')], cur: r.flooring ? r.flooring.ref : 'nido:floor:' + r.floor,
-      onPick: (p) => { if (p.nido) { r.floor = p.nido; r.flooring = null; } else r.flooring = shopFlooring(p, r.flooring); ctx(r); changed(true); renderPane(); } });
+  if (act === 'pickfloor') {             // one of Kobo's floors, or a shop's
+    pickMaterial({ kind: 'flooring', title: 'Floor', list: [...koboFloors(), ...allProducts().filter(p => p.kind === 'flooring')], cur: r.flooring ? r.flooring.ref : 'kobo:floor:' + r.floor,
+      onPick: (p) => { if (p.kobo) { r.floor = p.kobo; r.flooring = null; } else r.flooring = shopFlooring(p, r.flooring); ctx(r); changed(true); renderPane(); } });
     return;
   }
   if (act === 'floorextra' && type === 'change' && r.flooring) { const v = +t.value; if (v >= 0 && v <= 50) r.flooring.extra = v; changed(true); rerender(); return; }
@@ -7454,6 +7685,7 @@ async function paneEvent(e) {
   // walls
   const wid = studio.wall, cfg = r.walls[wid], z = zoneOf(), part = cfg.layout === 'split' ? studio.part : 'lo';
   if (act === 'wallzoom') { flyTo(studio.wall); return; }
+  if (act === 'wallproject') { openProjector(r, wid); return; }
   if (act === 'wallroom') { setMode('3d'); resetView(true); return; }
   if (act === 'layout') { cfg.layout = t.dataset.v; if (cfg.layout === 'split') studio.part = 'hi'; changed(true); rerender(); return; }
   if (act === 'split' && type === 'change') { const v = +t.value / 100; if (v >= 0.2 && v <= r.h - 0.1) cfg.split = v; changed(true); rerender(); return; }
@@ -7461,7 +7693,7 @@ async function paneEvent(e) {
   if (act === 'pickmould') {              // a moulding no longer listed stays until another is picked
     const which = t.dataset.v, fr = curFrame(), was = which === 'fmould' ? fr && fr.moulding : cfg.railM;
     pickMaterial({ kind: 'moulding', title: which === 'fmould' ? 'Moulding for the frame' : 'Rail moulding', cur: was && was.ref,
-      none: ['Any moulding, not from a shop', 'Nido draws a plain one and leaves it out of the shopping list'],
+      none: ['Any moulding, not from a shop', 'Kobo draws a plain one and leaves it out of the shopping list'],
       onPick: (p) => {
         const m = p ? cleanMoulding({ ref: p.ref, name: p.name, shop: p.shop, url: p.url, price: p.price, ...p.moulding }) : null;
         if (which === 'fmould') { if (fr) fr.moulding = m; } else cfg.railM = m;
@@ -7473,7 +7705,7 @@ async function paneEvent(e) {
   if (act === 'trim') { const h = hexVal(); if (!h && t.dataset.hex) return; cfg.trim = h || null; cfg.trimPaint = null; changed(true); if (type !== 'input') rerender(); return; }
   if (act === 'picktrim') {               // the rail's paint: one of the library's ready-made colours, or white like the skirting
     pickMaterial({ kind: 'paint', title: 'Paint for the rail', list: readyPaints(), cur: cfg.trimPaint ? cfg.trimPaint.ref : cfg.trim ? 'own' : null,
-      none: ['Like the skirting board', 'White, as Nido draws the skirting; not on the shopping list'],
+      none: ['Like the skirting board', 'White, as Kobo draws the skirting; not on the shopping list'],
       onPick: (p) => { cfg.trimPaint = p ? shopPaint(p) : null; cfg.trim = cfg.trimPaint && cfg.trimPaint.color; if (!cfg.trim) cfg.trimPaint = cfg.trim = null; changed(true); renderPane(); } });
     return;
   }
@@ -7512,7 +7744,7 @@ async function paneEvent(e) {
       r.walls[w] = JSON.parse(JSON.stringify(cfg));
       for (const f of mine) { const c = JSON.parse(JSON.stringify(f)); c.id = newId('f'); c.wall = w; copyLinked(f, c, r); r.frames.push(c); }
     }
-    changed(true); toast('All four walls now match this one.'); return;
+    changed(true); toast('All four walls now match this one. Undo, at the top, puts them back.'); return;
   }
   const f = t.dataset.slot ? finOf(z, t.dataset.slot) : null;
   if (!f) return;
@@ -7652,8 +7884,8 @@ const MATERIAL_FACETS = {
   moulding: (p) => [p.moulding.shape, MOULD_SHAPES[p.moulding.shape]],
   board: (p) => [p.board.material, BOARD_MATERIALS[p.board.material]],
 };
-/* Choices that aren't a shop's, in the same pickers as the shops' products: the floors Nido draws, and the wallpaper images
-   you uploaded. (Paint has no such list: until a paint shop is in Nido, the provisional Nido Paint brand stands in.) */
+/* Choices that aren't a shop's, in the same pickers as the shops' products: the floors Kobo draws, and the wallpaper images
+   you uploaded. (Paint has no such list: until a paint shop is in Kobo, the provisional Kobo Paint brand stands in.) */
 const floorPics = new Map();
 function floorPic(k) {                    // a small picture of a built-in floor, cut from the texture the 3D uses
   if (!floorPics.has(k)) {
@@ -7663,7 +7895,7 @@ function floorPic(k) {                    // a small picture of a built-in floor
   }
   return floorPics.get(k);
 }
-const nidoFloors = () => Object.entries(FLOORS).map(([k, [name]]) => ({ ref: 'nido:floor:' + k, kind: 'flooring', nido: k, name, shop: 'Nido basics', color: '#c8b49a', price: null, url: null,
+const koboFloors = () => Object.entries(FLOORS).map(([k, [name]]) => ({ ref: 'kobo:floor:' + k, kind: 'flooring', kobo: k, name, shop: 'Kobo basics', color: '#c8b49a', price: null, url: null,
   flooring: { pic: floorPic(k), surface: k === 'tile' ? 'tile' : k === 'carpet' ? 'carpet' : 'wood' } }));
 const myPapers = () => wallpapers().mine.map(m => ({ ref: 'mine:' + m.src, kind: 'wallpaper', mine: m, name: m.name, shop: 'Your image', price: null, url: null,
   wallpaper: { tile: m.src.slice(7), mural: m.mural, width: m.width } }));
@@ -7676,7 +7908,7 @@ function usedRefs(h, kind) {
     if (kind === 'wallpaper' && f.type === 'image' && f.img) out.push(f.img.ref || 'mine:' + f.img.src);
   };
   for (const r of h.rooms) {
-    if (kind === 'flooring') out.push(r.flooring ? r.flooring.ref : 'nido:floor:' + r.floor);
+    if (kind === 'flooring') out.push(r.flooring ? r.flooring.ref : 'kobo:floor:' + r.floor);
     for (const wid of WALL_IDS) {
       const cfg = r.walls[wid], split = cfg.layout === 'split';
       finish(cfg.lo.f); if (split) finish(cfg.hi.f);
@@ -7910,14 +8142,23 @@ function drawProps() {
   el.innerHTML = `<div class="pr-head"><div class="pr-top"><h3 id="pr-name"></h3><button type="button" class="btn small" data-pr="close" aria-label="Close">×</button></div>
       ${cost || how ? `<div class="head-act">${cost ? `<span class="price">${cost}</span>` : ''}${how ? `<button type="button" class="btn small primary" data-pr="how">${icon('hammer', 15)}See how it’s made</button>` : ''}</div>` : ''}</div>
     ${p.photo ? `<img alt="" src="${assetSrc(p.photo)}" style="border-radius:10px;aspect-ratio:4/3;object-fit:cover;width:100%;background:var(--surface-2)" onerror="this.remove()">` : ''}
-    ${p.ref.startsWith('shop:') && (allProducts().find(x => x.ref === p.ref) || {}).curated ? '<p class="note">Copied from the shop’s website by Nido. Check the link for today’s price.</p>' : ''}
+    ${p.ref.startsWith('shop:') && (allProducts().find(x => x.ref === p.ref) || {}).curated ? '<p class="note">Copied from the shop’s website by Kobo. Check the link for today’s price.</p>' : ''}
     <dl class="kv"><dt>Shop</dt><dd id="pr-shop"></dd><dt>Size</dt><dd class="num">${cm(p.w)} × ${cm(p.d)} × ${cm(p.h)} cm</dd></dl>
     ${shopLink(p.url, p.ref, "See it in the shop ↗", " class=\"btn small\"", "")}${linkDisclosure(p.url, p.ref)}
     ${canSize ? `<div class="fields">${numField('Width', 'pw', cm(p.w), 'data-k="w" min="5" max="800"')}${numField('Depth', 'pw', cm(p.d), 'data-k="d" min="5" max="800"')}${numField('Height', 'pw', cm(p.h), 'data-k="h" min="1" max="400"')}</div>
       <div class="swatches">${PRESETS.map(([n, c]) => `<button type="button" class="dot" data-pr="color" data-v="${c}" title="${n}" aria-label="${n}" aria-pressed="${p.color === c}" style="background:${c}"></button>`).join('')}<label class="in" style="width:44px"><input type="color" data-pr="colorpick" value="${p.color}" aria-label="Any colour" style="height:26px;padding:2px;border:0"></label></div>` : ''}
+    ${edit && !locked && p.kind === 'lamp' ? lampLightHtml(it) : ''}
     ${edit ? `${lockBox('data-pr="lock"', locked, 'Lock in place')}${locked ? '<p class="note">Locked: it can’t be dragged, rotated, resized, recoloured or removed. Untick to change it.</p>' : ''}
       <div style="display:flex;gap:6px;flex-wrap:wrap">${locked ? '' : '<button type="button" class="btn small" data-pr="rot">Rotate 90°</button>'}<button type="button" class="btn small" data-pr="dup">Duplicate</button>${locked ? '' : '<button type="button" class="btn small danger" data-pr="del">Remove</button>'}</div>` : ''}`;
   $('pr-name').textContent = p.name; $('pr-shop').textContent = p.shop || '—';
+}
+/* A lamp's light in the evening view: its colour and how bright it is. Inputs, so chips (UI_CONTROLS.md). */
+function lampLightHtml(it) {
+  const l = it.light || {};
+  const row = (what, opts, cur, label) => `<div class="chips" role="group" aria-label="${label}">${Object.entries(opts).map(([k, o]) =>
+    `<button type="button" class="chip" data-pr="light" data-${what}="${k}" aria-pressed="${k === cur}"${what === 'tone' ? ` title="${o[1]} K"` : ''}>${o[0]}</button>`).join('')}</div>`;
+  return `<div class="sec-h">Light</div>${row('tone', LAMP_TONES, l.tone || 'warm', 'Light colour')}${row('level', LAMP_LEVELS, l.level || 'normal', 'Brightness')}
+    ${studio.home.evening ? '' : '<p class="note">It shines in the evening view: the moon button.</p>'}`;
 }
 async function propsEvent(e) {
   if (studio && tool !== 'select') { toolEvent(e); return; }
@@ -7926,7 +8167,7 @@ async function propsEvent(e) {
   const it = found.it, room = found.r; ctx(room);
   const k = t.dataset.pr;
   if (k === 'lock') { if (e.type === 'change') { if (t.checked) it.locked = true; else delete it.locked; changed(false); renderProps(); renderPane(); } return; }
-  if (it.locked && (['rot', 'del', 'color', 'colorpick'].includes(k) || t.dataset.act === 'pw')) { renderProps(); return; }      // locked: nothing changes it
+  if (it.locked && (['rot', 'del', 'color', 'colorpick', 'light'].includes(k) || t.dataset.act === 'pw')) { renderProps(); return; }      // locked: nothing changes it
   if (e.type === 'click') {
     if (k === 'close') { selectItem(null); return; }
     if (k === 'how') {                                  // assembly.js; a locked piece's choices there aren't kept
@@ -7942,6 +8183,11 @@ async function propsEvent(e) {
     if (k === 'dup') { const c2 = JSON.parse(JSON.stringify(it)); delete c2.locked; c2.id = newId('i'); c2.x += 0.3; c2.z += 0.3; const c = clampItem(room, c2); c2.x = c.x; c2.z = c.z; room.items.push(c2); syncItems(); selectItem(c2.id); changed(false); return; }
     if (k === 'del') { room.items = room.items.filter(i => i !== it); syncItems(); selectItem(null); changed(false); renderPane(); return; }
     if (k === 'color') { it.p.color = t.dataset.v; buildItem(it); syncLamps(); changed(false); renderProps(); return; }
+    if (k === 'light') {
+      const c = cleanLight({ ...it.light, ...(t.dataset.tone ? { tone: t.dataset.tone } : {}), ...(t.dataset.level ? { level: t.dataset.level } : {}) });
+      if (c.light) it.light = c.light; else delete it.light;
+      syncLamps(); changed(false); renderProps(); return;
+    }
   }
   if (k === 'colorpick' && e.type === 'input') { it.p.color = t.value; buildItem(it); syncLamps(); changed(false); return; }
   if (t.dataset.act === 'pw' && e.type === 'change') {
@@ -7967,7 +8213,7 @@ function takeJoin() { const m = /^#join=([\w-]{20,100})$/.exec(location.hash); i
 async function offerJoin() {
   const token = joinToken; if (!token) return;
   const sh = S.cloud && S.cloud.sharing;
-  if (!sh) { joinToken = null; toast('Invites open in Nido on the web.'); return; }
+  if (!sh) { joinToken = null; toast('Invites open in Kobo on the web.'); return; }
   if (!S.uid) {
     openDialog(`<div class="dlg-h"><h2 id="dlg-title">You’re invited to a home</h2><button type="button" class="btn small" data-close>Not now</button></div>
       <p style="margin:0">Sign in, or make an account, to open it. The invite works once: it’s yours when you open it.</p>
@@ -8015,20 +8261,20 @@ queueMicrotask(() => { route(); connect().then(() => {
 }); });
 
 /* =====================================================================
-   How it's made: an assembly view, like a flat-pack booklet, for what Nido can take apart.
+   How it's made: an assembly view, like a flat-pack booklet, for what Kobo can take apart.
    - A frame moulding: four pieces cut at 45° from a shop's strips, fixed to the wall with adhesive and pins.
-   - The cabinets among Nido's basics (a bedside table, a chest of drawers, a bookcase): boards cut to size, glued and screwed.
-   A shop's own furniture isn't taken apart: Nido can't know how it's really made, and its instructions are on the shop's page.
+   - The cabinets among Kobo's basics (a bedside table, a chest of drawers, a bookcase): boards cut to size, glued and screwed.
+   A shop's own furniture isn't taken apart: Kobo can't know how it's really made, and its instructions are on the shop's page.
    A kit says what something is made of: its pieces (a letter each, where each goes, which way it comes apart, the step that fixes
    it), the steps, the stock it's cut from (strips or boards) with a cut plan, the fixings and tools, and what it costs.
    The view (openAssembly) covers the studio. The room stops drawing while it's open (pauseRoom), and this view's own 3D draws
    only when something changes: turning it, the slider, a step.
    ===================================================================== */
 
-/* Raw materials come from shops' catalogues: a moulding's strips, and boards (wood shops list them; Nido's basic boards stand in until
-   they do). Fixings and tools come from no shop in Nido yet: they link to a search on Amazon (amazon.es) through the provisional
-   Nido Paint vendor, so its affiliate tag and disclosure go on them too, and like it they show no prices (docs/CATALOG.md). */
-const WORKSHOP_REF = 'shop:nido-paint:workshop';
+/* Raw materials come from shops' catalogues: a moulding's strips, and boards (wood shops list them; Kobo's basic boards stand in until
+   they do). Fixings and tools come from no shop in Kobo yet: they link to a search on Amazon (amazon.es) through the provisional
+   Kobo Paint vendor, so its affiliate tag and disclosure go on them too, and like it they show no prices (docs/CATALOG.md). */
+const WORKSHOP_REF = 'shop:kobo-paint:workshop';
 const amazonSearch = (q) => 'https://www.amazon.es/s?k=' + q.trim().split(/\s+/).map(encodeURIComponent).join('+');
 /* Each supply: its name, the Amazon search for it, its Lucide icon (ICONS, app-ui.js) and what it's for (the Catalogue says it). */
 const SUPPLIES = {
@@ -8068,11 +8314,11 @@ const TOOLS = {
 const FRAME_TOOLS = ['tape', 'pencil', 'level', 'mitre', 'gun', 'hammer', 'knife', 'sander'];
 const CABINET_TOOLS = ['tape', 'pencil', 'square', 'saw', 'drill', 'bits', 'bit6', 'clamps', 'hammer', 'sander', 'brush'];
 /* The tools, and the fixings and supplies, as products for the Catalogue (under Wood and tools): Amazon searches like How it's
-   made's, through Nido Paint's vendor so they take its Amazon tag and disclosure and show no prices; each with its icon and what
+   made's, through Kobo Paint's vendor so they take its Amazon tag and disclosure and show no prices; each with its icon and what
    it's for. Only bought, never placed in a room. */
 const toolUse = (k) => (k === 'bit6' ? 'For hidden drawer runners' : FRAME_TOOLS.includes(k) && CABINET_TOOLS.includes(k) ? 'For frames and the furniture you make'
   : FRAME_TOOLS.includes(k) ? 'For moulding frames' : 'For the furniture you make');
-const amazonProduct = (kind, key, [name, q, ic], use) => ({ ref: `shop:nido-paint:${kind}-${key}`, id: `${kind}-${key}`, kind, name, shop: 'Amazon search',
+const amazonProduct = (kind, key, [name, q, ic], use) => ({ ref: `shop:kobo-paint:${kind}-${key}`, id: `${kind}-${key}`, kind, name, shop: 'Amazon search',
   url: amazonSearch(q), price: null, priceOnSite: true, icon: ic, use, color: '#d4dad5', photo: null, model: null, w: 0.1, d: 0.1, h: 0.1 });
 const toolProducts = () => Object.entries(TOOLS).map(([k, t]) => amazonProduct('tool', k, t, toolUse(k)));
 const fixingProducts = () => Object.entries(SUPPLIES).map(([k, s]) => amazonProduct('fixing', k, s, s[3]));
@@ -8137,10 +8383,10 @@ function frameKit(f, n = 1, title = 'Frame') {
     unpriced: [m ? '' : 'the moulding (none chosen from a shop)', 'the adhesive, pins, filler and sandpaper (Amazon shows its prices)'].filter(Boolean),
   };
 }
-/* The cabinets Nido can take apart: its own basic pieces that are boxes of boards. */
+/* The cabinets Kobo can take apart: its own basic pieces that are boxes of boards. */
 const canTakeApart = (p) => !!p && String(p.ref || '').startsWith('basic:') && (p.kind === 'dresser' || p.kind === 'bookcase');
 /* The boards a cabinet is cut from, chosen in the view and kept with the piece (p.make.main and .back): one 12 mm or thicker for the
-   box and drawers, one under 8 mm for the back and the drawer bottoms. Any board in the catalogue; Nido's basic pine and hardboard
+   box and drawers, one under 8 mm for the back and the drawer bottoms. Any board in the catalogue; Kobo's basic pine and hardboard
    when none is chosen, or the chosen one is no longer listed. Its runners are p.make.runners (RUNNERS, app-data.js). */
 const BOARD_DEFAULT = { main: 'basic:board-pine18', back: 'basic:board-hdf3' };
 const boardList = (which) => allProducts().filter(p => p.kind === 'board' && p.board && (which === 'back' ? p.board.thick < 0.008 : p.board.thick >= 0.012));
@@ -8477,12 +8723,12 @@ function asmInfo(kit) {
   const total = kit.cost.reduce((t, c) => t + c.amount, 0);
   const cost = kit.cost.map(c => `<div class="asm-row"><span class="tx"><b ${f(c.text)}></b></span><span class="price">${euro(c.amount)}</span>${shopLink(c.url, c.ref, 'Shop ↗', ' class="asm-buy"')}</div>`).join('');
   const disc = disclosureFor([{ url: amazonSearch('x'), ref: WORKSHOP_REF }, ...kit.cost.map(c => ({ url: c.url, ref: c.ref }))]);
-  // the boards, each a field that opens the catalogue's boards: wood shops' when they list them, Nido's basic ones meanwhile
+  // the boards, each a field that opens the catalogue's boards: wood shops' when they list them, Kobo's basic ones meanwhile
   const field = (which, b, label) => `<div class="field"><span>${label}</span><button type="button" class="pickf" data-board="${which}" aria-haspopup="dialog">
     <span class="thumb">${b ? boardSvg(b.board) : ''}</span><span class="tx"><b ${f(b ? b.name : 'None')}></b><small ${f(b ? subLine(b.shop, boardText(b.board), priceEach(b.price, 'a sheet')) : '')}></small></span>
     <svg class="chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>`;
   const boards = kit.boards ? `<div class="sec-h">Boards</div>${field('main', kit.boards.main, kit.boards.labels.main)}${field('back', kit.boards.back, kit.boards.labels.back)}
-    ${boardList('main').some(b => b.ref.startsWith('shop:')) ? '' : '<p class="note">No wood shop lists its boards in Nido yet: these are Nido’s basic ones, with no price. Shops can list theirs under For shops.</p>'}` : '';
+    ${boardList('main').some(b => b.ref.startsWith('shop:')) ? '' : '<p class="note">No wood shop lists its boards in Kobo yet: these are Kobo’s basic ones, with no price. Shops can list theirs under For shops.</p>'}` : '';
   // the drawers' runners: one chip each kind, what the chosen kind does under them
   const runners = kit.runners ? `<div class="sec-h" id="asm-run-h">Runners</div><div class="chips" role="group" aria-labelledby="asm-run-h">${Object.entries(RUNNERS).map(([key, r]) =>
     `<button type="button" class="chip" data-runner="${key}" aria-pressed="${key === kit.runners}">${r.chip}</button>`).join('')}</div>
@@ -8492,7 +8738,7 @@ function asmInfo(kit) {
     <div class="sec-h">${st.kind === 'strips' ? 'Cut from strips' : 'Cut from boards'}</div>${plan}<p class="note" ${f(st.text)}></p>
     <div class="sec-h">Fixings and supplies</div><div class="asm-list">${kit.supplies.map(([s, amount]) => `<div class="asm-row"><span class="asm-ico">${icon(s[2], 20)}</span><span class="tx"><b>${s[0]}</b><small>${amount}</small></span>${link(s)}</div>`).join('')}</div>
     <div class="sec-h">Tools</div><div class="asm-list">${kit.tools.map(tl => `<div class="asm-row"><span class="asm-ico">${icon(tl[2], 20)}</span><span class="tx"><b>${tl[0]}</b></span>${link(tl)}</div>`).join('')}</div>
-    <div class="sec-h">Cost</div><div class="asm-list">${cost || '<p class="note">Nothing here has a price in Nido yet.</p>'}
+    <div class="sec-h">Cost</div><div class="asm-list">${cost || '<p class="note">Nothing here has a price in Kobo yet.</p>'}
       ${kit.cost.length ? `<div class="total"><span>Total</span><span class="price">${euro(total)}</span></div>` : ''}</div>
     <p class="note" ${f(`${kit.unpriced.length ? `Not counted: ${kit.unpriced.join('; ')}. ` : ''}Tools aren’t counted.`)}></p>
     ${disc ? `<p class="note">${esc(disc)}</p>` : ''}`;
@@ -8576,5 +8822,362 @@ window.addEventListener('keydown', (e) => {
   if ($('asm').hidden || !$('dlg').hidden) return;          // a picker open over it has its own keys
   if (e.key === 'Escape') { e.preventDefault(); closeAssembly(); }
   e.stopPropagation();
+}, true);
+
+/* =====================================================================
+   Project a wall: pictures to show on the real wall with a projector, two of each.
+   - The guide: white lines on black. The wall's edges, its doors and windows, the skirting and the rail, each frame's moulding
+     with its mitres, size and place, the wall's middle and a 10 cm grid. Lined up on the real wall, it shows where things go.
+   - The result: the wall as planned, drawn flat and evenly lit (renderWallParts in engine.js), to see it there before buying.
+   A projector's picture is (distance ÷ throw ratio) wide. When one picture can't cover the wall from as far back as the projector
+   can stand, the wall is shared between pictures that overlap, with round targets in each overlap: marked on the wall while one
+   picture shows, the next one lines up on them. In full screen the keys move, size and turn the picture to match the wall.
+   ===================================================================== */
+const PJ_KEY = 'kobo-projector-v1';
+const PJ_ASPECTS = { '16:9': [1920, 1080], '16:10': [1920, 1200], '4:3': [1600, 1200] };
+const PJ_OVERLAP = 0.05, PJ_MARGIN = 0.05, PJ_MAX = 24;   // pictures share at least 5 cm; one picture reaches 5 cm past the wall
+let pj = null, pjOpener = null, pjKeysTimer = 0;
+
+function pjSettings() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(PJ_KEY) || 'null'); } catch (er) { s = null; }
+  s = s && typeof s === 'object' ? s : {};
+  return { throw: clamp(+s.throw || 1.4, 0.2, 3), aspect: hasKey(PJ_ASPECTS, s.aspect) ? s.aspect : '16:9', dist: clamp(+s.dist || 3, 0.3, 15) };
+}
+function pjKeep(s) { try { localStorage.setItem(PJ_KEY, JSON.stringify(s)); } catch (er) { /* storage blocked: kept for this visit */ } }
+
+/* Where pictures `cover` metres long start along a stretch `len` metres long (a wall's length, or its height), so that together
+   they cover all of it and each overlaps the next by at least `overlap`. Returns the starts in order. A start can be below 0, and
+   a picture can end past len: those parts fall off the wall and are left dark.
+   TODO: how the pictures sit on the wall is a choice; this one starts at the left corner (or the floor) and lets the last
+   picture hang over the far end. */
+function spreadTiles(len, cover, overlap) {
+  if (cover >= len) return [(len - cover) / 2];                      // one picture, centred
+  const n = Math.ceil((len - overlap) / (cover - overlap));
+  return Array.from({ length: n }, (_, i) => i * (cover - overlap));
+}
+
+/* The pictures for a wall len × h metres with the projector settings s: how far back the projector stands, each picture's
+   size (cw × ch metres, px × py pixels) and the pictures in reading order, top row first, with the round targets in the overlaps. */
+function pjPlan(len, h, s) {
+  const [px, py] = PJ_ASPECTS[s.aspect], aspect = px / py;
+  const one = s.throw * Math.max(len + 2 * PJ_MARGIN, (h + 2 * PJ_MARGIN) * aspect);   // how far back one picture covers it all
+  const dist = Math.min(s.dist, one), cw = dist / s.throw, ch = cw / aspect;
+  const us = spreadTiles(len, cw, PJ_OVERLAP), vs = spreadTiles(h, ch, PJ_OVERLAP).slice().sort((a, b) => b - a);
+  const tiles = [];
+  vs.forEach((v0, row) => us.forEach((u0, col) => tiles.push({ u0, u1: u0 + cw, v0, v1: v0 + ch, col, row })));
+  // two targets in each strip where neighbouring pictures overlap, on the wall, a quarter of the way in from each end
+  const targets = [], on = (a, b, lo, hi) => [Math.max(lo, a), Math.min(hi, b)];
+  if (tiles.length <= PJ_MAX) {
+    for (let i = 0; i + 1 < us.length; i++) {
+      const a0 = us[i + 1], a1 = us[i] + cw;
+      if (a1 - a0 < 0.03) continue;
+      for (const v0 of vs) { const [b0, b1] = on(v0, v0 + ch, 0, h); if (b1 - b0 > 0.1) targets.push([(a0 + a1) / 2, b0 + (b1 - b0) / 4], [(a0 + a1) / 2, b0 + (b1 - b0) * 3 / 4]); }
+    }
+    for (let i = 0; i + 1 < vs.length; i++) {
+      const a0 = vs[i], a1 = vs[i + 1] + ch;
+      if (a1 - a0 < 0.03) continue;
+      for (const u0 of us) { const [b0, b1] = on(u0, u0 + cw, 0, len); if (b1 - b0 > 0.1) targets.push([b0 + (b1 - b0) / 4, (a0 + a1) / 2], [b0 + (b1 - b0) * 3 / 4, (a0 + a1) / 2]); }
+    }
+  }
+  return { dist, cw, ch, px, py, cols: us.length, rows: vs.length, tiles, targets, one: dist >= one - 1e-9 };
+}
+
+/* ---------- The pictures ---------- */
+function pjGuide(k) {
+  const P = pj.plan, w = pj.w, t = P.tiles[k];
+  const c = document.createElement('canvas'); c.width = P.px; c.height = P.py;
+  const g = c.getContext('2d'), ppm = P.px / (t.u1 - t.u0);
+  const X = (u) => (u - t.u0) * ppm, Y = (v) => (t.v1 - v) * ppm, lw = (m) => Math.max(1, m * ppm);
+  const WHITE = '#fff', SOFT = 'rgba(255,255,255,.6)', MID = '#5ad1ff', MARK = '#ffd84a';
+  const pen = (color, width, dash) => { g.strokeStyle = color; g.lineWidth = lw(width); g.setLineDash(dash ? dash.map(d => d * ppm) : []); };
+  const line = (pts, color, width, dash) => {
+    g.beginPath(); pts.forEach(([u, v], i) => (i ? g.lineTo(X(u), Y(v)) : g.moveTo(X(u), Y(v))));
+    pen(color, width, dash); g.stroke();
+  };
+  const rect = (u0, u1, v0, v1, color, width, dash) => line([[u0, v0], [u1, v0], [u1, v1], [u0, v1], [u0, v0]], color, width, dash);
+  const cross = (u, v, arm, color, width) => { line([[u - arm, v], [u + arm, v]], color, width); line([[u, v - arm], [u, v + arm]], color, width); };
+  const text = (s, u, v, size, color, align = 'center', base = 'middle') => {
+    g.font = `700 ${Math.max(11, Math.round(size * ppm))}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    g.fillStyle = color; g.textAlign = align; g.textBaseline = base; g.fillText(s, X(u), Y(v));
+  };
+  const arch = (u0, u1, v0, v1, ry) => {        // archShape (finish.js) on the canvas: y runs down, so the top half goes anticlockwise
+    const rx = (u1 - u0) / 2;
+    g.moveTo(X(u0), Y(v0)); g.lineTo(X(u1), Y(v0)); g.lineTo(X(u1), Y(v1 - ry));
+    g.ellipse(X(u0 + rx), Y(v1 - ry), rx * ppm, ry * ppm, 0, 0, Math.PI, true); g.closePath();
+  };
+  g.fillStyle = '#000'; g.fillRect(0, 0, P.px, P.py);
+  // the grid, on the wall only: every 10 cm, stronger every 50 cm, numbered every 50 cm along the floor and up the left end
+  g.save(); g.beginPath(); g.rect(X(0), Y(w.h), w.len * ppm, w.h * ppm); g.clip();
+  for (let i = 1; i * 0.1 < w.len - 1e-6; i++) line([[i * 0.1, 0], [i * 0.1, w.h]], i % 5 ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.32)', i % 5 ? 0.001 : 0.0018);
+  for (let i = 1; i * 0.1 < w.h - 1e-6; i++) line([[0, i * 0.1], [w.len, i * 0.1]], i % 5 ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.32)', i % 5 ? 0.001 : 0.0018);
+  for (let i = 5; i * 0.1 < w.len - 0.08; i += 5) text(`${i * 10}`, i * 0.1 + 0.006, 0.09, 0.018, SOFT, 'left', 'bottom');
+  for (let i = 5; i * 0.1 < w.h - 0.05; i += 5) text(`${i * 10}`, 0.012, i * 0.1 + 0.006, 0.018, SOFT, 'left', 'bottom');
+  g.restore();
+  // the skirting's top, and the rail or the line where a split wall's two parts meet
+  line([[0, 0.07], [w.len, 0.07]], SOFT, 0.0015);
+  const cfg = w.cfg;
+  if (cfg && cfg.layout === 'split') {
+    const y = Math.min(cfg.split, w.h), f = cfg.rail ? (cfg.railStyle === 'straight' ? (cfg.railM ? cfg.railM.face : 0.045) : 0.03) : 0;
+    if (f) { line([[0, y - f / 2], [w.len, y - f / 2]], WHITE, 0.003); line([[0, y + f / 2], [w.len, y + f / 2]], WHITE, 0.003); }
+    else line([[0, y], [w.len, y]], WHITE, 0.003, [0.03, 0.015]);
+    text(`${cfg.rail ? 'Rail' : 'Paint line'}, ${cm(y)} cm up`, 0.06, y + f / 2 + 0.012, 0.022, WHITE, 'left', 'bottom');
+  }
+  // doors and windows: dark, so the projector doesn't shine through them
+  for (const o of w.ops) {
+    g.fillStyle = '#000'; g.fillRect(X(o.u0), Y(o.v1), (o.u1 - o.u0) * ppm, (o.v1 - o.v0) * ppm);
+    rect(o.u0, o.u1, o.v0, o.v1, WHITE, 0.004);
+    text(o.kind === 'window' ? 'Window' : 'Door', (o.u0 + o.u1) / 2, (o.v0 + o.v1) / 2, 0.03, SOFT);
+  }
+  for (const o of w.rads) { rect(o.u0, o.u1, o.v0, o.v1, SOFT, 0.002, [0.02, 0.012]); text('Radiator', (o.u0 + o.u1) / 2, (o.v0 + o.v1) / 2, 0.022, SOFT); }
+  // the frames: a moulding's two edges and its mitres (finishGroup: the frame's rectangle is the moulding's centre line)
+  for (const fr of w.frames) {
+    const mw = fr.style === 'mould' && fr.moulding ? fr.moulding.face : 0.035, moulded = fr.style === 'mould' || fr.style === 'arch', e = moulded ? mw / 2 : 0;
+    const u0 = fr.u, u1 = fr.u + fr.w, v0 = fr.v, v1 = fr.v + fr.h, ry = Math.min(fr.w / 2, fr.h * 0.45);
+    if (fr.style === 'mould') {
+      rect(u0 - e, u1 + e, v0 - e, v1 + e, WHITE, 0.003); rect(u0 + e, u1 - e, v0 + e, v1 - e, WHITE, 0.003);
+      for (const [a, b, sx, sy] of [[u0, v0, -1, -1], [u1, v0, 1, -1], [u1, v1, 1, 1], [u0, v1, -1, 1]]) line([[a + sx * e, b + sy * e], [a - sx * e, b - sy * e]], WHITE, 0.002);
+    } else if (fr.style === 'arch') {
+      g.beginPath(); arch(u0 - e, u1 + e, v0 - e, v1 + e, ry + e); arch(u0 + e, u1 - e, v0 + e, v1 - e, Math.max(0.01, ry - e)); pen(WHITE, 0.003); g.stroke();
+      for (const [a, sx] of [[u0, -1], [u1, 1]]) line([[a + sx * e, v0 - e], [a - sx * e, v0 + e]], WHITE, 0.002);
+    } else if (fr.style === 'soft') {
+      g.beginPath(); g.roundRect(X(u0), Y(v1), fr.w * ppm, fr.h * ppm, Math.min(0.05, fr.w / 2) * ppm); pen(WHITE, 0.003); g.stroke();
+    } else { g.beginPath(); arch(u0, u1, v0, v1, ry); pen(WHITE, 0.003); g.stroke(); }
+    // its middle, its outside size, and where its outside bottom left corner goes
+    const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, arm = Math.min(0.03, fr.w / 4, fr.h / 4), ts = clamp(Math.min(fr.w, fr.h) * 0.07, 0.014, 0.026);
+    cross(cu, cv, arm, SOFT, 0.0015);
+    text(`${cm(fr.w + 2 * e)} × ${cm(fr.h + 2 * e)} cm`, cu, cv - arm - ts * 0.4, ts, WHITE, 'center', 'top');
+    text(`${cm(u0 - e)} from the left, ${cm(v0 - e)} up`, cu, cv - arm - ts * 1.8, ts * 0.8, SOFT, 'center', 'top');
+  }
+  // the wall's middle, and its edges
+  line([[w.len / 2, 0], [w.len / 2, w.h]], MID, 0.002, [0.04, 0.02]);
+  line([[0, w.h / 2], [w.len, w.h / 2]], MID, 0.002, [0.04, 0.02]);
+  text('Middle', w.len / 2 + 0.012, w.h - 0.03, 0.02, MID, 'left', 'top');
+  rect(0, w.len, 0, w.h, WHITE, 0.005);
+  // the targets the next picture lines up on, and this picture's own middle and number
+  for (const [u, v] of P.targets) {
+    if (u < t.u0 || u > t.u1 || v < t.v0 || v > t.v1) continue;
+    g.beginPath(); g.arc(X(u), Y(v), 0.016 * ppm, 0, Math.PI * 2); pen(MARK, 0.0025); g.stroke();
+    cross(u, v, 0.026, MARK, 0.0015);
+  }
+  if (P.tiles.length > 1) {
+    cross((t.u0 + t.u1) / 2, (t.v0 + t.v1) / 2, 0.05, MARK, 0.002);
+    text(`${k + 1} / ${P.tiles.length}`, t.u0 + 0.025, t.v1 - 0.025, 0.03, MARK, 'left', 'top');
+  }
+  return c;
+}
+/* The result: dark off the wall and over its doors and windows. */
+function pjMask(c, w, t) {
+  const g = c.getContext('2d'), ppm = c.width / (t.u1 - t.u0), X = (u) => (u - t.u0) * ppm, Y = (v) => (t.v1 - v) * ppm;
+  g.fillStyle = '#000';
+  g.beginPath(); g.rect(0, 0, c.width, c.height); g.rect(X(0), Y(w.h), w.len * ppm, w.h * ppm); g.fill('evenodd');
+  for (const o of w.ops) g.fillRect(X(o.u0), Y(o.v1), (o.u1 - o.u0) * ppm, (o.v1 - o.v0) * ppm);
+  return c;
+}
+function pjImage(k, what = pj.show) {
+  const P = pj.plan, t = P.tiles[k];
+  if (!t || P.tiles.length > PJ_MAX) return null;
+  if (what === 'guide') return pj.guides[k] || (pj.guides[k] = pjGuide(k));
+  return pj.results[k] || (pj.results[k] = pjMask(renderWallParts(pj.r, pj.wid, [t], P.px, P.py)[0], pj.w, t));
+}
+
+/* ---------- The view ---------- */
+function openProjector(r, wid) {
+  if (!r || !WALL_IDS.includes(wid)) return;
+  pjOpener = document.activeElement;
+  const w = wallPlan(r, wid), s = pjSettings();
+  pj = { r, wid, w, s, plan: pjPlan(w.len, w.h, s), k: 0, show: 'guide', guides: [], results: [], align: [], last: { s: 1, r: 0 }, full: false };
+  $('pj-sub').textContent = `${WALL_NAMES[wid]} · ${r.name}`;
+  $('pj').hidden = false;
+  pauseRoom(true);
+  pjRender();
+  $('pj-close').focus();
+}
+function closeProjector() {
+  if (!pj) return;
+  if (pj.full) pjFull(false);
+  $('pj').hidden = true;
+  pj = null;
+  pauseRoom(false);
+  if (pjOpener && pjOpener.isConnected) pjOpener.focus();
+  pjOpener = null;
+}
+function pjSet(ch, refocus) {
+  const s = { ...pj.s, ...ch };
+  pj.s = { throw: clamp(s.throw, 0.2, 3), aspect: hasKey(PJ_ASPECTS, s.aspect) ? s.aspect : '16:9', dist: clamp(s.dist, 0.3, 15) };
+  pjKeep(pj.s);
+  pj.plan = pjPlan(pj.w.len, pj.w.h, pj.s); pj.guides = []; pj.results = []; pj.align = [];
+  pj.k = Math.min(pj.k, pj.plan.tiles.length - 1);
+  pjRender();
+  if (refocus) $('pj-info').querySelector(`[data-pjf="${refocus}"]`)?.focus();
+}
+function pjGo(d) {
+  const k = clamp(pj.k + d, 0, pj.plan.tiles.length - 1);
+  if (k === pj.k) return;
+  pj.k = k; pjRender();
+  if (pj.full) { pjDrawFull(); pjKeysShow(); }
+}
+function pjShow(which) {
+  pj.show = which === 'result' ? 'result' : 'guide';
+  pjRender();
+  if (pj.full) { pjDrawFull(); pjKeysShow(); }
+}
+function pjRender() {
+  const P = pj.plan, n = P.tiles.length, ok = n <= PJ_MAX;
+  $('pj-info').innerHTML = pjInfo();
+  for (const b of $('pj-stage').querySelectorAll('[data-pjshow]')) b.setAttribute('aria-pressed', String(b.dataset.pjshow === pj.show));
+  $('pj-nav').hidden = !ok || n < 2;
+  $('pj-count').textContent = `Picture ${pj.k + 1} of ${n}`;
+  $('pj-prev').disabled = pj.k === 0; $('pj-next').disabled = pj.k === n - 1;
+  pjDrawView();
+}
+function pjInfo() {
+  const { s, plan: P } = pj, n = P.tiles.length, t = P.tiles[pj.k], d = `${cm(P.dist)} cm`;
+  const field = (label, key, val, attrs, unit) => `<label class="field"><span>${label}</span><span class="in"><input type="number" inputmode="decimal" data-pjf="${key}" value="${val}" ${attrs}><span class="u">${unit}</span></span></label>`;
+  const proj = psec('Projector', `<div class="fields two">${field('Throw ratio', 'throw', s.throw, 'min="0.2" max="3" step="0.01"', ': 1')}${field('Furthest from the wall', 'dist', cm(s.dist), 'min="30" max="1500" step="1"', 'cm')}</div>
+    <div class="field"><span>Picture shape</span><div class="chips" role="group" aria-label="Picture shape">${Object.keys(PJ_ASPECTS).map(a =>
+      `<button type="button" class="chip" data-pjaspect="${a}" aria-pressed="${a === s.aspect}">${a}</button>`).join('')}</div></div>
+    <p class="note">The throw ratio is in the projector’s manual: how far back it stands for each metre of picture, often 1.2 to 1.6.</p>`);
+  if (n > PJ_MAX) return proj + psec('Pictures', `<p class="note">From ${d} away that’s ${n} pictures, too many to line up. Stand the projector further back, or use one with a lower throw ratio.</p>`);
+  const sum = P.one ? `One picture covers the whole wall from ${d} away${P.dist < s.dist - 0.005 ? ': closer than you can go, so it’s brighter and sharper' : ''}.`
+    : `${n} pictures, ${P.cols} across and ${P.rows} up, each ${cm(P.cw)} × ${cm(P.ch)} cm, from ${d} away. Each overlaps the next by at least ${cm(PJ_OVERLAP)} cm.`;
+  const cu = (t.u0 + t.u1) / 2, cv = (t.v0 + t.v1) / 2;
+  const here = psec(n > 1 ? `Picture ${pj.k + 1} of ${n}` : 'Setting it up', `<p class="pj-p">Stand the projector ${d} from the wall, square to it, and aim the middle of the picture ${cm(cu)} cm from the left corner and ${cm(cv)} cm up from the floor.</p>
+    <p class="note">Show the guide and line it up with the wall’s corners, doors and windows: the projector’s own focus and keystone first, then in full screen the arrow keys move it, + and − size it, [ and ] turn it.${n > 1 ? ' Before moving the projector on, mark the yellow targets on the wall: the next picture lines up on them.' : ''}</p>`);
+  const acts = psec('', `<button type="button" class="btn primary" data-pj="full">Project full screen</button>
+    <p class="note">Move this window to the projector’s screen first, or mirror your screen to it.</p>
+    <div class="pair"><button type="button" class="btn" data-pj="dl">${n > 1 ? 'Download this picture' : 'Download'}</button>${n > 1 ? '<button type="button" class="btn" data-pj="dlall">Download all</button>' : ''}</div>`);
+  return proj + psec('Pictures', `<p class="pj-p">${sum}</p>${pjMap()}`) + here + acts;
+}
+/* The wall, its doors and windows, and where each picture goes: the one showing filled. */
+function pjMap() {
+  const { w, plan: P } = pj, ts = P.tiles, pad = Math.max(w.len, w.h) * 0.03;
+  const U0 = Math.min(0, ...ts.map(t => t.u0)) - pad, U1 = Math.max(w.len, ...ts.map(t => t.u1)) + pad;
+  const V0 = Math.min(0, ...ts.map(t => t.v0)) - pad, V1 = Math.max(w.h, ...ts.map(t => t.v1)) + pad;
+  const f = (x) => x.toFixed(3), r = (u0, u1, v0, v1, a) => `<rect x="${f(u0 - U0)}" y="${f(V1 - v1)}" width="${f(u1 - u0)}" height="${f(v1 - v0)}" ${a}/>`;
+  const order = ts.map((t, i) => i).filter(i => i !== pj.k).concat(pj.k), fs = Math.min(P.cw, P.ch) * 0.3;
+  return `<svg class="pj-map" viewBox="0 0 ${f(U1 - U0)} ${f(V1 - V0)}" role="img" aria-label="The wall, and where each picture goes">
+    ${r(0, w.len, 0, w.h, 'class="pj-wall"')}${w.ops.map(o => r(o.u0, o.u1, o.v0, o.v1, 'class="pj-op"')).join('')}
+    ${order.map(i => { const t = ts[i]; return r(t.u0, t.u1, t.v0, t.v1, `class="pj-tile${i === pj.k ? ' on' : ''}"`)
+      + (ts.length > 1 ? `<text x="${f((t.u0 + t.u1) / 2 - U0)}" y="${f(V1 - (t.v0 + t.v1) / 2)}" font-size="${f(fs)}">${i + 1}</text>` : ''); }).join('')}
+  </svg>`;
+}
+/* The picture showing, fitted to the stage with room for the buttons over it. */
+function pjDrawView() {
+  const cv = $('pj-view'), st = $('pj-stage'), dpr = Math.min(2, window.devicePixelRatio || 1), W = st.clientWidth, H = st.clientHeight;
+  if (!W || !H) return;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const g = cv.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
+  const img = pjImage(pj.k); if (!img) return;
+  const top = 60, bot = 64, side = 16, k = Math.min((W - 2 * side) / img.width, (H - top - bot) / img.height);
+  if (k <= 0) return;
+  const w = img.width * k, h = img.height * k, x = (W - w) / 2, y = top + (H - top - bot - h) / 2;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, x * dpr, y * dpr, w * dpr, h * dpr);
+  g.strokeStyle = '#3a3a3a'; g.lineWidth = dpr; g.strokeRect(x * dpr - dpr / 2, y * dpr - dpr / 2, w * dpr + dpr, h * dpr + dpr);
+}
+
+/* ---------- Full screen, for the projector ---------- */
+function pjAlign(k) {
+  return pj.align[k] || (pj.align[k] = { dx: 0, dy: 0, s: pj.last.s, r: pj.last.r });   // a new picture starts at the last one's size and turn
+}
+function pjFull(on) {
+  const el = $('pj-full');
+  if (on) {
+    if (!pjImage(pj.k)) return;
+    pj.full = true; el.hidden = false;
+    pjDrawFull(); pjKeysShow();
+    if (el.requestFullscreen) el.requestFullscreen().then(() => pjDrawFull(), () => {});   // refused (in a frame, say): it still fills the window
+    return;
+  }
+  pj.full = false; el.hidden = true;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  $('pj-info').querySelector('[data-pj="full"]')?.focus();
+}
+function pjDrawFull() {
+  const cv = $('pj-fc'), dpr = window.devicePixelRatio || 1, W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
+  if (!W || !H) return;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const g = cv.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  const img = pjImage(pj.k); if (!img) return;
+  const a = pjAlign(pj.k), k = Math.min(W / img.width, H / img.height) * a.s;
+  g.translate(W / 2 + a.dx * dpr, H / 2 + a.dy * dpr); g.rotate(a.r * Math.PI / 180); g.scale(k, k);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, -img.width / 2, -img.height / 2);
+}
+function pjKeysShow() {
+  const el = $('pj-keys'), n = pj.plan.tiles.length;
+  el.innerHTML = `<b>${pj.show === 'guide' ? 'Guide' : 'Result'}${n > 1 ? ` · picture ${pj.k + 1} of ${n}` : ''}</b><br>
+    Arrow keys move it (with Shift, faster) · + and − size it · [ and ] turn it · 0 puts it back<br>
+    G guide or result${n > 1 ? ' · N or Page Down next picture · P or Page Up the one before' : ''} · H these keys · Esc leaves`;
+  el.removeAttribute('data-off');
+  clearTimeout(pjKeysTimer);
+  pjKeysTimer = setTimeout(() => el.setAttribute('data-off', ''), 6000);
+}
+function pjFullKey(e) {
+  const a = pjAlign(pj.k), k = e.key, step = e.shiftKey ? 10 : 1;
+  if (k === 'ArrowLeft') a.dx -= step; else if (k === 'ArrowRight') a.dx += step;
+  else if (k === 'ArrowUp') a.dy -= step; else if (k === 'ArrowDown') a.dy += step;
+  else if (k === '+' || k === '=') a.s *= 1.003; else if (k === '-' || k === '_') a.s /= 1.003;
+  else if (k === ']') a.r += 0.1; else if (k === '[') a.r -= 0.1;
+  else if (k === '0') Object.assign(a, { dx: 0, dy: 0, s: 1, r: 0 });
+  else if (k === 'PageDown' || k === 'n' || k === 'N' || k === ' ') { pjGo(1); return true; }
+  else if (k === 'PageUp' || k === 'p' || k === 'P') { pjGo(-1); return true; }
+  else if (k === 'g' || k === 'G') { pjShow(pj.show === 'guide' ? 'result' : 'guide'); return true; }
+  else if (k === 'h' || k === 'H' || k === '?') { pjKeysShow(); return true; }
+  else if (k === 'Escape') { pjFull(false); return true; }
+  else return false;
+  pj.last = { s: a.s, r: a.r };
+  pjDrawFull();
+  return true;
+}
+
+/* ---------- Saving the pictures ---------- */
+async function pjDownload(all) {
+  if (!S.downloads) { toast('Downloading files isn’t available here.'); return; }
+  const P = pj.plan, n = P.tiles.length, ks = all ? P.tiles.map((_, i) => i) : [pj.k];
+  const room = (pj.r.name || 'room').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'room';
+  try {
+    for (const k of ks) for (const what of ['guide', 'result']) {
+      const blob = await new Promise((res) => pjImage(k, what).toBlob(res, 'image/png'));
+      await S.downloads.save({ filename: `${room}-${pj.wid}-wall${n > 1 ? `-${k + 1}-of-${n}` : ''}-${what}.png`, data: blob });
+    }
+    toast(ks.length > 1 ? `Downloaded ${ks.length * 2} pictures: a guide and a result for each.` : 'Downloaded the guide and the result.');
+  } catch (er) { toast('The pictures couldn’t be downloaded.'); }
+}
+
+$('pj-close').addEventListener('click', closeProjector);
+$('pj-prev').addEventListener('click', () => pjGo(-1));
+$('pj-next').addEventListener('click', () => pjGo(1));
+$('pj-stage').addEventListener('click', (e) => { const b = e.target.closest('[data-pjshow]'); if (b && pj) pjShow(b.dataset.pjshow); });
+$('pj-info').addEventListener('change', (e) => {
+  const f = e.target.closest('[data-pjf]'), v = f ? +f.value : NaN;
+  if (!pj || !Number.isFinite(v) || v <= 0) return;
+  pjSet(f.dataset.pjf === 'throw' ? { throw: v } : { dist: v / 100 }, f.dataset.pjf);
+});
+$('pj-info').addEventListener('click', (e) => {
+  if (!pj) return;
+  const a = e.target.closest('[data-pjaspect]');
+  if (a) { pjSet({ aspect: a.dataset.pjaspect }); $('pj-info').querySelector(`[data-pjaspect="${a.dataset.pjaspect}"]`)?.focus(); return; }
+  const b = e.target.closest('[data-pj]'); if (!b) return;
+  if (b.dataset.pj === 'full') pjFull(true); else if (b.dataset.pj === 'dl') pjDownload(false); else if (b.dataset.pj === 'dlall') pjDownload(true);
+});
+$('pj-full').addEventListener('click', () => { if (pj) pjKeysShow(); });
+document.addEventListener('fullscreenchange', () => { if (pj && pj.full && !document.fullscreenElement && document.fullscreenEnabled) pjFull(false); else if (pj && pj.full) pjDrawFull(); });
+window.addEventListener('resize', () => { if (pj && pj.full) pjDrawFull(); });
+new ResizeObserver(() => { if (pj && !$('pj').hidden) pjDrawView(); }).observe($('pj-stage'));
+/* While it's open, the keys are its own: in full screen they line the picture up; otherwise Escape closes it, ← → change pictures
+   and G changes what's shown (not while typing in a field). The studio's shortcuts wait. */
+window.addEventListener('keydown', (e) => {
+  if (!pj || $('pj').hidden || !$('dlg').hidden) return;
+  e.stopPropagation();
+  if (pj.full) { if (pjFullKey(e)) e.preventDefault(); return; }
+  if (e.key === 'Escape') { e.preventDefault(); closeProjector(); return; }
+  if (e.target.closest && e.target.closest('input, select, textarea')) return;
+  if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); pjGo(1); }
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); pjGo(-1); }
+  else if (e.key === 'g' || e.key === 'G') pjShow(pj.show === 'guide' ? 'result' : 'guide');
 }, true);
 </script>

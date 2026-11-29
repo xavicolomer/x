@@ -1,5 +1,5 @@
 /* =====================================================================
-   Nido screens: Explore, My rooms, Catalogue, For shops, and the 3D studio.
+   Kobo screens: Explore, My rooms, Catalogue, For shops, and the 3D studio.
    ===================================================================== */
 let toastTimer = 0;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4200); }
@@ -24,7 +24,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('dlg'
     WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR
     CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT,
     NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE. */
-/* Nido's icons are Lucide's, drawn in the text's colour: the catalogue's groups and the tools. A new one is copied from Lucide too
+/* Kobo's icons are Lucide's, drawn in the text's colour: the catalogue's groups and the tools. A new one is copied from Lucide too
    (a node of lucide-react's icons, as SVG), never drawn by hand; where Lucide has none that fits, the toolbox. */
 const ICONS = {
   lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
@@ -55,6 +55,8 @@ const ICONS = {
   droplet: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
   'sticky-note': '<path d="M21 9a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z"/><path d="M15 3v5a1 1 0 0 0 1 1h5"/>',
   'circle-dot': '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/>',
+  'undo-2': '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>',
+  'redo-2': '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/>',
   package: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/>',
 };
 /* A Lucide icon: size in px; stroke 2 as Lucide draws them (thinner for big pictures). Decorative: its label says what it is. */
@@ -135,8 +137,8 @@ function renderWho() {
 }
 function accessNote() {
   if (S.cloud) return S.uid ? '' : 'Sign in to keep your homes in your account and publish them. You can look around everything without one.';
-  if (S.offline) return localRuntime.persistent ? '' : 'This browser isn’t letting Nido keep data (a private window, or storage turned off). Download your homes before closing it.';
-  if (!S.db) return 'You’re trying Nido without a connection to the shared gallery. Rooms you make stay in this browser.';
+  if (S.offline) return localRuntime.persistent ? '' : 'This browser isn’t letting Kobo keep data (a private window, or storage turned off). Download your homes before closing it.';
+  if (!S.db) return 'You’re trying Kobo without a connection to the shared gallery. Rooms you make stay in this browser.';
   if (!S.uid) return 'Sign in to save rooms and publish them. You can still look around every room here.';
   if (S.canWrite === false) return 'You can look around and copy rooms into this browser. To publish rooms or list products, ask the owner of this page for Contributor access.';
   if (S.slow && !S.ready.homes) return 'The gallery is taking a while to load. It will appear here when it does.';
@@ -153,7 +155,7 @@ function renderExplore() {
   const g = $('gallery');
   if (!S.ready.homes) { g.innerHTML = '<p class="note">Loading rooms…</p>'; return; }
   if (!rooms.length) {
-    g.innerHTML = `<div class="empty" style="grid-column:1/-1"><b>No homes published yet</b><span>${S.offline ? 'Draw a room or a whole flat from its measurements, furnish it, then press Publish to keep it here. Homes opened from files appear in My homes.' : S.cloud ? 'Draw a room or a whole flat from its measurements, furnish it, then press Publish. Everyone who opens Nido will see it here.' : 'Draw a room or a whole flat from its measurements, furnish it, then press Publish. It will appear here for everyone with access to this page.'}</span><button type="button" class="btn primary" data-new-room>Draw your first room</button></div>`;
+    g.innerHTML = `<div class="empty" style="grid-column:1/-1"><b>No homes published yet</b><span>${S.offline ? 'Draw a room or a whole flat from its measurements, furnish it, then press Publish to keep it here. Homes opened from files appear in My homes.' : S.cloud ? 'Draw a room or a whole flat from its measurements, furnish it, then press Publish. Everyone who opens Kobo will see it here.' : 'Draw a room or a whole flat from its measurements, furnish it, then press Publish. It will appear here for everyone with access to this page.'}</span><button type="button" class="btn primary" data-new-room>Draw your first room</button></div>`;
     return;
   }
   g.innerHTML = rooms.map(r => `<article class="card">
@@ -270,7 +272,7 @@ $('import-file').addEventListener('change', async (e) => {
   if (!file) return;
   const text = await file.text();
   let j = null; try { j = JSON.parse(text); } catch (er) {}
-  if (j && j.app === 'nido-home' && j.home) { await importHomeFile(j, file.name); return; }
+  if (j && (j.app === 'kobo-home' || j.app === 'nido-home') && j.home) { await importHomeFile(j, file.name); return; }      // nido-home: FROM_NIDO
   const r = fromPlannerFile(text);
   if (!r) { toast(`${file.name} isn’t a room file from the planner.`); return; }
   r.name = file.name.replace(/\.json$/i, '').slice(0, 60) || r.name;
@@ -286,7 +288,7 @@ async function exportHome(home) {
     try { const res = await fetch(assetSrc(id)); if (!res.ok) continue; const b = await res.blob(); if (b.size) assets[id] = await blobToDataUrl(b); } catch (er) {}
   }
   const name = (home.name || 'home').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'home';
-  try { await S.downloads.save({ filename: `${name}.nido.json`, data: JSON.stringify({ app: 'nido-home', v: 2, exportedAt: new Date().toISOString(), home, assets }) }); toast('Downloaded. Open it in Nido on any computer with “Open a file”.'); }
+  try { await S.downloads.save({ filename: `${name}.kobo.json`, data: JSON.stringify({ app: 'kobo-home', v: 2, exportedAt: new Date().toISOString(), home, assets }) }); toast('Downloaded. Open it in Kobo on any computer with “Open a file”.'); }
   catch (er) { if (!er || er.code !== 'declined') toast('Couldn’t download the file.'); }
 }
 async function importHomeFile(j, fileName) {
@@ -310,16 +312,16 @@ let catGroup = 'all', catKind = 'all', catFam = 'all', catQ = '', catLimit = 0;
 const shopName = (p) => (p.line ? `${p.shop} ${p.line}` : p.shop || '');
 /* "Show more" under a list drawn a page at a time; rest: how many aren't drawn yet. */
 const moreRow = (rest, attr) => (rest > 0 ? `<div class="more" style="grid-column:1/-1"><button type="button" class="btn" ${attr}>Show more</button><span class="note">${rest.toLocaleString()} more</span></div>` : '');
-/* A link to buy something, with Nido's affiliate tracking for its website (catalog.js, buyLink); marked sponsored when it has some. */
+/* A link to buy something, with Kobo's affiliate tracking for its website (catalog.js, buyLink); marked sponsored when it has some. */
 function shopLink(url, ref, label = 'Shop ↗', attrs = '', lead = '') {
   if (!url) return '';
   const { href, sponsored } = buyLink(url, ref);
   return `${lead}<a${attrs} href="${esc(href)}" target="_blank" rel="${sponsored ? 'sponsored noopener' : 'noopener'}">${label}</a>`;
 }
-/* The disclosure for a set of products, when any of their links earn Nido a commission: each programme's own wording, or Nido's. */
+/* The disclosure for a set of products, when any of their links earn Kobo a commission: each programme's own wording, or Kobo's. */
 function disclosureFor(items) {
   const out = new Set();
-  for (const { url, ref } of items) { const b = url && buyLink(url, ref); if (b && b.sponsored) out.add(b.disclosure || 'Some shop links earn Nido a commission, at no extra cost to you.'); }
+  for (const { url, ref } of items) { const b = url && buyLink(url, ref); if (b && b.sponsored) out.add(b.disclosure || 'Some shop links earn Kobo a commission, at no extra cost to you.'); }
   return [...out].join(' ');
 }
 /* Under a single shop link (a piece's panel, a wall's paint, paper or moulding): its disclosure, when it earns a commission. */
@@ -369,7 +371,7 @@ function productPic(p) {
     : `<span class="plan"><svg viewBox="0 0 120 75" width="70%" height="70%" aria-hidden="true"><rect x="${60 - p.w / Math.max(p.w, p.d) * 40}" y="${38 - p.d / Math.max(p.w, p.d) * 28}" width="${p.w / Math.max(p.w, p.d) * 80}" height="${p.d / Math.max(p.w, p.d) * 56}" rx="4" fill="${p.color}" stroke="var(--line)"/></svg></span>`;
 }
 function productDims(p) {
-  if (p.nido) return `${FLOOR_SURFACES[p.flooring.surface]} · drawn by Nido`;
+  if (p.kobo) return `${FLOOR_SURFACES[p.flooring.surface]} · drawn by Kobo`;
   if (p.mine) return p.mine.mural ? 'Your image, as a mural' : `Your image · repeat ${p.mine.width} cm`;
   if (BOUGHT.has(p.kind)) return p.use || '';
   return p.kind === 'paint' ? (p.paint ? `${p.paint.tinL.toLocaleString()} L tin · ${p.paint.coverage} m²/L${p.paint.finish ? ' · ' + esc(p.paint.finish) : ''}` : '') : p.kind === 'wallpaper' ? (p.wallpaper ? (p.wallpaper.mural ? 'Mural, made to measure' : `Repeat ${p.wallpaper.width} cm · roll ${p.wallpaper.rollW} cm × ${(p.wallpaper.rollL / 100).toLocaleString()} m`) : '')
@@ -383,7 +385,7 @@ function productPrice(p) {
 function productCard(p, actions, i) {
   const pv = canPreview(p) && i !== undefined;
   return `<article class="card"><div class="pic" ${pv ? `data-pv="${i}" title="Point at it to see it from other sides"` : 'style="cursor:default"'}>${productPic(p)}${pv ? '<img class="pv" alt="" hidden><span class="pill pv-tag" hidden></span>' : ''}</div><div class="body">
-    <div class="t" data-name></div><div class="meta"><span data-shop></span>${p.curated ? '<span class="pill" title="Copied from the shop’s website by Nido, not listed by the shop itself">Added by Nido</span>' : ''}${p.model ? '<span class="pill live">3D model</span>' : ''}</div>
+    <div class="t" data-name></div><div class="meta"><span data-shop></span>${p.curated ? '<span class="pill" title="Copied from the shop’s website by Kobo, not listed by the shop itself">Added by Kobo</span>' : ''}${p.model ? '<span class="pill live">3D model</span>' : ''}</div>
     <div class="meta"><span${BOUGHT.has(p.kind) ? '' : ' class="num"'}>${productDims(p)}</span>${productPrice(p)}</div>
     <div class="row">${actions}${shopLink(p.url, p.ref, "Shop ↗", " class=\"btn small\"", "")}</div></div></article>`;
 }
@@ -519,10 +521,10 @@ const SPEC_GRID = 'display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1
 function renderShop() {
   const can = !S.local && S.db, v = curVendor(), own = !vendorId || vendorId === S.uid;
   $('vendor-pick-wrap').hidden = !S.isAdmin;
-  if (S.isAdmin) {                       // admins keep vendors that aren't on Nido themselves
+  if (S.isAdmin) {                       // admins keep vendors that aren't on Kobo themselves
     const others = [...S.shops.values()].filter(x => x.id !== S.uid), pick = $('vendor-pick');
     pick.innerHTML = '<option value="">Your shop</option>' + others.map(x => `<option value="${esc(x.id)}"></option>`).join('') + (vendorId && !v ? `<option value="${esc(vendorId)}"></option>` : '') + '<option value="+">New vendor…</option>';
-    [...pick.options].forEach(o => { const x = S.shops.get(o.value); if (x && o.value) o.textContent = x.name + (x.curated ? ' · added by Nido' : ''); else if (o.value === vendorId && !x) o.textContent = 'New vendor (not saved yet)'; });
+    [...pick.options].forEach(o => { const x = S.shops.get(o.value); if (x && o.value) o.textContent = x.name + (x.curated ? ' · added by Kobo' : ''); else if (o.value === vendorId && !x) o.textContent = 'New vendor (not saved yet)'; });
     pick.value = own ? '' : vendorId;
   }
   $('shop-title').textContent = own ? 'Your shop' : 'Vendor';
@@ -566,7 +568,7 @@ $('vendor-pick').addEventListener('change', (e) => {
   if (e.target.value !== '+') { vendorId = e.target.value || null; pendingLogo = null; renderShop(); return; }
   openDialog(`<form style="display:flex;flex-direction:column;gap:12px"><div class="dlg-h"><h2 id="dlg-title">New vendor</h2><button type="button" class="btn small" data-close>Close</button></div>
     <label class="field" for="nv-name"><span>Vendor name</span><span class="in"><input id="nv-name" maxlength="60" required placeholder="Bruguer"></span></label>
-    <p class="note">A shop, a brand or a marketplace that isn't on Nido itself. It shows in the catalogue as added by Nido.</p>
+    <p class="note">A shop, a brand or a marketplace that isn't on Kobo itself. It shows in the catalogue as added by Kobo.</p>
     <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">Continue</button></div></form>`, null, () => {
     const name = $('nv-name').value.trim(); if (!name) return;
     let id = name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'vendor', n = 2;
@@ -587,13 +589,13 @@ $('shop-form').addEventListener('submit', async (e) => {
   try { await saveVendor(v); pendingLogo = null; $('shop-status').textContent = v.curated ? 'Saved. This vendor is in the catalogue.' : 'Saved. Your shop is in the catalogue.'; }
   catch (er) { $('shop-status').textContent = 'Couldn’t save. Check your access and try again.'; }
 });
-/* ---------- Settings, for Nido's admins: the affiliate programmes (catalog.js, docs/CATALOG.md) ----------
+/* ---------- Settings, for Kobo's admins: the affiliate programmes (catalog.js, docs/CATALOG.md) ----------
    One programme per shop website: its tracking reaches every link to that website, whichever vendor's product it is. Homes keep
    plain links and the tracking is added when a link is drawn, so a change here reaches every home at once. Each programme says how
    many of the catalogue's links it reaches. Names and values are set as values, never as HTML. */
 const NEW_PROGRAMME = { name: '', hosts: [], mode: 'param', param: '', value: '', template: '', disclosure: '', priceOnSite: false };
 function settingsDialog() {
-  if (!S.db) { toast('Settings need a connection to Nido.'); return; }
+  if (!S.db) { toast('Settings need a connection to Kobo.'); return; }
   let rows = S.affiliates.programmes.length ? JSON.parse(JSON.stringify(S.affiliates.programmes))
     : [{ ...NEW_PROGRAMME, name: 'Amazon', hosts: ['amazon.es'], param: 'tag', priceOnSite: true }];
   const links = allProducts().map(p => p.url).filter(Boolean);
@@ -613,8 +615,8 @@ function settingsDialog() {
       <label class="field" for="pg${i}-mode"><span>Tracking</span><span class="in"><select id="pg${i}-mode" data-k="mode"><option value="">None yet</option><option value="param">Add a parameter to each link (Amazon)</option><option value="wrap">Send each link through a network’s deep link (Awin, CJ, Impact, Tradedoubler)</option></select></span></label>
       <div class="fields two" data-show="param">${field(i, 'param', 'Parameter', 'maxlength="30" spellcheck="false" autocapitalize="off" placeholder="tag"')}${field(i, 'value', 'Value', 'maxlength="60" spellcheck="false" autocapitalize="off" placeholder="yourtag-21"')}</div>
       <div data-show="wrap">${field(i, 'template', 'Deep link, with {url} where the product’s link goes', 'maxlength="400" spellcheck="false" autocapitalize="off" placeholder="https://www.awin1.com/cread.php?awinmid=…&amp;awinaffid=…&amp;ued={url}"')}</div>
-      ${field(i, 'disclosure', 'Disclosure shown with these links', 'maxlength="300" placeholder="Some shop links earn Nido a commission, at no extra cost to you."')}
-      <label class="check" for="pg${i}-onsite"><input type="checkbox" id="pg${i}-onsite" data-k="onsite"><span>Prices stay on the shop’s site (Amazon’s rule): Nido shows none and leaves them out of totals</span></label>
+      ${field(i, 'disclosure', 'Disclosure shown with these links', 'maxlength="300" placeholder="Some shop links earn Kobo a commission, at no extra cost to you."')}
+      <label class="check" for="pg${i}-onsite"><input type="checkbox" id="pg${i}-onsite" data-k="onsite"><span>Prices stay on the shop’s site (Amazon’s rule): Kobo shows none and leaves them out of totals</span></label>
       <div class="prog-f"><span class="note" data-reach></span><button type="button" class="btn small danger" data-prog-del="${i}">Remove</button></div></fieldset>`).join('')
       || '<p class="note">No programmes: shop links go out with no tracking.</p>';
     [...$('set-progs').querySelectorAll('[data-prog]')].forEach((el, i) => {
@@ -637,7 +639,7 @@ function settingsDialog() {
   };
   const box = openDialog(`<form style="display:flex;flex-direction:column;gap:14px"><div class="dlg-h"><h2 id="dlg-title">Settings</h2><button type="button" class="btn small" data-close>Close</button></div>
     <div class="sec-h">Affiliate links</div>
-    <p class="note">Nido adds each programme’s tracking to every link to its shop’s website, whichever vendor’s product it is. Homes keep plain links, so a change here reaches every home.${own.length ? ` <span data-own></span>` : ''}</p>
+    <p class="note">Kobo adds each programme’s tracking to every link to its shop’s website, whichever vendor’s product it is. Homes keep plain links, so a change here reaches every home.${own.length ? ` <span data-own></span>` : ''}</p>
     <div id="set-progs" style="display:flex;flex-direction:column;gap:12px"></div>
     <div><button type="button" class="btn small" data-prog-add>Add a shop’s website</button></div>
     <p class="note" id="set-status" role="status"></p>
@@ -876,6 +878,7 @@ let studio = null, saveTimer = 0;
 /* studio.home is the whole home; studio.room the room being worked on, or null for the whole home. */
 function openStudio(st) {
   studio = st;
+  histReset();
   const one = st.home.rooms.length === 1;
   studio.room = st.focus ? st.home.rooms.find(r => r.id === st.focus) || null : one ? st.home.rooms[0] : null;
   document.body.classList.add('studio-open');
@@ -937,7 +940,7 @@ function closeStudio() {
   if (studio && studio.version) { const back = studio.version.back; setTool('select'); stMenu(false); openStudio(back); return; }      // a version: back to the home
   if (studio && studio.mode === 'edit') flushSave();
   setTool('select');
-  hideRoom(); studio = null;
+  hideRoom(); studio = null; histReset();
   $('studio').hidden = true; $('props').hidden = true;
   stMenu(false); endNames();
   document.body.classList.remove('studio-open');
@@ -1063,7 +1066,7 @@ const moreMenu = (items) => (items.length ? `<span class="menuwrap"><button type
 /* The round buttons have their names beside them on the first visit, until one is tapped or a few seconds pass. */
 let namesTimer = 0;
 function nameTools() {
-  try { if (localStorage.getItem('nido-tools-named') === '1') return; } catch (e) { return; }
+  try { if (localStorage.getItem('kobo-tools-named') === '1' || localStorage.getItem('nido-tools-named') === '1') return; } catch (e) { return; }      // FROM_NIDO
   studioEl.classList.add('named');
   clearTimeout(namesTimer); namesTimer = setTimeout(endNames, 6000);
 }
@@ -1071,7 +1074,7 @@ function endNames() {
   clearTimeout(namesTimer);
   if (!studioEl.classList.contains('named')) return;
   studioEl.classList.remove('named');
-  try { localStorage.setItem('nido-tools-named', '1'); } catch (e) {}
+  try { localStorage.setItem('kobo-tools-named', '1'); } catch (e) {}
 }
 for (const el of studioEl.querySelectorAll('.rbtn')) el.addEventListener('click', endNames);
 $('st-fit').addEventListener('click', () => { if (studio) resetView(true); });
@@ -1083,7 +1086,54 @@ function changed(rebuild) {
   $('st-save').textContent = 'Saving…';
   studio.dirty = true;
   clearTimeout(saveTimer); saveTimer = setTimeout(() => flushSave(true), 700);
+  if (hist && hist.st === studio) { hist.dirty = true; clearTimeout(histTimer); histTimer = setTimeout(histCommit, UNDO_SETTLE); syncUndo(); }
 }
+/* ---------- Undo and redo, while the home is open here ----------
+   The steps are the home's rooms and name as each change left them. Changes close together (a drag, typing a size, a slider) settle
+   into one step. Kept out: whether it's published, its cover, the evening light and the recent materials, which aren't edits to undo. */
+const UNDO_MAX = 60, UNDO_SETTLE = 450;
+let hist = null, histTimer = 0;
+const histSnap = (h) => JSON.stringify({ name: h.name, rooms: h.rooms });
+function histReset() {
+  clearTimeout(histTimer);
+  hist = studio && studio.mode === 'edit' && !studio.version ? { st: studio, past: [], future: [], cur: histSnap(studio.home), dirty: false } : null;
+}
+function histCommit() {
+  clearTimeout(histTimer);
+  if (!hist || hist.st !== studio) return;
+  hist.dirty = false;
+  const s = histSnap(studio.home);
+  if (s !== hist.cur) { hist.past.push(hist.cur); if (hist.past.length > UNDO_MAX) hist.past.shift(); hist.cur = s; hist.future = []; }
+  syncUndo();
+}
+function histStep(back) {
+  if (!hist || hist.st !== studio || studio.mode !== 'edit') return;
+  histCommit();                                   // a change still settling is a step of its own
+  const from = back ? hist.past : hist.future;
+  if (!from.length) return;
+  (back ? hist.future : hist.past).push(hist.cur);
+  hist.cur = from.pop();
+  const doc = JSON.parse(hist.cur), h = studio.home, roomId = studio.room && studio.room.id;
+  h.name = doc.name; h.rooms = doc.rooms;         // the same home object: the drafts list and the engine see the change
+  studio.room = roomId ? h.rooms.find(r => r.id === roomId) || null : null;
+  if (selId && !findItem(selId)) selectItem(null);
+  changed(true);
+  if (roomId && !studio.room) focusRoom(null); else renderStudio();      // the room you were in was the step: back to the whole home
+  clearTimeout(histTimer); hist.cur = histSnap(h); hist.dirty = false;  // as the step left it (linked mouldings tidied)
+  syncUndo();
+}
+function syncUndo() {
+  const ok = !!hist && hist.st === studio, u = $('st-undo'), r = $('st-redo');
+  if (u) u.disabled = !(ok && (hist.past.length || hist.dirty));
+  if (r) r.disabled = !(ok && hist.future.length && !hist.dirty);
+}
+/* Ctrl+Z (⌘Z on a Mac) undoes; Ctrl+Shift+Z or Ctrl+Y redoes. Not in a field: it has its own. */
+document.addEventListener('keydown', (e) => {
+  if (!studio || studio.mode !== 'edit' || !(e.ctrlKey || e.metaKey) || e.altKey || !$('dlg').hidden) return;
+  if (e.target && e.target.closest && e.target.closest('input, textarea, select')) return;
+  const k = (e.key || '').toLowerCase();
+  if (k === 'z' || k === 'y') { e.preventDefault(); histStep(k === 'z' && !e.shiftKey); }
+});
 /* Saves what changed since the last save, if anything did (opening Share or Versions, closing or downloading save first, and a home
    merely behind the server mustn't be sent back, or it would be refused for nothing). edited: called by a change (after a refused
    save, a change asks again). */
@@ -1269,16 +1319,17 @@ function renderStudio() {
   else if (edit && st.share) more.push('<button type="button" role="menuitem" id="st-vers">Versions</button>', '<button type="button" role="menuitem" id="st-copy2">Copy to my homes</button>');
   if (S.downloads) more.push('<button type="button" role="menuitem" id="st-dl">Download</button>');
   if (st.version) acts.innerHTML = moreMenu(more) + '<button type="button" class="btn small primary" id="st-restore"><span class="lbl-long">Restore this version</span><span class="lbl-short">Restore</span></button>';
-  else if (edit && st.share) acts.innerHTML = moreMenu(more);          // only its owner publishes it
+  else if (edit && st.share) acts.innerHTML = UNDO_BTNS + moreMenu(more);          // only its owner publishes it
   else if (edit) {
     const canPub = !S.local && S.db;
     if (h.published) more.push('<button type="button" role="menuitem" id="st-unpub">Take out of Explore</button>');
     const pub = h.published ? 'Update in Explore' : 'Publish';
-    acts.innerHTML = moreMenu(more) + `<button type="button" class="rbtn primary" id="st-pub" title="${canPub ? pub : 'Publishing needs Contributor access'}" ${canPub ? '' : 'disabled'}>${PUB_ARROW}<span class="vh">${pub}</span></button>`;
+    acts.innerHTML = UNDO_BTNS + moreMenu(more) + `<button type="button" class="rbtn primary" id="st-pub" title="${canPub ? pub : 'Publishing needs Contributor access'}" ${canPub ? '' : 'disabled'}>${PUB_ARROW}<span class="vh">${pub}</span></button>`;
   } else {
     if (S.isAdmin && st.owner !== S.uid && !st.share) more.push('<button type="button" role="menuitem" class="danger" id="st-remove">Remove from Explore</button>');
     acts.innerHTML = moreMenu(more) + '<button type="button" class="btn small primary" id="st-copy"><span class="lbl-long">Copy to my homes</span><span class="lbl-short">Copy</span></button>';
   }
+  syncUndo();
   const tabs = !edit ? [['list', r ? 'In this room' : 'In this home']] : r ? [['room', 'Room'], ['list', 'Shopping']] : [['flat', 'Rooms'], ['list', 'Shopping']];
   if (!tabs.some(([k]) => k === st.tab)) st.tab = tabs[0][0];
   $('side-tabs').innerHTML = tabs.map(([k, n]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${st.tab === k}">${n}</button>`).join('');
@@ -1306,9 +1357,12 @@ $('side-tabs').addEventListener('click', (e) => {     // the Room tab, tapped ag
   if (b.dataset.tab === 'room' && studio.tab === 'room') studio.node = null;
   studio.tab = b.dataset.tab; renderStudio();
 });
+/* Undo and redo: actions, so two buttons, together in one chip at the top right while you edit (UI_CONTROLS.md). */
+const UNDO_BTNS = `<div class="chipbox undo" role="group" aria-label="Undo and redo"><button type="button" class="ibtn" id="st-undo" aria-label="Undo" title="Undo" disabled>${icon('undo-2', 20)}</button><button type="button" class="ibtn" id="st-redo" aria-label="Redo" title="Redo" disabled>${icon('redo-2', 20)}</button></div>`;
 $('st-actions').addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const st = studio;
+  if (b.id === 'st-undo' || b.id === 'st-redo') { histStep(b.id === 'st-undo'); return; }
   if (b.id === 'st-more') { stMenu($('st-menu').hidden); return; }
   if (b.closest('#st-menu') && b.id !== 'st-remove') stMenu(false);      // Remove asks again, so its menu stays open
   if (b.id === 'st-pub') {
@@ -1421,7 +1475,7 @@ async function versionsDialog(st) {
   const owner = st.share ? st.share.owner : S.uid;
   flushSave();
   const box = openDialog(`<div class="dlg-h"><h2 id="dlg-title">Versions</h2><button type="button" class="btn small" data-close>Close</button></div>
-    <p class="note">Nido keeps this home as it was before each sitting of changes (at most one every 15 minutes), before a restore, and before a save that replaced someone else’s. Each is kept for 30 days.</p>
+    <p class="note">Kobo keeps this home as it was before each sitting of changes (at most one every 15 minutes), before a restore, and before a save that replaced someone else’s. Each is kept for 30 days.</p>
     <div class="list" id="ver-list"><p class="note">Loading…</p></div>`,
   (e) => {
     const look = e.target.closest('[data-look]'), back = e.target.closest('[data-restore]');
@@ -1812,7 +1866,7 @@ function listPane() {
       <span class="tx"><b data-mname></b><small>${mm(x.m.face)} × ${mm(x.m.depth)} mm · ${x.plan.text}</small></span>
       <span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">${x.plan.cost !== null ? `<span class="price">${euro(x.plan.cost)}</span>` : priceOnSite(x.m.ref, x.m.url) ? '<small class="note">Price at the shop</small>' : ''}${shopLink(x.m.url, x.m.ref, "Shop ↗", " style=\"font-size:12px\"", "")}</span></div>`).join('')}</div>` : ''}
     <div class="total"><span>Total</span><span class="price">${euro(s.total)}</span></div>
-    <p class="note">${s.missing ? `${s.missing} product${s.missing === 1 ? ' has' : 's have'} no price listed. ` : ''}Generic pieces from Nido basics have no price.${s.onSite ? ` ${s.onSite} product${s.onSite === 1 ? ' shows its' : 's show their'} price only on the shop’s site, so the total leaves ${s.onSite === 1 ? 'it' : 'them'} out.` : ''}${papers ? ' Wallpaper includes 10 cm per strip to trim, rounded up to the pattern repeat.' : ''}</p>
+    <p class="note">${s.missing ? `${s.missing} product${s.missing === 1 ? ' has' : 's have'} no price listed. ` : ''}Generic pieces from Kobo basics have no price.${s.onSite ? ` ${s.onSite} product${s.onSite === 1 ? ' shows its' : 's show their'} price only on the shop’s site, so the total leaves ${s.onSite === 1 ? 'it' : 'them'} out.` : ''}${papers ? ' Wallpaper includes 10 cm per strip to trim, rounded up to the pattern repeat.' : ''}</p>
     ${(() => { const d = disclosureFor([...s.groups.map(g => g.p), ...s.floorRows.map(x => x.fl), ...s.paperRows.map(x => x.img), ...s.paintRows.map(x => x.paint), ...s.mouldRows.map(x => x.m)]); return d ? `<p class="note">${esc(d)}</p>` : ''; })()}`;
 }
 function fillListNames() {
@@ -1889,6 +1943,7 @@ function addRow(wid, key) {
 function wallEditor(wid) {
   const r = studio.room, cfg = r.walls[wid], split = cfg.layout === 'split', z = cfg.lo, kids = wallKids(r, wid);
   return `<div class="pair"><button type="button" class="btn small" data-act="wallzoom">Zoom to this wall</button><button type="button" class="btn small" data-act="wallroom">Whole room</button></div>
+    <button type="button" class="btn small" data-act="wallproject">Project this wall</button>
     ${psec('Layout', `<div class="seg wide" role="group" aria-label="Layout"><button type="button" data-act="layout" data-v="whole" aria-pressed="${!split}">One part</button><button type="button" data-act="layout" data-v="split" aria-pressed="${split}">Split in two</button></div>
       ${split ? numField('Split height', 'split', cm(cfg.split), 'min="20" max="400" step="1"') : ''}`)}
     ${split ? '' : psec('Finish', `${finishEditor(z.f, 'f')}${paperNote(z.f)}${baseNote(z.f, 'f')}${paintNote(z.f)}`)}
@@ -1929,7 +1984,7 @@ function railEditor(wid) {
     ${psec('Colour', trimPaintField('picktrim', 'trim', cfg.trimPaint, cfg.trim, { color: '#fbfbf9', name: 'Like the skirting board', sub: 'White · not from a shop' }))}
     ${psec('', `<div><button type="button" class="btn small danger" data-act="raildel" data-wall="${wid}">Remove the rail</button></div>`)}`;
 }
-/* A moulding's or a rail's colour: a paint from the library (Nido's or a shop's ready-made colours; its tins go on the shopping list),
+/* A moulding's or a rail's colour: a paint from the library (Kobo's or a shop's ready-made colours; its tins go on the shopping list),
    the colour it takes with none (auto: { color, name, sub }), or any colour typed in. The hex field is empty for the first two. */
 function trimPaintField(pickAct, hexAct, paint, color, auto) {
   const cur = paint ? { thumb: `background:${color || paint.color}`, name: paint.name, sub: subLine(paint.shop, paint.code, priceEach(paint.price, `a ${paint.tinL.toLocaleString()} L tin`)) }
@@ -2083,12 +2138,12 @@ function floorPlan(rooms, fl) {
   const m2 = Math.ceil(need * 10 - 1e-6) / 10;
   return { area, m2, cost: fl.price !== null ? m2 * fl.price : null, text: `${fmt(m2)} m² · ${fmt(area)} m² of floor${tail}` };
 }
-/* The room's floor: one field that opens the picker (Nido's floors and the shops'), and for a shop's, what the whole home needs. */
+/* The room's floor: one field that opens the picker (Kobo's floors and the shops'), and for a shop's, what the whole home needs. */
 function floorNote(r) {
   const fl = r.flooring, many = studio.home.rooms.length > 1;
   const pick = pickField('', 'pickfloor', '', fl ? { thumb: fl.src ? `background-image:url(${blobSrc(fl.src)})` : `background:${fl.color}`,
     name: fl.name, sub: subLine(fl.shop, priceEach(fl.price, fl.pack ? `a pack of ${fl.pack.toLocaleString()} m²` : 'a m²')) }
-    : { thumb: `background-image:url(${floorPic(r.floor)})`, name: FLOORS[r.floor][0], sub: 'Nido basics · drawn by Nido, no shop' });
+    : { thumb: `background-image:url(${floorPic(r.floor)})`, name: FLOORS[r.floor][0], sub: 'Kobo basics · drawn by Kobo, no shop' });
   if (!fl) return pick;
   const plan = floorPlan(studio.home.rooms, fl), link = shopLink(fl.url, fl.ref, 'See it in the shop ↗');
   return `${pick}<div class="finish"><div class="fin-h">How much flooring</div>
@@ -2171,9 +2226,9 @@ async function paneEvent(e) {
     if (studio.home.rooms.length === 1) studio.home.rooms[0].name = studio.home.name;
     changed(false); renderStudio(); return;
   }
-  if (act === 'pickfloor') {             // one of Nido's floors, or a shop's
-    pickMaterial({ kind: 'flooring', title: 'Floor', list: [...nidoFloors(), ...allProducts().filter(p => p.kind === 'flooring')], cur: r.flooring ? r.flooring.ref : 'nido:floor:' + r.floor,
-      onPick: (p) => { if (p.nido) { r.floor = p.nido; r.flooring = null; } else r.flooring = shopFlooring(p, r.flooring); ctx(r); changed(true); renderPane(); } });
+  if (act === 'pickfloor') {             // one of Kobo's floors, or a shop's
+    pickMaterial({ kind: 'flooring', title: 'Floor', list: [...koboFloors(), ...allProducts().filter(p => p.kind === 'flooring')], cur: r.flooring ? r.flooring.ref : 'kobo:floor:' + r.floor,
+      onPick: (p) => { if (p.kobo) { r.floor = p.kobo; r.flooring = null; } else r.flooring = shopFlooring(p, r.flooring); ctx(r); changed(true); renderPane(); } });
     return;
   }
   if (act === 'floorextra' && type === 'change' && r.flooring) { const v = +t.value; if (v >= 0 && v <= 50) r.flooring.extra = v; changed(true); rerender(); return; }
@@ -2236,6 +2291,7 @@ async function paneEvent(e) {
   // walls
   const wid = studio.wall, cfg = r.walls[wid], z = zoneOf(), part = cfg.layout === 'split' ? studio.part : 'lo';
   if (act === 'wallzoom') { flyTo(studio.wall); return; }
+  if (act === 'wallproject') { openProjector(r, wid); return; }
   if (act === 'wallroom') { setMode('3d'); resetView(true); return; }
   if (act === 'layout') { cfg.layout = t.dataset.v; if (cfg.layout === 'split') studio.part = 'hi'; changed(true); rerender(); return; }
   if (act === 'split' && type === 'change') { const v = +t.value / 100; if (v >= 0.2 && v <= r.h - 0.1) cfg.split = v; changed(true); rerender(); return; }
@@ -2243,7 +2299,7 @@ async function paneEvent(e) {
   if (act === 'pickmould') {              // a moulding no longer listed stays until another is picked
     const which = t.dataset.v, fr = curFrame(), was = which === 'fmould' ? fr && fr.moulding : cfg.railM;
     pickMaterial({ kind: 'moulding', title: which === 'fmould' ? 'Moulding for the frame' : 'Rail moulding', cur: was && was.ref,
-      none: ['Any moulding, not from a shop', 'Nido draws a plain one and leaves it out of the shopping list'],
+      none: ['Any moulding, not from a shop', 'Kobo draws a plain one and leaves it out of the shopping list'],
       onPick: (p) => {
         const m = p ? cleanMoulding({ ref: p.ref, name: p.name, shop: p.shop, url: p.url, price: p.price, ...p.moulding }) : null;
         if (which === 'fmould') { if (fr) fr.moulding = m; } else cfg.railM = m;
@@ -2255,7 +2311,7 @@ async function paneEvent(e) {
   if (act === 'trim') { const h = hexVal(); if (!h && t.dataset.hex) return; cfg.trim = h || null; cfg.trimPaint = null; changed(true); if (type !== 'input') rerender(); return; }
   if (act === 'picktrim') {               // the rail's paint: one of the library's ready-made colours, or white like the skirting
     pickMaterial({ kind: 'paint', title: 'Paint for the rail', list: readyPaints(), cur: cfg.trimPaint ? cfg.trimPaint.ref : cfg.trim ? 'own' : null,
-      none: ['Like the skirting board', 'White, as Nido draws the skirting; not on the shopping list'],
+      none: ['Like the skirting board', 'White, as Kobo draws the skirting; not on the shopping list'],
       onPick: (p) => { cfg.trimPaint = p ? shopPaint(p) : null; cfg.trim = cfg.trimPaint && cfg.trimPaint.color; if (!cfg.trim) cfg.trimPaint = cfg.trim = null; changed(true); renderPane(); } });
     return;
   }
@@ -2294,7 +2350,7 @@ async function paneEvent(e) {
       r.walls[w] = JSON.parse(JSON.stringify(cfg));
       for (const f of mine) { const c = JSON.parse(JSON.stringify(f)); c.id = newId('f'); c.wall = w; copyLinked(f, c, r); r.frames.push(c); }
     }
-    changed(true); toast('All four walls now match this one.'); return;
+    changed(true); toast('All four walls now match this one. Undo, at the top, puts them back.'); return;
   }
   const f = t.dataset.slot ? finOf(z, t.dataset.slot) : null;
   if (!f) return;
@@ -2434,8 +2490,8 @@ const MATERIAL_FACETS = {
   moulding: (p) => [p.moulding.shape, MOULD_SHAPES[p.moulding.shape]],
   board: (p) => [p.board.material, BOARD_MATERIALS[p.board.material]],
 };
-/* Choices that aren't a shop's, in the same pickers as the shops' products: the floors Nido draws, and the wallpaper images
-   you uploaded. (Paint has no such list: until a paint shop is in Nido, the provisional Nido Paint brand stands in.) */
+/* Choices that aren't a shop's, in the same pickers as the shops' products: the floors Kobo draws, and the wallpaper images
+   you uploaded. (Paint has no such list: until a paint shop is in Kobo, the provisional Kobo Paint brand stands in.) */
 const floorPics = new Map();
 function floorPic(k) {                    // a small picture of a built-in floor, cut from the texture the 3D uses
   if (!floorPics.has(k)) {
@@ -2445,7 +2501,7 @@ function floorPic(k) {                    // a small picture of a built-in floor
   }
   return floorPics.get(k);
 }
-const nidoFloors = () => Object.entries(FLOORS).map(([k, [name]]) => ({ ref: 'nido:floor:' + k, kind: 'flooring', nido: k, name, shop: 'Nido basics', color: '#c8b49a', price: null, url: null,
+const koboFloors = () => Object.entries(FLOORS).map(([k, [name]]) => ({ ref: 'kobo:floor:' + k, kind: 'flooring', kobo: k, name, shop: 'Kobo basics', color: '#c8b49a', price: null, url: null,
   flooring: { pic: floorPic(k), surface: k === 'tile' ? 'tile' : k === 'carpet' ? 'carpet' : 'wood' } }));
 const myPapers = () => wallpapers().mine.map(m => ({ ref: 'mine:' + m.src, kind: 'wallpaper', mine: m, name: m.name, shop: 'Your image', price: null, url: null,
   wallpaper: { tile: m.src.slice(7), mural: m.mural, width: m.width } }));
@@ -2458,7 +2514,7 @@ function usedRefs(h, kind) {
     if (kind === 'wallpaper' && f.type === 'image' && f.img) out.push(f.img.ref || 'mine:' + f.img.src);
   };
   for (const r of h.rooms) {
-    if (kind === 'flooring') out.push(r.flooring ? r.flooring.ref : 'nido:floor:' + r.floor);
+    if (kind === 'flooring') out.push(r.flooring ? r.flooring.ref : 'kobo:floor:' + r.floor);
     for (const wid of WALL_IDS) {
       const cfg = r.walls[wid], split = cfg.layout === 'split';
       finish(cfg.lo.f); if (split) finish(cfg.hi.f);
@@ -2692,14 +2748,23 @@ function drawProps() {
   el.innerHTML = `<div class="pr-head"><div class="pr-top"><h3 id="pr-name"></h3><button type="button" class="btn small" data-pr="close" aria-label="Close">×</button></div>
       ${cost || how ? `<div class="head-act">${cost ? `<span class="price">${cost}</span>` : ''}${how ? `<button type="button" class="btn small primary" data-pr="how">${icon('hammer', 15)}See how it’s made</button>` : ''}</div>` : ''}</div>
     ${p.photo ? `<img alt="" src="${assetSrc(p.photo)}" style="border-radius:10px;aspect-ratio:4/3;object-fit:cover;width:100%;background:var(--surface-2)" onerror="this.remove()">` : ''}
-    ${p.ref.startsWith('shop:') && (allProducts().find(x => x.ref === p.ref) || {}).curated ? '<p class="note">Copied from the shop’s website by Nido. Check the link for today’s price.</p>' : ''}
+    ${p.ref.startsWith('shop:') && (allProducts().find(x => x.ref === p.ref) || {}).curated ? '<p class="note">Copied from the shop’s website by Kobo. Check the link for today’s price.</p>' : ''}
     <dl class="kv"><dt>Shop</dt><dd id="pr-shop"></dd><dt>Size</dt><dd class="num">${cm(p.w)} × ${cm(p.d)} × ${cm(p.h)} cm</dd></dl>
     ${shopLink(p.url, p.ref, "See it in the shop ↗", " class=\"btn small\"", "")}${linkDisclosure(p.url, p.ref)}
     ${canSize ? `<div class="fields">${numField('Width', 'pw', cm(p.w), 'data-k="w" min="5" max="800"')}${numField('Depth', 'pw', cm(p.d), 'data-k="d" min="5" max="800"')}${numField('Height', 'pw', cm(p.h), 'data-k="h" min="1" max="400"')}</div>
       <div class="swatches">${PRESETS.map(([n, c]) => `<button type="button" class="dot" data-pr="color" data-v="${c}" title="${n}" aria-label="${n}" aria-pressed="${p.color === c}" style="background:${c}"></button>`).join('')}<label class="in" style="width:44px"><input type="color" data-pr="colorpick" value="${p.color}" aria-label="Any colour" style="height:26px;padding:2px;border:0"></label></div>` : ''}
+    ${edit && !locked && p.kind === 'lamp' ? lampLightHtml(it) : ''}
     ${edit ? `${lockBox('data-pr="lock"', locked, 'Lock in place')}${locked ? '<p class="note">Locked: it can’t be dragged, rotated, resized, recoloured or removed. Untick to change it.</p>' : ''}
       <div style="display:flex;gap:6px;flex-wrap:wrap">${locked ? '' : '<button type="button" class="btn small" data-pr="rot">Rotate 90°</button>'}<button type="button" class="btn small" data-pr="dup">Duplicate</button>${locked ? '' : '<button type="button" class="btn small danger" data-pr="del">Remove</button>'}</div>` : ''}`;
   $('pr-name').textContent = p.name; $('pr-shop').textContent = p.shop || '—';
+}
+/* A lamp's light in the evening view: its colour and how bright it is. Inputs, so chips (UI_CONTROLS.md). */
+function lampLightHtml(it) {
+  const l = it.light || {};
+  const row = (what, opts, cur, label) => `<div class="chips" role="group" aria-label="${label}">${Object.entries(opts).map(([k, o]) =>
+    `<button type="button" class="chip" data-pr="light" data-${what}="${k}" aria-pressed="${k === cur}"${what === 'tone' ? ` title="${o[1]} K"` : ''}>${o[0]}</button>`).join('')}</div>`;
+  return `<div class="sec-h">Light</div>${row('tone', LAMP_TONES, l.tone || 'warm', 'Light colour')}${row('level', LAMP_LEVELS, l.level || 'normal', 'Brightness')}
+    ${studio.home.evening ? '' : '<p class="note">It shines in the evening view: the moon button.</p>'}`;
 }
 async function propsEvent(e) {
   if (studio && tool !== 'select') { toolEvent(e); return; }
@@ -2708,7 +2773,7 @@ async function propsEvent(e) {
   const it = found.it, room = found.r; ctx(room);
   const k = t.dataset.pr;
   if (k === 'lock') { if (e.type === 'change') { if (t.checked) it.locked = true; else delete it.locked; changed(false); renderProps(); renderPane(); } return; }
-  if (it.locked && (['rot', 'del', 'color', 'colorpick'].includes(k) || t.dataset.act === 'pw')) { renderProps(); return; }      // locked: nothing changes it
+  if (it.locked && (['rot', 'del', 'color', 'colorpick', 'light'].includes(k) || t.dataset.act === 'pw')) { renderProps(); return; }      // locked: nothing changes it
   if (e.type === 'click') {
     if (k === 'close') { selectItem(null); return; }
     if (k === 'how') {                                  // assembly.js; a locked piece's choices there aren't kept
@@ -2724,6 +2789,11 @@ async function propsEvent(e) {
     if (k === 'dup') { const c2 = JSON.parse(JSON.stringify(it)); delete c2.locked; c2.id = newId('i'); c2.x += 0.3; c2.z += 0.3; const c = clampItem(room, c2); c2.x = c.x; c2.z = c.z; room.items.push(c2); syncItems(); selectItem(c2.id); changed(false); return; }
     if (k === 'del') { room.items = room.items.filter(i => i !== it); syncItems(); selectItem(null); changed(false); renderPane(); return; }
     if (k === 'color') { it.p.color = t.dataset.v; buildItem(it); syncLamps(); changed(false); renderProps(); return; }
+    if (k === 'light') {
+      const c = cleanLight({ ...it.light, ...(t.dataset.tone ? { tone: t.dataset.tone } : {}), ...(t.dataset.level ? { level: t.dataset.level } : {}) });
+      if (c.light) it.light = c.light; else delete it.light;
+      syncLamps(); changed(false); renderProps(); return;
+    }
   }
   if (k === 'colorpick' && e.type === 'input') { it.p.color = t.value; buildItem(it); syncLamps(); changed(false); return; }
   if (t.dataset.act === 'pw' && e.type === 'change') {
@@ -2749,7 +2819,7 @@ function takeJoin() { const m = /^#join=([\w-]{20,100})$/.exec(location.hash); i
 async function offerJoin() {
   const token = joinToken; if (!token) return;
   const sh = S.cloud && S.cloud.sharing;
-  if (!sh) { joinToken = null; toast('Invites open in Nido on the web.'); return; }
+  if (!sh) { joinToken = null; toast('Invites open in Kobo on the web.'); return; }
   if (!S.uid) {
     openDialog(`<div class="dlg-h"><h2 id="dlg-title">You’re invited to a home</h2><button type="button" class="btn small" data-close>Not now</button></div>
       <p style="margin:0">Sign in, or make an account, to open it. The invite works once: it’s yours when you open it.</p>

@@ -1,14 +1,14 @@
 {
-  "name": "nido-infra",
+  "name": "kobo-infra",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "AWS infrastructure for Nido Rooms (CDK) and its API Lambda",
+  "description": "AWS infrastructure for Kobo (CDK) and its API Lambda",
   "scripts": {
     "build:app": "cd .. && npm run build",
     "synth": "cdk synth",
-    "deploy": "npm run build:app && cdk deploy",
-    "destroy": "cdk destroy",
+    "deploy": "npm run build:app && cdk deploy --all",
+    "destroy": "cdk destroy --all",
     "dev": "npm run build:app && node dev/server.mjs",
     "test": "node --test test/*.test.mjs"
   },

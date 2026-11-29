@@ -46,13 +46,14 @@ test('drafts are private to each person', async () => {
   assert.equal((await call(h, 'GET /api/me/drafts', { user: as('ana') })).body.drafts.length, 0);
 });
 
-const BUILTIN = ['ikea-es', 'servei-estacio', 'nido-paint', 'bruguer', 'titanlux'];
-test('shops: the built-in catalogues (IKEA, Servei Estació, Nido Paint, Bruguer, Titanlux) plus each person\'s own shop', async () => {
+const BUILTIN = ['ikea-es', 'servei-estacio', 'kobo-paint', 'bruguer', 'titanlux'];
+test('shops: the built-in catalogues (IKEA, Servei Estació, Kobo Paint, Bruguer, Titanlux) plus each person\'s own shop', async () => {
   const h = setup();
   let shops = (await call(h, 'GET /api/shops')).body.shops;
   assert.deepEqual(shops.map(s => s.id), BUILTIN);
   assert.ok(JSON.parse(shops[0].doc).products.length > 50);
-  assert.ok(JSON.parse(shops[1].doc).products.every(p => p.kind === 'moulding' && p.moulding.len === 2.4));
+  const se = JSON.parse(shops[1].doc).products;           // the shop's own by the 2.4 m length, the online ones (with a link) by 2 m
+  assert.ok(se.every(p => p.kind === 'moulding' && p.moulding.len === (p.url ? 2 : 2.4)));
   const paint = JSON.parse(shops[2].doc);                  // provisional: every colour links to Amazon, prices stay there
   assert.ok(paint.priceOnSite && paint.products.every(p => p.type === 'paint'));
   assert.ok(paint.offers.length === paint.products.length && paint.offers.every(o => o.url.startsWith('https://www.amazon.es/')));
@@ -70,20 +71,20 @@ test('shops: only admins write a vendor other than their own, and theirs replace
   const put = (id, user) => call(h, 'PUT /api/shops/{id}', { params: { id }, body: { doc: { name: 'Servei Estació', products: [], offers: [] } }, user });
   assert.equal((await put('servei-estacio', as('ana'))).status, 403);
   assert.equal((await put('ana', as('ana'))).status, 200);                 // your own id is fine
-  assert.equal((await put('servei-estacio', as('nido-admin', 'Admin', '[admins]'))).status, 200);
+  assert.equal((await put('servei-estacio', as('kobo-admin', 'Admin', '[admins]'))).status, 200);
   const shops = (await call(h, 'GET /api/shops')).body.shops;
   assert.deepEqual(shops.map(s => s.id).sort(), ['ana', ...BUILTIN].sort());
   assert.deepEqual(JSON.parse(shops.find(s => s.id === 'servei-estacio').doc).offers, []);
 });
 
 test('settings: everyone reads them, only admins write them, only the known ones exist', async () => {
-  const h = setup(), doc = { programmes: [{ name: 'Amazon', hosts: ['amazon.es'], mode: 'param', param: 'tag', value: 'nido-21' }] };
+  const h = setup(), doc = { programmes: [{ name: 'Amazon', hosts: ['amazon.es'], mode: 'param', param: 'tag', value: 'kobo-21' }] };
   const get = () => call(h, 'GET /api/settings/{id}', { params: { id: 'affiliates' } });
   const put = (user, id = 'affiliates') => call(h, 'PUT /api/settings/{id}', { params: { id }, body: { doc }, user });
   assert.deepEqual((await get()).body, { doc: null });
   assert.equal((await put(as('ana'))).status, 403);
-  assert.equal((await put(as('nido-admin', 'Admin', '[admins]'), 'theme')).status, 404);
-  assert.equal((await put(as('nido-admin', 'Admin', '[admins]'))).status, 200);
+  assert.equal((await put(as('kobo-admin', 'Admin', '[admins]'), 'theme')).status, 404);
+  assert.equal((await put(as('kobo-admin', 'Admin', '[admins]'))).status, 200);
   assert.deepEqual(JSON.parse((await get()).body.doc), doc);
   assert.equal((await call(h, 'GET /api/settings/{id}', { params: { id: 'theme' } })).status, 404);
 });

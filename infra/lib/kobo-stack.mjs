@@ -1,12 +1,16 @@
-/* Nido on AWS, sized for proofs of concept: everything is pay per use, nothing runs or bills by the hour.
+/* Kobo on AWS, sized for proofs of concept: everything is pay per use, nothing runs or bills by the hour.
    CloudFront serves the app (S3), uploaded pictures and models (/_blob/*, S3) and the API (/api/*, HTTP API + Lambda),
-   all from one address, so the browser needs no CORS for the API. DynamoDB is on-demand. Cognito Lite handles sign-in. */
+   all from one address, so the browser needs no CORS for the API. DynamoDB is on-demand. Cognito Lite handles sign-in.
+   The site can also have its own address (props.domain in the Route 53 zone props.zone, with props.certificate from
+   kobo-cert-stack.mjs). */
 import { Stack, Duration, RemovalPolicy, CfnOutput, Fn } from 'aws-cdk-lib';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as s3deploy from 'aws-cdk-lib/aws-s3-deployment';
 import * as cf from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
+import * as route53 from 'aws-cdk-lib/aws-route53';
+import * as targets from 'aws-cdk-lib/aws-route53-targets';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
@@ -21,7 +25,7 @@ import { ROUTES } from '../lambda/api.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-export class NidoStack extends Stack {
+export class KoboStack extends Stack {
   constructor(scope, id, props) {
     super(scope, id, props);
     const ctx = (k, d) => this.node.tryGetContext(k) ?? d;
@@ -73,8 +77,12 @@ export class NidoStack extends Stack {
       throttle: { rateLimit: Number(ctx('rateLimit', 10)), burstLimit: Number(ctx('burstLimit', 20)) } });   // caps runaway costs
 
     // ----- delivery: CloudFront in front of everything (cheapest price class: Europe and North America) -----
+    // With its own address (props.domain, e.g. app.kobo.design), CloudFront also answers there. CloudFront's own address keeps
+    // working, sign-in included; browsers keep sign-ins and saved data per address, so the two don't share them.
+    const siteDomain = props.domain || '';
     const apiDomain = Fn.select(2, Fn.split('/', api.apiEndpoint));
     const dist = new cf.Distribution(this, 'Cdn', {
+      ...(siteDomain ? { domainNames: [siteDomain], certificate: props.certificate } : {}),
       priceClass: cf.PriceClass.PRICE_CLASS_100,
       defaultRootObject: 'index.html',
       httpVersion: cf.HttpVersion.HTTP2_AND_3,
@@ -88,7 +96,14 @@ export class NidoStack extends Stack {
           originRequestPolicy: cf.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER },
       },
     });
-    const siteUrl = `https://${dist.distributionDomainName}`;
+    const cdnUrl = `https://${dist.distributionDomainName}`;
+    const siteUrl = siteDomain ? `https://${siteDomain}` : cdnUrl;
+    if (siteDomain) {             // the address in DNS, pointing at CloudFront, in the zone registering the domain made
+      const zone = route53.HostedZone.fromLookup(this, 'Zone', { domainName: props.zone || siteDomain });
+      const target = route53.RecordTarget.fromAlias(new targets.CloudFrontTarget(dist));
+      new route53.ARecord(this, 'SiteA', { zone, recordName: siteDomain, target });
+      new route53.AaaaRecord(this, 'SiteAaaa', { zone, recordName: siteDomain, target });   // CloudFront answers on IPv6 too
+    }
 
     // ----- sign-in: Cognito Lite (free allowance of monthly users), its hosted sign-in page, code flow with PKCE -----
     const pool = new cognito.UserPool(this, 'Users', {
@@ -100,15 +115,20 @@ export class NidoStack extends Stack {
       accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
       removalPolicy: removal,
     });
-    const domain = pool.addDomain('Login', { cognitoDomain: { domainPrefix: ctx('authDomainPrefix', `nido-${this.account}`) } });
+    const domain = pool.addDomain('Login', { cognitoDomain: { domainPrefix: ctx('authDomainPrefix', `kobo-${this.account}`) } });
     const devOrigins = String(ctx('devOrigins', '')).split(',').filter(Boolean);       // e.g. -c devOrigins=http://localhost:8080
+    const appUrls = [...new Set([siteUrl, cdnUrl, ...devOrigins])].map(o => `${o}/`);  // sign-in sends people back where they were
+    // Google sign-in (googleSignIn in cdk.json): the Google provider is added by hand in the Cognito console, so its secret
+    // stays out of the code and the templates (infra/README.md, "Google sign-in"). The client only lists it, and Cognito's
+    // sign-in page then offers Google next to the email form. Listing it here matters: a client updated without it drops it.
+    const google = String(ctx('googleSignIn', 'false')) === 'true';
     const client = pool.addClient('Web', {
       generateSecret: false,
       preventUserExistenceErrors: true,
       authFlows: { userSrp: true },
       oAuth: { flows: { authorizationCodeGrant: true }, scopes: [cognito.OAuthScope.OPENID, cognito.OAuthScope.EMAIL, cognito.OAuthScope.PROFILE],
-        callbackUrls: [`${siteUrl}/`, ...devOrigins.map(o => `${o}/`)], logoutUrls: [`${siteUrl}/`, ...devOrigins.map(o => `${o}/`)] },
-      supportedIdentityProviders: [cognito.UserPoolClientIdentityProvider.COGNITO],
+        callbackUrls: appUrls, logoutUrls: appUrls },
+      supportedIdentityProviders: [cognito.UserPoolClientIdentityProvider.COGNITO, ...(google ? [cognito.UserPoolClientIdentityProvider.GOOGLE] : [])],
       idTokenValidity: Duration.hours(1), accessTokenValidity: Duration.hours(1), refreshTokenValidity: Duration.days(30),
     });
     new cognito.CfnUserPoolGroup(this, 'Admins', { userPoolId: pool.userPoolId, groupName: 'admins', description: 'Can take any home out of Explore' });
@@ -130,13 +150,14 @@ export class NidoStack extends Stack {
     // ----- optional: an email when spending passes a small monthly amount (budgets themselves are free) -----
     const budgetEmail = ctx('budgetEmail', '');
     if (budgetEmail) new budgets.CfnBudget(this, 'Budget', {
-      budget: { budgetName: 'nido-poc', budgetType: 'COST', timeUnit: 'MONTHLY', budgetLimit: { amount: Number(ctx('budgetUsd', 5)), unit: 'USD' } },
+      budget: { budgetName: 'kobo-poc', budgetType: 'COST', timeUnit: 'MONTHLY', budgetLimit: { amount: Number(ctx('budgetUsd', 5)), unit: 'USD' } },
       notificationsWithSubscribers: [50, 100].map(threshold => ({
         notification: { notificationType: 'ACTUAL', comparisonOperator: 'GREATER_THAN', threshold, thresholdType: 'PERCENTAGE' },
         subscribers: [{ subscriptionType: 'EMAIL', address: budgetEmail }] })),
     });
 
-    new CfnOutput(this, 'SiteUrl', { value: siteUrl, description: 'Open Nido here' });
+    new CfnOutput(this, 'SiteUrl', { value: siteUrl, description: 'Open Kobo here' });
+    if (siteDomain) new CfnOutput(this, 'CdnUrl', { value: cdnUrl, description: "CloudFront's own address, which keeps working" });
     new CfnOutput(this, 'UserPoolId', { value: pool.userPoolId, description: 'Add yourself to its "admins" group to moderate Explore' });
     new CfnOutput(this, 'SignInUrl', { value: domain.baseUrl() });
   }

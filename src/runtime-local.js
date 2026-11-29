@@ -10,16 +10,29 @@ const localRuntime = (() => {
   let idb = null, persistent = true;
   const openIdb = () => new Promise((res) => {
     try {
-      const r = indexedDB.open('nido-offline', 1);
+      const r = indexedDB.open('kobo-offline', 1);
       r.onupgradeneeded = () => { r.result.createObjectStore('docs'); r.result.createObjectStore('blobs'); };
       r.onsuccess = () => res(r.result);
       r.onerror = () => res(null);
     } catch (e) { res(null); }
   });
-  const all = (store) => new Promise((res) => {
+  /* FROM_NIDO (app-data.js): when Kobo was Nido, this browser kept the offline homes in 'nido-offline'. Opened only when it
+     exists, so a browser that never had it doesn't get an empty one. */
+  const openNidoIdb = () => new Promise((res) => {
+    try {
+      if (!indexedDB.databases) { res(null); return; }
+      indexedDB.databases().then((list) => {
+        if (!list.some(d => d.name === 'nido-offline')) { res(null); return; }
+        const r = indexedDB.open('nido-offline');
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => res(null);
+      }, () => res(null));
+    } catch (e) { res(null); }
+  });
+  const all = (store, db = idb) => new Promise((res) => {
     const out = new Map();
     try {
-      const req = idb.transaction(store).objectStore(store).openCursor();
+      const req = db.transaction(store).objectStore(store).openCursor();
       req.onsuccess = () => { const c = req.result; if (c) { out.set(c.key, c.value); c.continue(); } else res(out); };
       req.onerror = () => res(out);
     } catch (e) { res(out); }
@@ -34,6 +47,12 @@ const localRuntime = (() => {
     if (idb) {
       for (const [k, v] of await all('docs')) docs.set(k, v);
       for (const [k, v] of await all('blobs')) { blobs.set(k, v); urls.set(k, URL.createObjectURL(v)); }
+      const nido = docs.size ? null : await openNidoIdb();      // a first visit as Kobo: bring Nido's homes across, once
+      if (nido) {
+        for (const [k, v] of await all('docs', nido)) if (k !== 'shops/nido-paint') { docs.set(k, v); await put('docs', k, v); }
+        for (const [k, v] of await all('blobs', nido)) { blobs.set(k, v); urls.set(k, URL.createObjectURL(v)); await put('blobs', k, v); }
+        nido.close();
+      }
     }
     // the bundled catalogues, refreshed when the bundled copy is newer
     if (typeof SHOP_SEEDS !== 'undefined') for (const [id, seed] of Object.entries(SHOP_SEEDS)) {

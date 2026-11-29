@@ -1,18 +1,18 @@
 /* =====================================================================
-   How it's made: an assembly view, like a flat-pack booklet, for what Nido can take apart.
+   How it's made: an assembly view, like a flat-pack booklet, for what Kobo can take apart.
    - A frame moulding: four pieces cut at 45° from a shop's strips, fixed to the wall with adhesive and pins.
-   - The cabinets among Nido's basics (a bedside table, a chest of drawers, a bookcase): boards cut to size, glued and screwed.
-   A shop's own furniture isn't taken apart: Nido can't know how it's really made, and its instructions are on the shop's page.
+   - The cabinets among Kobo's basics (a bedside table, a chest of drawers, a bookcase): boards cut to size, glued and screwed.
+   A shop's own furniture isn't taken apart: Kobo can't know how it's really made, and its instructions are on the shop's page.
    A kit says what something is made of: its pieces (a letter each, where each goes, which way it comes apart, the step that fixes
    it), the steps, the stock it's cut from (strips or boards) with a cut plan, the fixings and tools, and what it costs.
    The view (openAssembly) covers the studio. The room stops drawing while it's open (pauseRoom), and this view's own 3D draws
    only when something changes: turning it, the slider, a step.
    ===================================================================== */
 
-/* Raw materials come from shops' catalogues: a moulding's strips, and boards (wood shops list them; Nido's basic boards stand in until
-   they do). Fixings and tools come from no shop in Nido yet: they link to a search on Amazon (amazon.es) through the provisional
-   Nido Paint vendor, so its affiliate tag and disclosure go on them too, and like it they show no prices (docs/CATALOG.md). */
-const WORKSHOP_REF = 'shop:nido-paint:workshop';
+/* Raw materials come from shops' catalogues: a moulding's strips, and boards (wood shops list them; Kobo's basic boards stand in until
+   they do). Fixings and tools come from no shop in Kobo yet: they link to a search on Amazon (amazon.es) through the provisional
+   Kobo Paint vendor, so its affiliate tag and disclosure go on them too, and like it they show no prices (docs/CATALOG.md). */
+const WORKSHOP_REF = 'shop:kobo-paint:workshop';
 const amazonSearch = (q) => 'https://www.amazon.es/s?k=' + q.trim().split(/\s+/).map(encodeURIComponent).join('+');
 /* Each supply: its name, the Amazon search for it, its Lucide icon (ICONS, app-ui.js) and what it's for (the Catalogue says it). */
 const SUPPLIES = {
@@ -52,11 +52,11 @@ const TOOLS = {
 const FRAME_TOOLS = ['tape', 'pencil', 'level', 'mitre', 'gun', 'hammer', 'knife', 'sander'];
 const CABINET_TOOLS = ['tape', 'pencil', 'square', 'saw', 'drill', 'bits', 'bit6', 'clamps', 'hammer', 'sander', 'brush'];
 /* The tools, and the fixings and supplies, as products for the Catalogue (under Wood and tools): Amazon searches like How it's
-   made's, through Nido Paint's vendor so they take its Amazon tag and disclosure and show no prices; each with its icon and what
+   made's, through Kobo Paint's vendor so they take its Amazon tag and disclosure and show no prices; each with its icon and what
    it's for. Only bought, never placed in a room. */
 const toolUse = (k) => (k === 'bit6' ? 'For hidden drawer runners' : FRAME_TOOLS.includes(k) && CABINET_TOOLS.includes(k) ? 'For frames and the furniture you make'
   : FRAME_TOOLS.includes(k) ? 'For moulding frames' : 'For the furniture you make');
-const amazonProduct = (kind, key, [name, q, ic], use) => ({ ref: `shop:nido-paint:${kind}-${key}`, id: `${kind}-${key}`, kind, name, shop: 'Amazon search',
+const amazonProduct = (kind, key, [name, q, ic], use) => ({ ref: `shop:kobo-paint:${kind}-${key}`, id: `${kind}-${key}`, kind, name, shop: 'Amazon search',
   url: amazonSearch(q), price: null, priceOnSite: true, icon: ic, use, color: '#d4dad5', photo: null, model: null, w: 0.1, d: 0.1, h: 0.1 });
 const toolProducts = () => Object.entries(TOOLS).map(([k, t]) => amazonProduct('tool', k, t, toolUse(k)));
 const fixingProducts = () => Object.entries(SUPPLIES).map(([k, s]) => amazonProduct('fixing', k, s, s[3]));
@@ -121,10 +121,10 @@ function frameKit(f, n = 1, title = 'Frame') {
     unpriced: [m ? '' : 'the moulding (none chosen from a shop)', 'the adhesive, pins, filler and sandpaper (Amazon shows its prices)'].filter(Boolean),
   };
 }
-/* The cabinets Nido can take apart: its own basic pieces that are boxes of boards. */
+/* The cabinets Kobo can take apart: its own basic pieces that are boxes of boards. */
 const canTakeApart = (p) => !!p && String(p.ref || '').startsWith('basic:') && (p.kind === 'dresser' || p.kind === 'bookcase');
 /* The boards a cabinet is cut from, chosen in the view and kept with the piece (p.make.main and .back): one 12 mm or thicker for the
-   box and drawers, one under 8 mm for the back and the drawer bottoms. Any board in the catalogue; Nido's basic pine and hardboard
+   box and drawers, one under 8 mm for the back and the drawer bottoms. Any board in the catalogue; Kobo's basic pine and hardboard
    when none is chosen, or the chosen one is no longer listed. Its runners are p.make.runners (RUNNERS, app-data.js). */
 const BOARD_DEFAULT = { main: 'basic:board-pine18', back: 'basic:board-hdf3' };
 const boardList = (which) => allProducts().filter(p => p.kind === 'board' && p.board && (which === 'back' ? p.board.thick < 0.008 : p.board.thick >= 0.012));
@@ -461,12 +461,12 @@ function asmInfo(kit) {
   const total = kit.cost.reduce((t, c) => t + c.amount, 0);
   const cost = kit.cost.map(c => `<div class="asm-row"><span class="tx"><b ${f(c.text)}></b></span><span class="price">${euro(c.amount)}</span>${shopLink(c.url, c.ref, 'Shop ↗', ' class="asm-buy"')}</div>`).join('');
   const disc = disclosureFor([{ url: amazonSearch('x'), ref: WORKSHOP_REF }, ...kit.cost.map(c => ({ url: c.url, ref: c.ref }))]);
-  // the boards, each a field that opens the catalogue's boards: wood shops' when they list them, Nido's basic ones meanwhile
+  // the boards, each a field that opens the catalogue's boards: wood shops' when they list them, Kobo's basic ones meanwhile
   const field = (which, b, label) => `<div class="field"><span>${label}</span><button type="button" class="pickf" data-board="${which}" aria-haspopup="dialog">
     <span class="thumb">${b ? boardSvg(b.board) : ''}</span><span class="tx"><b ${f(b ? b.name : 'None')}></b><small ${f(b ? subLine(b.shop, boardText(b.board), priceEach(b.price, 'a sheet')) : '')}></small></span>
     <svg class="chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>`;
   const boards = kit.boards ? `<div class="sec-h">Boards</div>${field('main', kit.boards.main, kit.boards.labels.main)}${field('back', kit.boards.back, kit.boards.labels.back)}
-    ${boardList('main').some(b => b.ref.startsWith('shop:')) ? '' : '<p class="note">No wood shop lists its boards in Nido yet: these are Nido’s basic ones, with no price. Shops can list theirs under For shops.</p>'}` : '';
+    ${boardList('main').some(b => b.ref.startsWith('shop:')) ? '' : '<p class="note">No wood shop lists its boards in Kobo yet: these are Kobo’s basic ones, with no price. Shops can list theirs under For shops.</p>'}` : '';
   // the drawers' runners: one chip each kind, what the chosen kind does under them
   const runners = kit.runners ? `<div class="sec-h" id="asm-run-h">Runners</div><div class="chips" role="group" aria-labelledby="asm-run-h">${Object.entries(RUNNERS).map(([key, r]) =>
     `<button type="button" class="chip" data-runner="${key}" aria-pressed="${key === kit.runners}">${r.chip}</button>`).join('')}</div>
@@ -476,7 +476,7 @@ function asmInfo(kit) {
     <div class="sec-h">${st.kind === 'strips' ? 'Cut from strips' : 'Cut from boards'}</div>${plan}<p class="note" ${f(st.text)}></p>
     <div class="sec-h">Fixings and supplies</div><div class="asm-list">${kit.supplies.map(([s, amount]) => `<div class="asm-row"><span class="asm-ico">${icon(s[2], 20)}</span><span class="tx"><b>${s[0]}</b><small>${amount}</small></span>${link(s)}</div>`).join('')}</div>
     <div class="sec-h">Tools</div><div class="asm-list">${kit.tools.map(tl => `<div class="asm-row"><span class="asm-ico">${icon(tl[2], 20)}</span><span class="tx"><b>${tl[0]}</b></span>${link(tl)}</div>`).join('')}</div>
-    <div class="sec-h">Cost</div><div class="asm-list">${cost || '<p class="note">Nothing here has a price in Nido yet.</p>'}
+    <div class="sec-h">Cost</div><div class="asm-list">${cost || '<p class="note">Nothing here has a price in Kobo yet.</p>'}
       ${kit.cost.length ? `<div class="total"><span>Total</span><span class="price">${euro(total)}</span></div>` : ''}</div>
     <p class="note" ${f(`${kit.unpriced.length ? `Not counted: ${kit.unpriced.join('; ')}. ` : ''}Tools aren’t counted.`)}></p>
     ${disc ? `<p class="note">${esc(disc)}</p>` : ''}`;

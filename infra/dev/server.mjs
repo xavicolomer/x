@@ -87,7 +87,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       if (e.code === 'EADDRINUSE' && port < first + 20) { console.log(`Port ${port} is in use, trying ${port + 1}…`); listen(port + 1); }
       else { console.error(e.message); process.exit(1); }
     });
-    server.listen(port, () => console.log(`Nido dev server: http://localhost:${port}`));
+    server.listen(port, () => console.log(`Kobo dev server: http://localhost:${port}`));
   };
   listen(first);
 }

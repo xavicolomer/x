@@ -1,5 +1,5 @@
 /* =====================================================================
-   Nido data: room model, templates, the starter catalogue and the shared store.
+   Kobo data: room model, templates, the starter catalogue and the shared store.
    Shared store layout (db):
      homes/<person>                 { rooms: [summary…] }            published homes, one list per person
      homes/<person>/rooms/<home>    full home (one or more rooms)     readable by everyone
@@ -158,12 +158,18 @@ function cleanMoulding(m) {
   if (!m || typeof m !== 'object' || typeof m.ref !== 'string' || !m.ref) return null;
   return { ref: str(m.ref, 140), name: str(m.name, 80, 'Moulding'), shop: str(m.shop, 60), url: safeUrl(m.url), price: num(m.price, 0, 100000, null), ...mouldSize(m) };
 }
-/* How a piece Nido can take apart is made, as chosen in How it's made: its drawers' runners, and the boards for its box and its back
+/* How a piece Kobo can take apart is made, as chosen in How it's made: its drawers' runners, and the boards for its box and its back
    by their catalogue refs (only ever looked up among the boards, never shown as they are). Null when nothing was chosen. */
 function cleanMake(m) {
   if (!m || typeof m !== 'object') return null;
   const out = { runners: Object.prototype.hasOwnProperty.call(RUNNERS, m.runners) ? m.runners : null, main: str(m.main, 140) || null, back: str(m.back, 140) || null };
   return out.runners || out.main || out.back ? out : null;
+}
+/* A lamp's light (engine.js: LAMP_TONES, LAMP_LEVELS): kept only when it isn't the usual warm, normal one, as { light }. */
+function cleanLight(l) {
+  const tone = l && hasKey(LAMP_TONES, l.tone) && l.tone !== 'warm' ? l.tone : null;
+  const level = l && hasKey(LAMP_LEVELS, l.level) && l.level !== 'normal' ? l.level : null;
+  return tone || level ? { light: { ...(tone ? { tone } : {}), ...(level ? { level } : {}) } } : {};
 }
 function cleanProduct(p) {
   p = p && typeof p === 'object' ? p : {};
@@ -186,7 +192,7 @@ const BASICS = [
   ['lamp', 'lamp', 'Paper floor lamp', 0.26, 0.26, 1.4, '#f6f2ea'], ['rug', 'rug', 'Rug 120 × 170', 1.2, 1.7, 0.01, '#d9a195'],
   ['rugbig', 'rug', 'Rug 200 × 300', 2.0, 3.0, 0.01, '#cbbfae'], ['plant', 'plant', 'Plant in a pot', 0.45, 0.45, 1.1, '#7d9a6a'],
   ['box', 'box', 'Box, any size', 0.6, 0.6, 0.6, '#d4dad5'],
-].map(([id, kind, name, w, d, h, color]) => ({ id, ref: 'basic:' + id, kind, name, w, d, h, color, price: null, url: null, shop: 'Nido basics', shopId: '', photo: null, model: null, editable: true }));
+].map(([id, kind, name, w, d, h, color]) => ({ id, ref: 'basic:' + id, kind, name, w, d, h, color, price: null, url: null, shop: 'Kobo basics', shopId: '', photo: null, model: null, editable: true }));
 
 /* ---------- Rooms ---------- */
 const OP_KINDS = { window: 'Window', door: 'Door', radiator: 'Radiator' };
@@ -210,7 +216,8 @@ function cleanRoom(src) {
     if (!it || typeof it !== 'object') continue;
     const p = cleanProduct(it.p);
     if (MATERIALS[p.kind]) continue;
-    r.items.push({ id: str(it.id, 40) || newId('i'), x: num(it.x, -10, 10, 0), z: num(it.z, -10, 10, 0), rot: [0, 1, 2, 3].includes(it.rot) ? it.rot : 0, p, ...(it.locked ? { locked: true } : {}) });
+    r.items.push({ id: str(it.id, 40) || newId('i'), x: num(it.x, -10, 10, 0), z: num(it.z, -10, 10, 0), rot: [0, 1, 2, 3].includes(it.rot) ? it.rot : 0, p, ...(it.locked ? { locked: true } : {}),
+      ...(p.kind === 'lamp' ? cleanLight(it.light) : {}) });
   }
   return r;
 }
@@ -220,7 +227,7 @@ const BASIC_BOARDS = [
   ['board-pine18', 'Pine board, 18 mm', 0.018, 'pine'], ['board-ply18', 'Birch plywood, 18 mm', 0.018, 'plywood'],
   ['board-mdf18', 'MDF, 18 mm', 0.018, 'mdf'], ['board-hdf3', 'Hardboard, 3 mm', 0.003, 'hardboard'],
 ].map(([id, name, thick, material]) => ({ id, ref: 'basic:' + id, kind: 'board', name, board: { len: 2.44, wid: 1.22, thick, material, cut: false },
-  price: null, url: null, shop: 'Nido basics', shopId: '', photo: null, color: '#e8cf9e', editable: false }));
+  price: null, url: null, shop: 'Kobo basics', shopId: '', photo: null, color: '#e8cf9e', editable: false }));
 const basic = (id, over = {}) => ({ ...BASICS.find(b => b.id === id), ...over });
 const item = (id, x, z, rot = 0, over) => ({ id: newId('i'), x, z, rot, p: basic(id, over) });
 /* Starting points. The nursery is laid out like a real 300 × 380 cm room. */
@@ -282,8 +289,21 @@ function makeHome(tplKey, name, w, l, h) {
 /* A home: one or more rooms. Older saves were a single room. recent: the refs of the catalogue's materials picked for it lately,
    newest first (the pickers show them first); never your own uploads, which are listed in the pickers anyway. */
 const cleanRecent = (v) => (Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && x && !x.startsWith('mine:')).map(x => x.slice(0, 160)))].slice(0, 20) : []);
+/* FROM_NIDO: Kobo was called Nido until 2026-11-29, and what people kept from then still opens. Homes and files name Nido's
+   paint vendor (nido-paint), its own floors (nido:floor:) and its shop names, and files say app 'nido-home' (or the old
+   planner's 'nido-room'); a browser may hold drafts under nido-drafts-v1, the first-visit flag nido-tools-named, and the
+   offline app's homes in the nido-offline database (runtime-local.js). fromNido turns the names inside a home into Kobo's. */
+const FROM_NIDO = [[/"shop:nido-paint:/g, '"shop:kobo-paint:'], [/"nido:floor:/g, '"kobo:floor:'], [/"nido-paint"/g, '"kobo-paint"'],
+  [/"Nido basics"/g, '"Kobo basics"'], [/"Nido Paint"/g, '"Kobo Paint"']];
+function fromNido(src) {
+  const s = JSON.stringify(src);
+  if (!/nido/i.test(s)) return src;
+  let t = s;
+  for (const [a, b] of FROM_NIDO) t = t.replace(a, b);
+  return JSON.parse(t);
+}
 function cleanHome(src) {
-  src = src && typeof src === 'object' ? src : {};
+  src = src && typeof src === 'object' ? fromNido(src) : {};
   const rooms = Array.isArray(src.rooms) && src.rooms.length ? src.rooms.slice(0, 24).map(cleanRoom) : [cleanRoom({ ...src, x: 0, z: 0 })];
   const ids = new Set();
   for (const r of rooms) { if (ids.has(r.id)) r.id = newId('room'); ids.add(r.id); delete r.evening; delete r.published; delete r.cover; delete r.updatedAt; delete r.from; delete r.notes; }
@@ -325,7 +345,7 @@ function clampItem(r, it) {
   const lx = -r.w / 2 + f.w / 2, hx = r.w / 2 - f.w / 2, lz = -r.l / 2 + f.d / 2, hz = r.l / 2 - f.d / 2;
   return { x: lx > hx ? 0 : clamp(it.x, lx, hx), z: lz > hz ? 0 : clamp(it.z, lz, hz) };
 }
-/* A layout file downloaded from the earlier single-room planner (or a Nido room file). */
+/* A layout file downloaded from the earlier single-room planner, or one of its own room files (app 'nido-room': FROM_NIDO). */
 function fromPlannerFile(text) {
   let j; try { j = JSON.parse(text); } catch (e) { return null; }
   if (j && j.app === 'nido-room' && j.room) return cleanHome(j.room);
@@ -353,16 +373,16 @@ function fromPlannerFile(text) {
 function roomSummary(home, id) {
   const all = home.rooms.flatMap(r => r.items), b = homeBox(home);
   return { id, name: home.name, w: b.w, l: b.l, h: home.rooms[0].h, rooms: home.rooms.length, area: homeArea(home), cover: home.cover, items: all.length,
-    shops: [...new Set(all.map(i => i.p.shop).filter(s => s && s !== 'Nido basics'))].slice(0, 6), total: shopping(home).total, updatedAt: home.updatedAt };
+    shops: [...new Set(all.map(i => i.p.shop).filter(s => s && s !== 'Kobo basics'))].slice(0, 6), total: shopping(home).total, updatedAt: home.updatedAt };
 }
 
 /* ---------- Shared store ---------- */
 const S = { db: null, user: null, assets: null, uid: null, canWrite: null, isAdmin: false, local: false,
   homes: new Map(), shops: new Map(), drafts: new Map(), ready: { homes: false, shops: false, drafts: false, shared: false }, profiles: {},
   shared: new Map(),                     // homes others shared with you (on the web only): "owner/id" -> { owner, id, role, ownerName, home, rev }
-  affiliates: { programmes: [] } };      // Nido's affiliate programmes, per shop website (Settings; cleanAffiliates in catalog.js)
-const LOCAL_KEY = 'nido-drafts-v1';
-function localDrafts() { try { return JSON.parse(localStorage.getItem(LOCAL_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  affiliates: { programmes: [] } };      // Kobo's affiliate programmes, per shop website (Settings; cleanAffiliates in catalog.js)
+const LOCAL_KEY = 'kobo-drafts-v1', LOCAL_KEY_NIDO = 'nido-drafts-v1';      // the old key still reads (FROM_NIDO)
+function localDrafts() { try { return JSON.parse(localStorage.getItem(LOCAL_KEY) || localStorage.getItem(LOCAL_KEY_NIDO) || '{}') || {}; } catch (e) { return {}; } }
 function saveLocalDrafts() { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(Object.fromEntries(S.drafts))); } catch (e) {} }
 async function connect() {
   // inside claude.ai the platform provides these; on a site with a config.json naming an API, the AWS runtime;
@@ -391,7 +411,7 @@ async function connect() {
     const waiting = Object.entries(localDrafts());
     if (waiting.length) {
       for (const [k, v] of waiting) await saveDraft(k, cleanHome(v));
-      try { localStorage.removeItem(LOCAL_KEY); } catch (e) {}
+      try { localStorage.removeItem(LOCAL_KEY); localStorage.removeItem(LOCAL_KEY_NIDO); } catch (e) {}
       setTimeout(() => toast(`Moved ${waiting.length} home${waiting.length === 1 ? '' : 's'} from this browser into your account.`), 500);
     }
   }

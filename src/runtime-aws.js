@@ -1,13 +1,13 @@
 /* =====================================================================
    AWS runtime: used when the page is served with a config.json that names an API (see infra/).
    Provides the same calls as the claude.ai platform and the offline runtime (db, user, assets, downloads),
-   backed by the Nido API (Lambda + DynamoDB), S3 uploads and Cognito sign-in.
+   backed by the Kobo API (Lambda + DynamoDB), S3 uploads and Cognito sign-in.
    To keep costs per use, nothing polls fast: shared lists refresh on load, after your own changes,
    when you come back to the tab, and every five minutes while it's open.
    ===================================================================== */
 function awsRuntime(cfg) {
   const base = cfg.apiBase || '/api';
-  const AUTH_KEY = 'nido-auth', PKCE_KEY = 'nido-pkce';
+  const AUTH_KEY = 'kobo-auth', PKCE_KEY = 'kobo-pkce';
   const store = { get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
   const decode = (jwt) => { try { const p = jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); return JSON.parse(decodeURIComponent(escape(atob(p + '==='.slice((p.length + 3) % 4))))); } catch (e) { return null; } };
   let auth = store.get(AUTH_KEY);        // { id, refresh, exp, claims }
@@ -125,7 +125,7 @@ function awsRuntime(cfg) {
     if (s[0] === 'homes' && s.length === 4 && s[2] === 'rooms') return { kind: 'home', owner: s[1], id: s[3] };
     if (s[0] === 'homes' && s.length === 2) return { kind: 'homeList', owner: s[1] };
     if (s[0] === 'shops' && s.length === 2) return { kind: 'shop', id: s[1] };
-    if (s[0] === 'settings' && s.length === 2) return { kind: 'setting', id: s[1] };          // Nido's settings: everyone reads, admins write
+    if (s[0] === 'settings' && s.length === 2) return { kind: 'setting', id: s[1] };          // Kobo's settings: everyone reads, admins write
     return { kind: 'unknown' };
   };
   const docRef = (path) => {

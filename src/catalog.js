@@ -2,7 +2,7 @@
    Catalogue: vendors, the products they sell and their offers (docs/CATALOG.md).
    One document per vendor, shops/<id>: { name, url, about, logo, locations[], products[], offers[], ranges[] }.
    TYPES is the only place that knows what a product type is; the rest of the app reads allProducts().
-   Affiliate tracking is Nido's, set per shop website in Settings (settings/affiliates), not in the vendors' documents.
+   Affiliate tracking is Kobo's, set per shop website in Settings (settings/affiliates), not in the vendors' documents.
    ===================================================================== */
 
 /* Units a spec or a price can be in. Units of the same dim convert into each other (to: its size in the base unit). */
@@ -106,7 +106,7 @@ function cleanOffer(o) {
   return { id: /^[\w-]{1,40}$/.test(o.id || '') ? o.id : newId('o'), productId: o.productId, url: safeUrl(o.url), sku: str(o.sku, 40),
     price: num(o.price, 0, 1e6, null), currency: CURRENCIES[o.currency] ? o.currency : null, unit: UNITS[o.unit] ? o.unit : null };
 }
-/* Affiliate tracking Nido adds to a vendor's links (docs/CATALOG.md): wrap the link in a network's deep link
+/* Affiliate tracking Kobo adds to a vendor's links (docs/CATALOG.md): wrap the link in a network's deep link
    (Awin, CJ, Impact, Tradedoubler: a template with {url}), or add a parameter (Amazon: tag=yourtag-21). */
 const LINK = /^https:\/\/[^\s"'<>]+$/;
 function cleanAffiliate(a) {
@@ -124,7 +124,7 @@ function trackedUrl(a, url) {
   else { try { const u = new URL(url); u.searchParams.set(a.param, a.value); out = u.toString(); } catch (e) { return url; } }
   return LINK.test(out) ? out : url;
 }
-/* Nido's affiliate programmes (Settings, admins only; settings/affiliates): one per shop website, each adding its tracking to
+/* Kobo's affiliate programmes (Settings, admins only; settings/affiliates): one per shop website, each adding its tracking to
    every link to that website, whichever vendor's product it is. hosts: the website's domain, which covers its subdomains
    (amazon.es is www.amazon.es too). A programme can have no tracking yet and still keep prices on the shop's site (Amazon's rule). */
 const HOST = /^(?=.{3,80}$)([a-z0-9-]+\.)+[a-z]{2,}$/;
@@ -237,9 +237,9 @@ function productView(v, p, o) {
     image: p.image, model: p.model, w: 0.6, d: 0.6, h: 0.6, ...out, price: onSite ? null : out.price ?? null, priceOnSite: onSite, currency: (o && o.currency) || p.currency,
     url: (o && o.url) || null, sku: (o && o.sku) || '', shop: v.name, line: p.line || '', shopId: v.id, shopUrl: v.url, curated: v.curated, editable: false };
 }
-/* Every product anyone can use: Nido's basics (furniture and boards), then each vendor's offers, then the tools, fixings and supplies
+/* Every product anyone can use: Kobo's basics (furniture and boards), then each vendor's offers, then the tools, fixings and supplies
    How it's made uses (toolProducts and fixingProducts, assembly.js), last so they don't crowd Everything. The vendors' part is kept
-   until a vendor or Nido's affiliate programmes change (catalogueChanged): a brand's colour chart is over a thousand paints, and the
+   until a vendor or Kobo's affiliate programmes change (catalogueChanged): a brand's colour chart is over a thousand paints, and the
    screens ask for the catalogue often. Callers copy a product before changing it (cleanProduct, cleanPaint). */
 let shopViews = null;
 const catalogueChanged = () => { shopViews = null; };
@@ -256,7 +256,7 @@ function allProducts() {
 
 /* ---------- Saving a vendor ---------- */
 const myShop = () => S.shops.get(S.uid) || null;
-/* The vendors this person can edit: their own shop, and any vendor at all for Nido's admins. */
+/* The vendors this person can edit: their own shop, and any vendor at all for Kobo's admins. */
 const editableVendors = () => [...S.shops.values()].filter(v => v.id === S.uid || S.isAdmin);
 async function saveVendor(v) {                // a colour chart's products go back as its compact ranges
   const own = v.products.filter(p => !p.range), ids = new Set(own.map(p => p.id));
@@ -265,7 +265,7 @@ async function saveVendor(v) {                // a colour chart's products go ba
   await S.db.doc('shops/' + (v.id || S.uid)).set(body);
 }
 const saveShop = saveVendor;
-/* Nido's affiliate programmes, saved by an admin from Settings. */
+/* Kobo's affiliate programmes, saved by an admin from Settings. */
 async function saveAffiliates(list) {
   const doc = cleanAffiliates({ programmes: list });
   await S.db.doc('settings/affiliates').set(JSON.parse(JSON.stringify(doc)));

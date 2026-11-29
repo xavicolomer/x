@@ -99,7 +99,7 @@ for q, kind, n, words in QUERIES:
         print(kind, '|', name[:60], '|', w, d, h, '|', p['salesPrice']['numeral'], col)
 out = [p for p in out if 'litera' not in p['name'].lower()]          # bunk beds don't draw well as beds
 doc = {'name': 'IKEA España', 'url': 'https://www.ikea.com/es/es/', 'curated': True, 'logo': None,
-       'about': f"Products, sizes and prices copied from ikea.com/es by Nido on {time.strftime('%d %B %Y')}. Not listed by IKEA itself. Prices change: check the link before buying.",
+       'about': f"Products, sizes and prices copied from ikea.com/es by Kobo on {time.strftime('%d %B %Y')}. Not listed by IKEA itself. Prices change: check the link before buying.",
        'products': out, 'updatedAt': int(time.time() * 1000)}
 json.dump(doc, open(OUT, 'w'), ensure_ascii=False)
 print(len(out), 'products')

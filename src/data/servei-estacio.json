@@ -1,10 +1,10 @@
 {
  "name": "Servei Estació",
- "url": null,
+ "url": "https://serveiestacio.com",
  "curated": true,
- "about": "Hardware and DIY store in Barcelona. Wood mouldings and strips, sold by the 2.4 m length.",
+ "about": "Hardware and DIY store in Barcelona. Wood mouldings and strips in the shop, sold by the 2.4 m length; white polystyrene wall mouldings online, in 2 m strips.",
  "logo": null,
- "updatedAt": 1795478400000,
+ "updatedAt": 1795953600000,
  "products": [
   {
    "id": "se-liston-5x33-haya",
@@ -159,6 +159,36 @@
     "shape": "flat"
    },
    "about": "Shelf label: Tapajuntas Ch 825 Malupa 240x0,7x3,5. Price on the shelf label in the shop, November 2026."
+  },
+  {
+   "id": "se-guardasilla-co1-40x20",
+   "kind": "moulding",
+   "name": "Guardasilla NMC CO1 40 × 20 mm, blanca",
+   "price": 15.4,
+   "color": "#f4f2ec",
+   "url": "https://serveiestacio.com/es/guardasilla-moldura-pared-blanco-40x20x2000-mm.html",
+   "moulding": {
+    "face": 0.04,
+    "depth": 0.02,
+    "len": 2,
+    "shape": "profiled"
+   },
+   "about": "Wall moulding NMC Decoflair CO1, white high-density polystyrene, ready for water-based paint; glued with Decoflair CM 500. Sold online in 2 m strips (SKU 224182). Price on serveiestacio.com, November 2026."
+  },
+  {
+   "id": "se-guardasilla-cl1-40x15",
+   "kind": "moulding",
+   "name": "Guardasilla NMC CL1 40 × 15 mm, blanca",
+   "price": 14.85,
+   "color": "#f4f2ec",
+   "url": "https://serveiestacio.com/es/guardasilla-moldura-pared-blanco-40x15x2000-mm.html",
+   "moulding": {
+    "face": 0.04,
+    "depth": 0.015,
+    "len": 2,
+    "shape": "profiled"
+   },
+   "about": "Wall moulding NMC Decoflair CL1, white high-density polystyrene, ready for water-based paint; glued with Decoflair CM 500. Sold online in 2 m strips (SKU 224181). Price on serveiestacio.com, November 2026."
   }
  ]
 }

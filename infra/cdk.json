@@ -1,6 +1,11 @@
 {
-  "app": "node bin/nido.mjs",
+  "app": "node bin/kobo.mjs",
   "context": {
-    "@aws-cdk/aws-lambda-nodejs:useLatestRuntimeVersion": true
+    "@aws-cdk/aws-lambda-nodejs:useLatestRuntimeVersion": true,
+    "@aws-cdk/core:defaultCrossStackReferences": "weak",
+    "domain": "app.kobo.design",
+    "zone": "kobo.design",
+    "authDomainPrefix": "kobo-design",
+    "googleSignIn": true
   }
 }

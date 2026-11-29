@@ -1,5 +1,5 @@
 /* =====================================================================
-   Nido 3D engine: one renderer shared by the editor and the room viewer.
+   Kobo 3D engine: one renderer shared by the editor and the room viewer.
    Room coordinates in metres: x across the window wall (W), z along the side walls (L),
    origin at the floor centre, the "back" wall at z = -L/2.
    ===================================================================== */
@@ -637,6 +637,16 @@ function syncItems() {
 function placeItem(it) { const g = meshes.get(it.id); if (g) { g.position.set(it.x, 0, it.z); g.rotation.y = it.rot * Math.PI / 2; } }
 
 /* ---------- Day and evening ---------- */
+/* A lamp's light (a placed lamp's `light`, cleanLight in app-data.js): its colour as a bulb's colour temperature, and how bright
+   it is. Warm and Normal are how every lamp shone before there was a choice. */
+const LAMP_TONES = { warm: ['Warm', 2700, [1, 0.78, 0.55]], neutral: ['Neutral', 4000, [1, 0.88, 0.74]], cool: ['Cool', 6500, [0.9, 0.95, 1]] };
+const LAMP_LEVELS = { dim: ['Dim', 2.5], normal: ['Normal', 6], bright: ['Bright', 12] };
+const hasKey = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+function lampLight(it) {
+  const l = it.light || {};
+  return { color: new THREE.Color(...LAMP_TONES[hasKey(LAMP_TONES, l.tone) ? l.tone : 'warm'][2]),
+    power: LAMP_LEVELS[hasKey(LAMP_LEVELS, l.level) ? l.level : 'normal'][1] };
+}
 const lampLights = new THREE.Group();
 scene.add(lampLights);
 function syncLamps() {
@@ -655,9 +665,10 @@ function syncLamps() {
       const g = meshes.get(it.id); if (!g || it.p.kind !== 'lamp') continue;
       let info = null; g.traverse(o => { if (o.userData.lamp) info = o.userData.lamp; });
       if (!info) continue;
-      info.mat.emissive.copy(ev ? warm : new THREE.Color(0)); info.mat.emissiveIntensity = ev ? 1.1 : 0;
+      const light = lampLight(it);                 // the shade glows in its light's colour, a little brighter for a brighter bulb
+      info.mat.emissive.copy(ev ? light.color : new THREE.Color(0)); info.mat.emissiveIntensity = ev ? 1.1 * Math.sqrt(light.power / 6) : 0;
       if (ev && visible && n < 8) {
-        const pl = new THREE.PointLight(warm, 6, 0, 2);
+        const pl = new THREE.PointLight(light.color, light.power, 0, 2);
         pl.position.set(r.x + it.x, info.y, r.z + it.z);
         pl.userData.item = it.id;
         if (n < 2) { pl.castShadow = true; pl.shadow.mapSize.set(512, 512); pl.shadow.camera.near = 0.04; pl.shadow.camera.far = 8; pl.shadow.bias = -0.0012; pl.shadow.normalBias = 0.02; pl.shadow.camera.updateProjectionMatrix(); }
@@ -1218,4 +1229,52 @@ function captureCover() {
     selBox.visible = prevSel;
     out.toBlob(b => res(b), 'image/jpeg', 0.86);
   });
+}
+
+/* ---------- A wall as a projector sees it (projector.js) ---------- */
+/* What's on a wall, in its own metres: u along it from its left end as seen from inside the room, v up from the floor.
+   Its doors and windows (with the neighbours' that cut through it), its radiators, its layout and the room's frames on it. */
+function wallPlan(r, wid) {
+  const was = R; ctx(r);
+  const plan = { len: wallLen(wid), h: H, cfg: r.walls[wid],
+    ops: wallOps(wid).map(o => ({ u0: o.u0, u1: o.u1, v0: o.v0, v1: o.v1, kind: o.o.kind })),
+    rads: (r.openings || []).filter(o => o.wall === wid && o.kind === 'radiator').map(o => ({ u0: o.off, u1: o.off + o.w, v0: o.y, v1: o.y + o.h })),
+    frames: (r.frames || []).filter(f => f.wall === wid) };
+  if (was) ctx(was);
+  return plan;
+}
+/* Parts of a wall (rects: [{ u0, u1, v0, v1 }] in wall metres) drawn square to it, px × py pixels each: the wall whole, nothing
+   standing in the room, no highlights, and an even light that keeps the paint's own colour (no sun, no lamps), a little light from
+   above so mouldings still read. What a projector puts back on the real wall. Returns one canvas per part. */
+function renderWallParts(r, wid, rects, px, py) {
+  const was = R; ctx(r);
+  const F = frameOf(r, wid);
+  const hide = [selBox, wallSel, measureGroup, markGroup, dimLines, lampLights, ...[...views.values()].map(v => v.items)].filter(o => o.visible);
+  for (const o of hide) o.visible = false;
+  const w = walls.find(x => x.roomId === r.id && x.id === wid), fullWas = w ? w.full.visible : true;
+  if (w) { w.full.visible = true; w.cut.visible = false; }
+  const light = [hemi.intensity, amb.intensity, sun.visible, scene.environmentIntensity, renderer.toneMappingExposure];
+  hemi.intensity = 0; amb.intensity = 2.4; sun.visible = false; scene.environmentIntensity = 0.15; renderer.toneMappingExposure = 1;
+  const key = new THREE.DirectionalLight(0xffffff, 0.9);
+  scene.add(key, key.target);
+  const pr = renderer.getPixelRatio(), size = renderer.getSize(new THREE.Vector2());
+  renderer.setPixelRatio(1); renderer.setSize(px, py, false);
+  const cam2 = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 1);
+  const out = rects.map(({ u0, u1, v0, v1 }) => {
+    const mid = roomOffset(r).add(wallPointOf(r, wid, (u0 + u1) / 2, (v0 + v1) / 2, 0));
+    Object.assign(cam2, { left: -(u1 - u0) / 2, right: (u1 - u0) / 2, top: (v1 - v0) / 2, bottom: -(v1 - v0) / 2 });
+    cam2.position.copy(mid).addScaledVector(F.n, 0.6); cam2.up.set(0, 1, 0); cam2.lookAt(mid); cam2.updateProjectionMatrix();
+    key.position.copy(mid).addScaledVector(F.n, 1).add(new THREE.Vector3(0, 1.2, 0)); key.target.position.copy(mid);
+    renderer.render(scene, cam2);
+    const c = document.createElement('canvas'); c.width = px; c.height = py;
+    c.getContext('2d').drawImage(renderer.domElement, 0, 0);       // straight away: the drawing buffer isn't kept
+    return c;
+  });
+  scene.remove(key, key.target); key.dispose();
+  renderer.setPixelRatio(pr); renderer.setSize(size.x, size.y, false);
+  [hemi.intensity, amb.intensity, sun.visible, scene.environmentIntensity, renderer.toneMappingExposure] = light;
+  if (w) { w.full.visible = fullWas; w.cut.visible = !fullWas; }
+  for (const o of hide) o.visible = true;
+  if (was) ctx(was);
+  return out;
 }
