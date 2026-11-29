@@ -112,6 +112,37 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 .rate button:hover ~ button .ico { fill: none; }
 .rate button:hover { background: var(--surface-2); }
 .dlg-stack { display: flex; flex-direction: column; gap: 12px; }
+/* Lists: the bookmark on cards (over the picture), the save dialog, a list's card (a mosaic of what's in it), its page, and the
+   switch that shares it. */
+.card { position: relative; }
+.save-btn { position: absolute; top: 8px; right: 8px; z-index: 4; width: 44px; height: 44px; display: grid; place-items: center; border: 0; padding: 0; border-radius: var(--r-btn); background: rgba(255, 255, 255, .94); color: var(--fg); box-shadow: 0 1px 4px rgba(17, 17, 17, .18); cursor: pointer; }
+.save-btn:hover { background: #fff; }
+[data-save].on { color: var(--accent); }
+[data-save].on .ico { fill: currentColor; }
+.card .pic.mosaic { display: grid; gap: 2px; background: var(--line); }
+.card .pic.mosaic.n2 { grid-template-columns: 1fr 1fr; }
+.card .pic.mosaic.n3, .card .pic.mosaic.n4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.card .pic.mosaic.n3 .m:first-child { grid-row: span 2; }
+.mosaic .m { position: relative; overflow: hidden; min-height: 0; background: var(--surface-2); display: grid; place-items: center; color: var(--muted); }
+.mosaic .m > svg:not(.ico) { max-width: 92%; max-height: 92%; }
+.sv-lists { display: flex; flex-direction: column; max-height: 40vh; overflow: auto; }
+.sv-row { min-height: 44px; padding: 0 4px; border-bottom: 1px solid var(--line); }
+.sv-row span { overflow-wrap: anywhere; }
+.sv-add { display: flex; gap: 8px; align-items: flex-end; }
+.sv-add .field { flex: 1; }
+.list-head .back { display: inline-block; margin-bottom: 8px; font-weight: 700; text-decoration: none; }
+.list-head h1 { overflow-wrap: anywhere; }
+.list-head .meta { color: var(--muted); }
+.list-head .row { display: flex; gap: 8px; flex-wrap: wrap; }
+#saved-body > .note, #saved-body > .empty { margin: 0 0 14px; }
+.switch { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; font-weight: 600; position: relative; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.switch .sw { position: relative; flex: none; width: 44px; height: 26px; border-radius: var(--r-btn); background: #a9a9a4; transition: background .15s; }
+.switch .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: transform .15s; }
+.switch input:checked + .sw { background: var(--accent); }
+.switch input:checked + .sw::after { transform: translateX(18px); }
+.switch input:focus-visible + .sw { outline: 2px solid var(--accent); outline-offset: 2px; }
+.switch input:disabled + .sw { opacity: .6; }
 .ad-pic { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .ad-prev { width: 96px; height: 60px; flex: none; border-radius: var(--r-media); background: var(--surface-2) center / cover no-repeat; display: grid; place-items: center; color: var(--muted); }
 /* A piece's page (How it's made, for a published piece): its maker's words and links, then Place in a room */
@@ -467,6 +498,7 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
     <nav class="nav" aria-label="Sections">
       <a href="#explore" data-nav="explore">Explore</a>
       <a href="#rooms" data-nav="rooms">My homes</a>
+      <a href="#saved" data-nav="saved" id="nav-saved" hidden>Saved</a>
       <a href="#catalogue" data-nav="catalogue">Catalogue</a>
       <a href="#shop" data-nav="shop">For shops</a>
     </nav>
@@ -508,6 +540,8 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
       <div class="grid" id="shared-rooms"></div>
     </section>
   </section>
+
+  <section class="view" id="view-saved" hidden><div id="saved-body"></div></section>
 
   <section class="view" id="view-catalogue" hidden>
     <div class="head">
@@ -4635,9 +4669,18 @@ function awsRuntime(cfg) {
     async mine() { return (await api('GET', '/me/ratings')).ratings || []; },
     rate: (kind, owner, id, stars) => api('PUT', `/me/ratings/${enc(kind)}/${enc(owner)}/${enc(id)}`, { stars }),
   };
+  /* ----- lists of saved projects (only here): yours, and sharing one with a link that opens it read-only ----- */
+  const lists = {
+    async mine() { return ((await api('GET', '/me/lists')).lists || []).map(l => ({ ...l, doc: parse(l.doc) })); },
+    save: (id, doc) => api('PUT', `/me/lists/${enc(id)}`, { doc }),
+    remove: (id) => api('DELETE', `/me/lists/${enc(id)}`),
+    async share(id) { return (await api('POST', `/me/lists/${enc(id)}/link`)).token; },
+    unshare: (id) => api('DELETE', `/me/lists/${enc(id)}/link`),
+    async open(token) { const r = await api('GET', `/lists/${enc(token)}`); return { ...r, doc: parse(r.doc) }; },
+  };
   return {
     use: async (name) => ({ db, user, assets, downloads }[name] || null),
-    ready: finishSignIn, signIn, signOut, sharing, pieces, ratings,
+    ready: finishSignIn, signIn, signOut, sharing, pieces, ratings, lists,
     get signedIn() { return !!me(); },
   };
 }
@@ -5026,7 +5069,8 @@ const S = { db: null, user: null, assets: null, uid: null, canWrite: null, isAdm
   homes: new Map(), shops: new Map(), drafts: new Map(), pieces: [], isVendor: false,
   explore: { seasons: [], ads: [] },     // Explore's hero and ads (cleanExplore)
   myRatings: new Map(), ratedAt: 0,      // your stars (on the web, signed in): "kind|owner|id" -> 1..5
-  ready: { homes: false, shops: false, drafts: false, shared: false, pieces: false }, profiles: {},
+  lists: new Map(), listsAt: 0,          // your lists (on the web, signed in): id -> { ...cleanList, id, token (while shared) }
+  ready: { homes: false, shops: false, drafts: false, shared: false, pieces: false, lists: false }, profiles: {},
   shared: new Map(),                     // homes others shared with you (on the web only): "owner/id" -> { owner, id, role, ownerName, home, rev }
   affiliates: { programmes: [] } };      // Kobo's affiliate programmes, per shop website (Settings; cleanAffiliates in catalog.js)
 const LOCAL_KEY = 'kobo-drafts-v1', LOCAL_KEY_NIDO = 'nido-drafts-v1';      // the old key still reads (FROM_NIDO)
@@ -5183,6 +5227,16 @@ function cleanExplore(src) {
 /* Today as YYYY-MM-DD, on this device's calendar; whether a season or an ad shows on it. */
 const todayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const onToday = (x, t = todayKey()) => (!x.from || x.from <= t) && (!x.to || t <= x.to);
+/* ---------- Lists (on the web): projects someone saved ----------
+   A list is its name, a note and its items: published homes and pieces (kind, owner, id), newest first, each once, and when each
+   was added. Private to its owner until they share it with a link, which opens it read-only. */
+const LIST_ITEMS = 500, LINK_TOKEN = /^[\w-]{20,100}$/;
+function cleanList(src) {
+  src = src && typeof src === 'object' ? src : {};
+  const items = (Array.isArray(src.items) ? src.items.slice(0, LIST_ITEMS + 100) : []).map(x => { const p = cleanPick(x); return p && { ...p, at: num(x.at, 0, 1e14, 0) }; })
+    .filter((p, i, a) => p && a.findIndex(q => q && q.kind === p.kind && q.owner === p.owner && q.id === p.id) === i).slice(0, LIST_ITEMS);
+  return { v: 1, name: str(src.name, 60).trim() || 'My list', note: str(src.note, 300).trim(), items, updatedAt: num(src.updatedAt, 0, 1e14, 0) };
+}
 async function saveExplore(x) {
   const doc = cleanExplore(x);
   await S.db.doc('settings/explore').set(JSON.parse(JSON.stringify(doc)));
@@ -5546,6 +5600,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('dlg'
 /* Kobo's icons are Lucide's, drawn in the text's colour: the catalogue's groups and the tools. A new one is copied from Lucide too
    (a node of lucide-react's icons, as SVG), never drawn by hand; where Lucide has none that fits, the toolbox. */
 const ICONS = {
+  bookmark: '<path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"/>',
   star: '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
   megaphone: '<path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/>',
   lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
@@ -5613,11 +5668,16 @@ function roomSVG(r, s, ox, oy, wrap) {
 }
 
 /* ---------- Router ---------- */
-const VIEWS = ['explore', 'rooms', 'catalogue', 'shop'];
+const VIEWS = ['explore', 'rooms', 'saved', 'catalogue', 'shop'];
 let view = 'explore';
 function route() {
   const h = location.hash.slice(1), join = h.startsWith('join='), pm = /^piece=([\w-]{1,80})\/([\w-]{1,60})$/.exec(h);
-  view = VIEWS.includes(h) ? h : join ? 'rooms' : 'explore';                    // an invite's link: My homes, then the invite
+  const lm = /^saved\/([\w-]{1,60})$/.exec(h), sm = /^list=([\w-]{20,100})$/.exec(h);
+  view = VIEWS.includes(h) ? h : join ? 'rooms' : lm || sm ? 'saved' : 'explore';     // an invite's link: My homes, then the invite
+  openListId = lm ? lm[1] : null; armedList = null;                              // one of your lists, or one shared by its link
+  if (!sm) sharedList = null;
+  else if (!S.connected) sharedList = { token: sm[1], state: 'wait' };
+  else if (!sharedList || sharedList.token !== sm[1] || sharedList.state === 'wait') { if (listsOn()) openSharedList(sm[1]); else sharedList = { token: sm[1], state: 'web' }; }
   if (pm) { exploreKind = 'furniture'; pendingPiece = [pm[1], pm[2]]; }         // a piece's link: Explore's furniture, then the piece
   for (const v of VIEWS) $('view-' + v).hidden = v !== view;
   for (const a of document.querySelectorAll('[data-nav]')) { if (a.dataset.nav === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
@@ -5629,8 +5689,10 @@ function route() {
 window.addEventListener('hashchange', route);
 function render() {
   renderWho();
+  $('nav-saved').hidden = !listsOn();
   if (view === 'explore') renderExplore();
   else if (view === 'rooms') renderMyRooms();
+  else if (view === 'saved') renderSaved();
   else if (view === 'catalogue') renderCatalogue();
   else if (view === 'shop') renderShop();
 }
@@ -5719,13 +5781,13 @@ function cardHtml(x) {
       ${S.isAdmin ? '<div class="row"><button type="button" class="btn small" data-explore-edit="ads">Edit the ads</button></div>' : ''}</div></article>`;
   }
   const k = esc(`${x.owner}|${x.id}`), r = x.r;
-  if (x.type === 'piece') return `<article class="card">
+  if (x.type === 'piece') return `<article class="card">${saveBtn('piece', x.owner, x.id)}
     <button type="button" class="pic" data-open-piece="${k}" tabindex="-1" aria-hidden="true"><span class="plan">${icon('hammer', 40, 1.5)}</span>${r.cover ? `<img alt="" loading="lazy" src="${assetSrc(r.cover)}" onerror="this.remove()">` : ''}</button>
     <div class="body"><button type="button" class="t" data-open-piece="${k}"></button>
       <div class="meta"><span data-by></span><span class="num">${cm(r.w)} × ${cm(r.d)} × ${cm(r.h)} cm</span>${starsLine(x.rating)}</div>
       ${r.offers.length ? `<div class="meta">${offerPills(r.offers)}</div>` : ''}
     </div></article>`;
-  return `<article class="card">
+  return `<article class="card">${saveBtn('home', x.owner, x.id)}
     <button type="button" class="pic" data-open-pub="${k}" tabindex="-1" aria-hidden="true"><span class="plan">${planSVG(r)}</span>${r.cover ? `<img alt="" loading="lazy" src="${assetSrc(r.cover)}" onerror="this.remove()">` : ''}</button>
     <div class="body">
       <button type="button" class="t" data-open-pub="${k}"></button>
@@ -5770,6 +5832,7 @@ function renderExplore() {
   $('access-note').hidden = !note; $('access-note').textContent = note;
   if (piecesOn()) loadPieces();
   if (ratingsOn() && S.uid && !S.ratedAt) loadMyRatings();
+  if (listsOn() && S.uid && !S.listsAt) loadLists();
   if (exploreKind === 'furniture' && !piecesOn()) exploreKind = 'all';
   const sort = ratingsOn() ? exploreSort : 'new';
   $('explore-sort').hidden = !ratingsOn();
@@ -5802,7 +5865,7 @@ async function loadPieces(force) {
   piecesAt = Date.now();
   try { S.pieces = (await S.cloud.pieces.list()).map(cleanPieceSummary).filter(Boolean); } catch (e) { /* keep the list there is */ }
   S.ready.pieces = true;
-  if (view === 'explore') renderExplore();
+  if (view === 'explore' || view === 'saved') render();
   refreshRateBoxes();                    // a piece's page opened from its link before the list came
 }
 /* How a card says what its maker sells.
@@ -5881,6 +5944,275 @@ document.addEventListener('keydown', (e) => {                  // the arrow keys
   for (const x of all) x.tabIndex = x === to ? 0 : -1;
   to.focus();
 });
+/* ---------- Lists (on the web, signed in): saving projects ----------
+   The bookmark on a card, on a published home and on a piece's page saves it in one of your lists or several (Save to a list).
+   Saved shows them all; a list opens at #saved/<id>, where you change its name and note, take things out, delete it or share it.
+   Shared, it has a link (#list=<token>) that opens it read-only for anyone, signed in or not, who can copy it to their lists. */
+const listsOn = () => !!(S.cloud && S.cloud.lists);
+let openListId = null, sharedList = null, armedList = null;    // sharedList: one opened by its link, { token, state, owner, ownerName, list }
+const sameItem = (i, kind, owner, id) => i.kind === kind && i.owner === owner && i.id === id;
+const listsWith = (kind, owner, id) => [...S.lists.values()].filter(l => l.items.some(i => sameItem(i, kind, owner, id)));
+const listsByDate = () => [...S.lists.values()].sort((a, b) => b.updatedAt - a.updatedAt);
+const listUrl = (token) => `${location.origin}${location.pathname}#list=${token}`;
+async function loadLists(force) {
+  if (!listsOn() || !S.uid || (!force && S.listsAt)) return;
+  S.listsAt = Date.now();
+  try {
+    const got = await S.cloud.lists.mine();
+    S.lists = new Map(got.filter(x => x && /^[\w-]{1,60}$/.test(x.id || '')).map(x => [x.id, { ...cleanList(x.doc), id: x.id, token: LINK_TOKEN.test(x.token || '') ? x.token : null }]));
+    S.ready.lists = true;
+  } catch (e) { S.listsAt = 0; }
+  render(); refreshSaveBtns();
+}
+/* Saves one list as it is now; its link stays as the server has it. */
+async function saveList(l) {
+  const doc = cleanList({ ...l, updatedAt: Date.now() }), r = await S.cloud.lists.save(l.id, doc);
+  const now = { ...doc, id: l.id, token: r && LINK_TOKEN.test(r.token || '') ? r.token : null };
+  S.lists.set(l.id, now);
+  return now;
+}
+/* The bookmark, filled when it's in one of your lists: icon only on cards and in the studio's bar, with its word on a piece's page. */
+const saveSay = (n) => (n ? `Saved in ${n} list${n === 1 ? '' : 's'}` : 'Save to a list');
+function saveBtn(kind, owner, id, cls = 'save-btn', word = false) {
+  if (!listsOn()) return '';
+  const n = listsWith(kind, owner, id).length;
+  return `<button type="button" class="${cls}${n ? ' on' : ''}" data-save="${esc(`${kind}|${owner}|${id}`)}" aria-label="${saveSay(n)}" title="${saveSay(n)}">${icon('bookmark', word ? 16 : 18)}${word ? `<span>${n ? 'Saved' : 'Save'}</span>` : ''}</button>`;
+}
+function refreshSaveBtns() {
+  for (const b of document.querySelectorAll('[data-save]')) {
+    const [kind, owner, id] = b.dataset.save.split('|'), n = listsWith(kind, owner, id).length, w = b.querySelector('span');
+    b.classList.toggle('on', n > 0); b.setAttribute('aria-label', saveSay(n)); b.title = saveSay(n);
+    if (w) w.textContent = n ? 'Saved' : 'Save';
+  }
+}
+function nameFor(kind, owner, id) {
+  const x = exploreList().find(y => y.type === kind && y.owner === owner && y.id === id);
+  if (x) return x.r.name;
+  if (studio && studio.owner === owner && studio.id === id) return studio.home.name;
+  const P = asmState && asmState.kit && asmState.kit.piece;
+  return P && P.owner === owner && P.id === id ? P.pc.name : '';
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-save]'); if (!b) return;
+  const [kind, owner, id] = b.dataset.save.split('|');
+  saveDialog(kind, owner, id);
+});
+/* Save to a list: each of your lists with a box, ticked where it is already, and a new list made right there; Done saves only the
+   lists whose box changed. */
+async function saveDialog(kind, owner, id) {
+  if (!S.uid) { toast('Sign in to save it in a list.'); return; }
+  if (!S.ready.lists) { await loadLists(true); if (!S.ready.lists) { toast('Couldn’t get your lists. Try again.'); return; } }
+  const rows = listsByDate().map(l => { const on = l.items.some(i => sameItem(i, kind, owner, id)); return { id: l.id, name: l.name, on, was: on }; });
+  const draw = () => {
+    const el = $('sv-lists');
+    el.innerHTML = rows.map((r, i) => `<label class="check sv-row" for="sv-${i}"><input type="checkbox" id="sv-${i}" data-sv="${i}"${r.on ? ' checked' : ''}><span></span></label>`).join('')
+      || '<p class="note">No lists yet. Name your first one below.</p>';
+    el.querySelectorAll('.sv-row span').forEach((s, i) => { s.textContent = rows[i].name; });
+  };
+  const add = () => {
+    const inp = $('sv-new'), name = inp.value.trim().slice(0, 60);
+    if (!name) { inp.focus(); return; }
+    if (S.lists.size + rows.filter(r => !S.lists.has(r.id)).length >= 100) { $('sv-status').textContent = 'You have 100 lists, the most there can be. Delete one in Saved first.'; return; }
+    rows.unshift({ id: newId('l'), name, on: true, was: false }); inp.value = ''; draw(); $('sv-0').focus();
+  };
+  const box = openDialog(`<form style="display:flex;flex-direction:column;gap:12px"><div class="dlg-h"><h2 id="dlg-title">Save to a list</h2><button type="button" class="btn small" data-close>Cancel</button></div>
+    <p class="note" data-svw style="margin:0"></p>
+    <div id="sv-lists" class="sv-lists"></div>
+    <div class="sv-add"><label class="field" for="sv-new"><span>A new list</span><span class="in"><input id="sv-new" maxlength="60" placeholder="Bedroom ideas" enterkeyhint="done"></span></label><button type="button" class="btn small" data-sv-add>Add</button></div>
+    <p class="note" id="sv-status" role="status"></p>
+    <div style="display:flex;justify-content:flex-end"><button type="submit" class="btn primary">Done</button></div></form>`,
+  (e) => { if (e.target.closest('[data-sv-add]')) add(); },
+  async () => {
+    if ($('sv-new').value.trim()) add();
+    const changed = rows.filter(r => r.on !== r.was);
+    if (!changed.length) { closeDialog(); return; }
+    const go = box.querySelector('[type="submit"]'); go.disabled = true;
+    try {
+      for (const r of changed) {
+        const l = S.lists.get(r.id) || { id: r.id, name: r.name, note: '', items: [], token: null };
+        await saveList({ ...l, items: r.on ? [{ kind, owner, id, at: Date.now() }, ...l.items] : l.items.filter(i => !sameItem(i, kind, owner, id)) });
+        r.was = r.on;
+      }
+      closeDialog();
+      const added = changed.filter(r => r.on), out = changed.filter(r => !r.on);
+      toast(added.length ? `Saved in ${added.map(r => r.name).join(', ')}.` : `Taken out of ${out.map(r => r.name).join(', ')}.`);
+    } catch (er) { go.disabled = false; $('sv-status').textContent = er && er.status === 409 ? 'It didn’t save: you may have 100 lists already, or a list changed meanwhile. Try again.' : 'Couldn’t save it. Try again.'; }
+    refreshSaveBtns(); if (view === 'saved') renderSaved();
+  });
+  box.querySelector('[data-svw]').textContent = nameFor(kind, owner, id);
+  box.onchange = (e) => { const c = e.target.closest('[data-sv]'); if (c) rows[+c.dataset.sv].on = c.checked; };
+  $('sv-new').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+  draw();
+}
+
+/* ---------- Saved: your lists, one of them, or one shared with you by its link ---------- */
+function resolveItems(l) {
+  const all = exploreList(), found = [], gone = [];
+  for (const i of l.items) { const x = all.find(y => y.type === i.kind && y.owner === i.owner && y.id === i.id); if (x) found.push(x); else gone.push(i); }
+  return { found, gone };
+}
+/* The pictures on a list's card: up to four of what's in it (found: its projects still in Explore, newest saved first).
+   TODO (yours): which four say most about a list? As it is, the four saved last, so the card follows what you're into lately.
+   Others: the first four ever saved (the card never changes), the best rated, or one of each kind (a home, a room, a piece). */
+function listCover(found) {
+  return found.slice(0, 4);
+}
+const coverCell = (x) => `<span class="m">${x.r.cover ? `<img alt="" loading="lazy" src="${assetSrc(x.r.cover)}" onerror="this.remove()">` : x.type === 'piece' ? icon('hammer', 28, 1.5) : planSVG(x.r)}</span>`;
+const listsLoading = () => !S.ready.homes || (piecesOn() && !S.ready.pieces);
+function renderSaved() {
+  const el = $('saved-body');
+  if (sharedList) { renderSharedList(el); return; }
+  const head = (btn = '') => `<div class="head"><div><h1>Saved</h1><p>Homes, rooms and furniture you saved from Explore, in lists of your own. Only you see a list until you share it with a link.</p></div>${btn}</div>`;
+  if (!S.connected) { el.innerHTML = head() + '<p class="note">Loading…</p>'; return; }
+  if (!listsOn()) { el.innerHTML = head() + '<div class="empty"><b>Lists are on Kobo on the web</b><span>Open Kobo at app.kobo.design to save homes and furniture in lists.</span></div>'; return; }
+  if (!S.uid) { el.innerHTML = head() + '<div class="empty"><b>Sign in to save</b><span>Save homes, rooms and furniture from Explore in lists, and share a list with a link.</span><button type="button" class="btn primary" data-sign-in>Sign in</button></div>'; return; }
+  if (!S.ready.lists) { loadLists(); el.innerHTML = head() + '<p class="note">Loading your lists…</p>'; return; }
+  if (piecesOn()) loadPieces();
+  if (openListId) {
+    const l = S.lists.get(openListId);
+    if (l) renderListPage(el, l, null);
+    else el.innerHTML = head() + '<div class="empty"><b>This list isn’t here</b><span>It may have been deleted.</span><a class="btn" href="#saved">All lists</a></div>';
+    return;
+  }
+  const lists = listsByDate();
+  el.innerHTML = head('<button type="button" class="btn primary" data-list-new>New list</button>') + (lists.length ? `<div class="grid">${lists.map(l => {
+    const cov = listCover(resolveItems(l).found).slice(0, 4), k = esc(l.id);
+    return `<article class="card">
+    <button type="button" class="pic mosaic n${cov.length}" data-open-list="${k}" tabindex="-1" aria-hidden="true">${cov.length ? cov.map(coverCell).join('') : `<span class="plan">${icon('bookmark', 40, 1.5)}</span>`}</button>
+    <div class="body"><button type="button" class="t" data-open-list="${k}"></button>
+      <div class="meta"><span>${l.items.length} saved</span>${l.token ? '<span class="pill live">Shared with a link</span>' : '<span class="pill">Only you</span>'}</div></div></article>`; }).join('')}</div>`
+    : '<div class="empty"><b>No lists yet</b><span>Tap the bookmark on anything in Explore to save it in a list, or start one with New list.</span></div>');
+  el.querySelectorAll('.card .t').forEach((t, i) => { t.textContent = lists[i].name; });
+}
+/* One list: yours (#saved/<id>), to change, share or delete, or someone's opened by its link (read-only, with Copy to my lists).
+   What's no longer in Explore isn't shown: a line says how many, and on yours a button takes them out. */
+function renderListPage(el, l, shared) {
+  const mine = !shared, { found, gone } = resolveItems(l), wait = listsLoading();
+  const acts = mine ? `<div class="row"><button type="button" class="btn" data-list-share>Share…</button><button type="button" class="btn" data-list-edit>Edit name and note</button><button type="button" class="btn danger" data-list-del>${armedList === l.id ? 'Click again to delete it' : 'Delete'}</button></div>`
+    : S.uid && listsOn() ? '<div class="row"><button type="button" class="btn primary" data-list-copy>Copy to my lists</button></div>' : '';
+  el.innerHTML = `<div class="head list-head"><div>${mine ? '<a class="back" href="#saved">← All lists</a>' : ''}<h1 data-ln></h1>${l.note ? '<p data-lnote></p>' : ''}<p class="meta" data-lby></p></div>${acts}</div>
+    ${wait && l.items.length ? '<p class="note">Loading what’s in it…</p>' : ''}
+    ${gone.length && !wait ? `<p class="note">${gone.length} of the things saved here ${gone.length === 1 ? 'isn’t' : 'aren’t'} in Explore any more.${mine ? ' <button type="button" class="btn small" data-list-clean>Take ' + (gone.length === 1 ? 'it' : 'them') + ' out</button>' : ''}</p>` : ''}
+    <div class="grid" id="list-grid">${found.map(cardHtml).join('')}</div>
+    ${!l.items.length ? `<div class="empty"><b>Nothing saved here yet</b><span>${mine ? 'Tap the bookmark on anything in Explore to save it here.' : 'Its owner hasn’t saved anything in it yet.'}</span>${mine ? '<a class="btn" href="#explore">Go to Explore</a>' : ''}</div>` : ''}`;
+  el.querySelector('[data-ln]').textContent = l.name;
+  if (l.note) el.querySelector('[data-lnote]').textContent = l.note;
+  el.querySelector('[data-lby]').textContent = mine ? `${l.items.length} saved · ${l.token ? 'Shared with a link' : 'Only you see it'}` : `A list by ${shared.ownerName || 'someone'} · ${l.items.length} saved`;
+  const g = el.querySelector('#list-grid');
+  fillCards(g, found);
+  if (mine) g.querySelectorAll('.card .body').forEach((b, i) => { const x = found[i]; b.insertAdjacentHTML('beforeend', `<div class="row"><button type="button" class="btn small" data-list-rm="${esc(`${x.type}|${x.owner}|${x.id}`)}">Take out</button></div>`); });
+}
+function renderSharedList(el) {
+  const s = sharedList;
+  if (s.state === 'wait' || s.state === 'loading') { el.innerHTML = '<p class="note">Opening the list…</p>'; return; }
+  if (s.state === 'web') { el.innerHTML = '<div class="empty"><b>Shared lists open in Kobo on the web</b><span>Open this link at app.kobo.design.</span></div>'; return; }
+  if (s.state === 'gone') { el.innerHTML = '<div class="empty"><b>This list isn’t shared any more</b><span>Its owner stopped sharing it or deleted it. Ask them for a new link.</span><a class="btn" href="#explore">Go to Explore</a></div>'; return; }
+  if (s.state === 'error') { el.innerHTML = '<div class="empty"><b>Couldn’t open the list</b><span>Check your connection and try again.</span><button type="button" class="btn" data-list-retry>Try again</button></div>'; return; }
+  renderListPage(el, s.list, s);
+}
+async function openSharedList(token) {
+  sharedList = { token, state: 'loading' };
+  if (piecesOn()) loadPieces();
+  try {
+    const r = await S.cloud.lists.open(token);
+    if (!sharedList || sharedList.token !== token) return;
+    if (S.uid && r.owner === S.uid && /^[\w-]{1,60}$/.test(r.id || '')) { sharedList = null; location.replace(`#saved/${r.id}`); return; }   // your own
+    sharedList = { token, state: 'ok', owner: str(r.owner, 80), ownerName: str(r.ownerName, 60), list: cleanList(r.doc) };
+  } catch (e) { if (!sharedList || sharedList.token !== token) return; sharedList = { token, state: e && e.status === 404 ? 'gone' : 'error' }; }
+  if (view === 'saved') renderSaved();
+}
+$('view-saved').addEventListener('click', async (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.hasAttribute('data-sign-in')) { S.cloud.signIn(); return; }
+  if (t.dataset.openList) { location.hash = `#saved/${t.dataset.openList}`; return; }
+  if (t.hasAttribute('data-list-new')) { listEditDialog(null); return; }
+  if (t.hasAttribute('data-list-retry')) { openSharedList(sharedList.token); renderSaved(); return; }
+  if (t.hasAttribute('data-list-copy')) {
+    const s = sharedList; if (!s || !s.list) return;
+    t.disabled = true;
+    if (!S.ready.lists) await loadLists(true);
+    if (S.lists.size >= 100) { t.disabled = false; toast('You have 100 lists, the most there can be. Delete one first.'); return; }
+    try { const id = newId('l'); await saveList({ id, name: s.list.name, note: s.list.note, items: s.list.items, token: null }); toast('Copied to your lists. Only you see the copy.'); location.hash = `#saved/${id}`; }
+    catch (er) { t.disabled = false; toast('Couldn’t copy it. Try again.'); }
+    return;
+  }
+  const l = openListId && S.lists.get(openListId); if (!l) return;
+  if (t.hasAttribute('data-list-share')) { listShareDialog(l); return; }
+  if (t.hasAttribute('data-list-edit')) { listEditDialog(l); return; }
+  if (t.hasAttribute('data-list-del')) {                 // asks again, on the button itself
+    if (armedList !== l.id) {
+      armedList = l.id; renderSaved(); $('saved-body').querySelector('[data-list-del]').focus();
+      setTimeout(() => { if (armedList === l.id) { armedList = null; if (view === 'saved') renderSaved(); } }, 4000);
+      return;
+    }
+    armedList = null; t.disabled = true;
+    try { await S.cloud.lists.remove(l.id); S.lists.delete(l.id); toast('List deleted.'); refreshSaveBtns(); location.hash = '#saved'; }
+    catch (er) { t.disabled = false; toast('Couldn’t delete it. Try again.'); }
+    return;
+  }
+  const out = t.dataset.listRm ? [t.dataset.listRm] : t.hasAttribute('data-list-clean') ? resolveItems(l).gone.map(i => `${i.kind}|${i.owner}|${i.id}`) : null;
+  if (out) {
+    t.disabled = true;
+    try { await saveList({ ...l, items: l.items.filter(i => !out.includes(`${i.kind}|${i.owner}|${i.id}`)) }); refreshSaveBtns(); }
+    catch (er) { toast('Couldn’t take it out. Try again.'); }
+    renderSaved();
+  }
+});
+/* A list's name and note. A new list starts here too (Saved's New list) and opens once made. */
+function listEditDialog(l) {
+  const fresh = !l;
+  const box = openDialog(`<form style="display:flex;flex-direction:column;gap:12px"><div class="dlg-h"><h2 id="dlg-title">${fresh ? 'New list' : 'Edit the list'}</h2><button type="button" class="btn small" data-close>Cancel</button></div>
+    <label class="field" for="le-name"><span>Name</span><span class="in"><input id="le-name" maxlength="60" placeholder="Bedroom ideas"></span></label>
+    <label class="field" for="le-note"><span>Note</span><span class="in"><textarea id="le-note" maxlength="300" placeholder="What it’s for, what to look out for"></textarea></span></label>
+    <p class="note" id="le-status" role="status"></p>
+    <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">${fresh ? 'Make the list' : 'Save'}</button></div></form>`, null,
+  async () => {
+    const name = $('le-name').value.trim();
+    if (!name) { $('le-status').textContent = 'Give the list a name.'; $('le-name').focus(); return; }
+    if (fresh && S.lists.size >= 100) { $('le-status').textContent = 'You have 100 lists, the most there can be. Delete one first.'; return; }
+    const go = box.querySelector('[type="submit"]'); go.disabled = true;
+    try {
+      const saved = await saveList({ ...(l || { id: newId('l'), items: [], token: null }), name, note: $('le-note').value });
+      closeDialog();
+      if (fresh) location.hash = `#saved/${saved.id}`; else renderSaved();
+    } catch (er) { go.disabled = false; $('le-status').textContent = 'Couldn’t save it. Try again.'; }
+  });
+  if (l) { $('le-name').value = l.name; $('le-note').value = l.note; }
+}
+/* Sharing a list: one switch, "Anyone with the link can see it". On, its link to copy or send; off, the link stops working for
+   good, and turning it on again makes a new one. */
+function listShareDialog(l) {
+  const box = openDialog(`<div style="display:flex;flex-direction:column;gap:14px"><div class="dlg-h"><h2 id="dlg-title">Share the list</h2><button type="button" class="btn small" data-close>Done</button></div>
+    <label class="switch" for="ls-on"><input type="checkbox" role="switch" id="ls-on"${l.token ? ' checked' : ''}><span class="sw" aria-hidden="true"></span><span>Anyone with the link can see it</span></label>
+    <div id="ls-link" class="dlg-stack"></div></div>`,
+  async (e) => {
+    if (e.target.closest('[data-copy]')) { try { await navigator.clipboard.writeText($('ls-url').value); toast('Link copied.'); } catch (er) { $('ls-url').select(); } return; }
+    if (e.target.closest('[data-send]')) { try { await navigator.share({ title: l.name, url: $('ls-url').value }); } catch (er) {} }
+  });
+  const show = () => {
+    const cur = S.lists.get(l.id) || l, el = $('ls-link');
+    el.innerHTML = cur.token ? `<label class="field" for="ls-url"><span>The list’s link</span><span class="in"><input id="ls-url" readonly></span></label>
+      <div class="addrow"><button type="button" class="btn small" data-copy>Copy</button>${navigator.share ? '<button type="button" class="btn small" data-send>Send…</button>' : ''}</div>
+      <p class="note">Whoever has it sees the list’s name and note, what’s in it and your name, signed in or not. They can’t change it; they can copy it to their own lists.</p>`
+      : '<p class="note">Only you see this list. Turn the switch on to get a link to it. Turning it off later stops that link for good.</p>';
+    if (cur.token) { const i = $('ls-url'); i.value = listUrl(cur.token); i.onfocus = () => i.select(); }
+  };
+  box.onchange = async (e) => {
+    const sw = e.target.closest('#ls-on'); if (!sw) return;
+    const on = sw.checked, cur = S.lists.get(l.id); if (!cur) return;
+    sw.disabled = true;
+    try {
+      if (on) { const t = await S.cloud.lists.share(l.id); cur.token = LINK_TOKEN.test(t || '') ? t : null; }
+      else { await S.cloud.lists.unshare(l.id); cur.token = null; }
+      toast(on ? 'Shared: anyone with the link can see it.' : 'Not shared any more: its link opens nothing now.');
+    } catch (er) { sw.checked = !on; toast('Couldn’t change that just now. Try again.'); }
+    sw.disabled = false; sw.focus(); show();
+    if (view === 'saved') renderSaved();
+  };
+  box.style.width = 'min(520px, 100%)';
+  show();
+}
+
 /* A piece's page: How it's made for it, read-only, with its maker's words and links on top, Place in a room, and its link to
    share (a vendor's "See it in your room"). Its owner, or an admin, can take it out of Explore. */
 async function openPiece(owner, id) {
@@ -5897,6 +6229,7 @@ async function openPiece(owner, id) {
       ${pc.offers.length ? `<div class="pc-buy">${pc.offers.map(o => `<a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener nofollow ugc"><span ${f(OFFER_TYPES[o.type] + (o.price !== null ? ' · ' + money(o.price, o.currency) : ''))}></span> ↗</a>`).join('')}</div>
         <p class="note" ${f(`Sold by ${by}, on their own site. Kobo takes no part in the sale.`)}></p>` : ''}
       <div class="pair"><button type="button" class="btn primary" data-pc="place">Place in a room</button><button type="button" class="btn" data-pc="link">Copy its link</button></div>
+      ${saveBtn('piece', owner, id, 'btn', true)}
       ${S.isAdmin ? '<button type="button" class="btn small" data-pc="feature">Feature on Explore…</button>' : ''}
       ${owner === S.uid || S.isAdmin ? '<button type="button" class="btn small danger" data-pc="off">Take out of Explore</button>' : ''}
     </div>`;
@@ -7254,7 +7587,7 @@ function renderStudio() {
   } else {
     if (S.isAdmin && !st.share) more.push('<button type="button" role="menuitem" id="st-feature">Feature on Explore…</button>');
     if (S.isAdmin && st.owner !== S.uid && !st.share) more.push('<button type="button" role="menuitem" class="danger" id="st-remove">Remove from Explore</button>');
-    acts.innerHTML = moreMenu(more) + '<button type="button" class="btn small primary" id="st-copy"><span class="lbl-long">Copy to my homes</span><span class="lbl-short">Copy</span></button>';
+    acts.innerHTML = (st.share ? '' : saveBtn('home', st.owner, st.id, 'rbtn save-r')) + moreMenu(more) + '<button type="button" class="btn small primary" id="st-copy"><span class="lbl-long">Copy to my homes</span><span class="lbl-short">Copy</span></button>';
   }
   syncUndo();
   const tabs = !edit ? [['list', r ? 'In this room' : 'In this home']] : r ? [['room', 'Room'], ['list', 'Shopping']] : [['flat', 'Rooms'], ['list', 'Shopping']];
@@ -8808,7 +9141,7 @@ queueMicrotask(() => { route(); connect().then(() => {
   S.connected = true;
   loadShared(true);
   // an invite's link, also when it's back from the sign-in page (which brings the address's #join= back only now): route() offers it
-  if (location.hash.startsWith('#join=') || location.hash.startsWith('#piece=')) route(); else render();
+  if (/^#(join|piece|list)=/.test(location.hash)) route(); else render();
 }); });
 
 /* =====================================================================

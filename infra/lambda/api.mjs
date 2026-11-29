@@ -14,6 +14,8 @@
      SETTING#<id>    SETTING                 one of Kobo's settings (SETTINGS), admins'    doc, editedBy
      USER#<sub>      RATED#<kind>#<owner>#<id>   someone's rating of a published home or piece   kind, owner, id, stars, at
      RATING#<kind>#<owner>#<id>  TOTAL       its ratings added up; GSI1 = RATINGS#<kind> / owner#id   sum, count, ver
+     USER#<sub>      LIST#<id>               a list of projects someone saved              doc, token (while shared), updatedAt
+     LISTLINK#<token>  LINK                  a list's share link: whoever has it reads the list   owner, id, ownerName, createdAt
    Documents are stored as JSON strings: the app validates and cleans everything it reads.
    expiresAt (seconds) is the table's time to live: DynamoDB deletes invites and versions some time after it passes, so the API
    checks it too. An invite's link holds a random token; the table keeps only its SHA-256, so the table alone opens nothing.
@@ -22,7 +24,9 @@
    they sell it made or as a kit. Anyone signed in publishes homes and pieces.
    Ratings: 1 to 5 stars, one per person per home or piece, changed or taken back at any time; nobody rates their own. A rating and
    its project's total change together (one transaction, conditional on the total as it was read), and the lists of homes and
-   pieces carry each total, set here and never from the owner's summary. Totals outlive unpublishing, so publishing again keeps them. */
+   pieces carry each total, set here and never from the owner's summary. Totals outlive unpublishing, so publishing again keeps them.
+   Lists: each person's own (at most MAX_LISTS), private until they share one with a link. The link is a random token that opens
+   the list read-only; turning sharing off deletes it, and turning it on again makes a new one, so an old link opens nothing. */
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, DeleteCommand, QueryCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import { S3Client } from '@aws-sdk/client-s3';
@@ -40,7 +44,8 @@ export const MAX_UPLOAD = 10 * 1024 * 1024;
 export const UPLOAD_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/json']);
 const ID = /^[\w-]{1,60}$/, OWNER = /^[\w-]{1,80}$/, AT = /^\d{1,15}$/, HASH = /^[0-9a-f]{64}$/, TOKEN = /^[\w-]{20,100}$/;
 const DAY = 864e5;
-export const INVITE_DAYS = 7, VERSION_DAYS = 30, VERSION_GAP = 15 * 60e3, MAX_MEMBERS = 50, MAX_PENDING = 20;
+export const INVITE_DAYS = 7, VERSION_DAYS = 30, VERSION_GAP = 15 * 60e3, MAX_MEMBERS = 50, MAX_PENDING = 20, MAX_LISTS = 100;
+const MAX_LIST = 64 * 1024;
 const ROLES = new Set(['view', 'edit']);
 
 /* Catalogues that ship with the app (read-only, so they cost nothing to store). Kobo Paint is provisional: a stand-in
@@ -100,6 +105,8 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
   const homeName = (doc) => { try { return String(JSON.parse(doc).name || '').slice(0, 60); } catch (e) { return ''; } };
   const ratedKey = (sub, kind, owner, id) => ({ PK: `USER#${sub}`, SK: `RATED#${kind}#${owner}#${id}` });
   const totalKey = (kind, owner, id) => ({ PK: `RATING#${kind}#${owner}#${id}`, SK: 'TOTAL' });
+  const listKey = (owner, id) => ({ PK: `USER#${owner}`, SK: `LIST#${id}` });
+  const linkKey = (token) => ({ PK: `LISTLINK#${token}`, SK: 'LINK' });
   /* Every total of one kind, by owner#id: small items, one query, joined to the list that's asked for. */
   const totals = async (kind) => new Map((await queryAll({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :p', ExpressionAttributeValues: { ':p': `RATINGS#${kind}` } }, 5000))
     .map(t => [`${t.owner}#${t.id}`, { sum: t.sum || 0, count: t.count || 0 }]));
@@ -152,6 +159,7 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
     if (p.at !== undefined && !AT.test(p.at)) return fail(400, 'Bad version');
     if (p.invite !== undefined && !HASH.test(p.invite)) return fail(400, 'Bad invite');
     if (p.kind !== undefined && !Object.hasOwn(KINDS, p.kind)) return fail(400, 'Bad kind');
+    if (p.token !== undefined && !TOKEN.test(p.token)) return fail(400, 'Bad link');
     try {
       switch (route) {
         // ----- public reads -----
@@ -175,6 +183,11 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
           const items = await queryAll({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :p', ExpressionAttributeValues: { ':p': 'SHOPS' } });
           const shops = items.map(i => ({ id: i.id, doc: i.doc }));
           return json(200, { shops: [...builtinShops.filter(b => !shops.some(x => x.id === b.id)), ...shops] });
+        }
+        case 'GET /api/lists/{token}': {          // a shared list, by its link
+          const l = await get(linkKey(p.token)), it = l && await get(listKey(l.owner, l.id));
+          if (!it || it.token !== p.token) return fail(404, 'This list isn’t shared any more');
+          return json(200, { owner: l.owner, id: l.id, ownerName: l.ownerName, doc: it.doc, updatedAt: it.updatedAt });
         }
         case 'GET /api/settings/{id}': {
           if (!SETTINGS.has(p.id)) return fail(404, 'No such setting');
@@ -240,6 +253,52 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
             } catch (e) { if (!refused(e)) throw e; }
           }
           return fail(409, 'Many ratings at once. Try again.');
+        }
+        // ----- your lists, and sharing one with a link -----
+        case 'GET /api/me/lists': {
+          const items = await under(`USER#${u.sub}`, 'LIST#', MAX_LISTS);
+          return json(200, { lists: items.map(i => ({ id: i.id, doc: i.doc, token: i.token || null, updatedAt: i.updatedAt })) });
+        }
+        case 'PUT /api/me/lists/{id}': {
+          const b = readBody(ev), doc = b && b.doc && typeof b.doc === 'object' && !Array.isArray(b.doc) ? JSON.stringify(b.doc) : null;
+          if (!doc || Buffer.byteLength(doc) > MAX_LIST) return fail(400, 'The list is missing or too big');
+          const key = listKey(u.sub, p.id), prev = await get(key);
+          if (!prev && (await under(`USER#${u.sub}`, 'LIST#', MAX_LISTS)).length >= MAX_LISTS) return fail(409, `You can have at most ${MAX_LISTS} lists`);
+          const cond = !prev ? { ConditionExpression: 'attribute_not_exists(PK)' }          // its link, made or deleted meanwhile, stays as it is
+            : prev.token ? { ConditionExpression: '#t = :t', ExpressionAttributeNames: { '#t': 'token' }, ExpressionAttributeValues: { ':t': prev.token } }
+            : { ConditionExpression: 'attribute_not_exists(#t)', ExpressionAttributeNames: { '#t': 'token' } };
+          try { await put({ ...key, id: p.id, doc, ...(prev && prev.token ? { token: prev.token } : {}), updatedAt: now() }, cond); }
+          catch (e) { if (refused(e)) return fail(409, 'The list changed meanwhile. Try again.'); throw e; }
+          return json(200, { ok: true, token: (prev && prev.token) || null });
+        }
+        case 'DELETE /api/me/lists/{id}': {
+          const it = await get(listKey(u.sub, p.id));
+          if (it && it.token) await del(linkKey(it.token));
+          await del(listKey(u.sub, p.id));
+          return json(200, { ok: true });
+        }
+        case 'POST /api/me/lists/{id}/link': {
+          const it = await get(listKey(u.sub, p.id));
+          if (!it) return fail(404, 'Save the list first');
+          if (it.token) return json(200, { token: it.token });
+          const token = randomBytes(18).toString('base64url');
+          try {
+            await db.send(new TransactWriteCommand({ TransactItems: [
+              { Put: { TableName: table, Item: { ...linkKey(token), owner: u.sub, id: p.id, ownerName: u.name, createdAt: now() }, ConditionExpression: 'attribute_not_exists(PK)' } },
+              { Put: { TableName: table, Item: { ...it, token }, ConditionExpression: 'attribute_not_exists(#t) AND #u = :u', ExpressionAttributeNames: { '#t': 'token', '#u': 'updatedAt' }, ExpressionAttributeValues: { ':u': it.updatedAt } } }] }));
+          } catch (e) { if (refused(e)) return fail(409, 'The list changed meanwhile. Try again.'); throw e; }
+          return json(200, { token });
+        }
+        case 'DELETE /api/me/lists/{id}/link': {
+          const it = await get(listKey(u.sub, p.id));
+          if (!it || !it.token) return json(200, { ok: true });
+          const { token, ...rest } = it;
+          try {
+            await db.send(new TransactWriteCommand({ TransactItems: [
+              { Delete: { TableName: table, Key: linkKey(token) } },
+              { Put: { TableName: table, Item: rest, ConditionExpression: '#t = :t', ExpressionAttributeNames: { '#t': 'token' }, ExpressionAttributeValues: { ':t': token } } }] }));
+          } catch (e) { if (refused(e)) return fail(409, 'The list changed meanwhile. Try again.'); throw e; }
+          return json(200, { ok: true });
         }
         // ----- your own homes -----
         case 'GET /api/me/drafts': {
@@ -402,6 +461,8 @@ export const ROUTES = [
   ['PUT', '/api/homes/{id}', true], ['DELETE', '/api/homes/{owner}/{id}', true],
   ['PUT', '/api/pieces/{id}', true], ['DELETE', '/api/pieces/{owner}/{id}', true],
   ['GET', '/api/me/ratings', true], ['PUT', '/api/me/ratings/{kind}/{owner}/{id}', true],
+  ['GET', '/api/lists/{token}'], ['GET', '/api/me/lists', true], ['PUT', '/api/me/lists/{id}', true], ['DELETE', '/api/me/lists/{id}', true],
+  ['POST', '/api/me/lists/{id}/link', true], ['DELETE', '/api/me/lists/{id}/link', true],
   ['GET', '/api/me/drafts', true], ['PUT', '/api/me/drafts/{id}', true], ['DELETE', '/api/me/drafts/{id}', true],
   ['POST', '/api/me/drafts/{id}/invites', true], ['GET', '/api/me/drafts/{id}/access', true],
   ['PUT', '/api/me/drafts/{id}/members/{member}', true], ['DELETE', '/api/me/drafts/{id}/members/{member}', true], ['DELETE', '/api/me/drafts/{id}/invites/{invite}', true],

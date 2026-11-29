@@ -178,3 +178,46 @@ test('settings: explore (the hero and the ads) is one of them', async () => {
   assert.equal((await call(h, 'PUT /api/settings/{id}', { params: { id: 'explore' }, body: { doc }, user: as('kobo-admin', 'Admin', '[admins]') })).status, 200);
   assert.deepEqual(JSON.parse((await call(h, 'GET /api/settings/{id}', { params: { id: 'explore' } })).body.doc), doc);
 });
+
+test('lists: private to each person until shared with a link, which opens it read-only and dies when sharing is off', async () => {
+  const h = setup(), ana = as('ana', 'Ana'), bea = as('bea', 'Bea');
+  const doc = { v: 1, name: 'Bedroom ideas', note: '', items: [{ kind: 'home', owner: 'bea', id: 'r-1', at: 5 }] };
+  const save = (id, d, user = ana) => call(h, 'PUT /api/me/lists/{id}', { params: { id }, body: { doc: d }, user });
+  const mine = async (user = ana) => (await call(h, 'GET /api/me/lists', { user })).body.lists;
+  const open = (token) => call(h, 'GET /api/lists/{token}', { params: { token } });
+  assert.equal((await call(h, 'GET /api/me/lists')).status, 401);
+  for (const bad of [null, [], 'x', { name: 'x'.repeat(70 * 1024) }]) assert.equal((await save('l-1', bad)).status, 400);
+  assert.deepEqual(await save('l-1', doc).then(r => r.body), { ok: true, token: null });
+  assert.equal((await mine()).length, 1);
+  assert.equal((await mine(bea)).length, 0);                                  // nobody else's
+  assert.equal((await call(h, 'POST /api/me/lists/{id}/link', { params: { id: 'l-1' }, user: bea })).status, 404);
+  const t1 = (await call(h, 'POST /api/me/lists/{id}/link', { params: { id: 'l-1' }, user: ana })).body.token;
+  assert.match(t1, /^[\w-]{20,100}$/);
+  assert.equal((await call(h, 'POST /api/me/lists/{id}/link', { params: { id: 'l-1' }, user: ana })).body.token, t1);   // the same link
+  let shared = await open(t1);                                                 // signed out, by the link
+  assert.equal(shared.status, 200);
+  assert.deepEqual([shared.body.owner, shared.body.id, shared.body.ownerName, JSON.parse(shared.body.doc).name], ['ana', 'l-1', 'Ana', 'Bedroom ideas']);
+  assert.deepEqual((await save('l-1', { ...doc, name: 'Bedroom' })).body, { ok: true, token: t1 });   // a change keeps the link
+  assert.equal(JSON.parse((await open(t1)).body.doc).name, 'Bedroom');
+  assert.equal((await mine())[0].token, t1);
+  await call(h, 'DELETE /api/me/lists/{id}/link', { params: { id: 'l-1' }, user: ana });
+  assert.equal((await open(t1)).status, 404);                                  // off: the link opens nothing
+  assert.equal((await mine())[0].token, null);
+  assert.equal(JSON.parse((await mine())[0].doc).name, 'Bedroom');               // the list itself stays
+  const t2 = (await call(h, 'POST /api/me/lists/{id}/link', { params: { id: 'l-1' }, user: ana })).body.token;
+  assert.notEqual(t2, t1);
+  assert.equal((await open(t1)).status, 404);
+  assert.equal((await open(t2)).status, 200);
+  assert.equal((await open('short')).status, 400);
+  assert.equal((await open('x'.repeat(30))).status, 404);
+  await call(h, 'DELETE /api/me/lists/{id}', { params: { id: 'l-1' }, user: ana });
+  assert.equal((await open(t2)).status, 404);                                  // deleted with its list
+  assert.equal((await mine()).length, 0);
+});
+
+test('lists: at most 100 each', async () => {
+  const h = setup(), ana = as('ana');
+  for (let i = 0; i < 100; i++) assert.equal((await call(h, 'PUT /api/me/lists/{id}', { params: { id: `l-${i}` }, body: { doc: { name: 'x' } }, user: ana })).status, 200);
+  assert.equal((await call(h, 'PUT /api/me/lists/{id}', { params: { id: 'l-100' }, body: { doc: { name: 'x' } }, user: ana })).status, 409);
+  assert.equal((await call(h, 'PUT /api/me/lists/{id}', { params: { id: 'l-5' }, body: { doc: { name: 'y' } }, user: ana })).status, 200);   // changing one still works
+});

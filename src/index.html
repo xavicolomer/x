@@ -112,6 +112,37 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 .rate button:hover ~ button .ico { fill: none; }
 .rate button:hover { background: var(--surface-2); }
 .dlg-stack { display: flex; flex-direction: column; gap: 12px; }
+/* Lists: the bookmark on cards (over the picture), the save dialog, a list's card (a mosaic of what's in it), its page, and the
+   switch that shares it. */
+.card { position: relative; }
+.save-btn { position: absolute; top: 8px; right: 8px; z-index: 4; width: 44px; height: 44px; display: grid; place-items: center; border: 0; padding: 0; border-radius: var(--r-btn); background: rgba(255, 255, 255, .94); color: var(--fg); box-shadow: 0 1px 4px rgba(17, 17, 17, .18); cursor: pointer; }
+.save-btn:hover { background: #fff; }
+[data-save].on { color: var(--accent); }
+[data-save].on .ico { fill: currentColor; }
+.card .pic.mosaic { display: grid; gap: 2px; background: var(--line); }
+.card .pic.mosaic.n2 { grid-template-columns: 1fr 1fr; }
+.card .pic.mosaic.n3, .card .pic.mosaic.n4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.card .pic.mosaic.n3 .m:first-child { grid-row: span 2; }
+.mosaic .m { position: relative; overflow: hidden; min-height: 0; background: var(--surface-2); display: grid; place-items: center; color: var(--muted); }
+.mosaic .m > svg:not(.ico) { max-width: 92%; max-height: 92%; }
+.sv-lists { display: flex; flex-direction: column; max-height: 40vh; overflow: auto; }
+.sv-row { min-height: 44px; padding: 0 4px; border-bottom: 1px solid var(--line); }
+.sv-row span { overflow-wrap: anywhere; }
+.sv-add { display: flex; gap: 8px; align-items: flex-end; }
+.sv-add .field { flex: 1; }
+.list-head .back { display: inline-block; margin-bottom: 8px; font-weight: 700; text-decoration: none; }
+.list-head h1 { overflow-wrap: anywhere; }
+.list-head .meta { color: var(--muted); }
+.list-head .row { display: flex; gap: 8px; flex-wrap: wrap; }
+#saved-body > .note, #saved-body > .empty { margin: 0 0 14px; }
+.switch { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; font-weight: 600; position: relative; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.switch .sw { position: relative; flex: none; width: 44px; height: 26px; border-radius: var(--r-btn); background: #a9a9a4; transition: background .15s; }
+.switch .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: transform .15s; }
+.switch input:checked + .sw { background: var(--accent); }
+.switch input:checked + .sw::after { transform: translateX(18px); }
+.switch input:focus-visible + .sw { outline: 2px solid var(--accent); outline-offset: 2px; }
+.switch input:disabled + .sw { opacity: .6; }
 .ad-pic { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .ad-prev { width: 96px; height: 60px; flex: none; border-radius: var(--r-media); background: var(--surface-2) center / cover no-repeat; display: grid; place-items: center; color: var(--muted); }
 /* A piece's page (How it's made, for a published piece): its maker's words and links, then Place in a room */
@@ -467,6 +498,7 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
     <nav class="nav" aria-label="Sections">
       <a href="#explore" data-nav="explore">Explore</a>
       <a href="#rooms" data-nav="rooms">My homes</a>
+      <a href="#saved" data-nav="saved" id="nav-saved" hidden>Saved</a>
       <a href="#catalogue" data-nav="catalogue">Catalogue</a>
       <a href="#shop" data-nav="shop">For shops</a>
     </nav>
@@ -508,6 +540,8 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
       <div class="grid" id="shared-rooms"></div>
     </section>
   </section>
+
+  <section class="view" id="view-saved" hidden><div id="saved-body"></div></section>
 
   <section class="view" id="view-catalogue" hidden>
     <div class="head">

@@ -382,7 +382,8 @@ const S = { db: null, user: null, assets: null, uid: null, canWrite: null, isAdm
   homes: new Map(), shops: new Map(), drafts: new Map(), pieces: [], isVendor: false,
   explore: { seasons: [], ads: [] },     // Explore's hero and ads (cleanExplore)
   myRatings: new Map(), ratedAt: 0,      // your stars (on the web, signed in): "kind|owner|id" -> 1..5
-  ready: { homes: false, shops: false, drafts: false, shared: false, pieces: false }, profiles: {},
+  lists: new Map(), listsAt: 0,          // your lists (on the web, signed in): id -> { ...cleanList, id, token (while shared) }
+  ready: { homes: false, shops: false, drafts: false, shared: false, pieces: false, lists: false }, profiles: {},
   shared: new Map(),                     // homes others shared with you (on the web only): "owner/id" -> { owner, id, role, ownerName, home, rev }
   affiliates: { programmes: [] } };      // Kobo's affiliate programmes, per shop website (Settings; cleanAffiliates in catalog.js)
 const LOCAL_KEY = 'kobo-drafts-v1', LOCAL_KEY_NIDO = 'nido-drafts-v1';      // the old key still reads (FROM_NIDO)
@@ -539,6 +540,16 @@ function cleanExplore(src) {
 /* Today as YYYY-MM-DD, on this device's calendar; whether a season or an ad shows on it. */
 const todayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const onToday = (x, t = todayKey()) => (!x.from || x.from <= t) && (!x.to || t <= x.to);
+/* ---------- Lists (on the web): projects someone saved ----------
+   A list is its name, a note and its items: published homes and pieces (kind, owner, id), newest first, each once, and when each
+   was added. Private to its owner until they share it with a link, which opens it read-only. */
+const LIST_ITEMS = 500, LINK_TOKEN = /^[\w-]{20,100}$/;
+function cleanList(src) {
+  src = src && typeof src === 'object' ? src : {};
+  const items = (Array.isArray(src.items) ? src.items.slice(0, LIST_ITEMS + 100) : []).map(x => { const p = cleanPick(x); return p && { ...p, at: num(x.at, 0, 1e14, 0) }; })
+    .filter((p, i, a) => p && a.findIndex(q => q && q.kind === p.kind && q.owner === p.owner && q.id === p.id) === i).slice(0, LIST_ITEMS);
+  return { v: 1, name: str(src.name, 60).trim() || 'My list', note: str(src.note, 300).trim(), items, updatedAt: num(src.updatedAt, 0, 1e14, 0) };
+}
 async function saveExplore(x) {
   const doc = cleanExplore(x);
   await S.db.doc('settings/explore').set(JSON.parse(JSON.stringify(doc)));

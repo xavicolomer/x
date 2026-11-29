@@ -249,9 +249,18 @@ function awsRuntime(cfg) {
     async mine() { return (await api('GET', '/me/ratings')).ratings || []; },
     rate: (kind, owner, id, stars) => api('PUT', `/me/ratings/${enc(kind)}/${enc(owner)}/${enc(id)}`, { stars }),
   };
+  /* ----- lists of saved projects (only here): yours, and sharing one with a link that opens it read-only ----- */
+  const lists = {
+    async mine() { return ((await api('GET', '/me/lists')).lists || []).map(l => ({ ...l, doc: parse(l.doc) })); },
+    save: (id, doc) => api('PUT', `/me/lists/${enc(id)}`, { doc }),
+    remove: (id) => api('DELETE', `/me/lists/${enc(id)}`),
+    async share(id) { return (await api('POST', `/me/lists/${enc(id)}/link`)).token; },
+    unshare: (id) => api('DELETE', `/me/lists/${enc(id)}/link`),
+    async open(token) { const r = await api('GET', `/lists/${enc(token)}`); return { ...r, doc: parse(r.doc) }; },
+  };
   return {
     use: async (name) => ({ db, user, assets, downloads }[name] || null),
-    ready: finishSignIn, signIn, signOut, sharing, pieces, ratings,
+    ready: finishSignIn, signIn, signOut, sharing, pieces, ratings, lists,
     get signedIn() { return !!me(); },
   };
 }
