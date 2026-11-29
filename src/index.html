@@ -389,23 +389,19 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 .asm-cut { fill: #f3eee4; stroke: var(--fg); stroke-width: 1; }
 .asm-left { fill: var(--surface-2); stroke: var(--line); stroke-width: 1; }
 /* Project a wall (projector.js): the How it's made layout, a black stage for the pictures (what's shown at its top right, the
-   pictures' arrows at its foot), and the picture alone, full screen, for the projector */
+   wall's map with the light on it, which drags), and the picture alone, full screen, for the projector */
 .pj-stage { position: relative; min-height: 0; overflow: hidden; background: #000; }
 .pj-stage canvas { display: block; width: 100%; height: 100%; }
 .pj-show { position: absolute; top: 12px; right: 12px; }
-.pj-nav { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 4px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-btn); padding: 4px 6px; }
-.pj-nav[hidden] { display: none; }
-.pj-nav .ibtn { width: 36px; height: 36px; }
-.pj-nav .ibtn:disabled { opacity: .35; cursor: default; }
-.pj-nav span { min-width: 104px; padding: 0 8px; text-align: center; font-size: 12.5px; font-weight: 700; }
 .pj-p { margin: 0; font-size: 14px; }
-.pj-map { width: 100%; height: auto; display: block; }
+.pj-map { width: 100%; height: auto; display: block; cursor: pointer; }
 .pj-map .pj-wall { fill: var(--surface-2); stroke: var(--fg); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .pj-map .pj-op { fill: var(--bg); stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .pj-map .pj-tile { fill: none; stroke: var(--accent); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
 .pj-map .pj-tile.on { fill: var(--accent); fill-opacity: .2; stroke-width: 2; stroke-dasharray: none; }
-.pj-map text { fill: var(--fg); font-family: var(--font-ui); font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+.pj-map .pj-fr { fill: none; stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.pj-map [data-pjpatch] { cursor: grab; touch-action: none; }
+.pj-map [data-pjpatch]:active { cursor: grabbing; }
 .pj-full { position: fixed; inset: 0; z-index: 90; background: #000; cursor: none; }
 .pj-full[hidden] { display: none; }
 .pj-full canvas { display: block; width: 100%; height: 100%; }
@@ -581,11 +577,6 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
   <div class="pj-stage" id="pj-stage">
     <canvas id="pj-view" aria-hidden="true"></canvas>
     <div class="seg pj-show" role="group" aria-label="Show"><button type="button" data-pjshow="guide" aria-pressed="true">Guide</button><button type="button" data-pjshow="result" aria-pressed="false">Result</button></div>
-    <div class="pj-nav" id="pj-nav" hidden>
-      <button type="button" class="ibtn" id="pj-prev" aria-label="Picture before" title="Picture before"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-      <span id="pj-count" class="num" aria-live="polite"></span>
-      <button type="button" class="ibtn" id="pj-next" aria-label="Next picture" title="Next picture"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
-    </div>
   </div>
   <div class="asm-info" id="pj-info"></div>
 </div>
