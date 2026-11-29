@@ -471,7 +471,7 @@ function asmInfo(kit) {
   const runners = kit.runners ? `<div class="sec-h" id="asm-run-h">Runners</div><div class="chips" role="group" aria-labelledby="asm-run-h">${Object.entries(RUNNERS).map(([key, r]) =>
     `<button type="button" class="chip" data-runner="${key}" aria-pressed="${key === kit.runners}">${r.chip}</button>`).join('')}</div>
     <p class="note">${RUNNERS[kit.runners].about} Sizes vary between brands: check the runners’ sheet before cutting.</p>` : '';
-  const html = `<div class="asm-now" id="asm-now"><b></b><p></p></div>
+  const html = `${kit.top ? kit.top(f) : ''}<div class="asm-now" id="asm-now"><b></b><p></p></div>
     <div class="sec-h">Parts</div>${kit.alike ? `<p class="note" ${f(kit.alike)}></p>` : ''}<div class="asm-list">${parts}</div>${boards}${runners}
     <div class="sec-h">${st.kind === 'strips' ? 'Cut from strips' : 'Cut from boards'}</div>${plan}<p class="note" ${f(st.text)}></p>
     <div class="sec-h">Fixings and supplies</div><div class="asm-list">${kit.supplies.map(([s, amount]) => `<div class="asm-row"><span class="asm-ico">${icon(s[2], 20)}</span><span class="tx"><b>${s[0]}</b><small>${amount}</small></span>${link(s)}</div>`).join('')}</div>

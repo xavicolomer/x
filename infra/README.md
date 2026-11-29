@@ -78,6 +78,18 @@ With `googleSignIn` set, Cognito's sign-in page offers Google next to the email 
 
 Someone who signed up with an email address and then signs in with Google gets a second, empty account. To join them, link the Google identity to the first account with `aws cognito-idp admin-link-provider-for-user`. It needs the Google account's id: sign in with Google once, note the new user's name (`Google_<id>`), delete that user, then link.
 
+## The landing page
+
+`../landing` is the page at the main address (`zone` in `cdk.json`, kobo.design), with www sent on to it. It has a CDK app of its own, `bin/landing.mjs`, and one stack, `KoboLanding`, in us-east-1 (`lib/kobo-landing-stack.mjs`): a private bucket, CloudFront, a certificate and the DNS records. Deploying it never touches the app, and `cdk deploy --all` never touches it.
+
+```bash
+npm run deploy:landing          # cdk deploy -a "node bin/landing.mjs" KoboLanding
+```
+
+The Spanish page is written from the English one: after editing `landing/index.html`, run `python tools/landing_es.py` from the project root, then deploy. Pages are checked again by browsers after five minutes and pictures after a day; a deploy clears CloudFront's copy. To remove it: `npx cdk destroy -a "node bin/landing.mjs" KoboLanding`.
+
+Two DNS records in the zone are not the stack's and must stay: the `google-site-verification` TXT record (Google Search Console) and the `verify.bing.com` CNAME (Bing Webmaster Tools). Without them the search engines stop reporting on the site.
+
 ## Remove it
 
 ```bash
@@ -110,7 +122,9 @@ One table, keys `PK` and `SK`, and one index `GSI1`:
 | `USER#<owner>` | `VERS#<id>#<time>` | A version of a home: when, and who saved it | |
 | `VERDOC#<owner>#<id>#<time>` | `DOC` | That version's home | |
 | `SHOP#<sub>` | `SHOP` | A shop and its products | `SHOPS` / id |
-| `SETTING#<id>` | `SETTING` | One of Kobo's settings (`SETTINGS` in `lambda/api.mjs`: `affiliates`, the affiliate programmes). Everyone reads it, admins write it | |
+| `SETTING#<id>` | `SETTING` | One of Kobo's settings (`SETTINGS` in `lambda/api.mjs`: `affiliates`, the affiliate programmes; `explore`, Explore's seasons and ads). Everyone reads it, admins write it | |
+| `USER#<sub>` | `RATED#<kind>#<owner>#<id>` | Someone's stars (1 to 5) for a published home or piece (`kind` home or piece) | |
+| `RATING#<kind>#<owner>#<id>` | `TOTAL` | That project's ratings added up (`sum`, `count`, `ver`), changed in one transaction with the rating; kept after unpublishing | `RATINGS#<kind>` / `<owner>#<id>` |
 
 Homes, shops and settings are stored as JSON text. The app checks and cleans everything it reads, and the API limits each document to 350 KB.
 

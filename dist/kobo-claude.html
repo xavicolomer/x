@@ -11,7 +11,7 @@
 :root {
   --bg: #ffffff; --scene: #f2f2f0; --surface: #ffffff; --surface-2: #f4f4f2; --fg: #141414; --muted: #6a6a66; --line: #e7e7e4;
   --accent: #2c6b58; --accent-ink: #ffffff; --accent-soft: #e8f2ee; --clay: #a5543f; --clay-soft: #f8ece7;
-  --bad: #b2391b; --bad-bg: #fcebe5;
+  --bad: #b2391b; --bad-bg: #fcebe5; --star: #b77a0a;
   --r-btn: 999px; --r-panel: 10px; --r-media: 6px;
   --elev: 0 6px 24px rgba(17, 17, 17, .08); --shadow: var(--elev);
   --font-display: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -43,9 +43,11 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .who { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; min-width: 0; }
 .who img { width: 26px; height: 26px; border-radius: 50%; }
 .who { position: relative; }
-.who-btn { display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--fg); font-weight: 600; font-size: 13px; padding: 3px 10px 3px 3px; border-radius: var(--r-btn); cursor: pointer; }
-.who-btn:hover, .who-btn[aria-expanded="true"] { background: var(--surface-2); }
-.who-btn svg { color: var(--muted); }
+/* The account: its photo or initials alone, a 44 px target; the name and address are in its menu */
+.who-btn { display: inline-grid; place-items: center; border: 0; background: transparent; padding: 4px; border-radius: 50%; cursor: pointer; }
+.who-btn img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; display: block; }
+.who-btn:hover img, .who-btn[aria-expanded="true"] img { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--line); }
+.who-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; min-width: 200px; background: var(--surface); border-radius: var(--r-panel); box-shadow: var(--elev); padding: 6px; display: flex; flex-direction: column; gap: 2px; }
 .menu-h { display: flex; flex-direction: column; padding: 8px 10px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; color: var(--fg); }
 .menu-h small { color: var(--muted); font-size: 12px; }
@@ -82,6 +84,45 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 .card .pic .pv-tag { position: absolute; left: 10px; bottom: 10px; z-index: 3; }
 .card .body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .card .t { font-weight: 800; font-size: 15px; overflow-wrap: anywhere; }
+#explore-kind { margin: 0 0 14px; }
+/* Explore: the hero (the season's picks), Top and New (one row of tabs), the ads between the cards, and the stars. */
+.hero { margin: 0 0 18px; padding: 16px; border-radius: var(--r-panel); background: var(--accent-soft); display: flex; flex-direction: column; gap: 12px; }
+.hero[hidden], .ptabs[hidden], .dlg-stack[hidden], .chip[hidden] { display: none; }
+.hero-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.hero-h h2 { margin: 0; font-family: var(--font-display); font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
+.hero-h p { margin: 4px 0 0; color: var(--muted); max-width: 60ch; }
+.hero-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 1fr); gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 2px; }
+.hero-row .card { scroll-snap-align: start; }
+.ptabs { display: flex; gap: 4px; margin: 0 0 12px; border-bottom: 1px solid var(--line); }
+.ptabs button { border: 0; background: none; padding: 0 16px; min-height: 44px; font-weight: 700; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.ptabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.card.ad .ad-tag { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.card a.t { color: inherit; text-decoration: none; align-self: flex-start; }
+.card a.t:hover, .card.ad .pic:hover + .body a.t { text-decoration: underline; text-underline-offset: 3px; }
+.card.ad .body .note { margin: 0; }
+.stars { display: inline-flex; align-items: center; gap: 3px; color: var(--fg); font-weight: 700; }
+.stars .ico { fill: var(--star); stroke: var(--star); }
+.stars small { color: var(--muted); font-weight: 400; font-size: inherit; }
+.rate-box { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; }
+.rate { display: flex; gap: 0; }
+.rate button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; padding: 0; background: none; border-radius: var(--r-btn); color: var(--muted); cursor: pointer; }
+.rate button.on, .rate:hover button { color: var(--star); }
+.rate button.on .ico, .rate:hover button .ico { fill: var(--star); }
+.rate button:hover ~ button { color: var(--muted); }
+.rate button:hover ~ button .ico { fill: none; }
+.rate button:hover { background: var(--surface-2); }
+.dlg-stack { display: flex; flex-direction: column; gap: 12px; }
+.ad-pic { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ad-prev { width: 96px; height: 60px; flex: none; border-radius: var(--r-media); background: var(--surface-2) center / cover no-repeat; display: grid; place-items: center; color: var(--muted); }
+/* A piece's page (How it's made, for a published piece): its maker's words and links, then Place in a room */
+.pc-top { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+.pc-notes { margin: 0; font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; }
+.pc-buy { display: flex; gap: 8px; flex-wrap: wrap; }
+.pc-top > .btn.danger { align-self: flex-start; }
+/* A card opens from its picture or its name: the name is the button (the picture is a bigger target for the pointer) */
+.card button.t { border: 0; background: none; padding: 0; margin: 0; text-align: left; color: inherit; font-family: inherit; line-height: inherit; cursor: pointer; align-self: flex-start; }
+.card button.t:hover, .card .pic:hover + .body button.t { text-decoration: underline; text-underline-offset: 3px; }
+.card button.t:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .card .meta { color: var(--muted); font-size: 12.5px; display: flex; gap: 6px 12px; flex-wrap: wrap; align-items: center; }
 .card .row { display: flex; gap: 8px; margin-top: auto; padding-top: 6px; flex-wrap: wrap; }
 .owner { display: inline-flex; align-items: center; gap: 6px; }
@@ -442,6 +483,9 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
       </div>
       <button type="button" class="btn primary" data-new-room>New home</button>
     </div>
+    <section class="hero" id="explore-hero" aria-labelledby="hero-t" hidden></section>
+    <div class="ptabs" role="tablist" id="explore-sort" aria-label="Order" hidden><button type="button" role="tab" data-es="top" aria-selected="true" aria-controls="gallery">Top</button><button type="button" role="tab" data-es="new" aria-selected="false" aria-controls="gallery" tabindex="-1">New</button></div>
+    <div class="chips" id="explore-kind" role="group" aria-label="What to show"><button type="button" class="chip" data-ek="all" aria-pressed="true">All</button><button type="button" class="chip" data-ek="homes" aria-pressed="false">Homes</button><button type="button" class="chip" data-ek="rooms" aria-pressed="false">Rooms</button><button type="button" class="chip" data-ek="furniture" aria-pressed="false" hidden>Furniture</button></div>
     <div class="banner" id="access-note" hidden></div>
     <div class="grid" id="gallery"></div>
   </section>
@@ -4441,7 +4485,7 @@ function awsRuntime(cfg) {
         for (const h of r.homes || []) {
           if (h.ownerName) names.set(h.owner, h.ownerName);
           if (!by.has(h.owner)) by.set(h.owner, { rooms: [] });
-          by.get(h.owner).rooms.push({ ...(h.summary || {}), id: h.id });
+          by.get(h.owner).rooms.push({ ...(h.summary || {}), id: h.id, rating: h.rating || null });     // the server's total, never the owner's
         }
         cache.homes = by;
       } else if (kind === 'shops') {
@@ -4512,9 +4556,16 @@ function awsRuntime(cfg) {
 
   const initials = (n) => { const c = (n || '?').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase(); return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#2c6b58"/><text x="12" y="16" text-anchor="middle" font-family="sans-serif" font-size="10" font-weight="700" fill="#fff">${c.replace(/[<&>]/g, '')}</text></svg>`); };
   const myName = () => (auth && auth.claims ? String(auth.claims.name || (auth.claims.email || '').split('@')[0] || 'You') : '');
+  /* The photo of a Google account, when Cognito passes it on (the Google provider maps its picture): only Google's own picture
+     addresses, so a token can't point the page anywhere else. */
+  const myPicture = () => {
+    const p = auth && auth.claims && auth.claims.picture;
+    try { const u = new URL(String(p)); return u.protocol === 'https:' && /(^|\.)googleusercontent\.com$/.test(u.hostname) ? u.href : null; } catch (e) { return null; }
+  };
   const user = {
-    me: async () => ({ id: me(), name: myName(), avatarUrl: initials(myName()), color: '#2c6b58', email: auth && auth.claims ? auth.claims.email || null : null, isOwner: false,
-      canEdit: !!(auth && auth.claims && String(auth.claims['cognito:groups'] || '').includes('admins')) || (cfg.dev && me() === 'dev-admin') }),
+    me: async () => ({ id: me(), name: myName(), avatarUrl: myPicture() || initials(myName()), initialsUrl: initials(myName()), color: '#2c6b58', email: auth && auth.claims ? auth.claims.email || null : null, isOwner: false,
+      canEdit: !!(auth && auth.claims && String(auth.claims['cognito:groups'] || '').includes('admins')) || (cfg.dev && me() === 'dev-admin'),
+      vendor: !!(auth && auth.claims && /(^|[\s,[\]"])(vendors|admins)([\s,[\]"]|$)/.test(String(auth.claims['cognito:groups'] || ''))) || (cfg.dev && me() === 'dev-admin') }),
     id: async () => me(), can: async () => !!me(), isOwner: async () => false, canEdit: async () => false,
     profiles: async (ids) => Object.fromEntries([].concat(ids).map(i => { const n = i === me() ? myName() : names.get(i) || ''; return [i, { id: i, name: n, avatarUrl: initials(n), color: '#9aa69f', email: null, isMe: i === me(), guest: false }]; })),
     search: async () => [],
@@ -4571,9 +4622,22 @@ function awsRuntime(cfg) {
       return { ...r, doc };
     },
   };
+  /* ----- pieces of furniture published as projects (only here, like sharing). Anyone reads them; signed in, you publish yours
+     and take them out. Docs arrive parsed; the app cleans them. ----- */
+  const pieces = {
+    async list() { return (await api('GET', '/pieces')).pieces || []; },
+    async open(owner, id) { const r = await api('GET', `/pieces/${enc(owner)}/${enc(id)}`); return { ...r, doc: parse(r.doc) }; },
+    publish: (id, piece, summary) => api('PUT', `/pieces/${enc(id)}`, { piece, summary }),
+    remove: (owner, id) => api('DELETE', `/pieces/${enc(owner)}/${enc(id)}`),
+  };
+  /* ----- ratings (only here): the lists of homes and pieces carry each one's total; signed in, you rate others' ----- */
+  const ratings = {
+    async mine() { return (await api('GET', '/me/ratings')).ratings || []; },
+    rate: (kind, owner, id, stars) => api('PUT', `/me/ratings/${enc(kind)}/${enc(owner)}/${enc(id)}`, { stars }),
+  };
   return {
     use: async (name) => ({ db, user, assets, downloads }[name] || null),
-    ready: finishSignIn, signIn, signOut, sharing,
+    ready: finishSignIn, signIn, signOut, sharing, pieces, ratings,
     get signedIn() { return !!me(); },
   };
 }
@@ -4797,6 +4861,7 @@ function cleanRoom(src) {
     const p = cleanProduct(it.p);
     if (MATERIALS[p.kind]) continue;
     r.items.push({ id: str(it.id, 40) || newId('i'), x: num(it.x, -10, 10, 0), z: num(it.z, -10, 10, 0), rot: [0, 1, 2, 3].includes(it.rot) ? it.rot : 0, p, ...(it.locked ? { locked: true } : {}),
+      ...(typeof it.piece === 'string' && /^[\w-]{1,60}$/.test(it.piece) ? { piece: it.piece } : {}),        // the project it was published as
       ...(p.kind === 'lamp' ? cleanLight(it.light) : {}) });
   }
   return r;
@@ -4893,7 +4958,7 @@ function cleanHome(src) {
     if (firsts.has(f.link)) copyLinked(firsts.get(f.link), f, r); else firsts.set(f.link, f);
   }
   return { v: 2, name: str(src.name, 60, rooms[0].name), rooms, evening: !!src.evening, recent: cleanRecent(src.recent), updatedAt: num(src.updatedAt, 0, 1e14, 0), published: !!src.published,
-    cover: ASSET.test(src.cover || '') ? src.cover : null,
+    cover: ASSET.test(src.cover || '') ? src.cover : null, ...(src.coverPicked && ASSET.test(src.cover || '') ? { coverPicked: true } : {}),   // its owner chose this view: publishing keeps it
     from: src.from && typeof src.from === 'object' ? { owner: str(src.from.owner, 80), id: str(src.from.id, 60), name: str(src.from.name, 60) } : null };
 }
 function homeArea(h) { return h.rooms.reduce((t, r) => t + r.w * r.l, 0); }
@@ -4958,7 +5023,10 @@ function roomSummary(home, id) {
 
 /* ---------- Shared store ---------- */
 const S = { db: null, user: null, assets: null, uid: null, canWrite: null, isAdmin: false, local: false,
-  homes: new Map(), shops: new Map(), drafts: new Map(), ready: { homes: false, shops: false, drafts: false, shared: false }, profiles: {},
+  homes: new Map(), shops: new Map(), drafts: new Map(), pieces: [], isVendor: false,
+  explore: { seasons: [], ads: [] },     // Explore's hero and ads (cleanExplore)
+  myRatings: new Map(), ratedAt: 0,      // your stars (on the web, signed in): "kind|owner|id" -> 1..5
+  ready: { homes: false, shops: false, drafts: false, shared: false, pieces: false }, profiles: {},
   shared: new Map(),                     // homes others shared with you (on the web only): "owner/id" -> { owner, id, role, ownerName, home, rev }
   affiliates: { programmes: [] } };      // Kobo's affiliate programmes, per shop website (Settings; cleanAffiliates in catalog.js)
 const LOCAL_KEY = 'kobo-drafts-v1', LOCAL_KEY_NIDO = 'nido-drafts-v1';      // the old key still reads (FROM_NIDO)
@@ -4982,7 +5050,7 @@ async function connect() {
   [S.db, S.user, S.assets, S.downloads] = await Promise.all([use('db'), use('user'), use('assets'), use('downloads')]);
   if (S.user) {
     const me = await S.user.me();
-    S.uid = me.id; S.isAdmin = !!me.canEdit; S.me = me;
+    S.uid = me.id; S.isAdmin = !!me.canEdit; S.isVendor = !!(me.vendor || me.canEdit); S.me = me;
     S.canWrite = await S.user.can('data.write');
   }
   S.local = !S.db || !S.uid || S.canWrite === false;
@@ -5012,6 +5080,7 @@ async function connect() {
     catalogueChanged(); S.ready.shops = true; render();
   }, () => { S.ready.shops = true; render(); });
   S.db.doc('settings/affiliates').get().then((d) => { S.affiliates = cleanAffiliates(d && d.exists ? d.data() : null); catalogueChanged(); render(); }).catch(() => {});
+  S.db.doc('settings/explore').get().then((d) => { S.explore = cleanExplore(d && d.exists ? d.data() : null); render(); }).catch(() => {});
   if (!S.local) S.db.collection('data/users/' + S.uid).onSnapshot((snap) => {
     for (const ch of snap.docChanges()) {
       if (ch.type === 'removed') S.drafts.delete(ch.doc.id);
@@ -5055,6 +5124,71 @@ async function deleteDraft(id) {
   S.drafts.delete(id);
   if (S.local) saveLocalDrafts(); else await S.db.collection('data/users/' + S.uid).doc(id).delete();
 }
+/* ---------- A piece of furniture published as a project ----------
+   The piece as rooms hold it (a copy of the product, with what How it's made chose: its boards and runners), its name, what to
+   know about it, its picture, and, from vendor accounts only, where to buy it made or as a kit: links out to the maker's own
+   shop, never a sale in Kobo. One of each kind at most. */
+const OFFER_TYPES = { made: 'Buy it made', kit: 'Buy the kit' };
+function cleanPieceOffer(o) {
+  if (!o || typeof o !== 'object' || !hasKey(OFFER_TYPES, o.type)) return null;
+  const url = safeUrl(o.url); if (!url) return null;
+  return { type: o.type, url, price: num(o.price, 0, 1e6, null), currency: hasKey(CURRENCIES, o.currency) ? o.currency : 'EUR' };
+}
+const cleanPieceOffers = (list) => (Array.isArray(list) ? list.slice(0, 4) : []).map(cleanPieceOffer).filter((o, i, a) => o && a.findIndex(x => x && x.type === o.type) === i);
+function cleanPiece(src) {
+  src = src && typeof src === 'object' ? src : {};
+  const p = cleanProduct(src.p);
+  return { v: 1, kind: 'piece', name: str(src.name, 60).trim() || p.name, notes: str(src.notes, 1200), p,
+    cover: ASSET.test(src.cover || '') ? src.cover : null, offers: cleanPieceOffers(src.offers), updatedAt: num(src.updatedAt, 0, 1e14, 0) };
+}
+/* A line of Explore's list of pieces, from the server: who, and the summary its owner sent. */
+function cleanPieceSummary(x) {
+  if (!x || typeof x !== 'object' || !/^[\w-]{1,80}$/.test(x.owner || '') || !/^[\w-]{1,60}$/.test(x.id || '')) return null;
+  const s = x.summary && typeof x.summary === 'object' ? x.summary : {};
+  return { owner: x.owner, id: x.id, ownerName: str(x.ownerName, 60), name: str(s.name, 60, 'Piece'), cover: ASSET.test(s.cover || '') ? s.cover : null,
+    w: num(s.w, 0.05, 5, 0.6), d: num(s.d, 0.05, 5, 0.4), h: num(s.h, 0.05, 5, 0.8), rating: cleanRating(x.rating), updatedAt: num(x.updatedAt, 0, 1e14, 0),
+    offers: (Array.isArray(s.offers) ? s.offers.slice(0, 20) : []).filter((o, i, a) => o && hasKey(OFFER_TYPES, o.type) && a.findIndex(x => x && x.type === o.type) === i).slice(0, 2)
+      .map(o => ({ type: o.type, price: num(o.price, 0, 1e6, null), currency: hasKey(CURRENCIES, o.currency) ? o.currency : 'EUR' })) };
+}
+/* A project's ratings added up, as the server lists them: how many people, and their stars together. */
+const cleanRating = (r) => {
+  const count = r && typeof r === 'object' && Number.isInteger(r.count) && r.count > 0 && r.count <= 1e6 ? r.count : 0;
+  const sum = count && Number.isInteger(r.sum) && r.sum >= count && r.sum <= 5 * count ? r.sum : 0;
+  return sum ? { sum, count } : { sum: 0, count: 0 };
+};
+
+/* ---------- Explore's hero and ads (the setting explore: everyone reads it, admins write it) ----------
+   Seasons: a title and a line for the hero, the days it shows (from and to, both included; either can be open) and the projects it
+   features (homes and pieces, by owner and id; ones no longer published are skipped when it's drawn). Ads: blocks in Explore's
+   gallery, each with who pays for it (always shown, with Sponsored), a title, a line, a picture and an https link, between two days.
+   No ad network and nothing that tracks: an ad is a picture and a link. */
+const DAY = /^\d{4}-\d{2}-\d{2}$/, SLOT_ID = /^[\w-]{1,40}$/;
+const dayOf = (v) => (typeof v === 'string' && DAY.test(v) ? v : '');
+function cleanPick(x) {
+  if (!x || typeof x !== 'object' || (x.kind !== 'home' && x.kind !== 'piece') || !/^[\w-]{1,80}$/.test(x.owner || '') || !/^[\w-]{1,60}$/.test(x.id || '')) return null;
+  return { kind: x.kind, owner: x.owner, id: x.id };
+}
+function cleanExplore(src) {
+  src = src && typeof src === 'object' ? src : {};
+  const list = (v) => (Array.isArray(v) ? v.slice(0, 40) : []).filter(x => x && typeof x === 'object');
+  const seasons = list(src.seasons).map((s, i) => ({ id: SLOT_ID.test(s.id || '') ? s.id : `season-${i + 1}`, title: str(s.title, 60).trim(), text: str(s.text, 200).trim(),
+    from: dayOf(s.from), to: dayOf(s.to),
+    picks: (Array.isArray(s.picks) ? s.picks.slice(0, 40) : []).map(cleanPick).filter((p, j, a) => p && a.findIndex(q => q && q.kind === p.kind && q.owner === p.owner && q.id === p.id) === j).slice(0, 8) }))
+    .filter(s => s.title);
+  const ads = list(src.ads).map((a, i) => { const url = safeUrl(a.url); return { id: SLOT_ID.test(a.id || '') ? a.id : `ad-${i + 1}`, sponsor: str(a.sponsor, 60).trim(), title: str(a.title, 60).trim(),
+    text: str(a.text, 140).trim(), image: ASSET.test(a.image || '') ? a.image : null, url: url && /^https:\/\//i.test(url) ? url : null, from: dayOf(a.from), to: dayOf(a.to) }; })
+    .filter(a => a.sponsor && a.title && a.url);
+  return { seasons, ads };
+}
+/* Today as YYYY-MM-DD, on this device's calendar; whether a season or an ad shows on it. */
+const todayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const onToday = (x, t = todayKey()) => (!x.from || x.from <= t) && (!x.to || t <= x.to);
+async function saveExplore(x) {
+  const doc = cleanExplore(x);
+  await S.db.doc('settings/explore').set(JSON.parse(JSON.stringify(doc)));
+  S.explore = doc;
+}
+
 async function publish(id, room, coverBlob) {
   if (S.local || !S.db) throw new Error('local');
   let cover = room.cover;
@@ -5412,6 +5546,8 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('dlg'
 /* Kobo's icons are Lucide's, drawn in the text's colour: the catalogue's groups and the tools. A new one is copied from Lucide too
    (a node of lucide-react's icons, as SVG), never drawn by hand; where Lucide has none that fits, the toolbox. */
 const ICONS = {
+  star: '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
+  megaphone: '<path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/>',
   lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   'lock-open': '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
   'layout-grid': '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
@@ -5452,7 +5588,7 @@ const assetSrc = (id) => blobSrc('/_blob/' + id);
 const ago = (t) => { if (!t) return ''; const s = (Date.now() - t) / 1000; return s < 90 ? 'just now' : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} days ago`; };
 const cleanSummary = (x, owner) => ({ id: str(x.id, 60), owner, name: str(x.name, 60, 'Room'), w: num(x.w, 1, 15, 3), l: num(x.l, 1, 15, 3), h: num(x.h, 2, 5, 2.5),
   cover: ASSET.test(x.cover || '') ? x.cover : null, items: num(x.items, 0, 9999, 0), rooms: num(x.rooms, 1, 99, 1), area: num(x.area, 0, 10000, num(x.w, 1, 15, 3) * num(x.l, 1, 15, 3)), shops: Array.isArray(x.shops) ? x.shops.slice(0, 6).map(s => str(s, 60)) : [],
-  total: num(x.total, 0, 1e8, 0), updatedAt: num(x.updatedAt, 0, 1e14, 0) });
+  total: num(x.total, 0, 1e8, 0), updatedAt: num(x.updatedAt, 0, 1e14, 0), rating: cleanRating(x.rating) });
 
 /* A small floor plan for cards without a picture: every room, its openings and furniture. */
 function planSVG(h) {
@@ -5480,13 +5616,15 @@ function roomSVG(r, s, ox, oy, wrap) {
 const VIEWS = ['explore', 'rooms', 'catalogue', 'shop'];
 let view = 'explore';
 function route() {
-  const h = location.hash.slice(1), join = h.startsWith('join=');
+  const h = location.hash.slice(1), join = h.startsWith('join='), pm = /^piece=([\w-]{1,80})\/([\w-]{1,60})$/.exec(h);
   view = VIEWS.includes(h) ? h : join ? 'rooms' : 'explore';                    // an invite's link: My homes, then the invite
+  if (pm) { exploreKind = 'furniture'; pendingPiece = [pm[1], pm[2]]; }         // a piece's link: Explore's furniture, then the piece
   for (const v of VIEWS) $('view-' + v).hidden = v !== view;
   for (const a of document.querySelectorAll('[data-nav]')) { if (a.dataset.nav === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   if (view === 'rooms' && S.connected) loadShared();
   render();
   if (join) { takeJoin(); if (S.connected) offerJoin(); }
+  if (pendingPiece && S.connected) takePiece();
 }
 window.addEventListener('hashchange', route);
 function render() {
@@ -5508,11 +5646,13 @@ function renderWho() {
   const el = $('who');
   if (S.cloud) {
     if (!S.uid) { el.innerHTML = '<span>Your homes stay in this browser until you sign in</span><button type="button" class="btn small primary" id="sign-in">Sign in</button>'; return; }
-    el.innerHTML = `<button type="button" class="who-btn" id="who-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="who-menu"><img alt="" src="${esc(S.me.avatarUrl)}"><span></span>
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-      <div class="menu" id="who-menu" role="menu" aria-labelledby="who-btn" hidden><div class="menu-h"><b></b><small>Signed in</small></div>${S.isAdmin ? '<button type="button" role="menuitem" id="open-settings">Settings</button>' : ''}<button type="button" role="menuitem" id="sign-out">Sign out</button></div>`;
-    el.querySelector('#who-btn span').textContent = S.me.name || 'You';
-    el.querySelector('.menu-h b').textContent = S.me.name || 'You';
+    el.innerHTML = `<button type="button" class="who-btn" id="who-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="who-menu"><img alt="" referrerpolicy="no-referrer" src="${esc(S.me.avatarUrl)}"></button>
+      <div class="menu" id="who-menu" role="menu" aria-labelledby="who-btn" hidden><div class="menu-h"><b></b><small></small></div>${S.isAdmin ? '<button type="button" role="menuitem" id="open-settings">Settings</button><button type="button" role="menuitem" id="open-explore">Explore’s hero and ads</button>' : ''}<button type="button" role="menuitem" id="sign-out">Sign out</button></div>`;
+    const name = S.me.name || 'You', b = el.querySelector('#who-btn'), img = b.querySelector('img');
+    b.setAttribute('aria-label', `Your account: ${name}`); b.title = name;
+    img.addEventListener('error', () => { if (S.me.initialsUrl) img.src = S.me.initialsUrl; }, { once: true });   // a photo that won't load: the initials
+    el.querySelector('.menu-h b').textContent = name;
+    el.querySelector('.menu-h small').textContent = S.me.email || 'Signed in';
     return;
   }
   if (!S.user || !S.uid) { el.innerHTML = '<span>Not signed in · rooms stay in this browser</span>'; return; }
@@ -5530,32 +5670,120 @@ function accessNote() {
   return '';
 }
 
-/* ---------- Explore ---------- */
+/* ---------- Explore: the gallery ----------
+   Every published project in one gallery: homes (several rooms), rooms (one), and on the web pieces of furniture, picked with the
+   chips. Top ranks them by their ratings (topScore), New by when they were last published; ratings are on the web only, and
+   without them it's New. Above the gallery, the hero shows the season of the day and its picks; between its cards, the ads of
+   the day. */
+let exploreKind = 'all', exploreSort = 'top', pendingPiece = null, piecesAt = 0, adTurn = Math.floor(Math.random() * 1000);
+const EXPLORE_KINDS = ['all', 'homes', 'rooms', 'furniture'];
+const piecesOn = () => !!(S.cloud && S.cloud.pieces);
+const ratingsOn = () => !!(S.cloud && S.cloud.ratings);
+/* How Top ranks a project from its ratings ({ sum, count }: everyone's stars added up, and how many people rated it). Higher first.
+   TODO (yours): this decides what Explore shows first. As it is, a project nobody rated counts as three ratings of 3.5 stars, so
+   one 5-star rating doesn't put a project above one that 40 people gave 4.6. Things to weigh: how many ratings it takes to trust
+   an average (WEIGHT), what an unrated project is worth (PRIOR: lower keeps new ones down, higher gives them a chance), and
+   whether a newer project should get a lift (x.at is when it was last published; it isn't passed in yet). */
+function topScore(rating) {
+  const PRIOR = 3.5, WEIGHT = 3;
+  return (rating.sum + PRIOR * WEIGHT) / (rating.count + WEIGHT);
+}
+/* Every published project as the gallery lists it: which and whose, its kind, when, its ratings and its summary (r). */
+function exploreList() {
+  const out = [];
+  for (const [owner, list] of S.homes) for (const x of list) {
+    const r = cleanSummary(x, owner);
+    out.push({ type: 'home', kind: r.rooms > 1 ? 'homes' : 'rooms', owner, id: r.id, at: r.updatedAt, rating: r.rating, r });
+  }
+  if (piecesOn()) for (const x of S.pieces) out.push({ type: 'piece', kind: 'furniture', owner: x.owner, id: x.id, at: x.updatedAt, rating: x.rating, r: x });
+  return out;
+}
+const AD_FIRST = 6, AD_EVERY = 12;       // the first ad after six cards, then one every twelve; a shorter gallery ends with one
+function withAds(list) {
+  const ads = S.explore.ads.filter(a => onToday(a));
+  if (!ads.length || !list.length) return list;
+  const out = []; let n = adTurn;
+  list.forEach((x, i) => { out.push(x); if (i + 1 >= AD_FIRST && (i + 1 - AD_FIRST) % AD_EVERY === 0) out.push({ type: 'ad', ad: ads[n++ % ads.length] }); });
+  if (list.length < AD_FIRST) out.push({ type: 'ad', ad: ads[n % ads.length] });
+  return out;
+}
+const starsText = (rt) => (rt.sum / rt.count).toFixed(1);
+const starsLine = (rt) => (ratingsOn() && rt.count ? `<span class="stars" role="img" aria-label="Rated ${starsText(rt)} out of 5 by ${rt.count} ${rt.count === 1 ? 'person' : 'people'}">${icon('star', 13)}${starsText(rt)} <small>(${rt.count})</small></span>` : '');
+/* A card of the gallery or the hero: a home or a room, a piece, or an ad. Words go in afterwards, as text (fillCards). */
+function cardHtml(x) {
+  if (x.type === 'ad') {
+    const a = x.ad, href = esc(a.url);
+    return `<article class="card ad">
+    <a class="pic" href="${href}" target="_blank" rel="sponsored noopener" tabindex="-1" aria-hidden="true"><span class="plan">${icon('megaphone', 40, 1.5)}</span>${a.image ? `<img alt="" loading="lazy" src="${assetSrc(a.image)}" onerror="this.remove()">` : ''}</a>
+    <div class="body"><span class="ad-tag" data-sp></span><a class="t" href="${href}" target="_blank" rel="sponsored noopener"><span data-at></span> ↗</a>${a.text ? '<p class="note" data-ax></p>' : ''}
+      ${S.isAdmin ? '<div class="row"><button type="button" class="btn small" data-explore-edit="ads">Edit the ads</button></div>' : ''}</div></article>`;
+  }
+  const k = esc(`${x.owner}|${x.id}`), r = x.r;
+  if (x.type === 'piece') return `<article class="card">
+    <button type="button" class="pic" data-open-piece="${k}" tabindex="-1" aria-hidden="true"><span class="plan">${icon('hammer', 40, 1.5)}</span>${r.cover ? `<img alt="" loading="lazy" src="${assetSrc(r.cover)}" onerror="this.remove()">` : ''}</button>
+    <div class="body"><button type="button" class="t" data-open-piece="${k}"></button>
+      <div class="meta"><span data-by></span><span class="num">${cm(r.w)} × ${cm(r.d)} × ${cm(r.h)} cm</span>${starsLine(x.rating)}</div>
+      ${r.offers.length ? `<div class="meta">${offerPills(r.offers)}</div>` : ''}
+    </div></article>`;
+  return `<article class="card">
+    <button type="button" class="pic" data-open-pub="${k}" tabindex="-1" aria-hidden="true"><span class="plan">${planSVG(r)}</span>${r.cover ? `<img alt="" loading="lazy" src="${assetSrc(r.cover)}" onerror="this.remove()">` : ''}</button>
+    <div class="body">
+      <button type="button" class="t" data-open-pub="${k}"></button>
+      <div class="meta"><span class="owner" data-owner="${esc(x.owner)}"><img alt="" hidden><span></span></span><span class="num">${homeText(r)}</span>${starsLine(x.rating)}</div>
+      <div class="meta"><span>${r.items} piece${r.items === 1 ? '' : 's'}</span>${r.total ? `<span class="price">${euro(r.total)}</span>` : ''}${r.shops.length ? `<span class="shops"></span>` : ''}</div>
+    </div></article>`;
+}
+function fillCards(root, list) {
+  [...root.querySelectorAll('.card')].forEach((c, i) => {
+    const x = list[i];
+    if (x.type === 'ad') {
+      c.querySelector('[data-sp]').textContent = `Sponsored · ${x.ad.sponsor}`; c.querySelector('[data-at]').textContent = x.ad.title;
+      const t = c.querySelector('[data-ax]'); if (t) t.textContent = x.ad.text;
+      return;
+    }
+    c.querySelector('.t').textContent = x.r.name;
+    if (x.type === 'piece') { c.querySelector('[data-by]').textContent = `By ${x.r.ownerName || 'someone'}`; return; }
+    const sh = c.querySelector('.shops'); if (sh) sh.textContent = 'From ' + x.r.shops.join(', ');
+  });
+  fillOwners(root);
+}
+function emptyExplore() {
+  if (exploreKind === 'furniture') return '<div class="empty" style="grid-column:1/-1"><b>No furniture yet</b><span>The pieces Kobo can make (a bedside table, a chest of drawers, a bookcase) are published from the studio: select one, then Publish as a project.</span></div>';
+  return `<div class="empty" style="grid-column:1/-1"><b>${exploreKind === 'homes' ? 'No homes' : exploreKind === 'rooms' ? 'No rooms' : 'Nothing'} published yet</b><span>${S.offline ? 'Draw a room or a whole flat from its measurements, furnish it, then press Publish to keep it here. Homes opened from files appear in My homes.' : S.cloud ? 'Draw a room or a whole flat from its measurements, furnish it, then press Publish. Everyone who opens Kobo will see it here.' : 'Draw a room or a whole flat from its measurements, furnish it, then press Publish. It will appear here for everyone with access to this page.'}</span><button type="button" class="btn primary" data-new-room>Draw your first room</button></div>`;
+}
+/* The hero: the season showing today (when two overlap, the one that started last) with its picks still in Explore. Nothing to
+   feature, no hero. */
+function renderHero(all) {
+  const el = $('explore-hero');
+  const season = S.explore.seasons.filter(s => onToday(s)).sort((a, b) => b.from.localeCompare(a.from))[0];
+  const picks = season ? season.picks.map(p => all.find(x => x.type === p.kind && x.owner === p.owner && x.id === p.id)).filter(Boolean) : [];
+  el.hidden = !picks.length;
+  if (!picks.length) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="hero-h"><div><h2 id="hero-t"></h2>${season.text ? '<p></p>' : ''}</div>${S.isAdmin ? '<button type="button" class="btn small" data-explore-edit="seasons">Edit</button>' : ''}</div>
+    <div class="hero-row">${picks.map(cardHtml).join('')}</div>`;
+  el.querySelector('h2').textContent = season.title;
+  if (season.text) el.querySelector('.hero-h p').textContent = season.text;
+  fillCards(el.querySelector('.hero-row'), picks);
+}
 function renderExplore() {
   const note = accessNote();
   $('access-note').hidden = !note; $('access-note').textContent = note;
-  const rooms = [];
-  for (const [owner, list] of S.homes) for (const x of list) rooms.push(cleanSummary(x, owner));
-  rooms.sort((a, b) => b.updatedAt - a.updatedAt);
-  const g = $('gallery');
-  if (!S.ready.homes) { g.innerHTML = '<p class="note">Loading rooms…</p>'; return; }
-  if (!rooms.length) {
-    g.innerHTML = `<div class="empty" style="grid-column:1/-1"><b>No homes published yet</b><span>${S.offline ? 'Draw a room or a whole flat from its measurements, furnish it, then press Publish to keep it here. Homes opened from files appear in My homes.' : S.cloud ? 'Draw a room or a whole flat from its measurements, furnish it, then press Publish. Everyone who opens Kobo will see it here.' : 'Draw a room or a whole flat from its measurements, furnish it, then press Publish. It will appear here for everyone with access to this page.'}</span><button type="button" class="btn primary" data-new-room>Draw your first room</button></div>`;
-    return;
-  }
-  g.innerHTML = rooms.map(r => `<article class="card">
-    <button type="button" class="pic" data-open-pub="${esc(r.owner)}|${esc(r.id)}" aria-label="Open ${esc(r.name)}"><span class="plan">${planSVG(r)}</span>${r.cover ? `<img alt="" loading="lazy" src="${assetSrc(r.cover)}" onerror="this.remove()">` : ''}</button>
-    <div class="body">
-      <div class="t"></div>
-      <div class="meta"><span class="owner" data-owner="${esc(r.owner)}"><img alt="" hidden><span></span></span><span class="num">${homeText(r)}</span></div>
-      <div class="meta"><span>${r.items} piece${r.items === 1 ? '' : 's'}</span>${r.total ? `<span class="price">${euro(r.total)}</span>` : ''}${r.shops.length ? `<span class="shops"></span>` : ''}</div>
-      <div class="row"><button type="button" class="btn small primary" data-open-pub="${esc(r.owner)}|${esc(r.id)}">Open</button></div>
-    </div></article>`).join('');
-  [...g.querySelectorAll('.card')].forEach((c, i) => {
-    c.querySelector('.t').textContent = rooms[i].name;
-    const sh = c.querySelector('.shops'); if (sh) sh.textContent = 'From ' + rooms[i].shops.join(', ');
-  });
-  fillOwners(g);
+  if (piecesOn()) loadPieces();
+  if (ratingsOn() && S.uid && !S.ratedAt) loadMyRatings();
+  if (exploreKind === 'furniture' && !piecesOn()) exploreKind = 'all';
+  const sort = ratingsOn() ? exploreSort : 'new';
+  $('explore-sort').hidden = !ratingsOn();
+  for (const b of $('explore-sort').querySelectorAll('[data-es]')) { const on = b.dataset.es === sort; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
+  for (const b of $('explore-kind').querySelectorAll('[data-ek]')) { b.setAttribute('aria-pressed', String(b.dataset.ek === exploreKind)); if (b.dataset.ek === 'furniture') b.hidden = !piecesOn(); }
+  const all = exploreList(), g = $('gallery');
+  renderHero(all);
+  if (!S.ready.homes || (exploreKind === 'furniture' && !S.ready.pieces)) { g.innerHTML = '<p class="note">Loading…</p>'; return; }
+  const list = all.filter(x => exploreKind === 'all' || x.kind === exploreKind)
+    .sort(sort === 'top' ? (a, b) => topScore(b.rating) - topScore(a.rating) || b.at - a.at : (a, b) => b.at - a.at);
+  if (!list.length) { g.innerHTML = emptyExplore(); return; }
+  const shown = withAds(list);
+  g.innerHTML = shown.map(cardHtml).join('');
+  fillCards(g, shown);
 }
 async function fillOwners(root) {
   const els = [...root.querySelectorAll('[data-owner]')];
@@ -5566,6 +5794,183 @@ async function fillOwners(root) {
     img.hidden = !p.avatarUrl; if (p.avatarUrl) img.src = p.avatarUrl;
     e.querySelector('span').textContent = p.isMe ? 'You' : (p.name || 'Someone');
   }
+}
+
+/* ---------- Explore's furniture: pieces published as projects (on the web) ---------- */
+async function loadPieces(force) {
+  if (!piecesOn() || (!force && Date.now() - piecesAt < 30000)) return;      // at most every 30 seconds: nothing polls
+  piecesAt = Date.now();
+  try { S.pieces = (await S.cloud.pieces.list()).map(cleanPieceSummary).filter(Boolean); } catch (e) { /* keep the list there is */ }
+  S.ready.pieces = true;
+  if (view === 'explore') renderExplore();
+  refreshRateBoxes();                    // a piece's page opened from its link before the list came
+}
+/* How a card says what its maker sells.
+   TODO (yours): this is a choice about what makes people open a piece. It shows each offer with its price ("Made · 420 €",
+   "Kit · 180 €"); it could show only the lowest ("From 180 €"), or just "For sale" and keep prices for the piece's page. */
+function offerPills(offers) {
+  return offers.map(o => `<span class="pill live">${o.type === 'made' ? 'Made' : 'Kit'}${o.price !== null ? ` · ${money(o.price, o.currency)}` : ''}</span>`).join('');
+}
+$('explore-kind').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ek]'); if (!b || !EXPLORE_KINDS.includes(b.dataset.ek)) return;
+  exploreKind = b.dataset.ek; renderExplore();
+});
+/* Top and New: a row of tabs (UI_CONTROLS.md), the arrow keys move between them. */
+function exploreSortTo(s) { exploreSort = s === 'new' ? 'new' : 'top'; renderExplore(); $('explore-sort').querySelector(`[data-es="${exploreSort}"]`).focus(); }
+$('explore-sort').addEventListener('click', (e) => { const b = e.target.closest('[data-es]'); if (b) exploreSortTo(b.dataset.es); });
+$('explore-sort').addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); exploreSortTo(exploreSort === 'top' ? 'new' : 'top'); } });
+
+/* ---------- Ratings (on the web): 1 to 5 stars for someone else's home or piece ----------
+   One each, changed at any time; your stars tapped again take the rating back. Signed out, the stars ask you to sign in; your
+   own shows only what others gave it. The totals come with Explore's lists; yours load once, after signing in. */
+const rateBusy = new Set(), rateSeen = new Map();     // totals your own ratings brought back, for projects not in the lists yet
+async function loadMyRatings() {
+  if (!ratingsOn() || !S.uid || S.ratedAt) return;
+  S.ratedAt = Date.now();
+  try {
+    const list = await S.cloud.ratings.mine();
+    S.myRatings = new Map(list.filter(x => x && (x.kind === 'home' || x.kind === 'piece') && /^[\w-]{1,80}$/.test(x.owner || '') && /^[\w-]{1,60}$/.test(x.id || '') && Number.isInteger(x.stars) && x.stars >= 1 && x.stars <= 5)
+      .map(x => [`${x.kind}|${x.owner}|${x.id}`, x.stars]));
+  } catch (e) { S.ratedAt = 0; }
+  refreshRateBoxes();
+}
+function ratingOf(type, owner, id) {
+  const x = type === 'piece' ? S.pieces.find(p => p.owner === owner && p.id === id) : (S.homes.get(owner) || []).find(h => h.id === id);
+  return x ? cleanRating(x.rating) : rateSeen.get(`${type}|${owner}|${id}`) || { sum: 0, count: 0 };
+}
+function setRatingTotal(type, owner, id, r) {
+  const x = type === 'piece' ? S.pieces.find(p => p.owner === owner && p.id === id) : (S.homes.get(owner) || []).find(h => h.id === id);
+  if (x) x.rating = r;
+  rateSeen.set(`${type}|${owner}|${id}`, r);
+}
+function rateHtml(type, owner, id) {
+  if (!ratingsOn()) return '';
+  const key = `${type}|${owner}|${id}`, rt = ratingOf(type, owner, id), mine = S.myRatings.get(key) || 0;
+  const avg = rt.count ? `${starsText(rt)} from ${rt.count} rating${rt.count === 1 ? '' : 's'}` : 'No ratings yet';
+  if (owner === S.uid) return `<div class="rate-box" data-rate-key="${esc(key)}"><span class="stars">${icon('star', 15)}${avg}</span></div>`;
+  return `<div class="rate-box" data-rate-key="${esc(key)}">
+    <div class="rate" role="radiogroup" aria-label="Your rating">${[1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" aria-checked="${mine === n}" aria-label="${n} star${n === 1 ? '' : 's'}" tabindex="${(mine || 1) === n ? 0 : -1}" data-rate="${n}"${n <= mine ? ' class="on"' : ''}>${icon('star', 22)}</button>`).join('')}</div>
+    <span class="note">${!S.uid ? 'Sign in to rate it' : mine ? 'Your rating: tap it again to take it back' : 'Rate it'} · ${avg}</span></div>`;
+}
+function refreshRateBoxes() {
+  for (const el of [...document.querySelectorAll('[data-rate-key]')]) {
+    const key = el.dataset.rateKey, [type, owner, id] = key.split('|'), had = el.contains(document.activeElement) && document.activeElement.dataset.rate;
+    el.outerHTML = rateHtml(type, owner, id);
+    if (had) { const b = document.querySelector(`[data-rate-key="${CSS.escape(key)}"] [data-rate="${had}"]`); if (b) b.focus(); }
+  }
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-rate]'), box = b && b.closest('[data-rate-key]'); if (!box) return;
+  if (!S.uid) { toast('Sign in to rate it.'); return; }
+  const key = box.dataset.rateKey, [type, owner, id] = key.split('|');
+  if (rateBusy.has(key)) return;
+  const n = +b.dataset.rate, stars = (S.myRatings.get(key) || 0) === n ? 0 : n;
+  rateBusy.add(key);
+  try {
+    const r = await S.cloud.ratings.rate(type, owner, id, stars);
+    if (stars) S.myRatings.set(key, stars); else S.myRatings.delete(key);
+    setRatingTotal(type, owner, id, cleanRating(r));
+  } catch (er) { toast(er && er.status === 404 ? 'This isn’t in Explore any more.' : 'Couldn’t keep your rating. Try again.'); }
+  rateBusy.delete(key);
+  refreshRateBoxes();
+});
+document.addEventListener('keydown', (e) => {                  // the arrow keys move along the stars; Enter or Space rates
+  const b = e.target.closest && e.target.closest('[data-rate]'); if (!b || !/^Arrow(Left|Right|Up|Down)$/.test(e.key)) return;
+  e.preventDefault();
+  const all = [...b.parentNode.children], i = all.indexOf(b) + (e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : -1), to = all[Math.max(0, Math.min(all.length - 1, i))];
+  for (const x of all) x.tabIndex = x === to ? 0 : -1;
+  to.focus();
+});
+/* A piece's page: How it's made for it, read-only, with its maker's words and links on top, Place in a room, and its link to
+   share (a vendor's "See it in your room"). Its owner, or an admin, can take it out of Explore. */
+async function openPiece(owner, id) {
+  let r = null;
+  try { r = await S.cloud.pieces.open(owner, id); } catch (e) { r = null; }
+  const pc = r && r.doc ? cleanPiece(r.doc) : null;
+  if (!pc || !canTakeApart(pc.p)) { toast(r ? 'This piece can’t be shown here.' : 'This piece isn’t in Explore any more.'); return; }
+  const kit = cabinetKit(pc.p), by = str(r.ownerName, 60) || 'someone', url = `${location.origin}${location.pathname}#piece=${owner}/${id}`;
+  kit.title = pc.name; kit.sub = `By ${by}`;
+  kit.piece = { owner, id, pc, url };
+  kit.top = (f) => `<div class="pc-top">
+      ${pc.notes ? `<p class="pc-notes" ${f(pc.notes)}></p>` : ''}
+      ${rateHtml('piece', owner, id)}
+      ${pc.offers.length ? `<div class="pc-buy">${pc.offers.map(o => `<a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener nofollow ugc"><span ${f(OFFER_TYPES[o.type] + (o.price !== null ? ' · ' + money(o.price, o.currency) : ''))}></span> ↗</a>`).join('')}</div>
+        <p class="note" ${f(`Sold by ${by}, on their own site. Kobo takes no part in the sale.`)}></p>` : ''}
+      <div class="pair"><button type="button" class="btn primary" data-pc="place">Place in a room</button><button type="button" class="btn" data-pc="link">Copy its link</button></div>
+      ${S.isAdmin ? '<button type="button" class="btn small" data-pc="feature">Feature on Explore…</button>' : ''}
+      ${owner === S.uid || S.isAdmin ? '<button type="button" class="btn small danger" data-pc="off">Take out of Explore</button>' : ''}
+    </div>`;
+  openAssembly(kit);
+}
+function takePiece() {
+  const [o, id] = pendingPiece; pendingPiece = null;
+  history.replaceState(null, '', location.pathname + '#explore');
+  if (piecesOn()) { loadPieces(); openPiece(o, id); } else toast('Furniture projects open in Kobo on the web.');
+}
+$('asm-info').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-pc]'), P = asmState && asmState.kit && asmState.kit.piece; if (!b || !P) return;
+  if (b.dataset.pc === 'place') { closeAssembly(); placeInRoomDialog(P.pc.p.ref, P.pc.p); return; }
+  if (b.dataset.pc === 'feature') { featureDialog({ kind: 'piece', owner: P.owner, id: P.id, name: P.pc.name }); return; }
+  if (b.dataset.pc === 'link') {
+    try { await navigator.clipboard.writeText(P.url); toast('Link copied. On your own site it can be a “See it in your room” button.'); } catch (er) { toast(P.url); }
+    return;
+  }
+  if (b.dataset.pc === 'off') {                    // asks again, on the button itself
+    if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Click again to take it out'; setTimeout(() => { if (b.isConnected) { b.dataset.armed = ''; b.textContent = 'Take out of Explore'; } }, 4000); return; }
+    b.disabled = true;
+    try { await S.cloud.pieces.remove(P.owner, P.id); closeAssembly(); toast('Taken out of Explore.'); loadPieces(true); }
+    catch (er) { b.disabled = false; toast('Couldn’t take it out just now. Try again.'); }
+  }
+});
+/* Publishing a piece from the studio: one Kobo can make, in your own home. The project keeps its id on the piece, so publishing
+   again updates it. Its picture is the piece alone, as the catalogue draws it. Selling it needs a vendor account. */
+async function pieceDialog(it) {
+  let was = null;
+  if (it.piece) { try { const r = await S.cloud.pieces.open(S.uid, it.piece); was = r && r.doc ? cleanPiece(r.doc) : null; } catch (e) { was = null; } }
+  const vendor = !!S.isVendor, offer = (type) => (was && was.offers.find(o => o.type === type)) || null;
+  const row = (type, label) => { const o = offer(type); return `<div class="fields two">
+      <label class="field"><span>${label}: price</span><span class="in"><input type="number" inputmode="decimal" min="0" step="1" data-pf="${type}-price" value="${o && o.price !== null ? o.price : ''}"><span class="u">€</span></span></label>
+      <label class="field"><span>Link to where you sell it</span><span class="in"><input type="url" data-pf="${type}-url" placeholder="https://" value="${o ? esc(o.url) : ''}"></span></label></div>`; };
+  const box = openDialog(`<div class="dlg-h"><h2 id="dlg-title">${was ? 'Update the project' : 'Publish as a project'}</h2><button type="button" class="btn small" data-close>Cancel</button></div>
+    <p class="note" style="margin:0">It goes in Explore under Furniture with its parts, cut plan, fixings and cost, as How it’s made shows them. Anyone can place it in their rooms.</p>
+    <label class="field"><span>Name</span><span class="in"><input data-pf="name" maxlength="60"></span></label>
+    <label class="field"><span>What to know</span><span class="in"><textarea data-pf="notes" maxlength="1200" placeholder="The wood you used, what you’d change, how long it took"></textarea></span></label>
+    <div class="sec-h">Sell it</div>
+    ${vendor ? row('made', 'Made') + row('kit', 'As a kit') + '<p class="note">Buyers go to your link: Kobo takes no part in the sale. Leave a link empty to not offer it that way.</p>'
+      : '<p class="note">Selling it made or as a kit, with links to your own shop, needs a vendor account.</p>'}
+    <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">${was ? '<button type="button" class="btn danger" data-pf-off>Take out of Explore</button>' : ''}<button type="button" class="btn primary" data-pf-go>${was ? 'Update' : 'Publish'}</button></div>`,
+  async (e) => {
+    const val = (k) => { const el = box.querySelector(`[data-pf="${k}"]`); return el ? el.value.trim() : ''; };
+    const off = e.target.closest('[data-pf-off]');
+    if (off) {
+      if (off.dataset.armed !== '1') { off.dataset.armed = '1'; off.textContent = 'Click again to take it out'; return; }
+      off.disabled = true;
+      try { await S.cloud.pieces.remove(S.uid, it.piece); closeDialog(); toast('Taken out of Explore. The piece stays in your room.'); loadPieces(true); }
+      catch (er) { off.disabled = false; toast('Couldn’t take it out just now. Try again.'); }
+      return;
+    }
+    const go = e.target.closest('[data-pf-go]'); if (!go) return;
+    const wrong = vendor && ['made', 'kit'].find(t => val(t + '-url') && !safeUrl(val(t + '-url')));
+    if (wrong) { toast('A link starts with https://, like the address of your shop’s page.'); box.querySelector(`[data-pf="${wrong}-url"]`).focus(); return; }
+    const offers = vendor ? ['made', 'kit'].filter(t => val(t + '-url')).map(t => ({ type: t, url: val(t + '-url'), price: val(t + '-price') === '' ? null : +val(t + '-price'), currency: 'EUR' })) : [];
+    go.disabled = true;
+    try { await publishPiece(it, { name: val('name'), notes: box.querySelector('[data-pf="notes"]').value, offers }); closeDialog(); toast(was ? 'Updated in Explore.' : 'Published. It’s in Explore under Furniture.'); }
+    catch (er) { go.disabled = false; toast(er && er.code === 'invalid_argument' ? 'Selling it needs a vendor account.' : 'Couldn’t publish it. Try again.'); }
+  });
+  box.querySelector('[data-pf="name"]').value = was ? was.name : it.p.name;
+  box.querySelector('[data-pf="notes"]').value = was ? was.notes : '';
+}
+/* A copied home's pieces aren't the projects they were published as: publishing one from the copy makes a new project. */
+function unlinkPieces(h) { for (const r of h.rooms) for (const i of r.items) delete i.piece; }
+async function publishPiece(it, f) {
+  const id = it.piece || newId('pc');
+  let cover = null;
+  try { const png = await (await fetch(await productPreview(it.p))).blob(); cover = (await S.assets.upload(png, { type: 'image/png' })).id; } catch (e) { /* published without a picture */ }
+  const doc = cleanPiece({ name: f.name, notes: f.notes, p: it.p, cover, offers: f.offers, updatedAt: Date.now() });
+  const summary = { name: doc.name, cover: doc.cover, w: doc.p.w, d: doc.p.d, h: doc.p.h, offers: doc.offers.map(o => ({ type: o.type, price: o.price, currency: o.currency })) };
+  await S.cloud.pieces.publish(id, doc, summary);
+  if (studio && studio.mode === 'edit' && it.piece !== id) { it.piece = id; changed(false); renderProps(); }
+  loadPieces(true);
 }
 
 /* ---------- My rooms ---------- */
@@ -5580,11 +5985,11 @@ function renderMyRooms() {
     return;
   }
   g.innerHTML = list.map(([id, r]) => `<article class="card">
-    <button type="button" class="pic" data-edit="${esc(id)}" aria-label="Open ${esc(r.name)}">${r.cover ? `<img alt="" src="${assetSrc(r.cover)}" onerror="this.remove()">` : `<span class="plan">${planSVG(r)}</span>`}</button>
-    <div class="body"><div class="t"></div>
+    <button type="button" class="pic" data-edit="${esc(id)}" tabindex="-1" aria-hidden="true">${r.cover ? `<img alt="" src="${assetSrc(r.cover)}" onerror="this.remove()">` : `<span class="plan">${planSVG(r)}</span>`}</button>
+    <div class="body"><button type="button" class="t" data-edit="${esc(id)}"></button>
       <div class="meta"><span class="num">${r.rooms.length > 1 ? `${r.rooms.length} rooms · ${Math.round(homeArea(r))} m²` : `${sizeText(r.rooms[0])} · ${cm(r.rooms[0].h)} high`}</span>${r.published ? '<span class="pill live">In Explore</span>' : '<span class="pill">Draft</span>'}</div>
       <div class="meta"><span>${r.rooms.reduce((t, x) => t + x.items.length, 0)} pieces</span><span>Saved ${ago(r.updatedAt)}</span></div>
-      <div class="row"><button type="button" class="btn small primary" data-edit="${esc(id)}">Open</button><button type="button" class="btn small" data-dup="${esc(id)}">Duplicate</button><button type="button" class="btn small danger" data-del="${esc(id)}">${armedDelete === id ? 'Click again to delete' : 'Delete'}</button></div>
+      <div class="row"><button type="button" class="btn small" data-dup="${esc(id)}">Duplicate</button><button type="button" class="btn small danger" data-del="${esc(id)}">${armedDelete === id ? 'Click again to delete' : 'Delete'}</button></div>
     </div></article>`).join('');
   [...g.querySelectorAll('.card')].forEach((c, i) => { c.querySelector('.t').textContent = list[i][1].name; });
 }
@@ -5595,15 +6000,14 @@ function renderShared() {
   const wrap = $('shared-wrap'), g = $('shared-rooms'), list = [...S.shared.values()].sort((a, b) => b.home.updatedAt - a.home.updatedAt);
   wrap.hidden = !list.length;
   g.innerHTML = list.map(s => { const k = esc(`${s.owner}|${s.id}`), r = s.home; return `<article class="card">
-    <button type="button" class="pic" data-open-shared="${k}">${r.cover ? `<img alt="" src="${assetSrc(r.cover)}" onerror="this.remove()">` : `<span class="plan">${planSVG(r)}</span>`}</button>
-    <div class="body"><div class="t"></div>
+    <button type="button" class="pic" data-open-shared="${k}" tabindex="-1" aria-hidden="true">${r.cover ? `<img alt="" src="${assetSrc(r.cover)}" onerror="this.remove()">` : `<span class="plan">${planSVG(r)}</span>`}</button>
+    <div class="body"><button type="button" class="t" data-open-shared="${k}"></button>
       <div class="meta"><span class="num">${homeSize(r)}</span><span class="pill${s.role === 'edit' ? ' live' : ''}">${s.role === 'edit' ? 'You can edit' : 'You can look'}</span></div>
       <div class="meta"><span data-by></span><span>Saved ${ago(r.updatedAt)}</span></div>
-      <div class="row"><button type="button" class="btn small primary" data-open-shared="${k}">Open</button><button type="button" class="btn small danger" data-leave="${k}">${armedLeave === `${s.owner}|${s.id}` ? 'Click again to leave' : 'Leave'}</button></div>
+      <div class="row"><button type="button" class="btn small danger" data-leave="${k}">${armedLeave === `${s.owner}|${s.id}` ? 'Click again to leave' : 'Leave'}</button></div>
     </div></article>`; }).join('');
   [...g.querySelectorAll('.card')].forEach((c, i) => {
     c.querySelector('.t').textContent = list[i].home.name; c.querySelector('[data-by]').textContent = `Shared by ${list[i].ownerName}`;
-    c.querySelector('.pic').setAttribute('aria-label', `Open ${list[i].home.name}`);
   });
 }
 /* The homes shared with you, from the server: at the start, after joining or leaving one, and when My homes opens (at most every
@@ -5878,15 +6282,15 @@ function renderCatalogue() {
   gridDisclosure(g, list);
 }
 $('cat-q').addEventListener('input', (e) => { catQ = e.target.value; catLimit = 0; renderCatalogue(); });
-function placeInRoomDialog(ref) {
+function placeInRoomDialog(ref, product = null) {
   const rooms = [...S.drafts.entries()].sort((a, b) => b[1].updatedAt - a[1].updatedAt).flatMap(([id, h]) => h.rooms.map(r => ({ id, h, r })));
   openDialog(`<div class="dlg-h"><h2 id="dlg-title">Place in which room?</h2><button type="button" class="btn small" data-close>Close</button></div>
     <div class="list">${rooms.map((x, i) => `<button type="button" class="lrow" data-into="${i}"><span class="tx"><b></b><small class="num">${sizeText(x.r)}</small></span></button>`).join('')}</div>
     <button type="button" class="btn" data-into-new>New home</button>`,
   (e) => {
     const b = e.target.closest('[data-into]');
-    if (b) { const x = rooms[+b.dataset.into]; closeDialog(); openEditor(x.id, x.r.id); addProduct(ref); return; }
-    if (e.target.closest('[data-into-new]')) newRoomDialog(() => addProduct(ref));
+    if (b) { const x = rooms[+b.dataset.into]; closeDialog(); openEditor(x.id, x.r.id); addProduct(ref, product); return; }
+    if (e.target.closest('[data-into-new]')) newRoomDialog(() => addProduct(ref, product));
   });
   [...$('dlg-box').querySelectorAll('[data-into] b')].forEach((b, i) => { b.textContent = rooms[i].h.rooms.length > 1 ? `${rooms[i].h.name} · ${rooms[i].r.name}` : rooms[i].r.name; });
 }
@@ -5904,7 +6308,8 @@ const specLine = (p) => p.specs.filter(s => s.value !== '').slice(0, 4).map(s =>
 }).join(' · ');
 const SPEC_GRID = 'display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,.8fr) 32px;gap:6px;align-items:center';
 function renderShop() {
-  const can = !S.local && S.db, v = curVendor(), own = !vendorId || vendorId === S.uid;
+  const needsVendor = !!S.cloud && !!S.uid && !S.isVendor;          // on the web, listing products is a vendor account's
+  const can = !S.local && S.db && !needsVendor, v = curVendor(), own = !vendorId || vendorId === S.uid;
   $('vendor-pick-wrap').hidden = !S.isAdmin;
   if (S.isAdmin) {                       // admins keep vendors that aren't on Kobo themselves
     const others = [...S.shops.values()].filter(x => x.id !== S.uid), pick = $('vendor-pick');
@@ -5924,7 +6329,7 @@ function renderShop() {
   $('aff-box').hidden = !S.isAdmin;                    // affiliate links are set per website in Settings, for every vendor at once
   const logo = pendingLogo || (v && v.logo);
   $('shop-logo-prev').style.backgroundImage = logo ? `url(${assetSrc(logo)})` : '';
-  $('shop-status').textContent = can ? (v ? `Live in the catalogue · ${v.products.length} product${v.products.length === 1 ? '' : 's'}` : own ? 'Save your shop, then add products.' : 'Save this vendor, then add its products.') : (accessNote() || 'Listing products needs Contributor access.');
+  $('shop-status').textContent = needsVendor ? 'Listing products in Kobo needs a vendor account. They aren’t open to everyone yet.' : can ? (v ? `Live in the catalogue · ${v.products.length} product${v.products.length === 1 ? '' : 's'}` : own ? 'Save your shop, then add products.' : 'Save this vendor, then add its products.') : (accessNote() || 'Listing products needs Contributor access.');
   const list = v ? v.products.filter(p => !p.range) : [], box = $('shop-products');
   const charts = v && v.ranges && v.ranges.length ? `<p class="note">Colour charts: ${v.ranges.map(r => `${esc(r.line || r.id)} (${r.colours.length.toLocaleString()})`).join(' · ')}. Each colour is a paint in the catalogue, listed here by chart.</p>` : '';
   if (!list.length) { box.innerHTML = charts || `<div class="empty"><b>No products yet</b><span>Add a product with its specs, a photo, its price and the link where people buy it.</span></div>`; return; }
@@ -6044,6 +6449,138 @@ function settingsDialog() {
   box.oninput = (e) => { const el = e.target.closest('[data-prog]'); if (el && e.target.dataset.k === 'hosts') el.querySelector('[data-reach]').textContent = reachText(e.target.value.split(/[\s,]+/).map(cleanHost).filter(h => HOST.test(h))); };
   if (own.length) box.querySelector('[data-own]').textContent = `${own.join(', ')} still ${own.length === 1 ? 'has its' : 'have their'} own tracking from before; a programme here wins for its website.`;
   draw();
+}
+/* ---------- Explore's hero and ads, for admins (the setting explore; cleanExplore in app-data.js) ----------
+   Seasons: the hero's title and line, the days it shows and its picks (added from a project's own page with Feature on Explore,
+   taken out here). Ads: who it's for (shown with Sponsored), a title, a line, a picture and an https link, and the days it runs.
+   Everything is saved together. Names and words are set as values, never as HTML. */
+const dayText = (d) => new Date(d + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+function slotWhen(x) {
+  const t = todayKey();
+  if (x.to && x.to < t) return `Ended on ${dayText(x.to)}`;
+  if (x.from && x.from > t) return `Shows from ${dayText(x.from)}`;
+  return x.to ? `On Explore now, until ${dayText(x.to)}` : 'On Explore now';
+}
+function exploreDialog(focus) {
+  if (!S.db) { toast('This needs a connection to Kobo.'); return; }
+  let seasons = JSON.parse(JSON.stringify(S.explore.seasons)), ads = JSON.parse(JSON.stringify(S.explore.ads)), armed = null;
+  const all = exploreList(), nameOf = (p) => { const x = all.find(y => y.type === p.kind && y.owner === p.owner && y.id === p.id); return x ? x.r.name : 'Not in Explore any more'; };
+  const field = (id, k, label, attrs = '') => `<label class="field" for="${id}-${k}"><span>${label}</span><span class="in"><input id="${id}-${k}" data-k="${k}" ${attrs}></span></label>`;
+  const read = () => {
+    const v = (el, k) => el.querySelector(`[data-k="${k}"]`).value.trim();
+    seasons = [...$('ex-seasons').querySelectorAll('[data-season]')].map((el, i) => ({ ...seasons[i], title: v(el, 'title'), text: v(el, 'text'), from: v(el, 'from'), to: v(el, 'to') }));
+    ads = [...$('ex-ads').querySelectorAll('[data-ad]')].map((el, i) => ({ ...ads[i], sponsor: v(el, 'sponsor'), title: v(el, 'title'), text: v(el, 'text'), url: v(el, 'url'), from: v(el, 'from'), to: v(el, 'to') }));
+  };
+  const fill = (root, sel, list, keys, more) => [...root.querySelectorAll(sel)].forEach((el, i) => {
+    for (const k of keys) el.querySelector(`[data-k="${k}"]`).value = list[i][k] || '';
+    el.querySelector('[data-when]').textContent = slotWhen(list[i]);
+    if (more) more(el, list[i]);
+  });
+  const draw = () => {
+    $('ex-seasons').innerHTML = seasons.map((s, i) => `<fieldset class="prog" data-season="${i}"><legend class="vh">Season ${i + 1}</legend>
+      <div class="fields two">${field(`se${i}`, 'title', 'Title on the hero', 'maxlength="60" placeholder="Christmas at home"')}${field(`se${i}`, 'text', 'A line under it', 'maxlength="200"')}</div>
+      <div class="fields two">${field(`se${i}`, 'from', 'From', 'type="date"')}${field(`se${i}`, 'to', 'To', 'type="date"')}</div>
+      ${s.picks.length ? `<div class="list">${s.picks.map((p, j) => `<div class="lrow" style="cursor:default"><span class="tx"><b data-pick></b><small>${p.kind === 'piece' ? 'Furniture' : 'Home'}</small></span><button type="button" class="btn small" data-pick-del="${i}:${j}">Take out</button></div>`).join('')}</div>`
+        : '<p class="note">Nothing featured yet: open a home or a piece in Explore, then Feature on Explore (in ⋯ on a home).</p>'}
+      <div class="prog-f"><span class="note" data-when></span><button type="button" class="btn small danger" data-season-del="${i}">${armed === `s${i}` ? 'Click again to remove it' : 'Remove the season'}</button></div></fieldset>`).join('')
+      || '<p class="note">No seasons: Explore shows no hero.</p>';
+    fill($('ex-seasons'), '[data-season]', seasons, ['title', 'text', 'from', 'to'], (el, s) => el.querySelectorAll('[data-pick]').forEach((b, j) => { b.textContent = nameOf(s.picks[j]); }));
+    $('ex-ads').innerHTML = ads.map((a, i) => `<fieldset class="prog" data-ad="${i}"><legend class="vh">Ad ${i + 1}</legend>
+      <div class="fields two">${field(`ad${i}`, 'sponsor', 'Who it’s for, shown with Sponsored', 'maxlength="60"')}${field(`ad${i}`, 'title', 'Title', 'maxlength="60"')}</div>
+      ${field(`ad${i}`, 'text', 'A line under it', 'maxlength="140"')}
+      ${field(`ad${i}`, 'url', 'Link', 'type="url" maxlength="300" spellcheck="false" autocapitalize="off" placeholder="https://"')}
+      <div class="fields two">${field(`ad${i}`, 'from', 'From', 'type="date"')}${field(`ad${i}`, 'to', 'To', 'type="date"')}</div>
+      <div class="ad-pic"><span class="ad-prev"${a.image ? ` style="background-image:url(${assetSrc(a.image)})"` : ''}>${a.image ? '' : icon('megaphone', 24, 1.5)}</span><button type="button" class="btn small" data-ad-pick="${i}">${a.image ? 'Change the picture' : 'Add a picture'}</button><input type="file" accept="image/jpeg,image/png,image/webp" data-ad-pic="${i}" hidden></div>
+      <div class="prog-f"><span class="note" data-when></span><button type="button" class="btn small danger" data-ad-del="${i}">${armed === `a${i}` ? 'Click again to remove it' : 'Remove the ad'}</button></div></fieldset>`).join('')
+      || '<p class="note">No ads: Explore shows none.</p>';
+    fill($('ex-ads'), '[data-ad]', ads, ['sponsor', 'title', 'text', 'url', 'from', 'to']);
+  };
+  const status = (m, el) => { $('ex-status').textContent = m; if (el) el.focus(); };
+  const box = openDialog(`<form style="display:flex;flex-direction:column;gap:14px"><div class="dlg-h"><h2 id="dlg-title">Explore’s hero and ads</h2><button type="button" class="btn small" data-close>Close</button></div>
+    <div class="sec-h">Seasons on the hero</div>
+    <p class="note">The hero shows the season of the day with the projects it features; when two overlap, the one that started last.</p>
+    <div id="ex-seasons" class="dlg-stack"></div>
+    <div><button type="button" class="btn small" data-season-add>Add a season</button></div>
+    <div class="sec-h" id="ex-ads-h">Ads</div>
+    <p class="note">Blocks between Explore’s cards, each marked Sponsored with who it’s for. An ad is a picture and a link: nothing tracks who sees it.</p>
+    <div id="ex-ads" class="dlg-stack"></div>
+    <div><button type="button" class="btn small" data-ad-add>Add an ad</button></div>
+    <p class="note" id="ex-status" role="status"></p>
+    <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">Save</button></div></form>`,
+  (e) => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.hasAttribute('data-season-add')) { read(); armed = null; seasons.push({ id: newId('season'), title: '', text: '', from: todayKey(), to: '', picks: [] }); draw(); $('ex-seasons').querySelector(`[data-season="${seasons.length - 1}"] [data-k="title"]`).focus(); return; }
+    if (t.hasAttribute('data-ad-add')) { read(); armed = null; ads.push({ id: newId('ad'), sponsor: '', title: '', text: '', image: null, url: '', from: todayKey(), to: '' }); draw(); $('ex-ads').querySelector(`[data-ad="${ads.length - 1}"] [data-k="sponsor"]`).focus(); return; }
+    if (t.dataset.pickDel) { read(); const [i, j] = t.dataset.pickDel.split(':').map(Number); seasons[i].picks.splice(j, 1); draw(); return; }
+    if (t.dataset.adPick !== undefined) { box.querySelector(`[data-ad-pic="${t.dataset.adPick}"]`).click(); return; }
+    const del = t.dataset.seasonDel !== undefined ? `s${t.dataset.seasonDel}` : t.dataset.adDel !== undefined ? `a${t.dataset.adDel}` : null;
+    if (!del) return;
+    read();
+    if (armed !== del) { armed = del; draw(); box.querySelector(del[0] === 's' ? `[data-season-del="${del.slice(1)}"]` : `[data-ad-del="${del.slice(1)}"]`).focus(); return; }
+    armed = null;
+    if (del[0] === 's') seasons.splice(+del.slice(1), 1); else ads.splice(+del.slice(1), 1);
+    draw();
+  },
+  async () => {
+    read();
+    for (const [i, s] of seasons.entries()) {
+      const el = $('ex-seasons').querySelector(`[data-season="${i}"]`), at = (k) => el.querySelector(`[data-k="${k}"]`);
+      if (!s.title) return status('Every season needs a title for the hero.', at('title'));
+      if (s.from && s.to && s.to < s.from) return status(`${s.title}: it ends before it starts.`, at('to'));
+    }
+    for (const [i, a] of ads.entries()) {
+      const el = $('ex-ads').querySelector(`[data-ad="${i}"]`), at = (k) => el.querySelector(`[data-k="${k}"]`), who = a.title || a.sponsor || `Ad ${i + 1}`;
+      if (!a.sponsor) return status(`${who}: say who it’s for. It shows with Sponsored.`, at('sponsor'));
+      if (!a.title) return status(`${who}: give it a title.`, at('title'));
+      if (!/^https:\/\/[^\s"'<>]+$/i.test(a.url)) return status(`${who}: the link needs to start with https://`, at('url'));
+      if (a.from && a.to && a.to < a.from) return status(`${who}: it ends before it starts.`, at('to'));
+    }
+    try { await saveExplore({ seasons, ads }); closeDialog(); toast('Saved. Explore shows the change now.'); render(); }
+    catch (er) { status('Couldn’t save. Check that you’re signed in as an admin and try again.'); }
+  });
+  box.style.width = 'min(680px, 100%)';
+  box.onchange = async (e) => {
+    const inp = e.target.closest('[data-ad-pic]'); if (!inp) return;
+    const f = inp.files[0], i = +inp.dataset.adPic; inp.value = ''; if (!f) return;
+    status('Uploading the picture…');
+    try { const up = await uploadFile(f); read(); ads[i].image = up.id; draw(); status('Picture added. Save to keep it.'); }
+    catch (er) { status(uploadError(er)); }
+  };
+  draw();
+  if (focus === 'ads') $('ex-ads-h').scrollIntoView({ block: 'start' });
+}
+/* Featuring a project on the hero (admins), from its own page: in a season there is, or in a new one. */
+function featureDialog(pick) {
+  if (!S.db) return;
+  const seasons = S.explore.seasons;
+  const box = openDialog(`<form style="display:flex;flex-direction:column;gap:12px"><div class="dlg-h"><h2 id="dlg-title">Feature on Explore</h2><button type="button" class="btn small" data-close>Cancel</button></div>
+    <p class="note" data-fn></p>
+    <label class="field" for="ft-season"><span>Season</span><span class="in"><select id="ft-season">${seasons.map(s => `<option value="${esc(s.id)}"></option>`).join('')}<option value="">A new season…</option></select></span></label>
+    <div id="ft-new" class="dlg-stack"${seasons.length ? ' hidden' : ''}>
+      <label class="field" for="ft-title"><span>Title on the hero</span><span class="in"><input id="ft-title" maxlength="60" placeholder="Christmas at home"></span></label>
+      <div class="fields two"><label class="field" for="ft-from"><span>From</span><span class="in"><input type="date" id="ft-from" value="${todayKey()}"></span></label><label class="field" for="ft-to"><span>To</span><span class="in"><input type="date" id="ft-to"></span></label></div>
+    </div>
+    <p class="note" id="ft-status" role="status"></p>
+    <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">Feature it</button></div></form>`, null,
+  async () => {
+    const status = (m, el) => { $('ft-status').textContent = m; if (el) el.focus(); };
+    const doc = JSON.parse(JSON.stringify(S.explore)), sid = $('ft-season').value;
+    let s = sid && doc.seasons.find(x => x.id === sid);
+    if (!s) {
+      const title = $('ft-title').value.trim(), from = $('ft-from').value, to = $('ft-to').value;
+      if (!title) return status('Give the new season a title for the hero.', $('ft-title'));
+      if (from && to && to < from) return status('It ends before it starts.', $('ft-to'));
+      s = { id: newId('season'), title, text: '', from, to, picks: [] }; doc.seasons.push(s);
+    }
+    if (s.picks.some(p => p.kind === pick.kind && p.owner === pick.owner && p.id === pick.id)) return status(`It’s already in ${s.title}.`);
+    if (s.picks.length >= 8) return status(`${s.title} features 8 projects already. Take one out in Explore’s hero and ads first.`);
+    s.picks.push({ kind: pick.kind, owner: pick.owner, id: pick.id });
+    try { await saveExplore(doc); closeDialog(); toast(`Featured in ${s.title}. ${slotWhen(s)}.`); render(); }
+    catch (er) { status('Couldn’t save. Check that you’re signed in as an admin and try again.'); }
+  });
+  box.querySelector('[data-fn]').textContent = `${pick.name}, on Explore’s hero for the days of the season you choose.`;
+  box.querySelectorAll('#ft-season option[value]:not([value=""])').forEach((o, i) => { o.textContent = `${seasons[i].title} · ${slotWhen(seasons[i])}`; });
+  $('ft-season').addEventListener('change', () => { $('ft-new').hidden = !!$('ft-season').value; });
 }
 async function uploadFile(file, type) {
   if (!S.assets) throw { code: 'not_granted' };
@@ -6213,9 +6750,11 @@ document.addEventListener('click', async (e) => {
   if (t.id === 'who-btn') { whoMenu($('who-menu').hidden); return; }
   if (t.id === 'sign-out') { whoMenu(false); S.cloud.signOut(); return; }
   if (t.id === 'open-settings' || t.hasAttribute('data-settings')) { if ($('who-menu')) whoMenu(false); settingsDialog(); return; }
+  if (t.id === 'open-explore' || t.dataset.exploreEdit) { if ($('who-menu')) whoMenu(false); exploreDialog(t.dataset.exploreEdit); return; }
   if (t.dataset.edit) { openEditor(t.dataset.edit); return; }
   if (t.dataset.openPub) { const [o, id] = t.dataset.openPub.split('|'); openViewer(o, id); return; }
   if (t.dataset.openShared) { const [o, id] = t.dataset.openShared.split('|'); openShared(o, id); return; }
+  if (t.dataset.openPiece) { const [o, id] = t.dataset.openPiece.split('|'); openPiece(o, id); return; }
   if (t.dataset.leave) {                 // asks again, like Delete; its owner can invite them back
     const k = t.dataset.leave;
     if (armedLeave !== k) { armedLeave = k; renderMyRooms(); setTimeout(() => { if (armedLeave === k) { armedLeave = null; renderMyRooms(); } }, 4000); return; }
@@ -6227,7 +6766,7 @@ document.addEventListener('click', async (e) => {
   if (t.dataset.dup) {                   // a private copy of one of your homes; pictures are shared, they never change
     const src = S.drafts.get(t.dataset.dup); if (!src) return;
     const copy = cleanHome(JSON.parse(JSON.stringify(src)));
-    copy.name = copyName(src.name, [...S.drafts.values()].map(h => h.name)); copy.published = false; copy.cover = null;
+    copy.name = copyName(src.name, [...S.drafts.values()].map(h => h.name)); copy.published = false; copy.cover = null; delete copy.coverPicked; unlinkPieces(copy);
     if (copy.rooms.length === 1) copy.rooms[0].name = copy.name;
     await saveDraft(newId('r'), copy); renderMyRooms(); toast(`Made ${copy.name}. The original is unchanged.`); return;
   }
@@ -6702,15 +7241,18 @@ function renderStudio() {
   if (st.version) more.push('<button type="button" role="menuitem" id="st-copy2">Copy to my homes</button>');
   else if (edit && cloud && !st.share) more.push('<button type="button" role="menuitem" id="st-share">Share…</button>', '<button type="button" role="menuitem" id="st-vers">Versions</button>');
   else if (edit && st.share) more.push('<button type="button" role="menuitem" id="st-vers">Versions</button>', '<button type="button" role="menuitem" id="st-copy2">Copy to my homes</button>');
+  if (edit && !st.share && !st.version && S.assets) more.push('<button type="button" role="menuitem" id="st-cover">Use this view as its picture</button>');
   if (S.downloads) more.push('<button type="button" role="menuitem" id="st-dl">Download</button>');
   if (st.version) acts.innerHTML = moreMenu(more) + '<button type="button" class="btn small primary" id="st-restore"><span class="lbl-long">Restore this version</span><span class="lbl-short">Restore</span></button>';
   else if (edit && st.share) acts.innerHTML = UNDO_BTNS + moreMenu(more);          // only its owner publishes it
   else if (edit) {
     const canPub = !S.local && S.db;
+    if (h.published && S.isAdmin) more.push('<button type="button" role="menuitem" id="st-feature">Feature on Explore…</button>');
     if (h.published) more.push('<button type="button" role="menuitem" id="st-unpub">Take out of Explore</button>');
     const pub = h.published ? 'Update in Explore' : 'Publish';
     acts.innerHTML = UNDO_BTNS + moreMenu(more) + `<button type="button" class="rbtn primary" id="st-pub" title="${canPub ? pub : 'Publishing needs Contributor access'}" ${canPub ? '' : 'disabled'}>${PUB_ARROW}<span class="vh">${pub}</span></button>`;
   } else {
+    if (S.isAdmin && !st.share) more.push('<button type="button" role="menuitem" id="st-feature">Feature on Explore…</button>');
     if (S.isAdmin && st.owner !== S.uid && !st.share) more.push('<button type="button" role="menuitem" class="danger" id="st-remove">Remove from Explore</button>');
     acts.innerHTML = moreMenu(more) + '<button type="button" class="btn small primary" id="st-copy"><span class="lbl-long">Copy to my homes</span><span class="lbl-short">Copy</span></button>';
   }
@@ -6753,20 +7295,35 @@ $('st-actions').addEventListener('click', async (e) => {
   if (b.id === 'st-pub') {
     b.disabled = true; if ($('st-save')) $('st-save').textContent = 'Publishing…';
     selectItem(null);
-    try { await publish(st.id, st.home, await captureCover()); toast('Published. It’s in Explore with a picture of this view.'); }
+    try {
+      const picked = !!st.home.coverPicked;
+      await publish(st.id, st.home, picked ? null : await captureCover());
+      toast(picked ? 'Published. It’s in Explore with the picture you chose.' : 'Published. It’s in Explore with a picture of this view.');
+    }
     catch (er) { toast('Couldn’t publish. Check your access and try again.'); }
     if (studio === st) renderStudio();
+  }
+  if (b.id === 'st-cover') {             // this view, as the home's picture: in My homes now, in Explore from its next publish
+    selectItem(null);
+    try {
+      const up = await S.assets.upload(await captureCover(), { type: 'image/jpeg' });
+      if (studio !== st || st.mode !== 'edit') return;
+      st.home.cover = up.id; st.home.coverPicked = true; changed();
+      toast(st.home.published ? 'This view is its picture now. Update it in Explore to show it there too.' : 'This view is its picture now, in My homes and when you publish it.');
+    } catch (er) { toast('Couldn’t keep the picture. Try again.'); }
+    return;
   }
   if (b.id === 'st-dl') { flushSave(); exportHome(st.home); return; }
   if (b.id === 'st-unpub') { try { await unpublish(st.id); toast('Taken out of Explore. It’s still in My rooms.'); } catch (er) { toast('Couldn’t unpublish. Try again.'); } if (studio === st) renderStudio(); }
   if (b.id === 'st-copy' || b.id === 'st-copy2') {          // someone's published home, one shared with you, or a version
     if (st.mode === 'edit') flushSave();
     const id = newId('r'), copy = cleanHome(JSON.parse(JSON.stringify(st.home)));
-    copy.name = ('Copy of ' + st.home.name).slice(0, 60); copy.published = false; copy.cover = null; copy.recent = [];
+    copy.name = ('Copy of ' + st.home.name).slice(0, 60); copy.published = false; copy.cover = null; delete copy.coverPicked; unlinkPieces(copy); copy.recent = [];
     copy.from = { owner: st.owner || S.uid, id: st.id, name: st.home.name };
     await saveDraft(id, copy); toast('Copied to My homes. Change the sizes to match yours.'); openEditor(id);
   }
   if (b.id === 'st-share') { shareDialog(st); return; }
+  if (b.id === 'st-feature') { featureDialog({ kind: 'home', owner: st.owner || S.uid, id: st.id, name: st.home.name }); return; }
   if (b.id === 'st-vers') { versionsDialog(st); return; }
   if (b.id === 'st-restore') { b.disabled = true; restoreVersion(st.version.back, st.version.at); return; }
   if (b.id === 'st-remove') {
@@ -7238,7 +7795,8 @@ function listPane() {
   const papers = s.paperRows.map(x => `<div class="lrow" style="cursor:default"><span class="thumb" style="background-image:url(${blobSrc(x.img.src)})"></span>
       <span class="tx"><b data-pname></b><small>${x.plan.text}</small></span>
       <span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">${x.plan.cost !== null ? `<span class="price">${euro(x.plan.cost)}</span>` : priceOnSite(x.img.ref, x.img.url) ? '<small class="note">Price at the shop</small>' : ''}${shopLink(x.img.url, x.img.ref, "Shop ↗", " style=\"font-size:12px\"", "")}</span></div>`).join('');
-  return `${view ? `<p class="note">Everything in this ${r.rooms.length > 1 ? 'home' : 'room'}, with the prices the shops listed when it was furnished. Tap a piece to see it.</p>` : r.rooms.length > 1 ? '<p class="note">Everything in every room of this home.</p>' : ''}
+  const rate = view && !studio.share && !studio.version && studio.owner ? rateHtml('home', studio.owner, studio.id) : '';
+  return `${rate}${view ? `<p class="note">Everything in this ${r.rooms.length > 1 ? 'home' : 'room'}, with the prices the shops listed when it was furnished. Tap a piece to see it.</p>` : r.rooms.length > 1 ? '<p class="note">Everything in every room of this home.</p>' : ''}
     <div class="sec-h">Furniture</div><div class="list">${rows || '<p class="note">No furniture yet.</p>'}</div>
     ${s.floorRows.length ? `<div class="sec-h">Flooring</div><div class="list">${s.floorRows.map(x => `<div class="lrow" style="cursor:default"><span class="thumb" style="${x.fl.src ? `background-image:url(${blobSrc(x.fl.src)})` : `background-color:${x.fl.color}`}"></span>
       <span class="tx"><b data-fname></b><small>${x.plan.text}</small></span>
@@ -7996,9 +8554,9 @@ const MIX_SWATCH = 'background:linear-gradient(90deg,#ece6d8 0 20%,#c9d6cf 20% 4
 const subLine = (...parts) => parts.filter(Boolean).join(' · ');
 const priceEach = (price, per) => (price !== null && price !== undefined ? `${euro(price)} ${per}` : '');
 const inShops = (n, what) => `${n} ${what} in the shops`;
-function addProduct(ref) {
+function addProduct(ref, product = null) {
   if (!studio || studio.mode !== 'edit') return;
-  const p = allProducts().find(x => x.ref === ref); if (!p) return;
+  const p = product || allProducts().find(x => x.ref === ref); if (!p) return;
   if (!studio.room) { toast('Pick a room first, then add furniture to it.'); return; }
   const r = studio.room, it = { id: newId('i'), x: 0, z: 0, rot: 0, p: cleanProduct(p) };
   ctx(r);
@@ -8136,6 +8694,7 @@ function drawProps() {
     ${p.ref.startsWith('shop:') && (allProducts().find(x => x.ref === p.ref) || {}).curated ? '<p class="note">Copied from the shop’s website by Kobo. Check the link for today’s price.</p>' : ''}
     <dl class="kv"><dt>Shop</dt><dd id="pr-shop"></dd><dt>Size</dt><dd class="num">${cm(p.w)} × ${cm(p.d)} × ${cm(p.h)} cm</dd></dl>
     ${shopLink(p.url, p.ref, "See it in the shop ↗", " class=\"btn small\"", "")}${linkDisclosure(p.url, p.ref)}
+    ${how && edit && !studio.share && !studio.version && piecesOn() && S.uid ? `<button type="button" class="btn small" data-pr="publish">${it.piece ? 'Update the project' : 'Publish as a project'}</button>` : ''}
     ${canSize ? `<div class="fields">${numField('Width', 'pw', cm(p.w), 'data-k="w" min="5" max="800"')}${numField('Depth', 'pw', cm(p.d), 'data-k="d" min="5" max="800"')}${numField('Height', 'pw', cm(p.h), 'data-k="h" min="1" max="400"')}</div>
       <div class="swatches">${PRESETS.map(([n, c]) => `<button type="button" class="dot" data-pr="color" data-v="${c}" title="${n}" aria-label="${n}" aria-pressed="${p.color === c}" style="background:${c}"></button>`).join('')}<label class="in" style="width:44px"><input type="color" data-pr="colorpick" value="${p.color}" aria-label="Any colour" style="height:26px;padding:2px;border:0"></label></div>` : ''}
     ${edit && !locked && p.kind === 'lamp' ? lampLightHtml(it) : ''}
@@ -8170,8 +8729,9 @@ async function propsEvent(e) {
       }));
       return;
     }
+    if (k === 'publish') { pieceDialog(it); return; }
     if (k === 'rot') { it.rot = (it.rot + 1) % 4; const c = clampItem(room, it); it.x = c.x; it.z = c.z; placeItem(it); showSelection(); changed(false); return; }
-    if (k === 'dup') { const c2 = JSON.parse(JSON.stringify(it)); delete c2.locked; c2.id = newId('i'); c2.x += 0.3; c2.z += 0.3; const c = clampItem(room, c2); c2.x = c.x; c2.z = c.z; room.items.push(c2); syncItems(); selectItem(c2.id); changed(false); return; }
+    if (k === 'dup') { const c2 = JSON.parse(JSON.stringify(it)); delete c2.locked; delete c2.piece; c2.id = newId('i'); c2.x += 0.3; c2.z += 0.3; const c = clampItem(room, c2); c2.x = c.x; c2.z = c.z; room.items.push(c2); syncItems(); selectItem(c2.id); changed(false); return; }
     if (k === 'del') { room.items = room.items.filter(i => i !== it); syncItems(); selectItem(null); changed(false); renderPane(); return; }
     if (k === 'color') { it.p.color = t.dataset.v; buildItem(it); syncLamps(); changed(false); renderProps(); return; }
     if (k === 'light') {
@@ -8248,7 +8808,7 @@ queueMicrotask(() => { route(); connect().then(() => {
   S.connected = true;
   loadShared(true);
   // an invite's link, also when it's back from the sign-in page (which brings the address's #join= back only now): route() offers it
-  if (location.hash.startsWith('#join=')) route(); else render();
+  if (location.hash.startsWith('#join=') || location.hash.startsWith('#piece=')) route(); else render();
 }); });
 
 /* =====================================================================
@@ -8724,7 +9284,7 @@ function asmInfo(kit) {
   const runners = kit.runners ? `<div class="sec-h" id="asm-run-h">Runners</div><div class="chips" role="group" aria-labelledby="asm-run-h">${Object.entries(RUNNERS).map(([key, r]) =>
     `<button type="button" class="chip" data-runner="${key}" aria-pressed="${key === kit.runners}">${r.chip}</button>`).join('')}</div>
     <p class="note">${RUNNERS[kit.runners].about} Sizes vary between brands: check the runners’ sheet before cutting.</p>` : '';
-  const html = `<div class="asm-now" id="asm-now"><b></b><p></p></div>
+  const html = `${kit.top ? kit.top(f) : ''}<div class="asm-now" id="asm-now"><b></b><p></p></div>
     <div class="sec-h">Parts</div>${kit.alike ? `<p class="note" ${f(kit.alike)}></p>` : ''}<div class="asm-list">${parts}</div>${boards}${runners}
     <div class="sec-h">${st.kind === 'strips' ? 'Cut from strips' : 'Cut from boards'}</div>${plan}<p class="note" ${f(st.text)}></p>
     <div class="sec-h">Fixings and supplies</div><div class="asm-list">${kit.supplies.map(([s, amount]) => `<div class="asm-row"><span class="asm-ico">${icon(s[2], 20)}</span><span class="tx"><b>${s[0]}</b><small>${amount}</small></span>${link(s)}</div>`).join('')}</div>

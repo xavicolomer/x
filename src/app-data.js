@@ -217,6 +217,7 @@ function cleanRoom(src) {
     const p = cleanProduct(it.p);
     if (MATERIALS[p.kind]) continue;
     r.items.push({ id: str(it.id, 40) || newId('i'), x: num(it.x, -10, 10, 0), z: num(it.z, -10, 10, 0), rot: [0, 1, 2, 3].includes(it.rot) ? it.rot : 0, p, ...(it.locked ? { locked: true } : {}),
+      ...(typeof it.piece === 'string' && /^[\w-]{1,60}$/.test(it.piece) ? { piece: it.piece } : {}),        // the project it was published as
       ...(p.kind === 'lamp' ? cleanLight(it.light) : {}) });
   }
   return r;
@@ -313,7 +314,7 @@ function cleanHome(src) {
     if (firsts.has(f.link)) copyLinked(firsts.get(f.link), f, r); else firsts.set(f.link, f);
   }
   return { v: 2, name: str(src.name, 60, rooms[0].name), rooms, evening: !!src.evening, recent: cleanRecent(src.recent), updatedAt: num(src.updatedAt, 0, 1e14, 0), published: !!src.published,
-    cover: ASSET.test(src.cover || '') ? src.cover : null,
+    cover: ASSET.test(src.cover || '') ? src.cover : null, ...(src.coverPicked && ASSET.test(src.cover || '') ? { coverPicked: true } : {}),   // its owner chose this view: publishing keeps it
     from: src.from && typeof src.from === 'object' ? { owner: str(src.from.owner, 80), id: str(src.from.id, 60), name: str(src.from.name, 60) } : null };
 }
 function homeArea(h) { return h.rooms.reduce((t, r) => t + r.w * r.l, 0); }
@@ -378,7 +379,10 @@ function roomSummary(home, id) {
 
 /* ---------- Shared store ---------- */
 const S = { db: null, user: null, assets: null, uid: null, canWrite: null, isAdmin: false, local: false,
-  homes: new Map(), shops: new Map(), drafts: new Map(), ready: { homes: false, shops: false, drafts: false, shared: false }, profiles: {},
+  homes: new Map(), shops: new Map(), drafts: new Map(), pieces: [], isVendor: false,
+  explore: { seasons: [], ads: [] },     // Explore's hero and ads (cleanExplore)
+  myRatings: new Map(), ratedAt: 0,      // your stars (on the web, signed in): "kind|owner|id" -> 1..5
+  ready: { homes: false, shops: false, drafts: false, shared: false, pieces: false }, profiles: {},
   shared: new Map(),                     // homes others shared with you (on the web only): "owner/id" -> { owner, id, role, ownerName, home, rev }
   affiliates: { programmes: [] } };      // Kobo's affiliate programmes, per shop website (Settings; cleanAffiliates in catalog.js)
 const LOCAL_KEY = 'kobo-drafts-v1', LOCAL_KEY_NIDO = 'nido-drafts-v1';      // the old key still reads (FROM_NIDO)
@@ -402,7 +406,7 @@ async function connect() {
   [S.db, S.user, S.assets, S.downloads] = await Promise.all([use('db'), use('user'), use('assets'), use('downloads')]);
   if (S.user) {
     const me = await S.user.me();
-    S.uid = me.id; S.isAdmin = !!me.canEdit; S.me = me;
+    S.uid = me.id; S.isAdmin = !!me.canEdit; S.isVendor = !!(me.vendor || me.canEdit); S.me = me;
     S.canWrite = await S.user.can('data.write');
   }
   S.local = !S.db || !S.uid || S.canWrite === false;
@@ -432,6 +436,7 @@ async function connect() {
     catalogueChanged(); S.ready.shops = true; render();
   }, () => { S.ready.shops = true; render(); });
   S.db.doc('settings/affiliates').get().then((d) => { S.affiliates = cleanAffiliates(d && d.exists ? d.data() : null); catalogueChanged(); render(); }).catch(() => {});
+  S.db.doc('settings/explore').get().then((d) => { S.explore = cleanExplore(d && d.exists ? d.data() : null); render(); }).catch(() => {});
   if (!S.local) S.db.collection('data/users/' + S.uid).onSnapshot((snap) => {
     for (const ch of snap.docChanges()) {
       if (ch.type === 'removed') S.drafts.delete(ch.doc.id);
@@ -475,6 +480,71 @@ async function deleteDraft(id) {
   S.drafts.delete(id);
   if (S.local) saveLocalDrafts(); else await S.db.collection('data/users/' + S.uid).doc(id).delete();
 }
+/* ---------- A piece of furniture published as a project ----------
+   The piece as rooms hold it (a copy of the product, with what How it's made chose: its boards and runners), its name, what to
+   know about it, its picture, and, from vendor accounts only, where to buy it made or as a kit: links out to the maker's own
+   shop, never a sale in Kobo. One of each kind at most. */
+const OFFER_TYPES = { made: 'Buy it made', kit: 'Buy the kit' };
+function cleanPieceOffer(o) {
+  if (!o || typeof o !== 'object' || !hasKey(OFFER_TYPES, o.type)) return null;
+  const url = safeUrl(o.url); if (!url) return null;
+  return { type: o.type, url, price: num(o.price, 0, 1e6, null), currency: hasKey(CURRENCIES, o.currency) ? o.currency : 'EUR' };
+}
+const cleanPieceOffers = (list) => (Array.isArray(list) ? list.slice(0, 4) : []).map(cleanPieceOffer).filter((o, i, a) => o && a.findIndex(x => x && x.type === o.type) === i);
+function cleanPiece(src) {
+  src = src && typeof src === 'object' ? src : {};
+  const p = cleanProduct(src.p);
+  return { v: 1, kind: 'piece', name: str(src.name, 60).trim() || p.name, notes: str(src.notes, 1200), p,
+    cover: ASSET.test(src.cover || '') ? src.cover : null, offers: cleanPieceOffers(src.offers), updatedAt: num(src.updatedAt, 0, 1e14, 0) };
+}
+/* A line of Explore's list of pieces, from the server: who, and the summary its owner sent. */
+function cleanPieceSummary(x) {
+  if (!x || typeof x !== 'object' || !/^[\w-]{1,80}$/.test(x.owner || '') || !/^[\w-]{1,60}$/.test(x.id || '')) return null;
+  const s = x.summary && typeof x.summary === 'object' ? x.summary : {};
+  return { owner: x.owner, id: x.id, ownerName: str(x.ownerName, 60), name: str(s.name, 60, 'Piece'), cover: ASSET.test(s.cover || '') ? s.cover : null,
+    w: num(s.w, 0.05, 5, 0.6), d: num(s.d, 0.05, 5, 0.4), h: num(s.h, 0.05, 5, 0.8), rating: cleanRating(x.rating), updatedAt: num(x.updatedAt, 0, 1e14, 0),
+    offers: (Array.isArray(s.offers) ? s.offers.slice(0, 20) : []).filter((o, i, a) => o && hasKey(OFFER_TYPES, o.type) && a.findIndex(x => x && x.type === o.type) === i).slice(0, 2)
+      .map(o => ({ type: o.type, price: num(o.price, 0, 1e6, null), currency: hasKey(CURRENCIES, o.currency) ? o.currency : 'EUR' })) };
+}
+/* A project's ratings added up, as the server lists them: how many people, and their stars together. */
+const cleanRating = (r) => {
+  const count = r && typeof r === 'object' && Number.isInteger(r.count) && r.count > 0 && r.count <= 1e6 ? r.count : 0;
+  const sum = count && Number.isInteger(r.sum) && r.sum >= count && r.sum <= 5 * count ? r.sum : 0;
+  return sum ? { sum, count } : { sum: 0, count: 0 };
+};
+
+/* ---------- Explore's hero and ads (the setting explore: everyone reads it, admins write it) ----------
+   Seasons: a title and a line for the hero, the days it shows (from and to, both included; either can be open) and the projects it
+   features (homes and pieces, by owner and id; ones no longer published are skipped when it's drawn). Ads: blocks in Explore's
+   gallery, each with who pays for it (always shown, with Sponsored), a title, a line, a picture and an https link, between two days.
+   No ad network and nothing that tracks: an ad is a picture and a link. */
+const DAY = /^\d{4}-\d{2}-\d{2}$/, SLOT_ID = /^[\w-]{1,40}$/;
+const dayOf = (v) => (typeof v === 'string' && DAY.test(v) ? v : '');
+function cleanPick(x) {
+  if (!x || typeof x !== 'object' || (x.kind !== 'home' && x.kind !== 'piece') || !/^[\w-]{1,80}$/.test(x.owner || '') || !/^[\w-]{1,60}$/.test(x.id || '')) return null;
+  return { kind: x.kind, owner: x.owner, id: x.id };
+}
+function cleanExplore(src) {
+  src = src && typeof src === 'object' ? src : {};
+  const list = (v) => (Array.isArray(v) ? v.slice(0, 40) : []).filter(x => x && typeof x === 'object');
+  const seasons = list(src.seasons).map((s, i) => ({ id: SLOT_ID.test(s.id || '') ? s.id : `season-${i + 1}`, title: str(s.title, 60).trim(), text: str(s.text, 200).trim(),
+    from: dayOf(s.from), to: dayOf(s.to),
+    picks: (Array.isArray(s.picks) ? s.picks.slice(0, 40) : []).map(cleanPick).filter((p, j, a) => p && a.findIndex(q => q && q.kind === p.kind && q.owner === p.owner && q.id === p.id) === j).slice(0, 8) }))
+    .filter(s => s.title);
+  const ads = list(src.ads).map((a, i) => { const url = safeUrl(a.url); return { id: SLOT_ID.test(a.id || '') ? a.id : `ad-${i + 1}`, sponsor: str(a.sponsor, 60).trim(), title: str(a.title, 60).trim(),
+    text: str(a.text, 140).trim(), image: ASSET.test(a.image || '') ? a.image : null, url: url && /^https:\/\//i.test(url) ? url : null, from: dayOf(a.from), to: dayOf(a.to) }; })
+    .filter(a => a.sponsor && a.title && a.url);
+  return { seasons, ads };
+}
+/* Today as YYYY-MM-DD, on this device's calendar; whether a season or an ad shows on it. */
+const todayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const onToday = (x, t = todayKey()) => (!x.from || x.from <= t) && (!x.to || t <= x.to);
+async function saveExplore(x) {
+  const doc = cleanExplore(x);
+  await S.db.doc('settings/explore').set(JSON.parse(JSON.stringify(doc)));
+  S.explore = doc;
+}
+
 async function publish(id, room, coverBlob) {
   if (S.local || !S.db) throw new Error('local');
   let cover = room.cover;

@@ -99,7 +99,7 @@ function awsRuntime(cfg) {
         for (const h of r.homes || []) {
           if (h.ownerName) names.set(h.owner, h.ownerName);
           if (!by.has(h.owner)) by.set(h.owner, { rooms: [] });
-          by.get(h.owner).rooms.push({ ...(h.summary || {}), id: h.id });
+          by.get(h.owner).rooms.push({ ...(h.summary || {}), id: h.id, rating: h.rating || null });     // the server's total, never the owner's
         }
         cache.homes = by;
       } else if (kind === 'shops') {
@@ -170,9 +170,16 @@ function awsRuntime(cfg) {
 
   const initials = (n) => { const c = (n || '?').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase(); return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#2c6b58"/><text x="12" y="16" text-anchor="middle" font-family="sans-serif" font-size="10" font-weight="700" fill="#fff">${c.replace(/[<&>]/g, '')}</text></svg>`); };
   const myName = () => (auth && auth.claims ? String(auth.claims.name || (auth.claims.email || '').split('@')[0] || 'You') : '');
+  /* The photo of a Google account, when Cognito passes it on (the Google provider maps its picture): only Google's own picture
+     addresses, so a token can't point the page anywhere else. */
+  const myPicture = () => {
+    const p = auth && auth.claims && auth.claims.picture;
+    try { const u = new URL(String(p)); return u.protocol === 'https:' && /(^|\.)googleusercontent\.com$/.test(u.hostname) ? u.href : null; } catch (e) { return null; }
+  };
   const user = {
-    me: async () => ({ id: me(), name: myName(), avatarUrl: initials(myName()), color: '#2c6b58', email: auth && auth.claims ? auth.claims.email || null : null, isOwner: false,
-      canEdit: !!(auth && auth.claims && String(auth.claims['cognito:groups'] || '').includes('admins')) || (cfg.dev && me() === 'dev-admin') }),
+    me: async () => ({ id: me(), name: myName(), avatarUrl: myPicture() || initials(myName()), initialsUrl: initials(myName()), color: '#2c6b58', email: auth && auth.claims ? auth.claims.email || null : null, isOwner: false,
+      canEdit: !!(auth && auth.claims && String(auth.claims['cognito:groups'] || '').includes('admins')) || (cfg.dev && me() === 'dev-admin'),
+      vendor: !!(auth && auth.claims && /(^|[\s,[\]"])(vendors|admins)([\s,[\]"]|$)/.test(String(auth.claims['cognito:groups'] || ''))) || (cfg.dev && me() === 'dev-admin') }),
     id: async () => me(), can: async () => !!me(), isOwner: async () => false, canEdit: async () => false,
     profiles: async (ids) => Object.fromEntries([].concat(ids).map(i => { const n = i === me() ? myName() : names.get(i) || ''; return [i, { id: i, name: n, avatarUrl: initials(n), color: '#9aa69f', email: null, isMe: i === me(), guest: false }]; })),
     search: async () => [],
@@ -229,9 +236,22 @@ function awsRuntime(cfg) {
       return { ...r, doc };
     },
   };
+  /* ----- pieces of furniture published as projects (only here, like sharing). Anyone reads them; signed in, you publish yours
+     and take them out. Docs arrive parsed; the app cleans them. ----- */
+  const pieces = {
+    async list() { return (await api('GET', '/pieces')).pieces || []; },
+    async open(owner, id) { const r = await api('GET', `/pieces/${enc(owner)}/${enc(id)}`); return { ...r, doc: parse(r.doc) }; },
+    publish: (id, piece, summary) => api('PUT', `/pieces/${enc(id)}`, { piece, summary }),
+    remove: (owner, id) => api('DELETE', `/pieces/${enc(owner)}/${enc(id)}`),
+  };
+  /* ----- ratings (only here): the lists of homes and pieces carry each one's total; signed in, you rate others' ----- */
+  const ratings = {
+    async mine() { return (await api('GET', '/me/ratings')).ratings || []; },
+    rate: (kind, owner, id, stars) => api('PUT', `/me/ratings/${enc(kind)}/${enc(owner)}/${enc(id)}`, { stars }),
+  };
   return {
     use: async (name) => ({ db, user, assets, downloads }[name] || null),
-    ready: finishSignIn, signIn, signOut, sharing,
+    ready: finishSignIn, signIn, signOut, sharing, pieces, ratings,
     get signedIn() { return !!me(); },
   };
 }

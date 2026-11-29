@@ -132,6 +132,7 @@ export class KoboStack extends Stack {
       idTokenValidity: Duration.hours(1), accessTokenValidity: Duration.hours(1), refreshTokenValidity: Duration.days(30),
     });
     new cognito.CfnUserPoolGroup(this, 'Admins', { userPoolId: pool.userPoolId, groupName: 'admins', description: 'Can take any home out of Explore' });
+    new cognito.CfnUserPoolGroup(this, 'Vendors', { userPoolId: pool.userPoolId, groupName: 'vendors', description: 'Can list products and sell pieces (a paid account)' });
 
     // ----- routes: public reads, signed-in writes -----
     const integration = new HttpLambdaIntegration('ApiIntegration', fn);

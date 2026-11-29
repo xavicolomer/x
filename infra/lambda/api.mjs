@@ -3,6 +3,7 @@
    Table layout (PK, SK):
      USER#<sub>      DRAFT#<id>              a person's home: theirs, and the people they share it with   doc, rev, savedBy, savedByName, lastVer
      USER#<sub>      HOME#<id>               a published home; GSI1 = PUBLISHED / time     doc, summary, owner, ownerName
+     USER#<sub>      PIECE#<id>              a piece of furniture published as a project; GSI1 = PIECES / time   doc, summary, owner, ownerName
      USER#<member>   SHARED#<owner>#<id>     a home shared with someone (their side)       owner, id, role, ownerName, addedAt
      USER#<owner>    MEMBER#<id>#<member>    the same share (the owner's side)             member, name, role, addedAt
      USER#<owner>    PENDING#<id>#<hash>     an invite not used yet (the owner's side)     hash, role, createdAt, expiresAt
@@ -11,10 +12,17 @@
      VERDOC#<owner>#<id>#<time>  DOC         that version's doc                            doc, expiresAt
      SHOP#<id>       SHOP                    a shop and its products; GSI1 = SHOPS / id    doc
      SETTING#<id>    SETTING                 one of Kobo's settings (SETTINGS), admins'    doc, editedBy
+     USER#<sub>      RATED#<kind>#<owner>#<id>   someone's rating of a published home or piece   kind, owner, id, stars, at
+     RATING#<kind>#<owner>#<id>  TOTAL       its ratings added up; GSI1 = RATINGS#<kind> / owner#id   sum, count, ver
    Documents are stored as JSON strings: the app validates and cleans everything it reads.
    expiresAt (seconds) is the table's time to live: DynamoDB deletes invites and versions some time after it passes, so the API
    checks it too. An invite's link holds a random token; the table keeps only its SHA-256, so the table alone opens nothing.
-   Roles: the owner does everything; 'edit' opens, saves, and sees and restores versions; 'view' opens. Only the owner shares. */
+   Roles: the owner does everything; 'edit' opens, saves, and sees and restores versions; 'view' opens. Only the owner shares.
+   Vendors (the Cognito group vendors, and admins): only they list products (For shops) and sell a piece, with links to where
+   they sell it made or as a kit. Anyone signed in publishes homes and pieces.
+   Ratings: 1 to 5 stars, one per person per home or piece, changed or taken back at any time; nobody rates their own. A rating and
+   its project's total change together (one transaction, conditional on the total as it was read), and the lists of homes and
+   pieces carry each total, set here and never from the owner's summary. Totals outlive unpublishing, so publishing again keeps them. */
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, DeleteCommand, QueryCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import { S3Client } from '@aws-sdk/client-s3';
@@ -42,7 +50,9 @@ export const BUILTIN_SHOPS = [['ikea-es', ikea], ['servei-estacio', serveiEstaci
   .map(([id, doc]) => ({ id, doc: JSON.stringify(doc) }));
 /* Kobo's own settings, one document each, which everyone reads and only admins write. affiliates: the affiliate programmes
    whose tracking the app adds to links to each shop's website (Settings, in the app). */
-export const SETTINGS = new Set(['affiliates']);
+export const SETTINGS = new Set(['affiliates', 'explore']);
+/* What can be rated, and the sort key of its published item. */
+const KINDS = { home: 'HOME', piece: 'PIECE' };
 
 /* db: a DynamoDB document client (anything with send(command)); presign({ key, type }) -> { url, fields }. */
 export function makeHandler({ db, presign, table, now = () => Date.now(), builtinShops = BUILTIN_SHOPS }) {
@@ -52,7 +62,8 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
     const c = ev.requestContext && ev.requestContext.authorizer && ev.requestContext.authorizer.jwt && ev.requestContext.authorizer.jwt.claims;
     if (!c || !c.sub || !OWNER.test(c.sub)) return null;
     const name = String(c.name || c.given_name || (c.email ? String(c.email).split('@')[0] : '') || 'Someone').slice(0, 60);
-    return { sub: c.sub, name, admin: /(^|[\s,[\]"])admins([\s,[\]"]|$)/.test(String(c['cognito:groups'] || '')) };
+    const groups = String(c['cognito:groups'] || ''), admin = /(^|[\s,[\]"])admins([\s,[\]"]|$)/.test(groups);
+    return { sub: c.sub, name, admin, vendor: admin || /(^|[\s,[\]"])vendors([\s,[\]"]|$)/.test(groups) };
   };
   const readBody = (ev) => {
     try { return JSON.parse(ev.isBase64Encoded ? Buffer.from(ev.body || '', 'base64').toString('utf8') : ev.body || '{}'); } catch (e) { return null; }
@@ -87,6 +98,11 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
   const inviteKey = (hash) => ({ PK: `INVITE#${hash}`, SK: 'INVITE' });
   const sha = (token) => createHash('sha256').update(token).digest('hex');
   const homeName = (doc) => { try { return String(JSON.parse(doc).name || '').slice(0, 60); } catch (e) { return ''; } };
+  const ratedKey = (sub, kind, owner, id) => ({ PK: `USER#${sub}`, SK: `RATED#${kind}#${owner}#${id}` });
+  const totalKey = (kind, owner, id) => ({ PK: `RATING#${kind}#${owner}#${id}`, SK: 'TOTAL' });
+  /* Every total of one kind, by owner#id: small items, one query, joined to the list that's asked for. */
+  const totals = async (kind) => new Map((await queryAll({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :p', ExpressionAttributeValues: { ':p': `RATINGS#${kind}` } }, 5000))
+    .map(t => [`${t.owner}#${t.id}`, { sum: t.sum || 0, count: t.count || 0 }]));
 
   /* Who a signed-in person is to someone's home: 'owner', 'edit', 'view', or null; and their side of the share. */
   const access = async (u, owner, id) => {
@@ -135,16 +151,25 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
     if (p.member !== undefined && !OWNER.test(p.member)) return fail(400, 'Bad person');
     if (p.at !== undefined && !AT.test(p.at)) return fail(400, 'Bad version');
     if (p.invite !== undefined && !HASH.test(p.invite)) return fail(400, 'Bad invite');
+    if (p.kind !== undefined && !Object.hasOwn(KINDS, p.kind)) return fail(400, 'Bad kind');
     try {
       switch (route) {
         // ----- public reads -----
         case 'GET /api/homes': {
-          const items = await queryAll({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :p', ExpressionAttributeValues: { ':p': 'PUBLISHED' }, ScanIndexForward: false });
-          return json(200, { homes: items.map(i => ({ owner: i.owner, id: i.id, ownerName: i.ownerName, summary: i.summary })) });
+          const [items, t] = await Promise.all([queryAll({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :p', ExpressionAttributeValues: { ':p': 'PUBLISHED' }, ScanIndexForward: false }), totals('home')]);
+          return json(200, { homes: items.map(i => ({ owner: i.owner, id: i.id, ownerName: i.ownerName, summary: i.summary, rating: t.get(`${i.owner}#${i.id}`) || null })) });
         }
         case 'GET /api/homes/{owner}/{id}': {
           const r = await db.send(new GetCommand({ TableName: table, Key: { PK: `USER#${p.owner}`, SK: `HOME#${p.id}` } }));
           return r.Item ? json(200, { doc: r.Item.doc, ownerName: r.Item.ownerName }) : fail(404, 'Not published');
+        }
+        case 'GET /api/pieces': {
+          const [items, t] = await Promise.all([queryAll({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :p', ExpressionAttributeValues: { ':p': 'PIECES' }, ScanIndexForward: false }), totals('piece')]);
+          return json(200, { pieces: items.map(i => ({ owner: i.owner, id: i.id, ownerName: i.ownerName, summary: i.summary, updatedAt: i.updatedAt, rating: t.get(`${i.owner}#${i.id}`) || null })) });
+        }
+        case 'GET /api/pieces/{owner}/{id}': {
+          const it = await get({ PK: `USER#${p.owner}`, SK: `PIECE#${p.id}` });
+          return it ? json(200, { doc: it.doc, ownerName: it.ownerName }) : fail(404, 'Not published');
         }
         case 'GET /api/shops': {
           const items = await queryAll({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :p', ExpressionAttributeValues: { ':p': 'SHOPS' } });
@@ -173,6 +198,48 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
           if (p.owner !== u.sub && !u.admin) return fail(403, 'Only its owner can unpublish this home');
           await db.send(new DeleteCommand({ TableName: table, Key: { PK: `USER#${p.owner}`, SK: `HOME#${p.id}` } }));
           return json(200, { ok: true });
+        }
+        // ----- pieces of furniture, published as projects -----
+        case 'PUT /api/pieces/{id}': {
+          const b = readBody(ev), doc = b && docString(b.piece);
+          const summary = b && b.summary && typeof b.summary === 'object' && !Array.isArray(b.summary) && Buffer.byteLength(JSON.stringify(b.summary)) <= MAX_SUMMARY ? b.summary : null;
+          if (!doc || !summary) return fail(400, 'The piece is missing or too big');
+          const sells = (Array.isArray(b.piece.offers) && b.piece.offers.length > 0) || (Array.isArray(summary.offers) && summary.offers.length > 0);
+          if (sells && !u.vendor) return fail(403, 'Selling a piece needs a vendor account');
+          await put({ PK: `USER#${u.sub}`, SK: `PIECE#${p.id}`, GSI1PK: 'PIECES', GSI1SK: `${time()}#${u.sub}#${p.id}`,
+            owner: u.sub, id: p.id, ownerName: u.name, summary: { ...summary, id: p.id }, doc, updatedAt: now() });
+          return json(200, { ok: true });
+        }
+        case 'DELETE /api/pieces/{owner}/{id}': {
+          if (p.owner !== u.sub && !u.admin) return fail(403, 'Only its owner can take this piece out of Explore');
+          await del({ PK: `USER#${p.owner}`, SK: `PIECE#${p.id}` });
+          return json(200, { ok: true });
+        }
+        // ----- ratings: yours, and rating someone's home or piece -----
+        case 'GET /api/me/ratings': {
+          const items = await under(`USER#${u.sub}`, 'RATED#', 5000);
+          return json(200, { ratings: items.map(i => ({ kind: i.kind, owner: i.owner, id: i.id, stars: i.stars })) });
+        }
+        case 'PUT /api/me/ratings/{kind}/{owner}/{id}': {
+          const b = readBody(ev), stars = b && b.stars;
+          if (!(Number.isInteger(stars) && stars >= 0 && stars <= 5)) return fail(400, 'A rating is 1 to 5 stars, or 0 to take it back');
+          if (p.owner === u.sub) return fail(403, 'You can’t rate your own');
+          if (stars && !(await get({ PK: `USER#${p.owner}`, SK: `${KINDS[p.kind]}#${p.id}` }))) return fail(404, 'Not published');
+          const rk = ratedKey(u.sub, p.kind, p.owner, p.id), tk = totalKey(p.kind, p.owner, p.id);
+          for (let tries = 0; tries < 4; tries++) {              // someone else's rating landing in between: read again, try again
+            const mine = await get(rk), tot = await get(tk), old = mine ? mine.stars : 0;
+            if (!mine && !stars) return json(200, { sum: tot ? tot.sum : 0, count: tot ? tot.count : 0, stars: 0 });
+            const sum = (tot ? tot.sum : 0) - old + stars, count = (tot ? tot.count : 0) - (old ? 1 : 0) + (stars ? 1 : 0);
+            const was = mine ? { ConditionExpression: '#s = :s', ExpressionAttributeNames: { '#s': 'stars' }, ExpressionAttributeValues: { ':s': old } } : { ConditionExpression: 'attribute_not_exists(PK)' };
+            try {
+              await db.send(new TransactWriteCommand({ TransactItems: [
+                stars ? { Put: { TableName: table, Item: { ...rk, kind: p.kind, owner: p.owner, id: p.id, stars, at: now() }, ...was } } : { Delete: { TableName: table, Key: rk, ...was } },
+                { Put: { TableName: table, Item: { ...tk, GSI1PK: `RATINGS#${p.kind}`, GSI1SK: `${p.owner}#${p.id}`, kind: p.kind, owner: p.owner, id: p.id, sum, count, ver: (tot ? tot.ver || 0 : 0) + 1 },
+                  ...(tot ? { ConditionExpression: '#v = :v', ExpressionAttributeNames: { '#v': 'ver' }, ExpressionAttributeValues: { ':v': tot.ver || 0 } } : { ConditionExpression: 'attribute_not_exists(PK)' }) } }] }));
+              return json(200, { sum, count, stars });
+            } catch (e) { if (!refused(e)) throw e; }
+          }
+          return fail(409, 'Many ratings at once. Try again.');
         }
         // ----- your own homes -----
         case 'GET /api/me/drafts': {
@@ -297,6 +364,7 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
         case 'PUT /api/shops/{id}': {             // your own shop; admins can also keep a vendor that isn't on Kobo itself
           const id = route === 'PUT /api/shops/me' ? u.sub : p.id;
           if (id !== u.sub && !u.admin) return fail(403, 'Only Kobo’s admins can edit another vendor');
+          if (!u.vendor) return fail(403, 'Listing products needs a vendor account');
           const b = readBody(ev), doc = b && docString(b.doc);
           if (!doc) return fail(400, 'The shop is missing or too big');
           await db.send(new PutCommand({ TableName: table, Item: { PK: `SHOP#${id}`, SK: 'SHOP', GSI1PK: 'SHOPS', GSI1SK: id, id, owner: id === u.sub ? u.sub : 'kobo', editedBy: u.sub, doc, updatedAt: now() } }));
@@ -330,7 +398,10 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
 /* Every route the API answers: the stack adds them to the HTTP API (signed-in ones behind Cognito), and the dev server matches them. */
 export const ROUTES = [
   ['GET', '/api/homes'], ['GET', '/api/homes/{owner}/{id}'], ['GET', '/api/shops'], ['GET', '/api/settings/{id}'],
+  ['GET', '/api/pieces'], ['GET', '/api/pieces/{owner}/{id}'],
   ['PUT', '/api/homes/{id}', true], ['DELETE', '/api/homes/{owner}/{id}', true],
+  ['PUT', '/api/pieces/{id}', true], ['DELETE', '/api/pieces/{owner}/{id}', true],
+  ['GET', '/api/me/ratings', true], ['PUT', '/api/me/ratings/{kind}/{owner}/{id}', true],
   ['GET', '/api/me/drafts', true], ['PUT', '/api/me/drafts/{id}', true], ['DELETE', '/api/me/drafts/{id}', true],
   ['POST', '/api/me/drafts/{id}/invites', true], ['GET', '/api/me/drafts/{id}/access', true],
   ['PUT', '/api/me/drafts/{id}/members/{member}', true], ['DELETE', '/api/me/drafts/{id}/members/{member}', true], ['DELETE', '/api/me/drafts/{id}/invites/{invite}', true],

@@ -61,7 +61,8 @@ test('shops: the built-in catalogues (IKEA, Servei Estació, Kobo Paint, Bruguer
     const v = JSON.parse(s.doc), n = v.ranges.reduce((k, r) => k + r.colours.length, 0);
     assert.ok(n > 500 && s.doc.length < 60 * 1024 && v.ranges.every(r => r.link.startsWith('https://') && r.colours.every(c => /^#[0-9a-f]{6}$/.test(c[3]))));
   }
-  await call(h, 'PUT /api/shops/me', { body: { doc: { name: 'Casa Lino', products: [] } }, user: as('ana') });
+  assert.equal((await call(h, 'PUT /api/shops/me', { body: { doc: { name: 'Casa Lino', products: [] } }, user: as('ana') })).status, 403);   // not a vendor yet
+  await call(h, 'PUT /api/shops/me', { body: { doc: { name: 'Casa Lino', products: [] } }, user: as('ana', 'Ana', '[vendors]') });
   shops = (await call(h, 'GET /api/shops')).body.shops;
   assert.deepEqual(shops.map(s => s.id), [...BUILTIN, 'ana']);
 });
@@ -70,7 +71,8 @@ test('shops: only admins write a vendor other than their own, and theirs replace
   const h = setup();
   const put = (id, user) => call(h, 'PUT /api/shops/{id}', { params: { id }, body: { doc: { name: 'Servei Estació', products: [], offers: [] } }, user });
   assert.equal((await put('servei-estacio', as('ana'))).status, 403);
-  assert.equal((await put('ana', as('ana'))).status, 200);                 // your own id is fine
+  assert.equal((await put('ana', as('ana'))).status, 403);                 // your own id, but not a vendor
+  assert.equal((await put('ana', as('ana', 'Ana', '[vendors]'))).status, 200);
   assert.equal((await put('servei-estacio', as('kobo-admin', 'Admin', '[admins]'))).status, 200);
   const shops = (await call(h, 'GET /api/shops')).body.shops;
   assert.deepEqual(shops.map(s => s.id).sort(), ['ana', ...BUILTIN].sort());
@@ -100,4 +102,79 @@ test('limits: bad ids, oversized homes, unsupported or oversized uploads', async
   assert.equal(ok.status, 200);
   assert.match(ok.body.id, /^[0-9a-f]{32}$/);
   assert.equal(ok.body.fields.key, `_blob/${ok.body.id}`);
+});
+
+test('pieces: anyone reads and publishes one, only vendors sell, only the owner or an admin takes it out', async () => {
+  const h = setup();
+  const piece = { v: 1, kind: 'piece', name: 'Bookcase', p: { ref: 'basic:bookcase', kind: 'bookcase', w: 0.8, d: 0.3, h: 1.8 }, offers: [] };
+  const sum = { name: 'Bookcase', w: 0.8, d: 0.3, h: 1.8, offers: [] };
+  const pub = (id, body, user) => call(h, 'PUT /api/pieces/{id}', { params: { id }, body, user });
+  assert.equal((await pub('pc-1', { piece, summary: sum })).status, 401);
+  assert.equal((await pub('pc-1', { piece, summary: sum }, as('ana', 'Ana'))).status, 200);
+  const selling = { ...piece, offers: [{ type: 'made', url: 'https://example.com/b', price: 300 }] };
+  assert.equal((await pub('pc-2', { piece: selling, summary: sum }, as('ana', 'Ana'))).status, 403);
+  assert.equal((await pub('pc-2', { piece, summary: { ...sum, offers: [{ type: 'kit', price: 90 }] } }, as('ana', 'Ana'))).status, 403);
+  assert.equal((await pub('pc-2', { piece: selling, summary: sum }, as('bea', 'Bea', '[vendors]'))).status, 200);
+  assert.equal((await pub('pc-3', { piece: 'nope', summary: sum }, as('bea', 'Bea', '[vendors]'))).status, 400);
+  const list = (await call(h, 'GET /api/pieces')).body.pieces;
+  assert.deepEqual(list.map(x => [x.owner, x.id, x.ownerName, x.summary.id]), [['bea', 'pc-2', 'Bea', 'pc-2'], ['ana', 'pc-1', 'Ana', 'pc-1']]);
+  const one = await call(h, 'GET /api/pieces/{owner}/{id}', { params: { owner: 'bea', id: 'pc-2' } });
+  assert.equal(JSON.parse(one.body.doc).offers[0].type, 'made');
+  assert.equal((await call(h, 'GET /api/pieces/{owner}/{id}', { params: { owner: 'bea', id: 'pc-9' } })).status, 404);
+  assert.equal((await call(h, 'DELETE /api/pieces/{owner}/{id}', { params: { owner: 'bea', id: 'pc-2' }, user: as('ana') })).status, 403);
+  assert.equal((await call(h, 'DELETE /api/pieces/{owner}/{id}', { params: { owner: 'bea', id: 'pc-2' }, user: as('mod', 'Mod', '[admins]') })).status, 200);
+  assert.equal((await call(h, 'DELETE /api/pieces/{owner}/{id}', { params: { owner: 'ana', id: 'pc-1' }, user: as('ana') })).status, 200);
+  assert.equal((await call(h, 'GET /api/pieces')).body.pieces.length, 0);
+});
+
+test('ratings: 1 to 5 stars, one each, changed or taken back, never your own; the lists carry the totals', async () => {
+  const h = setup();
+  await call(h, 'PUT /api/homes/{id}', { params: { id: 'r-1' }, body: { home, summary: { ...summary, rating: { sum: 999, count: 1 } } }, user: as('ana', 'Ana') });
+  const rate = (who, stars, params = { kind: 'home', owner: 'ana', id: 'r-1' }) => call(h, 'PUT /api/me/ratings/{kind}/{owner}/{id}', { params, body: { stars }, user: who && as(who) });
+  assert.equal((await rate(null, 4)).status, 401);
+  assert.equal((await rate('ana', 4)).status, 403);                       // your own
+  for (const bad of [6, -1, 2.5, '3', null]) assert.equal((await rate('bea', bad)).status, 400, `stars ${bad}`);
+  assert.equal((await rate('bea', 4, { kind: 'shop', owner: 'ana', id: 'r-1' })).status, 400);
+  assert.equal((await rate('bea', 4, { kind: '__proto__', owner: 'ana', id: 'r-1' })).status, 400);
+  assert.equal((await rate('bea', 4, { kind: 'home', owner: 'ana', id: 'r-9' })).status, 404);   // not published
+  assert.deepEqual((await rate('bea', 4)).body, { sum: 4, count: 1, stars: 4 });
+  assert.deepEqual((await rate('cat', 2)).body, { sum: 6, count: 2, stars: 2 });
+  assert.deepEqual((await rate('bea', 5)).body, { sum: 7, count: 2, stars: 5 });   // changed: still two people
+  assert.deepEqual((await rate('bea', 0)).body, { sum: 2, count: 1, stars: 0 });   // taken back
+  assert.deepEqual((await rate('bea', 0)).body, { sum: 2, count: 1, stars: 0 });   // twice: nothing changes
+  const homes = (await call(h, 'GET /api/homes')).body.homes;
+  assert.deepEqual(homes[0].rating, { sum: 2, count: 1 });               // the server's total, not the one in the owner's summary
+  assert.deepEqual((await call(h, 'GET /api/me/ratings', { user: as('cat') })).body.ratings, [{ kind: 'home', owner: 'ana', id: 'r-1', stars: 2 }]);
+  assert.deepEqual((await call(h, 'GET /api/me/ratings', { user: as('bea') })).body.ratings, []);
+  // pieces too, and a total outlives unpublishing
+  const piece = { v: 1, kind: 'piece', name: 'Bookcase', p: { ref: 'basic:bookcase', w: 0.8, d: 0.3, h: 1.8 }, offers: [] };
+  await call(h, 'PUT /api/pieces/{id}', { params: { id: 'pc-1' }, body: { piece, summary: { name: 'Bookcase', offers: [] } }, user: as('bea') });
+  assert.deepEqual((await rate('ana', 3, { kind: 'piece', owner: 'bea', id: 'pc-1' })).body, { sum: 3, count: 1, stars: 3 });
+  const pieces = (await call(h, 'GET /api/pieces')).body.pieces;
+  assert.deepEqual(pieces[0].rating, { sum: 3, count: 1 });
+  assert.ok(pieces[0].updatedAt > 0);
+  await call(h, 'DELETE /api/homes/{owner}/{id}', { params: { owner: 'ana', id: 'r-1' }, user: as('ana') });
+  await call(h, 'PUT /api/homes/{id}', { params: { id: 'r-1' }, body: { home, summary }, user: as('ana') });
+  assert.deepEqual((await call(h, 'GET /api/homes')).body.homes[0].rating, { sum: 2, count: 1 });
+});
+
+test('ratings: a rating that lands in between is read again, not lost', async () => {
+  const db = new FakeDb(), clock = { t: 1000 };
+  let sneak = true;
+  const racy = { send: async (cmd) => {                       // just before the first transaction, someone else rates
+    if (sneak && cmd.constructor.name === 'TransactWriteCommand') { sneak = false; await h2({ routeKey: 'PUT /api/me/ratings/{kind}/{owner}/{id}', pathParameters: { kind: 'home', owner: 'ana', id: 'r-1' }, body: JSON.stringify({ stars: 1 }), requestContext: as('dan') }); }
+    return db.send(cmd);
+  } };
+  const opts = { table: 't', now: () => ++clock.t, presign: async () => ({}) };
+  const h1 = makeHandler({ ...opts, db: racy }), h2 = makeHandler({ ...opts, db });
+  await h2({ routeKey: 'PUT /api/homes/{id}', pathParameters: { id: 'r-1' }, body: JSON.stringify({ home, summary }), requestContext: as('ana') });
+  const r = await h1({ routeKey: 'PUT /api/me/ratings/{kind}/{owner}/{id}', pathParameters: { kind: 'home', owner: 'ana', id: 'r-1' }, body: JSON.stringify({ stars: 5 }), requestContext: as('bea') });
+  assert.deepEqual(JSON.parse(r.body), { sum: 6, count: 2, stars: 5 });
+});
+
+test('settings: explore (the hero and the ads) is one of them', async () => {
+  const h = setup(), doc = { seasons: [], ads: [] };
+  assert.equal((await call(h, 'PUT /api/settings/{id}', { params: { id: 'explore' }, body: { doc }, user: as('ana') })).status, 403);
+  assert.equal((await call(h, 'PUT /api/settings/{id}', { params: { id: 'explore' }, body: { doc }, user: as('kobo-admin', 'Admin', '[admins]') })).status, 200);
+  assert.deepEqual(JSON.parse((await call(h, 'GET /api/settings/{id}', { params: { id: 'explore' } })).body.doc), doc);
 });
