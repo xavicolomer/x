@@ -1,0 +1,83 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "createdAt": "2026-11-29T19:05:51.974Z",
+        "reason": "agent: DESIGN.md pins Geist as Kobo's typeface"
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist mono",
+        "createdAt": "2026-11-29T19:05:52.122Z",
+        "reason": "agent: DESIGN.md pins Geist Mono for measurements and prices"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "landing/index.html"
+        ],
+        "createdAt": "2026-11-29T19:05:52.273Z",
+        "reason": "agent: the plan drawing is inset inside its viewBox, and the closing band's side padding is on its inner .wrap"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "landing/index.html"
+        ],
+        "createdAt": "2026-11-29T19:05:52.420Z",
+        "reason": "agent: headings use clamp() up to 4.6rem, which the detector does not count"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "landing/landing.css"
+        ],
+        "createdAt": "2026-11-29T19:05:52.577Z",
+        "reason": "agent: the 2px borders draw a tick mark on a 12x7px pseudo-element, not a side stripe"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "landing/index.html"
+        ],
+        "createdAt": "2026-11-29T19:05:52.725Z",
+        "reason": "agent: the 2px borders draw a tick mark on a 12x7px pseudo-element, not a side stripe"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "landing/es/index.html"
+        ],
+        "createdAt": "2026-11-29T19:47:50.340Z",
+        "reason": "agent: same markup as landing/index.html; the plan drawing is inset inside its viewBox, and the closing band's side padding is on its inner .wrap"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "landing/es/index.html"
+        ],
+        "createdAt": "2026-11-29T19:47:50.467Z",
+        "reason": "agent: same markup as landing/index.html; headings use clamp() up to 4.6rem, which the detector does not count"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "landing/es/index.html"
+        ],
+        "createdAt": "2026-11-29T19:47:50.595Z",
+        "reason": "agent: same stylesheet as landing/index.html; the 2px borders draw a tick mark, not a side stripe"
+      }
+    ]
+  }
+}

@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kobo: a 3D room planner to try furniture before it’s made</title>
+<meta name="description" content="Draw your home in 3D, to the centimetre. Import a carpenter’s nightstand, a shop’s paint or a new floor and see it in your own room before you buy or build.">
+<link rel="canonical" href="https://kobo.design/">
+<link rel="alternate" hreflang="en" href="https://kobo.design/">
+<link rel="alternate" hreflang="es" href="https://kobo.design/es/">
+<link rel="alternate" hreflang="x-default" href="https://kobo.design/">
+<meta property="og:site_name" content="Kobo">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kobo.design/">
+<meta property="og:locale" content="en_GB">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:title" content="Kobo: a 3D room planner to try furniture before it’s made">
+<meta property="og:description" content="Draw your home in 3D, to the centimetre. Import a carpenter’s nightstand, a shop’s paint or a new floor and see it in your own room before you buy or build.">
+<meta property="og:image" content="https://kobo.design/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A bedroom drawn in 3D in Kobo, with a bed, two wooden bedside tables, sage panelling and an oak floor.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap">
+<link rel="preload" as="image" href="img/room-n0p0f0.webp" type="image/webp">
+<link rel="stylesheet" href="landing.css">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "Organization",
+   "@id": "https://kobo.design/#org",
+   "name": "Kobo",
+   "url": "https://kobo.design/",
+   "logo": "https://kobo.design/favicon.svg"
+  },
+  {
+   "@type": "WebSite",
+   "@id": "https://kobo.design/#site",
+   "name": "Kobo",
+   "url": "https://kobo.design/",
+   "inLanguage": [
+    "en",
+    "es"
+   ],
+   "publisher": {
+    "@id": "https://kobo.design/#org"
+   }
+  },
+  {
+   "@type": "WebApplication",
+   "@id": "https://kobo.design/#app",
+   "name": "Kobo",
+   "url": "https://app.kobo.design/",
+   "applicationCategory": "DesignApplication",
+   "operatingSystem": "Any",
+   "browserRequirements": "Requires JavaScript and WebGL",
+   "inLanguage": "en",
+   "description": "Draw your home in 3D, to the centimetre. Import a carpenter’s nightstand, a shop’s paint or a new floor and see it in your own room before you buy or build.",
+   "featureList": [
+    "Rooms and whole flats, drawn from measurements",
+    "Your homes in your account, shared with others, with versions",
+    "A catalogue with shops’ own products and their prices",
+    "How it’s made: parts, cut plan, fixings and cost",
+    "Pieces published as projects, sold made or as a kit from the maker’s own shop"
+   ],
+   "image": "https://kobo.design/img/og.jpg",
+   "publisher": {
+    "@id": "https://kobo.design/#org"
+   },
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "EUR",
+    "description": "Free: one private home with all its rooms, and unlimited published projects."
+   }
+  },
+  {
+   "@type": "WebPage",
+   "@id": "https://kobo.design/#page",
+   "url": "https://kobo.design/",
+   "name": "Kobo: a 3D room planner to try furniture before it’s made",
+   "description": "Draw your home in 3D, to the centimetre. Import a carpenter’s nightstand, a shop’s paint or a new floor and see it in your own room before you buy or build.",
+   "inLanguage": "en",
+   "isPartOf": {
+    "@id": "https://kobo.design/#site"
+   },
+   "about": {
+    "@id": "https://kobo.design/#app"
+   },
+   "primaryImageOfPage": "https://kobo.design/img/og.jpg"
+  },
+  {
+   "@type": "FAQPage",
+   "@id": "https://kobo.design/#faq",
+   "inLanguage": "en",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "What is Kobo?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Kobo is a 3D home planner that runs in the browser. You draw a room or a whole flat from its measurements, to the centimetre, then furnish and decorate it, and try furniture, paint and flooring in it before you buy or build anything."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is Kobo free?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes, for one private home with all its rooms, and for everything you publish: publish as many projects as you like. Plans for more private homes are coming. Selling, by listing products or linking a piece to your own shop, needs a seller account."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Do I need an account to use Kobo?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. You can draw and furnish a room without one, and your homes then stay in the browser you drew them in. Sign in to keep them in your account, share them with other people and publish them."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "What does Kobo work out for me?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "From the room’s real measurements Kobo works out a shopping list: how many litres and tins of paint, how many rolls of wallpaper, and what each product costs. For a piece of furniture it works out the parts, a cut plan on standard boards, the fixings and the cost to make it."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I see a piece of furniture in my own room before I buy it?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. A piece published in Kobo can be placed in your own room, where it arrives at its real size and you move it by the centimetre. You see whether it fits before you pay for it or build it."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "I make furniture. Can I sell my pieces through Kobo?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "You can publish a piece as a project, with its parts, cut plan and cost, and offer it made or as a kit, each with your price and a link to your own shop. The sale happens in your shop and Kobo takes no part in it. Today this covers the pieces Kobo can take apart: a bedside table, a chest of drawers and a bookcase. Your own designs drawn from scratch are coming."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "I run a shop. How do my products get into Kobo?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Shops list their boards, paint, wallpaper, flooring, mouldings and furniture in Kobo’s catalogue, each with its sizes, a photo or a 3D model, its price and the page where people buy it. People then place those products in their own rooms, and they appear on shopping lists and cut plans."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is there a Kobo widget for my shop’s website?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Not yet. It is planned: a button beside a product that says See it in your home and opens the customer’s own room with the product imported into it."
+     }
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<!--
+THESIS: The home is the constant. One measured bedroom stays on screen and things from a carpenter and from shops are imported
+into it. Refuses the planner page of feature cards and a screenshot in a laptop frame.
+OWN-WORLD: Kobo's own (DESIGN.md): white ground, ink text, Geist 800 headings, Geist Mono for measurements, one green accent,
+clay for prices, pills and 10px panels, hairlines not shadows on the page. The rooms are the only colour.
+STORY: A visitor sees their kind of room, imports a piece with one tap, finds their own door (I want a piece, I make furniture,
+I sell materials), believes the three need the same room, and opens Kobo.
+FIRST VIEWPORT: Headline, one line under it and the filled Open Kobo button; the real 3D bedroom under them; beneath it three
+switches that import a bedside table, a paint and a floor into that room.
+FORM: "Your home is the stage" joined with "Three doors" (candidates 4 and 2 of the list; the brief pinned three clear
+audiences). Seed 446fd8ab. Code-led: no comp.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every
+shipping raster carrying its provenance
+-->
+<a class="skip" href="#main">Skip to the page</a>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="logo" href="./" aria-label="Kobo, home">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 11.5 12 7.5l5 4V17H7z"/></svg>
+      <b>Kobo</b>
+    </a>
+    <nav class="top-nav" aria-label="Page">
+      <a href="#doors" data-door="client">For you</a>
+      <a href="#doors" data-door="maker">For makers</a>
+      <a href="#doors" data-door="shop">For shops</a>
+    </nav>
+    <a class="lang" href="es/" hreflang="es" lang="es">Español</a>
+    <a class="btn" href="https://app.kobo.design/">Open Kobo</a>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- ============ The first screen: one room, and what you import into it ============ -->
+<section class="hero wrap" aria-labelledby="hero-h">
+  <div class="hero-copy">
+    <h1 id="hero-h">Try it in your own home before it’s made.</h1>
+    <p class="lede">Kobo keeps your home in 3D, measured to the centimetre. Import a carpenter’s nightstand, a shop’s paint or a new floor, and see it between your own walls.</p>
+    <div class="actions">
+      <a class="btn primary big" href="https://app.kobo.design/">Open Kobo</a>
+      <a class="more" href="#doors">How it works<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></a>
+    </div>
+  </div>
+
+  <div class="stage-col">
+    <figure class="stage" id="stage">
+      <div class="stage-pics" id="stage-pics">
+        <img id="room-a" src="img/room-n0p0f0.webp" width="1060" height="1030" alt="A bedroom in 3D, 360 by 420 cm: a double bed, a wardrobe and a rug on a pale oak floor, with white panelling behind the bed." decoding="async" fetchpriority="high">
+        <img id="room-b" src="img/room-n0p0f0.webp" width="1060" height="1030" alt="" aria-hidden="true" decoding="async">
+        <span class="scan" id="scan" aria-hidden="true"><i></i><i></i><i></i><i></i><b class="num" id="scan-t"></b></span>
+      </div>
+      <figcaption class="chip-home">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+        <span><b>Your bedroom</b><small class="num">360 × 420 cm · kept in your account</small></span>
+      </figcaption>
+    </figure>
+
+    <div class="tray" role="group" aria-labelledby="tray-h">
+      <h2 class="sec-h" id="tray-h">Import into this room</h2>
+      <button type="button" class="imp" role="switch" aria-checked="false" data-imp="n">
+        <span class="thumb"><img src="img/piece-thumb.webp" width="160" height="160" alt="" loading="lazy"></span>
+        <span class="tx"><b>Bedside tables</b><small>From a carpenter · <span class="num">45 × 40 × 50 cm</span></small></span>
+        <span class="sw" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="imp" role="switch" aria-checked="false" data-imp="p">
+        <span class="thumb dot" style="--c:#bac7b1"></span>
+        <span class="tx"><b>Sage on the panelling</b><small>From a paint chart · <span class="num">4.3 m²</span></small></span>
+        <span class="sw" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="imp" role="switch" aria-checked="false" data-imp="f">
+        <span class="thumb"><img src="img/floor-honey.webp" width="96" height="96" alt="" loading="lazy"></span>
+        <span class="tx"><b>Honey oak floor</b><small>From a wood shop · <span class="num">15.1 m²</span></small></span>
+        <span class="sw" aria-hidden="true"></span>
+      </button>
+      <p class="fine">These are Kobo’s own renders of one room, not drawings of it.</p>
+      <p class="sr" aria-live="polite" id="live"></p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Three doors: the same room, for three people ============ -->
+<section class="doors" id="doors" aria-labelledby="doors-h">
+  <div class="wrap">
+    <h2 class="h-xl" id="doors-h">One home, three ways in.</h2>
+    <p class="lede narrow">The person who wants a piece, the person who makes it and the shop that sells the wood all work on the same measured room.</p>
+
+    <div class="seg" role="tablist" aria-label="Who are you?" id="seg">
+      <span class="seg-pill" aria-hidden="true"></span>
+      <button type="button" role="tab" id="tab-client" aria-controls="door-client" aria-selected="true" data-door="client">I want a piece</button>
+      <button type="button" role="tab" id="tab-maker" aria-controls="door-maker" aria-selected="false" tabindex="-1" data-door="maker">I make furniture</button>
+      <button type="button" role="tab" id="tab-shop" aria-controls="door-shop" aria-selected="false" tabindex="-1" data-door="shop">I sell materials</button>
+    </div>
+
+    <!-- ---- Client ---- -->
+    <div class="door" id="door-client" role="tabpanel" aria-labelledby="tab-client" tabindex="0">
+      <h3 class="voice">“I want a nightstand for my bedroom.”</h3>
+      <div class="door-copy">
+        <ol class="steps">
+          <li><b>Measure once.</b> Draw your room from a tape measure: its walls, its window, its door. It stays in your account, so it’s there the next time you want something.</li>
+          <li><b>Import the piece.</b> Open a carpenter’s nightstand and place it in your room. It arrives at its real size and you move it by the centimetre.</li>
+          <li><b>Buy it or build it.</b> Buy it made, buy the kit, or follow the cut list yourself. You pay the maker in their own shop, not in Kobo.</li>
+        </ol>
+        <a class="btn" href="https://app.kobo.design/">Draw your room</a>
+      </div>
+      <div class="door-show">
+        <figure class="plan">
+          <svg viewBox="0 0 360 400" role="img" aria-labelledby="plan-t">
+            <title id="plan-t">The bedroom’s plan: 360 cm wide and 420 cm long, with a bedside table 48 cm from the side wall.</title>
+            <!-- measurements, in ink as on a drawing -->
+            <g class="dim">
+              <path d="M60 26h240M60 20v12M300 20v12"/><text x="180" y="18" text-anchor="middle">360 cm</text>
+              <path d="M30 50v280M24 50h12M24 330h12"/><text x="22" y="194" text-anchor="middle" transform="rotate(-90 22 194)">420 cm</text>
+            </g>
+            <rect class="room" x="60" y="50" width="240" height="280"/>
+            <path class="win" d="M60 143v94"/>
+            <path class="gap" d="M80 330h55"/><path class="swing" d="M80 330v-55a55 55 0 0 1 55 55"/>
+            <rect class="soft" x="127" y="50" width="107" height="140" rx="3"/>
+            <rect class="soft" x="262" y="196" width="38" height="120" rx="2"/>
+            <rect class="piece" x="92" y="52" width="30" height="27" rx="2"/>
+            <rect class="piece" x="239" y="52" width="30" height="27" rx="2"/>
+            <g class="dim near"><path d="M60 92h32M60 87v10M92 87v10"/><text x="76" y="110" text-anchor="middle">48</text></g>
+          </svg>
+          <figcaption>The plan Kobo draws from your measurements. The two green pieces are the nightstands you imported.</figcaption>
+        </figure>
+        <div class="card piece-card">
+          <span class="pic"><img src="img/made-000.webp" width="800" height="800" alt="" loading="lazy"></span>
+          <div class="body">
+            <b>Bedside table</b>
+            <small class="num">45 × 40 × 50 cm · pine, 18 mm</small>
+            <span class="pills"><span class="pill">Made · <span class="num clay">420 €</span></span><span class="pill">Kit · <span class="num clay">180 €</span></span></span>
+            <small class="eg">Example prices: each maker sets their own.</small>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---- Maker ---- -->
+    <div class="door" id="door-maker" role="tabpanel" aria-labelledby="tab-maker" tabindex="0" hidden>
+      <h3 class="voice">“I’m a carpenter. I make furniture.”</h3>
+      <div class="door-copy">
+        <ol class="steps">
+          <li><b>Show how it’s made.</b> Kobo takes a piece apart into its parts, a cut plan, the fixings and what it costs to make, like the booklet in a flat-pack box.</li>
+          <li><b>Publish it as a project.</b> It goes in Explore. Anyone can place it in their own room and see that it fits before they ask you for it.</li>
+          <li><b>Sell it your way.</b> Made, as a kit, or both: each with your price and a link to your own shop. Kobo takes no part in the sale.</li>
+        </ol>
+        <p class="status"><span class="tag">Today</span> You publish the pieces Kobo can take apart (a bedside table, a chest of drawers, a bookcase) with your boards and runners. Selling needs a seller account.</p>
+        <p class="status"><span class="tag soon">Coming</span> Your own designs, drawn from scratch.</p>
+        <a class="btn" href="https://app.kobo.design/">See a piece taken apart</a>
+      </div>
+      <div class="door-show">
+        <figure class="made" id="made">
+          <div class="made-pics" id="made-pics">
+            <img src="img/made-000.webp" width="800" height="800" alt="A bedside table with two drawers, drawn in ink outlines." loading="lazy" decoding="async">
+          </div>
+          <label class="apart"><span>Together</span><input type="range" id="apart" min="0" max="8" step="1" value="0" aria-label="Take the bedside table apart"><span>Apart</span></label>
+          <figcaption>Drag it. This is Kobo’s How it’s made view of the same bedside table.</figcaption>
+        </figure>
+        <div class="parts">
+          <h4 class="sec-h">Parts</h4>
+          <ul>
+            <li><i>A</i><span>Sides</span><span class="num">40.7 × 39.7 cm</span><span class="num q">× 2</span></li>
+            <li><i>B</i><span>Top</span><span class="num">45.0 × 40.0 cm</span><span class="num q">× 1</span></li>
+            <li><i>C</i><span>Bottom</span><span class="num">41.4 × 39.7 cm</span><span class="num q">× 1</span></li>
+            <li><i>E</i><span>Drawer fronts</span><span class="num">41.0 × 19.1 cm</span><span class="num q">× 2</span></li>
+            <li><i>M</i><span>Runners, soft-close</span><span class="num">35 cm</span><span class="num q">× 4</span></li>
+          </ul>
+          <p class="fine">11 kinds of part in all, with the screws, the glue and the tools.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---- Shop ---- -->
+    <div class="door ways" id="door-shop" role="tabpanel" aria-labelledby="tab-shop" tabindex="0" hidden>
+      <h3 class="voice">“I sell wood, tools and materials.”</h3>
+      <div class="way-row">
+        <div class="way">
+          <h4>Be on the cut list</h4>
+          <p>List your boards, paint, flooring and mouldings with their price and the page where people buy them. When a piece is cut from your board, your board is on its cut plan and on the shopping list of everyone who builds it.</p>
+          <p class="status"><span class="tag">Today</span> Shops list products in Kobo’s catalogue, with a 3D model if they have one.</p>
+        </div>
+        <figure class="cut">
+          <div class="pickf">
+            <span class="thumb wood"></span>
+            <span class="tx"><b>Pine board, 18 mm</b><small>Your shop · <span class="num">2440 × 1220 mm</span></small></span>
+            <span class="num clay">1 sheet</span>
+          </div>
+          <svg viewBox="0 0 320 161" role="img" aria-label="One board with the bedside table’s fourteen parts laid out on it to be cut.">
+            <rect class="left" x="1" y="1" width="318" height="159"/>
+            <g class="cuts">
+              <rect x="1" y="1" width="58.6" height="52.1"/><text x="30.3" y="31.1">B</text>
+              <rect x="60.2" y="1" width="54" height="51.7"/><text x="87.1" y="30.9">C</text>
+              <rect x="114.6" y="1" width="53" height="51.7"/><text x="141.2" y="30.9">A</text>
+              <rect x="168.2" y="1" width="53" height="51.7"/><text x="194.7" y="30.9">A</text>
+              <rect x="221.8" y="1" width="53.4" height="24.8"/><text x="248.5" y="17.4">E</text>
+              <rect x="1" y="53.7" width="53.4" height="24.8"/><text x="27.7" y="70.1">E</text>
+              <rect x="55" y="53.7" width="45.9" height="20.1"/><text x="77.9" y="67.7">G</text>
+              <rect x="101.4" y="53.7" width="45.9" height="20.1"/><text x="124.3" y="67.7">G</text>
+              <rect x="147.7" y="53.7" width="45.9" height="20.1"/><text x="170.7" y="67.7">G</text>
+              <rect x="194.1" y="53.7" width="45.9" height="20.1"/><text x="217.1" y="67.7">G</text>
+              <rect x="240.5" y="53.7" width="45.6" height="20.1"/><text x="263.4" y="67.7">F</text>
+              <rect x="1" y="79" width="45.6" height="20.1"/><text x="23.8" y="93.1">F</text>
+              <rect x="47.1" y="79" width="45.6" height="20.1"/><text x="69.9" y="93.1">F</text>
+              <rect x="93.3" y="79" width="45.6" height="20.1"/><text x="116.1" y="93.1">F</text>
+            </g>
+          </svg>
+          <figcaption>The cut plan Kobo draws for the bedside table: fourteen parts from one of your boards.</figcaption>
+        </figure>
+      </div>
+      <div class="way-row">
+        <div class="way">
+          <h4>Put Kobo on your own site</h4>
+          <p>A button beside your product: <i>See it in your home</i>. Your customer’s home is already in their account, so previewing is only a matter of importing your product into it.</p>
+          <p class="status"><span class="tag soon">Coming</span> The widget isn’t built yet. What you see here is how it will work.</p>
+        </div>
+        <div class="widget" id="widget">
+          <div class="shopbar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="url num">your-shop.example/honey-oak</span><span class="tag soon">Preview</span></div>
+          <div class="product">
+            <span class="thumb"><img src="img/floor-honey.webp" width="96" height="96" alt="" loading="lazy"></span>
+            <span class="tx"><b>Honey oak flooring</b><small>Your product page</small></span>
+          </div>
+          <button type="button" class="btn primary" id="widget-go" aria-expanded="false" aria-controls="widget-room">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 11.5 12 7.5l5 4V17H7z"/></svg>
+            <span id="widget-go-t">See it in your home</span>
+          </button>
+          <div class="widget-room" id="widget-room" hidden>
+            <div class="widget-pics">
+              <img src="img/room-n1p1f0.webp" width="1060" height="1030" alt="" loading="lazy" decoding="async">
+              <img class="over" src="img/room-n1p1f1.webp" width="1060" height="1030" alt="The customer’s own bedroom with the honey oak floor laid in it." loading="lazy" decoding="async">
+            </div>
+            <p class="fine"><b>Their bedroom, your floor.</b> It needs <span class="num">15.1 m²</span>.</p>
+          </div>
+        </div>
+      </div>
+      <a class="btn" href="https://app.kobo.design/#shop">List your products</a>
+    </div>
+  </div>
+</section>
+
+<!-- ============ What works today, what comes next ============ -->
+<section class="now wrap" aria-labelledby="now-h">
+  <h2 class="h-xl" id="now-h">What works today, and what’s next.</h2>
+  <div class="now-grid">
+    <div>
+      <h3 class="sec-h">Today</h3>
+      <ul class="ticks">
+        <li>Rooms and whole flats, drawn from measurements</li>
+        <li>Your homes in your account, shared with others, with versions</li>
+        <li>A catalogue with shops’ own products and their prices</li>
+        <li>How it’s made: parts, cut plan, fixings and cost</li>
+        <li>Pieces published as projects, sold made or as a kit from the maker’s own shop</li>
+      </ul>
+    </div>
+    <div>
+      <h3 class="sec-h">Next</h3>
+      <ul class="ticks next">
+        <li>Makers’ own designs, drawn from scratch</li>
+        <li>The widget for shops’ websites</li>
+        <li>Buildings: several floors in one project</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Questions: the same answers in plain words, for people and for the assistants that answer them ============ -->
+<section class="faq wrap" id="questions" aria-labelledby="faq-h">
+  <h2 class="h-xl" id="faq-h">Questions and answers.</h2>
+  <dl class="qa">
+    <div><dt>What is Kobo?</dt><dd>Kobo is a 3D home planner that runs in the browser. You draw a room or a whole flat from its measurements, to the centimetre, then furnish and decorate it, and try furniture, paint and flooring in it before you buy or build anything.</dd></div>
+    <div><dt>Is Kobo free?</dt><dd>Yes, for one private home with all its rooms, and for everything you publish: publish as many projects as you like. Plans for more private homes are coming. Selling, by listing products or linking a piece to your own shop, needs a seller account.</dd></div>
+    <div><dt>Do I need an account to use Kobo?</dt><dd>No. You can draw and furnish a room without one, and your homes then stay in the browser you drew them in. Sign in to keep them in your account, share them with other people and publish them.</dd></div>
+    <div><dt>What does Kobo work out for me?</dt><dd>From the room’s real measurements Kobo works out a shopping list: how many litres and tins of paint, how many rolls of wallpaper, and what each product costs. For a piece of furniture it works out the parts, a cut plan on standard boards, the fixings and the cost to make it.</dd></div>
+    <div><dt>Can I see a piece of furniture in my own room before I buy it?</dt><dd>Yes. A piece published in Kobo can be placed in your own room, where it arrives at its real size and you move it by the centimetre. You see whether it fits before you pay for it or build it.</dd></div>
+    <div><dt>I make furniture. Can I sell my pieces through Kobo?</dt><dd>You can publish a piece as a project, with its parts, cut plan and cost, and offer it made or as a kit, each with your price and a link to your own shop. The sale happens in your shop and Kobo takes no part in it. Today this covers the pieces Kobo can take apart: a bedside table, a chest of drawers and a bookcase. Your own designs drawn from scratch are coming.</dd></div>
+    <div><dt>I run a shop. How do my products get into Kobo?</dt><dd>Shops list their boards, paint, wallpaper, flooring, mouldings and furniture in Kobo’s catalogue, each with its sizes, a photo or a 3D model, its price and the page where people buy it. People then place those products in their own rooms, and they appear on shopping lists and cut plans.</dd></div>
+    <div><dt>Is there a Kobo widget for my shop’s website?</dt><dd>Not yet. It is planned: a button beside a product that says See it in your home and opens the customer’s own room with the product imported into it.</dd></div>
+  </dl>
+</section>
+
+<!-- ============ The close ============ -->
+<section class="close" aria-labelledby="close-h">
+  <div class="wrap">
+    <h2 class="h-xl" id="close-h">Start with one room.</h2>
+    <p class="lede narrow">Free for one private home and everything you publish. Plans for more homes are coming. You don’t need an account to look around: your homes stay in this browser until you sign in.</p>
+    <a class="btn primary big" href="https://app.kobo.design/">Open Kobo</a>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <a class="logo" href="./" aria-label="Kobo, home">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 11.5 12 7.5l5 4V17H7z"/></svg>
+      <b>Kobo</b>
+    </a>
+    <p>Your home, measured to the centimetre.</p>
+    <a href="#questions">Questions</a>
+    <a href="es/" hreflang="es" lang="es">Español</a>
+    <a href="https://app.kobo.design/">Open Kobo</a>
+  </div>
+</footer>
+
+<script src="landing.js" defer></script>
+</body>
+</html>

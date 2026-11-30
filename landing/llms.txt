@@ -1,0 +1,39 @@
+# Kobo
+
+> Kobo is a 3D home planner that runs in the browser. People draw a room or a whole flat from its measurements, to the centimetre, keep it in their account, and try furniture, paint and flooring in it before they buy or build anything. The app is at https://app.kobo.design/.
+
+Kobo is for three kinds of people, who work on the same measured room:
+
+- Clients: someone who wants a piece for their own home, for example a nightstand for a bedroom. They draw the room once, import a piece and see it at its real size between their own walls.
+- Makers: carpenters and other people who make furniture. They publish a piece as a project with its parts, cut plan, fixings and cost, and sell it made or as a kit through a link to their own shop. Kobo takes no part in the sale.
+- Shops: sellers of wood, tools, paint, flooring and other materials. They list products in Kobo's catalogue with a price and the page where people buy them.
+
+## What works today
+
+- Rooms and whole flats drawn from measurements, with walls, windows, doors, paint, wallpaper, panelling, mouldings, flooring and furniture.
+- A shopping list with paint tins and wallpaper rolls worked out from the room's real areas.
+- Homes kept in an account, shared with other people to look or to edit, with versions. No account is needed to try it: homes then stay in the browser.
+- A catalogue of generic pieces and shops' own products, each with its size, price and buy link.
+- "How it's made": a piece of furniture taken apart into parts, a cut plan on standard boards, fixings, tools and cost. Today it covers a bedside table, a chest of drawers and a bookcase.
+- Pieces published as projects that anyone can place in their own room.
+
+## Price
+
+- Free for everyone, makers included: one private home with all its rooms, and as many published projects as you like.
+- More private homes: a paid plan is coming; its price is not set.
+- Selling, by listing products or linking a piece to your own shop, needs a seller account.
+- The app does not charge anyone yet.
+
+## What is not built yet
+
+- Makers' own designs drawn from scratch.
+- A widget for shops' own websites: a "See it in your home" button beside a product that opens the customer's room with the product imported into it.
+- Buildings: several floors in one project.
+- Checkout inside Kobo. Sales happen in the maker's or the shop's own shop.
+- The app in Spanish. The app is in English; this site is in English and Spanish.
+
+## Pages
+
+- [Kobo, in English](https://kobo.design/): what Kobo does for clients, makers and shops.
+- [Kobo, en español](https://kobo.design/es/): the same page in Spanish.
+- [The app](https://app.kobo.design/): open it and draw a room.

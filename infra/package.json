@@ -8,6 +8,7 @@
     "build:app": "cd .. && npm run build",
     "synth": "cdk synth",
     "deploy": "npm run build:app && cdk deploy --all",
+    "deploy:landing": "cdk deploy -a \"node bin/landing.mjs\" KoboLanding",
     "destroy": "cdk destroy --all",
     "dev": "npm run build:app && node dev/server.mjs",
     "test": "node --test test/*.test.mjs"

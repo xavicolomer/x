@@ -1,0 +1,62 @@
+{
+  "title": "Choose the landing page's structure",
+  "question": "Same Kobo look in all three (white, Geist, the green). What differs is how the page tells the story to clients, crafters and providers. Pick one, steer it, or re-roll.",
+  "options": [
+    {
+      "id": "home-stage",
+      "label": "Your home is the stage",
+      "kicker": "THE ROLL",
+      "thesis": "A measured bedroom fills the screen, and things from a crafter and from shops get imported into it with a tap.",
+      "palette": ["#ffffff", "#f2f2f0", "#141414", "#2c6b58", "#a5543f"],
+      "materials": ["the real 3D room", "ink measurements", "round floating buttons"],
+      "viewport": "The room takes the top two thirds. Under it, a tray of three things to import: a crafter's nightstand, a board from a wood shop, a paint. Tap one and it lands in the room. Headline and Open Kobo sit below.",
+      "risk": "It leads with the client. Crafters and providers find themselves one scroll down, not in the first screen.",
+      "wireframe": {"cols": 6, "rows": 12, "regions": [
+        {"label": "Kobo · EN/ES", "x": 0, "y": 0, "w": 6, "h": 1},
+        {"label": "your bedroom, 3D, measured", "x": 0, "y": 1, "w": 6, "h": 6, "accent": true},
+        {"label": "import: nightstand", "x": 0, "y": 7, "w": 2, "h": 2},
+        {"label": "import: board", "x": 2, "y": 7, "w": 2, "h": 2},
+        {"label": "import: paint", "x": 4, "y": 7, "w": 2, "h": 2},
+        {"label": "headline + Open Kobo", "x": 0, "y": 9, "w": 6, "h": 2},
+        {"label": "client · crafter · provider", "x": 0, "y": 11, "w": 6, "h": 1}
+      ]}
+    },
+    {
+      "id": "one-nightstand",
+      "label": "One nightstand, three people",
+      "thesis": "The page follows a single nightstand: wanted by a client, drawn and taken apart by a carpenter, cut from a wood shop's boards, tried in the bedroom, bought.",
+      "palette": ["#ffffff", "#f2f2f0", "#141414", "#2c6b58", "#a5543f"],
+      "materials": ["one object that keeps changing", "the flat-pack booklet drawing", "price in clay"],
+      "viewport": "Headline, then a stage that stays on screen with the nightstand in it. As you scroll, the same nightstand is placed in a room, pulled apart into parts, laid on a board as a cut plan, then shown in a shop's widget. Each step says whose turn it is.",
+      "risk": "It is a story in order. A wood shop arriving from a search reads the client's and the carpenter's parts before its own.",
+      "wireframe": {"cols": 6, "rows": 12, "regions": [
+        {"label": "Kobo · EN/ES", "x": 0, "y": 0, "w": 6, "h": 1},
+        {"label": "headline", "x": 0, "y": 1, "w": 6, "h": 2},
+        {"label": "stage: the nightstand (stays put)", "x": 0, "y": 3, "w": 6, "h": 4, "accent": true},
+        {"label": "step text: who, and what they do", "x": 0, "y": 7, "w": 6, "h": 3},
+        {"label": "client → crafter → provider", "x": 0, "y": 10, "w": 6, "h": 1},
+        {"label": "Open Kobo", "x": 0, "y": 11, "w": 6, "h": 1}
+      ]}
+    },
+    {
+      "id": "booklet",
+      "label": "The assembly booklet",
+      "thesis": "The page is Kobo's own How it's made booklet, but what it assembles is the marketplace: part A the client, part B the crafter, part C the provider.",
+      "palette": ["#ffffff", "#f2f2f0", "#141414", "#2c6b58", "#a5543f"],
+      "materials": ["white parts with ink outlines", "letters in circles", "dashed lines", "a Together to Apart slider"],
+      "viewport": "An exploded drawing with three lettered parts and dashed lines between them. A slider pulls them apart (each on its own, with its own page) or pushes them together (how they earn from one another). A parts list sits under it.",
+      "risk": "The idea is cleverer than it is quick. A visitor has to get the metaphor before they get the offer.",
+      "wireframe": {"cols": 6, "rows": 12, "regions": [
+        {"label": "Kobo · EN/ES", "x": 0, "y": 0, "w": 6, "h": 1},
+        {"label": "headline", "x": 0, "y": 1, "w": 6, "h": 2},
+        {"label": "exploded drawing: A · B · C", "x": 0, "y": 3, "w": 6, "h": 5, "accent": true},
+        {"label": "Together ←→ Apart", "x": 0, "y": 8, "w": 6, "h": 1},
+        {"label": "parts list: A client, B crafter, C provider", "x": 0, "y": 9, "w": 6, "h": 2},
+        {"label": "Open Kobo", "x": 0, "y": 11, "w": 6, "h": 1}
+      ]}
+    }
+  ],
+  "reroll": true,
+  "steer": true,
+  "buildPath": {"value": "code", "toggle": false}
+}

@@ -1,0 +1,60 @@
+{
+  "title": "Choose the landing page's structure",
+  "question": "A new hand. Same Kobo look in all three; what differs is how the page reaches clients, crafters and providers. Pick one, steer it in your own words, or re-roll again.",
+  "options": [
+    {
+      "id": "widget-live",
+      "label": "It starts on a shop's page",
+      "kicker": "THE ROLL",
+      "thesis": "The page opens as a wood shop's product page with Kobo's button on it. Tap it and the product drops into your own bedroom.",
+      "palette": ["#ffffff", "#f2f2f0", "#141414", "#2c6b58", "#a5543f"],
+      "materials": ["a plain shop page", "one green button", "the real 3D room opening under it"],
+      "viewport": "A product (a nightstand, its price) as any shop shows it, then the button See it in your home. A tap opens your measured room with the piece in it. The page then pulls back: who made it, where its wood comes from, how each of them earns.",
+      "risk": "It shows the widget first, which is the part that is not built yet. It must be marked as a preview.",
+      "wireframe": {"cols": 6, "rows": 12, "regions": [
+        {"label": "a shop's page (demo)", "x": 0, "y": 0, "w": 6, "h": 1},
+        {"label": "product photo · €", "x": 0, "y": 1, "w": 6, "h": 4},
+        {"label": "See it in your home", "x": 0, "y": 5, "w": 6, "h": 1, "accent": true},
+        {"label": "your room opens, the piece in it", "x": 0, "y": 6, "w": 6, "h": 4, "accent": true},
+        {"label": "headline + Open Kobo", "x": 0, "y": 10, "w": 6, "h": 2}
+      ]}
+    },
+    {
+      "id": "role-switch",
+      "label": "Three doors",
+      "thesis": "The first screen asks who you are. One control, three answers, and the whole page retells itself for that person.",
+      "palette": ["#ffffff", "#f2f2f0", "#141414", "#2c6b58", "#a5543f"],
+      "materials": ["Kobo's segmented control", "one scene that changes", "three steps per person"],
+      "viewport": "A headline and a segmented control: I want a piece, I make furniture, I sell materials. Under it, one scene and three steps that change with the choice: the client's bedroom, the carpenter's parts and cut plan, the shop's catalogue and widget.",
+      "risk": "Each visitor sees a third of the page unless they try the other doors, so the way the three connect has to be said in every one.",
+      "wireframe": {"cols": 6, "rows": 12, "regions": [
+        {"label": "Kobo · EN/ES", "x": 0, "y": 0, "w": 6, "h": 1},
+        {"label": "headline", "x": 0, "y": 1, "w": 6, "h": 2},
+        {"label": "I want a piece | I make | I sell", "x": 0, "y": 3, "w": 6, "h": 1, "accent": true},
+        {"label": "the scene for that person", "x": 0, "y": 4, "w": 6, "h": 4},
+        {"label": "their three steps", "x": 0, "y": 8, "w": 6, "h": 3},
+        {"label": "Open Kobo", "x": 0, "y": 11, "w": 6, "h": 1}
+      ]}
+    },
+    {
+      "id": "three-lanes",
+      "label": "Three lanes, one piece",
+      "thesis": "Three lanes run down the page, one per person, and the nightstand crosses from lane to lane as it is asked for, made, supplied and bought.",
+      "palette": ["#ffffff", "#f2f2f0", "#141414", "#2c6b58", "#a5543f"],
+      "materials": ["three columns with hairlines", "a drawn line the piece travels", "ink labels"],
+      "viewport": "A headline, then three narrow lanes side by side: client, crafter, provider. A line carries the nightstand across them as you scroll, and each stop shows what that person sees in Kobo at that moment. Everyone sees all three at once.",
+      "risk": "Three lanes on a phone are narrow. The pictures inside each stop have to be small or open on tap.",
+      "wireframe": {"cols": 6, "rows": 12, "regions": [
+        {"label": "Kobo · EN/ES", "x": 0, "y": 0, "w": 6, "h": 1},
+        {"label": "headline", "x": 0, "y": 1, "w": 6, "h": 2},
+        {"label": "client", "x": 0, "y": 3, "w": 2, "h": 8},
+        {"label": "crafter", "x": 2, "y": 3, "w": 2, "h": 8, "accent": true},
+        {"label": "provider", "x": 4, "y": 3, "w": 2, "h": 8},
+        {"label": "Open Kobo", "x": 0, "y": 11, "w": 6, "h": 1}
+      ]}
+    }
+  ],
+  "reroll": true,
+  "steer": true,
+  "buildPath": {"value": "code", "toggle": false}
+}
