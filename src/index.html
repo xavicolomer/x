@@ -112,6 +112,14 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 .rate button:hover ~ button .ico { fill: none; }
 .rate button:hover { background: var(--surface-2); }
 .dlg-stack { display: flex; flex-direction: column; gap: 12px; }
+/* Compare looks: a card for each, its picture of the same view, its total and how it differs from the look you're in. */
+.cmp { display: flex; flex-direction: column; gap: 14px; }
+.cmp-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.cmp-card.on { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cmp-card .t { font-size: 15px; }
+.cmp-card .more { color: var(--bad); font-weight: 700; }
+.cmp-card .less { color: var(--accent); font-weight: 700; }
+.look-note { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; }
 /* Lists: the bookmark on cards (over the picture), the save dialog, a list's card (a mosaic of what's in it), its page, and the
    switch that shares it. */
 .card { position: relative; }
@@ -262,6 +270,8 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 .sacts { display: flex; align-items: center; gap: 8px; }
 /* Undo and redo: two plain buttons in one chip, as tall as the round ones beside it */
 .chipbox.undo { padding: 0; gap: 0; }
+.chipbox[hidden] { display: none; }
+.slook { min-width: 0; max-width: 34vw; padding: 0 4px; flex: 0 1 auto; }
 .undo .ibtn { border-radius: var(--r-panel); }
 .undo .ibtn:disabled { opacity: .35; cursor: default; background: transparent; }
 /* the room's name, and under it "Saved" or whose room it is; with several rooms it's the face of the rooms menu (a select laid over it) */
@@ -600,6 +610,14 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
         <span class="stname-t"><span id="st-title"></span><svg class="caret" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
         <span class="stname-s" id="st-sub"></span>
         <select id="st-room" aria-label="Room to show"></select>
+      </div>
+    </div>
+    <!-- The home's looks, when it has several: the same rooms decorated in different ways (a select laid over the look's name). -->
+    <div class="chipbox slook" id="st-lookbox" hidden>
+      <div class="stname rooms">
+        <span class="stname-t"><span id="st-look-t"></span><svg class="caret" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+        <span class="stname-s">Look</span>
+        <select id="st-look" aria-label="Look to show"></select>
       </div>
     </div>
     <div class="spacer"></div>

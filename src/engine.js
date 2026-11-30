@@ -1231,6 +1231,20 @@ function captureCover() {
   });
 }
 
+/* Resolves once the pictures the home uses (wallpapers, photos, floors) have loaded, or after ms: a picture of the view waits for
+   them (Compare looks). */
+function texturesSettled(ms = 1500) {
+  const t0 = performance.now();
+  return new Promise((res) => {
+    const tick = () => {
+      let wait = false;
+      for (const [k, t] of texCache) if (k.startsWith('img:') && !t.image) { wait = true; break; }
+      if (!wait || performance.now() - t0 > ms) requestAnimationFrame(() => res()); else setTimeout(tick, 60);
+    };
+    tick();
+  });
+}
+
 /* ---------- A wall as a projector sees it (projector.js) ---------- */
 /* What's on a wall, in its own metres: u along it from its left end as seen from inside the room, v up from the floor.
    Its doors and windows (with the neighbours' that cut through it), its radiators, its layout and the room's frames on it. */

@@ -112,6 +112,14 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 .rate button:hover ~ button .ico { fill: none; }
 .rate button:hover { background: var(--surface-2); }
 .dlg-stack { display: flex; flex-direction: column; gap: 12px; }
+/* Compare looks: a card for each, its picture of the same view, its total and how it differs from the look you're in. */
+.cmp { display: flex; flex-direction: column; gap: 14px; }
+.cmp-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.cmp-card.on { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cmp-card .t { font-size: 15px; }
+.cmp-card .more { color: var(--bad); font-weight: 700; }
+.cmp-card .less { color: var(--accent); font-weight: 700; }
+.look-note { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; }
 /* Lists: the bookmark on cards (over the picture), the save dialog, a list's card (a mosaic of what's in it), its page, and the
    switch that shares it. */
 .card { position: relative; }
@@ -262,6 +270,8 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 .sacts { display: flex; align-items: center; gap: 8px; }
 /* Undo and redo: two plain buttons in one chip, as tall as the round ones beside it */
 .chipbox.undo { padding: 0; gap: 0; }
+.chipbox[hidden] { display: none; }
+.slook { min-width: 0; max-width: 34vw; padding: 0 4px; flex: 0 1 auto; }
 .undo .ibtn { border-radius: var(--r-panel); }
 .undo .ibtn:disabled { opacity: .35; cursor: default; background: transparent; }
 /* the room's name, and under it "Saved" or whose room it is; with several rooms it's the face of the rooms menu (a select laid over it) */
@@ -600,6 +610,14 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
         <span class="stname-t"><span id="st-title"></span><svg class="caret" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
         <span class="stname-s" id="st-sub"></span>
         <select id="st-room" aria-label="Room to show"></select>
+      </div>
+    </div>
+    <!-- The home's looks, when it has several: the same rooms decorated in different ways (a select laid over the look's name). -->
+    <div class="chipbox slook" id="st-lookbox" hidden>
+      <div class="stname rooms">
+        <span class="stname-t"><span id="st-look-t"></span><svg class="caret" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+        <span class="stname-s">Look</span>
+        <select id="st-look" aria-label="Look to show"></select>
       </div>
     </div>
     <div class="spacer"></div>
@@ -4237,6 +4255,20 @@ function captureCover() {
   });
 }
 
+/* Resolves once the pictures the home uses (wallpapers, photos, floors) have loaded, or after ms: a picture of the view waits for
+   them (Compare looks). */
+function texturesSettled(ms = 1500) {
+  const t0 = performance.now();
+  return new Promise((res) => {
+    const tick = () => {
+      let wait = false;
+      for (const [k, t] of texCache) if (k.startsWith('img:') && !t.image) { wait = true; break; }
+      if (!wait || performance.now() - t0 > ms) requestAnimationFrame(() => res()); else setTimeout(tick, 60);
+    };
+    tick();
+  });
+}
+
 /* ---------- A wall as a projector sees it (projector.js) ---------- */
 /* What's on a wall, in its own metres: u along it from its left end as seen from inside the room, v up from the floor.
    Its doors and windows (with the neighbours' that cut through it), its radiators, its layout and the room's frames on it. */
@@ -4995,15 +5027,94 @@ function cleanHome(src) {
   const rooms = Array.isArray(src.rooms) && src.rooms.length ? src.rooms.slice(0, 24).map(cleanRoom) : [cleanRoom({ ...src, x: 0, z: 0 })];
   const ids = new Set();
   for (const r of rooms) { if (ids.has(r.id)) r.id = newId('room'); ids.add(r.id); delete r.evening; delete r.published; delete r.cover; delete r.updatedAt; delete r.from; delete r.notes; }
-  const fids = new Set(), firsts = new Map();               // linked copies stay alike: each link as its first copy
+  linkFrames(rooms);
+  return { v: 2, name: str(src.name, 60, rooms[0].name), rooms, ...cleanLooks(src, rooms), evening: !!src.evening, recent: cleanRecent(src.recent), updatedAt: num(src.updatedAt, 0, 1e14, 0), published: !!src.published,
+    cover: ASSET.test(src.cover || '') ? src.cover : null, ...(src.coverPicked && ASSET.test(src.cover || '') ? { coverPicked: true } : {}),   // its owner chose this view: publishing keeps it
+    from: src.from && typeof src.from === 'object' ? { owner: str(src.from.owner, 80), id: str(src.from.id, 60), name: str(src.from.name, 60) } : null };
+}
+/* ---------- Looks: the same home decorated in different ways ----------
+   Every look shares the home's rooms as they're measured: size, place, height, name, windows, doors and radiators. Each has its
+   own LOOK_KEYS: walls, mouldings, floor and furniture. The rooms hold the look being worked on (h.look), as they always did; the
+   others wait in h.looks with their decoration by room id, cleaned against each room as it is now (a room resized in one look
+   changes in all: mouldings and furniture are kept inside it). A home has no looks until a second one is made, and one left alone
+   is just the home again. */
+const LOOK_KEYS = ['floor', 'flooring', 'walls', 'frames', 'items'], SHELL_KEYS = ['id', 'x', 'z', 'name', 'w', 'l', 'h', 'lockMeasures', 'openings'];
+const MAX_LOOKS = 6;
+const shellOf = (r) => { const o = {}; for (const k of SHELL_KEYS) if (r[k] !== undefined) o[k] = r[k]; return o; };
+const lookOf = (r) => JSON.parse(JSON.stringify(Object.fromEntries(LOOK_KEYS.map(k => [k, r[k]]))));
+/* A room a look hasn't decorated yet (one added while another look was open), as that look first shows it. r is the room as the
+   look being left has it. null: bare, as a new room starts (white walls, oak floor, nothing in it).
+   TODO (yours): the other choice is lookOf(r), a copy of the look being left, so a new room looks the same everywhere until you
+   change it. Bare makes it plain which looks still need the room doing; a copy saves redoing it when the looks differ elsewhere. */
+function unseenRoom(r) {
+  return null;
+}
+function lookFor(r, d) {
+  const dec = d && typeof d === 'object' ? { floor: d.floor, flooring: d.flooring, walls: d.walls, frames: Array.isArray(d.frames) ? d.frames : [], items: d.items } : { frames: [] };
+  const c = cleanRoom({ ...shellOf(r), ...dec });
+  for (const it of c.items) { const k = clampItem(c, it); it.x = k.x; it.z = k.z; }
+  return lookOf(c);
+}
+const decorIn = (l, r) => (l.rooms && hasKey(l.rooms, r.id) ? l.rooms[r.id] : unseenRoom(r));
+/* Linked mouldings stay alike: each link as its first copy (and no two mouldings with one id). */
+function linkFrames(rooms) {
+  const fids = new Set(), firsts = new Map();
   for (const r of rooms) for (const f of r.frames) {
     if (fids.has(f.id)) f.id = newId('f'); fids.add(f.id);
     if (firsts.has(f.link)) copyLinked(firsts.get(f.link), f, r); else firsts.set(f.link, f);
   }
-  return { v: 2, name: str(src.name, 60, rooms[0].name), rooms, evening: !!src.evening, recent: cleanRecent(src.recent), updatedAt: num(src.updatedAt, 0, 1e14, 0), published: !!src.published,
-    cover: ASSET.test(src.cover || '') ? src.cover : null, ...(src.coverPicked && ASSET.test(src.cover || '') ? { coverPicked: true } : {}),   // its owner chose this view: publishing keeps it
-    from: src.from && typeof src.from === 'object' ? { owner: str(src.from.owner, 80), id: str(src.from.id, 60), name: str(src.from.name, 60) } : null };
 }
+function cleanLooks(src, rooms) {
+  if (!Array.isArray(src.looks)) return {};
+  const out = [], ids = new Set();
+  for (const l of src.looks.slice(0, 40).filter(x => x && typeof x === 'object').slice(0, MAX_LOOKS)) {
+    let id = /^[\w-]{1,40}$/.test(l.id || '') ? l.id : ''; if (!id || ids.has(id)) id = newId('look'); ids.add(id);
+    out.push({ id, name: str(l.name, 40).trim() || `Look ${out.length + 1}`, rooms: l.rooms && typeof l.rooms === 'object' && !Array.isArray(l.rooms) ? l.rooms : null });
+  }
+  if (out.length < 2) return {};
+  const on = out.find(l => l.id === src.look) || out[0];
+  for (const l of out) {
+    if (l === on) { delete l.rooms; continue; }
+    l.rooms = Object.fromEntries(rooms.map(r => [r.id, lookFor(r, decorIn(l, r))]));
+  }
+  return { looks: out, look: on.id };
+}
+/* Working on another look: the one being left keeps its decoration, the other's comes into the rooms. The home object stays the
+   same (the drafts list and the engine see the change). */
+function switchLook(h, to) {
+  const next = h.looks && h.looks.find(l => l.id === to), cur = h.looks && h.looks.find(l => l.id === h.look);
+  if (!next || !cur || next === cur) return false;
+  const want = h.rooms.map(r => lookFor(r, decorIn(next, r)));
+  cur.rooms = Object.fromEntries(h.rooms.map(r => [r.id, lookOf(r)]));
+  h.rooms.forEach((r, i) => Object.assign(r, want[i]));
+  delete next.rooms; h.look = next.id;
+  linkFrames(h.rooms);
+  return true;
+}
+/* A new look: a copy of the one open, which it then opens. The first time, the home's decoration becomes the look "Original". */
+function addLook(h, name) {
+  if (!h.looks) { h.looks = [{ id: newId('look'), name: 'Original' }]; h.look = h.looks[0].id; }
+  if (h.looks.length >= MAX_LOOKS) return null;
+  const l = { id: newId('look'), name: str(name, 40).trim() || `Look ${h.looks.length + 1}`, rooms: Object.fromEntries(h.rooms.map(r => [r.id, lookOf(r)])) };
+  h.looks.push(l);
+  switchLook(h, l.id);
+  return l;
+}
+function dropLook(h, id) {
+  if (!h.looks || !h.looks.some(l => l.id === id)) return;
+  if (h.look === id) switchLook(h, h.looks.find(l => l.id !== id).id);
+  h.looks = h.looks.filter(l => l.id !== id);
+  if (h.looks.length < 2) { delete h.looks; delete h.look; }
+}
+/* The home as one of its looks has it, for that look's shopping list and picture; h itself doesn't change. */
+function lookHome(h, id) {
+  const l = h.looks && h.looks.find(x => x.id === id);
+  if (!l || id === h.look) return h;
+  const rooms = h.rooms.map(r => ({ ...r, ...lookFor(r, decorIn(l, r)) }));
+  linkFrames(rooms);
+  return { ...h, rooms };
+}
+
 function homeArea(h) { return h.rooms.reduce((t, r) => t + r.w * r.l, 0); }
 function homeBox(h) {
   const x0 = Math.min(...h.rooms.map(r => r.x - r.w / 2)), x1 = Math.max(...h.rooms.map(r => r.x + r.w / 2));
@@ -5249,7 +5360,7 @@ async function publish(id, room, coverBlob) {
   if (coverBlob && S.assets) {
     try { const up = await S.assets.upload(coverBlob, { type: 'image/jpeg' }); cover = up.id; } catch (e) { /* keep the old picture */ }
   }
-  const { recent, ...shown } = room;                 // what the owner picked lately stays in their draft
+  const { recent, looks, look, ...shown } = room;    // what the owner picked lately, and the other looks, stay in their draft
   const pub = JSON.parse(JSON.stringify({ ...shown, cover, published: true, updatedAt: Date.now() }));
   await S.db.doc(`homes/${S.uid}/rooms/${id}`).set(pub);
   const list = (S.homes.get(S.uid) || []).filter(x => x.id !== id).map(({ owner, ...x }) => x);
@@ -6294,7 +6405,7 @@ async function pieceDialog(it) {
   box.querySelector('[data-pf="notes"]').value = was ? was.notes : '';
 }
 /* A copied home's pieces aren't the projects they were published as: publishing one from the copy makes a new project. */
-function unlinkPieces(h) { for (const r of h.rooms) for (const i of r.items) delete i.piece; }
+function unlinkPieces(h) { for (const r of [...h.rooms, ...(h.looks || []).flatMap(l => Object.values(l.rooms || {}))]) for (const i of r.items || []) delete i.piece; }
 async function publishPiece(it, f) {
   const id = it.piece || newId('pc');
   let cover = null;
@@ -6321,7 +6432,7 @@ function renderMyRooms() {
     <button type="button" class="pic" data-edit="${esc(id)}" tabindex="-1" aria-hidden="true">${r.cover ? `<img alt="" src="${assetSrc(r.cover)}" onerror="this.remove()">` : `<span class="plan">${planSVG(r)}</span>`}</button>
     <div class="body"><button type="button" class="t" data-edit="${esc(id)}"></button>
       <div class="meta"><span class="num">${r.rooms.length > 1 ? `${r.rooms.length} rooms · ${Math.round(homeArea(r))} m²` : `${sizeText(r.rooms[0])} · ${cm(r.rooms[0].h)} high`}</span>${r.published ? '<span class="pill live">In Explore</span>' : '<span class="pill">Draft</span>'}</div>
-      <div class="meta"><span>${r.rooms.reduce((t, x) => t + x.items.length, 0)} pieces</span><span>Saved ${ago(r.updatedAt)}</span></div>
+      <div class="meta"><span>${r.rooms.reduce((t, x) => t + x.items.length, 0)} pieces</span>${r.looks ? `<span>${r.looks.length} looks</span>` : ''}<span>Saved ${ago(r.updatedAt)}</span></div>
       <div class="row"><button type="button" class="btn small" data-dup="${esc(id)}">Duplicate</button><button type="button" class="btn small danger" data-del="${esc(id)}">${armedDelete === id ? 'Click again to delete' : 'Delete'}</button></div>
     </div></article>`).join('');
   [...g.querySelectorAll('.card')].forEach((c, i) => { c.querySelector('.t').textContent = list[i][1].name; });
@@ -7558,6 +7669,13 @@ function renderStudio() {
   $('st-room').innerHTML = '<option value="">Whole home</option>' + h.rooms.map(x => `<option value="${esc(x.id)}" ${r && r.id === x.id ? 'selected' : ''}></option>`).join('');
   [...$('st-room').options].slice(1).forEach((o, i) => { o.textContent = h.rooms[i].name; });
   if (!r) $('st-room').value = '';
+  const lk = h.looks;                   // the home's looks, when it has several
+  $('st-lookbox').hidden = !lk;
+  if (lk) {
+    $('st-look').innerHTML = lk.map(l => `<option value="${esc(l.id)}"${l.id === h.look ? ' selected' : ''}></option>`).join('');
+    [...$('st-look').options].forEach((o, i) => { o.textContent = lk[i].name; });
+    $('st-look-t').textContent = (lk.find(l => l.id === h.look) || lk[0]).name;
+  }
   const sub = $('st-sub'), stale = st.share ? !!st.conflict : conflicted.has(st.id);
   if (st.version) { sub.innerHTML = '<span id="st-ver"></span>'; $('st-ver').textContent = `As it was ${whenText(st.version.at)}`; }
   else if (edit) {
@@ -7575,6 +7693,10 @@ function renderStudio() {
   else if (edit && cloud && !st.share) more.push('<button type="button" role="menuitem" id="st-share">Share…</button>', '<button type="button" role="menuitem" id="st-vers">Versions</button>');
   else if (edit && st.share) more.push('<button type="button" role="menuitem" id="st-vers">Versions</button>', '<button type="button" role="menuitem" id="st-copy2">Copy to my homes</button>');
   if (edit && !st.share && !st.version && S.assets) more.push('<button type="button" role="menuitem" id="st-cover">Use this view as its picture</button>');
+  if (edit && !st.version) {
+    more.push('<button type="button" role="menuitem" id="st-look-new">New look…</button>');
+    if (h.looks) more.push('<button type="button" role="menuitem" id="st-look-cmp">Compare looks</button>', '<button type="button" role="menuitem" id="st-look-ren">Rename this look…</button>', '<button type="button" role="menuitem" class="danger" id="st-look-del">Delete this look</button>');
+  } else if (h.looks) more.push('<button type="button" role="menuitem" id="st-look-cmp">Compare looks</button>');
   if (S.downloads) more.push('<button type="button" role="menuitem" id="st-dl">Download</button>');
   if (st.version) acts.innerHTML = moreMenu(more) + '<button type="button" class="btn small primary" id="st-restore"><span class="lbl-long">Restore this version</span><span class="lbl-short">Restore</span></button>';
   else if (edit && st.share) acts.innerHTML = UNDO_BTNS + moreMenu(more);          // only its owner publishes it
@@ -7624,14 +7746,26 @@ $('st-actions').addEventListener('click', async (e) => {
   const st = studio;
   if (b.id === 'st-undo' || b.id === 'st-redo') { histStep(b.id === 'st-undo'); return; }
   if (b.id === 'st-more') { stMenu($('st-menu').hidden); return; }
-  if (b.closest('#st-menu') && b.id !== 'st-remove') stMenu(false);      // Remove asks again, so its menu stays open
+  if (b.closest('#st-menu') && b.id !== 'st-remove' && b.id !== 'st-look-del') stMenu(false);      // these ask again, so the menu stays open
+  if (b.id === 'st-look-new') { lookNameDialog(null); return; }
+  if (b.id === 'st-look-ren') { lookNameDialog(st.home.looks.find(l => l.id === st.home.look)); return; }
+  if (b.id === 'st-look-cmp') { compareLooks(); return; }
+  if (b.id === 'st-look-del') {
+    if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Click again to delete it'; return; }
+    stMenu(false);
+    const h = st.home, gone = h.looks.find(l => l.id === h.look);
+    dropLook(h, h.look); lookChanged();
+    toast(h.looks ? `Deleted the look ${gone.name}.` : `Deleted the look ${gone.name}. The home has one look again.`);
+    return;
+  }
   if (b.id === 'st-pub') {
     b.disabled = true; if ($('st-save')) $('st-save').textContent = 'Publishing…';
     selectItem(null);
     try {
       const picked = !!st.home.coverPicked;
       await publish(st.id, st.home, picked ? null : await captureCover());
-      toast(picked ? 'Published. It’s in Explore with the picture you chose.' : 'Published. It’s in Explore with a picture of this view.');
+      const lk = st.home.looks && st.home.looks.find(l => l.id === st.home.look);        // one look goes to Explore: the one you're in
+      toast(`${lk ? `Published as the look ${lk.name}; the others stay with you.` : 'Published.'} ${picked ? 'It’s in Explore with the picture you chose.' : 'It’s in Explore with a picture of this view.'}`);
     }
     catch (er) { toast('Couldn’t publish. Check your access and try again.'); }
     if (studio === st) renderStudio();
@@ -7664,6 +7798,83 @@ $('st-actions').addEventListener('click', async (e) => {
     try { await unpublish(st.id, st.owner); toast('Removed from Explore.'); closeStudio(); } catch (er) { toast('Couldn’t remove it.'); }
   }
 });
+
+/* ---------- Looks (app-data.js): the home's menu of looks, making, renaming and deleting one, and comparing them ---------- */
+/* After the look changes (another opened, a new one, one deleted): the room is drawn again, the panel goes back to the room (a
+   moulding or a piece open there belonged to the other look), undo starts again (its steps were the other look's) and the home is
+   saved. A home only looked at (shared to look at, a version) changes here only. */
+function lookChanged() {
+  const st = studio; if (!st) return;
+  selectItem(null); st.node = null;
+  if (st.mode === 'edit') changed(true); else buildRoom();
+  histReset();
+  renderStudio();
+}
+function useLook(id) { if (studio && switchLook(studio.home, id)) lookChanged(); }
+$('st-look').addEventListener('change', (e) => useLook(e.target.value));
+/* Naming a look: a new one (a copy of the look open, which it then opens), or the one open. */
+function lookNameDialog(l) {
+  const h = studio.home, fresh = !l;
+  if (fresh && h.looks && h.looks.length >= MAX_LOOKS) { toast(`A home can have ${MAX_LOOKS} looks. Delete one to make another.`); return; }
+  openDialog(`<form style="display:flex;flex-direction:column;gap:12px"><div class="dlg-h"><h2 id="dlg-title">${fresh ? 'New look' : 'Rename the look'}</h2><button type="button" class="btn small" data-close>Cancel</button></div>
+    ${fresh ? '<p class="note" style="margin:0">A copy of the look you’re in, to change its paint, wallpaper, mouldings, floor and furniture. The rooms’ sizes, windows and doors stay the same in every look.</p>' : ''}
+    <label class="field" for="lk-name"><span>Name</span><span class="in"><input id="lk-name" maxlength="40" placeholder="Warm oak"></span></label>
+    <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">${fresh ? 'Make the look' : 'Rename'}</button></div></form>`, null,
+  () => {
+    const name = $('lk-name').value.trim().slice(0, 40);
+    if (!name) { $('lk-name').focus(); return; }
+    closeDialog();
+    if (!studio || studio.home !== h) return;
+    if (fresh) { if (addLook(h, name)) { lookChanged(); toast(`You’re in ${name}, a copy to change. The menu beside the name switches looks.`); } }
+    else { l.name = name; changed(); renderStudio(); }
+  });
+  $('lk-name').value = fresh ? `Look ${(h.looks ? h.looks.length : 1) + 1}` : l.name;
+  $('lk-name').select();
+}
+/* Compare looks: the same view of the home in each look (drawn in turn behind the dialog, then the look you're in again), what
+   each costs at the shops' listed prices, how much more or less than the one you're in, and Work on this look. */
+let cmpUrls = [];
+async function compareLooks() {
+  const st = studio, h = st && st.home; if (!h || !h.looks) return;
+  if (st.mode === 'edit') flushSave();
+  selectItem(null);
+  for (const u of cmpUrls) URL.revokeObjectURL(u);
+  cmpUrls = [];
+  const looks = h.looks.slice(), cost = looks.map(l => { const s = shopping(lookHome(h, l.id)); return { total: s.total, pieces: s.groups.reduce((t, g) => t + g.n, 0), unpriced: s.missing + s.onSite }; });
+  const here = cost[Math.max(0, looks.findIndex(l => l.id === h.look))];
+  const diff = (d) => (Math.abs(d) < 0.5 ? '<span>Costs the same</span>' : `<span class="${d > 0 ? 'more' : 'less'}">${euro(Math.abs(d))} ${d > 0 ? 'more' : 'less'}</span>`);
+  const box = openDialog(`<div class="cmp"><div class="dlg-h"><h2 id="dlg-title">Compare looks</h2><button type="button" class="btn small" data-close>Close</button></div>
+    <p class="note" style="margin:0">The same view of the home in each look, and what each costs at the shops’ listed prices.</p>
+    <div class="cmp-row">${looks.map((l, i) => { const on = l.id === h.look; return `<article class="card cmp-card${on ? ' on' : ''}">
+      <div class="pic"><span class="plan">${icon('layout-grid', 32, 1.5)}</span></div>
+      <div class="body"><b class="t" data-cn></b>
+        <div class="meta"><span class="price">${euro(cost[i].total)}</span><span>${cost[i].pieces} piece${cost[i].pieces === 1 ? '' : 's'}</span></div>
+        <div class="meta">${on ? '<span class="pill live">The look you’re in</span>' : diff(cost[i].total - here.total)}</div>
+        ${on ? '' : `<div class="row"><button type="button" class="btn small" data-cmp-use="${esc(l.id)}">Work on this look</button></div>`}
+      </div></article>`; }).join('')}</div>
+    ${cost.some(c => c.unpriced) ? '<p class="note">Totals leave out what has no listed price, or shows it only on the shop’s site.</p>' : ''}</div>`,
+  (e) => { const b = e.target.closest('[data-cmp-use]'); if (b) { closeDialog(); useLook(b.dataset.cmpUse); } }, null, { full: true });
+  box.querySelectorAll('[data-cn]').forEach((b, i) => { b.textContent = looks[i].name; });
+  box.style.width = 'min(1100px, 100%)';
+  const pics = [...box.querySelectorAll('.cmp-card .pic')], open = () => pics[0].isConnected && !$('dlg').hidden;
+  await lookPictures(h, looks.map(l => l.id), (i, url) => { cmpUrls.push(url); if (pics[i].isConnected) pics[i].insertAdjacentHTML('beforeend', `<img alt="" src="${url}">`); }, open);
+}
+/* Each look's picture of the view on screen: the engine draws the home as that look has it (HOME), once the pictures it uses have
+   loaded, then the look you're in again. alive(): stop when the dialog closes. The room can't be touched meanwhile. */
+async function lookPictures(h, ids, each, alive) {
+  const keep = HOME, stage = $('stage');
+  stage.style.pointerEvents = 'none';
+  try {
+    for (const [i, id] of ids.entries()) {
+      if (!alive()) break;
+      HOME = id === h.look ? keep : lookHome(h, id);
+      buildRoom(); await texturesSettled(1500);
+      if (!alive()) break;
+      each(i, URL.createObjectURL(await captureCover()));
+    }
+  } finally { HOME = keep; buildRoom(); showSelection(); stage.style.pointerEvents = ''; }
+}
+$('pane').addEventListener('click', (e) => { if (e.target.closest('[data-look-cmp]')) compareLooks(); });
 
 /* ---------- Sharing and versions (on the web, signed in: S.cloud.sharing) ---------- */
 const whenText = (t) => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -8129,7 +8340,8 @@ function listPane() {
       <span class="tx"><b data-pname></b><small>${x.plan.text}</small></span>
       <span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">${x.plan.cost !== null ? `<span class="price">${euro(x.plan.cost)}</span>` : priceOnSite(x.img.ref, x.img.url) ? '<small class="note">Price at the shop</small>' : ''}${shopLink(x.img.url, x.img.ref, "Shop ↗", " style=\"font-size:12px\"", "")}</span></div>`).join('');
   const rate = view && !studio.share && !studio.version && studio.owner ? rateHtml('home', studio.owner, studio.id) : '';
-  return `${rate}${view ? `<p class="note">Everything in this ${r.rooms.length > 1 ? 'home' : 'room'}, with the prices the shops listed when it was furnished. Tap a piece to see it.</p>` : r.rooms.length > 1 ? '<p class="note">Everything in every room of this home.</p>' : ''}
+  const look = r.looks ? '<p class="note look-note">For the look <b data-lkn></b>. <button type="button" class="btn small" data-look-cmp>Compare looks</button></p>' : '';
+  return `${rate}${look}${view ? `<p class="note">Everything in this ${r.rooms.length > 1 ? 'home' : 'room'}, with the prices the shops listed when it was furnished. Tap a piece to see it.</p>` : r.rooms.length > 1 ? '<p class="note">Everything in every room of this home.</p>' : ''}
     <div class="sec-h">Furniture</div><div class="list">${rows || '<p class="note">No furniture yet.</p>'}</div>
     ${s.floorRows.length ? `<div class="sec-h">Flooring</div><div class="list">${s.floorRows.map(x => `<div class="lrow" style="cursor:default"><span class="thumb" style="${x.fl.src ? `background-image:url(${blobSrc(x.fl.src)})` : `background-color:${x.fl.color}`}"></span>
       <span class="tx"><b data-fname></b><small>${x.plan.text}</small></span>
@@ -8146,7 +8358,8 @@ function listPane() {
     ${(() => { const d = disclosureFor([...s.groups.map(g => g.p), ...s.floorRows.map(x => x.fl), ...s.paperRows.map(x => x.img), ...s.paintRows.map(x => x.paint), ...s.mouldRows.map(x => x.m)]); return d ? `<p class="note">${esc(d)}</p>` : ''; })()}`;
 }
 function fillListNames() {
-  const s = shopping(studio.home), p = $('pane');
+  const s = shopping(studio.home), p = $('pane'), lk = p.querySelector('[data-lkn]'), h = studio.home;
+  if (lk && h.looks) lk.textContent = (h.looks.find(l => l.id === h.look) || h.looks[0]).name;
   p.querySelectorAll('[data-gname]').forEach((b, i) => { b.textContent = s.groups[i].p.name; });
   p.querySelectorAll('[data-gshop]').forEach((b, i) => { b.textContent = s.groups[i].p.shop || ''; });
   p.querySelectorAll('[data-fname]').forEach((b, i) => { const fl = s.floorRows[i].fl; b.textContent = fl.name + (fl.shop ? ' · ' + fl.shop : ''); });

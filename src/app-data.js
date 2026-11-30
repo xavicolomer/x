@@ -308,15 +308,94 @@ function cleanHome(src) {
   const rooms = Array.isArray(src.rooms) && src.rooms.length ? src.rooms.slice(0, 24).map(cleanRoom) : [cleanRoom({ ...src, x: 0, z: 0 })];
   const ids = new Set();
   for (const r of rooms) { if (ids.has(r.id)) r.id = newId('room'); ids.add(r.id); delete r.evening; delete r.published; delete r.cover; delete r.updatedAt; delete r.from; delete r.notes; }
-  const fids = new Set(), firsts = new Map();               // linked copies stay alike: each link as its first copy
+  linkFrames(rooms);
+  return { v: 2, name: str(src.name, 60, rooms[0].name), rooms, ...cleanLooks(src, rooms), evening: !!src.evening, recent: cleanRecent(src.recent), updatedAt: num(src.updatedAt, 0, 1e14, 0), published: !!src.published,
+    cover: ASSET.test(src.cover || '') ? src.cover : null, ...(src.coverPicked && ASSET.test(src.cover || '') ? { coverPicked: true } : {}),   // its owner chose this view: publishing keeps it
+    from: src.from && typeof src.from === 'object' ? { owner: str(src.from.owner, 80), id: str(src.from.id, 60), name: str(src.from.name, 60) } : null };
+}
+/* ---------- Looks: the same home decorated in different ways ----------
+   Every look shares the home's rooms as they're measured: size, place, height, name, windows, doors and radiators. Each has its
+   own LOOK_KEYS: walls, mouldings, floor and furniture. The rooms hold the look being worked on (h.look), as they always did; the
+   others wait in h.looks with their decoration by room id, cleaned against each room as it is now (a room resized in one look
+   changes in all: mouldings and furniture are kept inside it). A home has no looks until a second one is made, and one left alone
+   is just the home again. */
+const LOOK_KEYS = ['floor', 'flooring', 'walls', 'frames', 'items'], SHELL_KEYS = ['id', 'x', 'z', 'name', 'w', 'l', 'h', 'lockMeasures', 'openings'];
+const MAX_LOOKS = 6;
+const shellOf = (r) => { const o = {}; for (const k of SHELL_KEYS) if (r[k] !== undefined) o[k] = r[k]; return o; };
+const lookOf = (r) => JSON.parse(JSON.stringify(Object.fromEntries(LOOK_KEYS.map(k => [k, r[k]]))));
+/* A room a look hasn't decorated yet (one added while another look was open), as that look first shows it. r is the room as the
+   look being left has it. null: bare, as a new room starts (white walls, oak floor, nothing in it).
+   TODO (yours): the other choice is lookOf(r), a copy of the look being left, so a new room looks the same everywhere until you
+   change it. Bare makes it plain which looks still need the room doing; a copy saves redoing it when the looks differ elsewhere. */
+function unseenRoom(r) {
+  return null;
+}
+function lookFor(r, d) {
+  const dec = d && typeof d === 'object' ? { floor: d.floor, flooring: d.flooring, walls: d.walls, frames: Array.isArray(d.frames) ? d.frames : [], items: d.items } : { frames: [] };
+  const c = cleanRoom({ ...shellOf(r), ...dec });
+  for (const it of c.items) { const k = clampItem(c, it); it.x = k.x; it.z = k.z; }
+  return lookOf(c);
+}
+const decorIn = (l, r) => (l.rooms && hasKey(l.rooms, r.id) ? l.rooms[r.id] : unseenRoom(r));
+/* Linked mouldings stay alike: each link as its first copy (and no two mouldings with one id). */
+function linkFrames(rooms) {
+  const fids = new Set(), firsts = new Map();
   for (const r of rooms) for (const f of r.frames) {
     if (fids.has(f.id)) f.id = newId('f'); fids.add(f.id);
     if (firsts.has(f.link)) copyLinked(firsts.get(f.link), f, r); else firsts.set(f.link, f);
   }
-  return { v: 2, name: str(src.name, 60, rooms[0].name), rooms, evening: !!src.evening, recent: cleanRecent(src.recent), updatedAt: num(src.updatedAt, 0, 1e14, 0), published: !!src.published,
-    cover: ASSET.test(src.cover || '') ? src.cover : null, ...(src.coverPicked && ASSET.test(src.cover || '') ? { coverPicked: true } : {}),   // its owner chose this view: publishing keeps it
-    from: src.from && typeof src.from === 'object' ? { owner: str(src.from.owner, 80), id: str(src.from.id, 60), name: str(src.from.name, 60) } : null };
 }
+function cleanLooks(src, rooms) {
+  if (!Array.isArray(src.looks)) return {};
+  const out = [], ids = new Set();
+  for (const l of src.looks.slice(0, 40).filter(x => x && typeof x === 'object').slice(0, MAX_LOOKS)) {
+    let id = /^[\w-]{1,40}$/.test(l.id || '') ? l.id : ''; if (!id || ids.has(id)) id = newId('look'); ids.add(id);
+    out.push({ id, name: str(l.name, 40).trim() || `Look ${out.length + 1}`, rooms: l.rooms && typeof l.rooms === 'object' && !Array.isArray(l.rooms) ? l.rooms : null });
+  }
+  if (out.length < 2) return {};
+  const on = out.find(l => l.id === src.look) || out[0];
+  for (const l of out) {
+    if (l === on) { delete l.rooms; continue; }
+    l.rooms = Object.fromEntries(rooms.map(r => [r.id, lookFor(r, decorIn(l, r))]));
+  }
+  return { looks: out, look: on.id };
+}
+/* Working on another look: the one being left keeps its decoration, the other's comes into the rooms. The home object stays the
+   same (the drafts list and the engine see the change). */
+function switchLook(h, to) {
+  const next = h.looks && h.looks.find(l => l.id === to), cur = h.looks && h.looks.find(l => l.id === h.look);
+  if (!next || !cur || next === cur) return false;
+  const want = h.rooms.map(r => lookFor(r, decorIn(next, r)));
+  cur.rooms = Object.fromEntries(h.rooms.map(r => [r.id, lookOf(r)]));
+  h.rooms.forEach((r, i) => Object.assign(r, want[i]));
+  delete next.rooms; h.look = next.id;
+  linkFrames(h.rooms);
+  return true;
+}
+/* A new look: a copy of the one open, which it then opens. The first time, the home's decoration becomes the look "Original". */
+function addLook(h, name) {
+  if (!h.looks) { h.looks = [{ id: newId('look'), name: 'Original' }]; h.look = h.looks[0].id; }
+  if (h.looks.length >= MAX_LOOKS) return null;
+  const l = { id: newId('look'), name: str(name, 40).trim() || `Look ${h.looks.length + 1}`, rooms: Object.fromEntries(h.rooms.map(r => [r.id, lookOf(r)])) };
+  h.looks.push(l);
+  switchLook(h, l.id);
+  return l;
+}
+function dropLook(h, id) {
+  if (!h.looks || !h.looks.some(l => l.id === id)) return;
+  if (h.look === id) switchLook(h, h.looks.find(l => l.id !== id).id);
+  h.looks = h.looks.filter(l => l.id !== id);
+  if (h.looks.length < 2) { delete h.looks; delete h.look; }
+}
+/* The home as one of its looks has it, for that look's shopping list and picture; h itself doesn't change. */
+function lookHome(h, id) {
+  const l = h.looks && h.looks.find(x => x.id === id);
+  if (!l || id === h.look) return h;
+  const rooms = h.rooms.map(r => ({ ...r, ...lookFor(r, decorIn(l, r)) }));
+  linkFrames(rooms);
+  return { ...h, rooms };
+}
+
 function homeArea(h) { return h.rooms.reduce((t, r) => t + r.w * r.l, 0); }
 function homeBox(h) {
   const x0 = Math.min(...h.rooms.map(r => r.x - r.w / 2)), x1 = Math.max(...h.rooms.map(r => r.x + r.w / 2));
@@ -562,7 +641,7 @@ async function publish(id, room, coverBlob) {
   if (coverBlob && S.assets) {
     try { const up = await S.assets.upload(coverBlob, { type: 'image/jpeg' }); cover = up.id; } catch (e) { /* keep the old picture */ }
   }
-  const { recent, ...shown } = room;                 // what the owner picked lately stays in their draft
+  const { recent, looks, look, ...shown } = room;    // what the owner picked lately, and the other looks, stay in their draft
   const pub = JSON.parse(JSON.stringify({ ...shown, cover, published: true, updatedAt: Date.now() }));
   await S.db.doc(`homes/${S.uid}/rooms/${id}`).set(pub);
   const list = (S.homes.get(S.uid) || []).filter(x => x.id !== id).map(({ owner, ...x }) => x);
