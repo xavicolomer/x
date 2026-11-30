@@ -16,6 +16,7 @@
      RATING#<kind>#<owner>#<id>  TOTAL       its ratings added up; GSI1 = RATINGS#<kind> / owner#id   sum, count, ver
      USER#<sub>      LIST#<id>               a list of projects someone saved              doc, token (while shared), updatedAt
      LISTLINK#<token>  LINK                  a list's share link: whoever has it reads the list   owner, id, ownerName, createdAt
+     FEEDBACK        FB#<id>                 what someone told Kobo from the app; only admins read it   at, kind, text, where, owner and ownerName (signed in), done
    Documents are stored as JSON strings: the app validates and cleans everything it reads.
    expiresAt (seconds) is the table's time to live: DynamoDB deletes invites and versions some time after it passes, so the API
    checks it too. An invite's link holds a random token; the table keeps only its SHA-256, so the table alone opens nothing.
@@ -56,6 +57,8 @@ export const BUILTIN_SHOPS = [['ikea-es', ikea], ['servei-estacio', serveiEstaci
 /* Kobo's own settings, one document each, which everyone reads and only admins write. affiliates: the affiliate programmes
    whose tracking the app adds to links to each shop's website (Settings, in the app). */
 export const SETTINGS = new Set(['affiliates', 'explore']);
+/* Feedback: what people tell Kobo from the app, signed in (with their account) or not; only admins read it and mark it done. */
+const FEEDBACK_KINDS = new Set(['idea', 'problem', 'praise', 'privacy', 'other']), MAX_FEEDBACK = 2000, MAX_FEEDBACK_LIST = 500;
 /* Kobo's own projects: an admin can publish a piece as Kobo (asKobo), shown by HOUSE instead of their name and marked house; it stays
    theirs to update or take out. Nobody else is ever shown by that name: a person whose name is it shows as Someone. */
 const HOUSE = 'Kobo', HOUSE_NAME = /^[\s\p{P}\p{S}]*kobo[\s\p{P}\p{S}]*$/iu;
@@ -155,6 +158,18 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
     for (const x of await under(`USER#${owner}`, `PENDING#${id}#`)) { await del(inviteKey(x.hash)); await del({ PK: x.PK, SK: x.SK }); }
   };
 
+  /* Keep what someone sent: its text (trimmed, at most MAX_FEEDBACK characters), its kind, where in the app they were (a page and a
+     guide, as the app puts it: never their homes' names), and who, when signed in. */
+  const saveFeedback = async (b, u) => {
+    const text = b && typeof b.text === 'string' ? b.text.trim() : '';
+    if (!text || text.length > MAX_FEEDBACK) return fail(400, 'Feedback is 1 to 2,000 characters');
+    const kind = FEEDBACK_KINDS.has(b.kind) ? b.kind : 'other';
+    const where = typeof b.where === 'string' ? b.where.replace(/[^ -~ -ɏ]/g, '').slice(0, 200) : '';
+    const id = 'fb-' + randomBytes(9).toString('base64url');
+    await put({ PK: 'FEEDBACK', SK: `FB#${id}`, id, at: now(), kind, text, where, ...(u ? { owner: u.sub, ownerName: u.name } : {}), done: false });
+    return json(200, { ok: true, id });
+  };
+
   return async (ev) => {
     const route = ev.routeKey, p = ev.pathParameters || {}, u = who(ev);
     if (p.id !== undefined && !ID.test(p.id)) return fail(400, 'Bad id');
@@ -193,6 +208,7 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
           if (!it || it.token !== p.token) return fail(404, 'This list isn’t shared any more');
           return json(200, { owner: l.owner, id: l.id, ownerName: l.ownerName, doc: it.doc, updatedAt: it.updatedAt });
         }
+        case 'POST /api/feedback': return saveFeedback(readBody(ev), null);         // signed out: no name with it
         case 'GET /api/settings/{id}': {
           if (!SETTINGS.has(p.id)) return fail(404, 'No such setting');
           const it = await get({ PK: `SETTING#${p.id}`, SK: 'SETTING' });
@@ -443,6 +459,20 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
           await put({ PK: `SETTING#${p.id}`, SK: 'SETTING', doc, editedBy: u.sub, updatedAt: now() });
           return json(200, { ok: true });
         }
+        // ----- feedback: send it with your account; admins read it all and mark it done -----
+        case 'POST /api/me/feedback': return saveFeedback(readBody(ev), u);
+        case 'GET /api/feedback': {
+          if (!u.admin) return fail(403, 'Only Kobo’s admins read feedback');
+          const items = (await under('FEEDBACK', 'FB#', MAX_FEEDBACK_LIST)).sort((a, b) => b.at - a.at);
+          return json(200, { feedback: items.map(i => ({ id: i.id, at: i.at, kind: i.kind, text: i.text, where: i.where || '', ownerName: i.ownerName || '', signedIn: !!i.owner, done: !!i.done })) });
+        }
+        case 'PUT /api/feedback/{id}': {
+          if (!u.admin) return fail(403, 'Only Kobo’s admins mark feedback done');
+          const it = await get({ PK: 'FEEDBACK', SK: `FB#${p.id}` }); if (!it) return fail(404, 'No such feedback');
+          const b = readBody(ev), done = !!(b && b.done === true);
+          await put({ ...it, done, ...(done ? { doneBy: u.sub, doneAt: now() } : { doneBy: null, doneAt: null }) });
+          return json(200, { ok: true, done });
+        }
         case 'POST /api/uploads': {
           const b = readBody(ev);
           if (!b || !UPLOAD_TYPES.has(b.type)) return fail(400, 'That file type isn’t supported');
@@ -477,6 +507,7 @@ export const ROUTES = [
   ['GET', '/api/drafts/{owner}/{id}', true], ['PUT', '/api/drafts/{owner}/{id}', true],
   ['GET', '/api/drafts/{owner}/{id}/versions', true], ['GET', '/api/drafts/{owner}/{id}/versions/{at}', true], ['POST', '/api/drafts/{owner}/{id}/versions/{at}/restore', true],
   ['PUT', '/api/shops/me', true], ['PUT', '/api/shops/{id}', true], ['PUT', '/api/settings/{id}', true], ['POST', '/api/uploads', true],
+  ['POST', '/api/feedback'], ['POST', '/api/me/feedback', true], ['GET', '/api/feedback', true], ['PUT', '/api/feedback/{id}', true],
 ];
 
 /* In Lambda: the real clients, configured from the environment. */

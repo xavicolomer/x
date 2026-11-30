@@ -144,7 +144,9 @@ export class KoboStack extends Stack {
     new s3deploy.BucketDeployment(this, 'DeploySite', {
       destinationBucket: site,
       sources: [s3deploy.Source.asset(join(here, '..', '..', 'dist', 'web')),
-        s3deploy.Source.jsonData('config.json', { apiBase: '/api', region: this.region, userPoolId: pool.userPoolId, clientId: client.userPoolClientId, authDomain: domain.baseUrl() })],
+        s3deploy.Source.jsonData('config.json', { apiBase: '/api', region: this.region, userPoolId: pool.userPoolId, clientId: client.userPoolClientId, authDomain: domain.baseUrl(),
+          // Google Analytics 4's measurement id (gaId in cdk.json): the app asks before loading it, and without one it never does
+          ...(/^G-[A-Z0-9]{4,16}$/.test(String(ctx('gaId', ''))) ? { gaId: String(ctx('gaId', '')) } : {}) })],
       distribution: dist, distributionPaths: ['/*'],
     });
 

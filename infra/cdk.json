@@ -6,6 +6,7 @@
     "domain": "app.kobo.design",
     "zone": "kobo.design",
     "authDomainPrefix": "kobo-design",
-    "googleSignIn": true
+    "googleSignIn": true,
+    "gaId": "G-3GDL2QQJV3"
   }
 }

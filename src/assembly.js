@@ -300,21 +300,57 @@ function bracketGeo(sx) {
   const geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, z))), { depth: 0.035, bevelEnabled: false });
   return geo.rotateX(Math.PI / 2);                   // the shape's second axis to z (forwards from the back edge), its depth down
 }
+/* Boxes [kind, x, y, z, w, h, d] as one geometry: a whole piece drawn as one block (a KALLAX in a project made from one). */
+function mergedBoxes(list) {
+  const pos = [], nor = [];
+  for (const [, x, y, z, sx, sy, sz] of list) {
+    const g = new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z).toNonIndexed();
+    pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); g.dispose();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  return geo;
+}
+/* A kit's pieces and its parts list, filled together: row counts one more of a kind (a letter), piece places one.
+   all: where a fixing goes in the All view, when that's not where its step shows it (a dowel stays in the panel it was tapped into);
+   from: where its dashed line starts there, when not at its place in the assembled piece (a screw's, at its panel's hole);
+   whole: a finished piece used whole, drawn as one grey block that opens its own guide (its ref, its guide's address, its name). */
+function kitParts() {
+  const pieces = [], parts = new Map();
+  const row = (letter, name, size, note, extra = null) => { const r = parts.get(letter) || { letter, name, size, note, count: 0, ...(extra || {}) }; r.count++; parts.set(letter, r); };
+  const piece = (letter, geo, x, y, z, mv, step, { all = null, from = null, whole = null } = {}) => pieces.push({ letter, geo, mat: new THREE.Matrix4().makeTranslation(x, y, z),
+    move: new THREE.Vector3(...mv), step, ...(all ? { all: new THREE.Vector3(...all) } : {}), ...(from ? { from: new THREE.Vector3(...from) } : {}), ...(whole ? { whole } : {}) });
+  return { pieces, parts, row, piece, list: () => [...parts.values()].sort((a, b) => a.letter.localeCompare(b.letter)) };
+}
+const KALLAX_WALL = 'Fix it to the wall, so it can’t tip over: screw a corner bracket M inside each side, at the top at the back, with two short screws. Stand it where it goes, check it’s level and mark the wall through the brackets. At each mark drive a round-headed screw, with a plug if your wall needs one, its head left out; hang the wall plates on them, clip them into the brackets, tighten, and push the covers on.';
+/* The KALLAX 2 × 2 that a KALLAX project is made from, whole: its catalogue product and its guide's address. */
+const KALLAX_UNIT = { ref: 'shop:ikea-es:ikea-20275814', route: 'make=ikea-es/ikea-20275814', name: 'KALLAX shelving unit, 2 × 2', art: '202.758.14' };
 function kallaxKit(p) {
   const kx = kallaxOf(p); if (!kx) return null;
-  const { w, d, h } = p, legs = kx.legs > 0.02, k = Math.max(w, d, h) * 0.45, pieces = [], parts = new Map();
-  const row = (letter, name, size, note) => { const r = parts.get(letter) || { letter, name, size, note, count: 0 }; r.count++; parts.set(letter, r); };
-  // all: where a fixing goes in the All view, when that's not where its step shows it (a dowel stays in the panel it was tapped into);
-  // from: where its dashed line starts there, when not at its place in the assembled piece (a screw's, at its panel's hole)
-  const piece = (letter, geo, x, y, z, mv, step, all = null, from = null) => pieces.push({ letter, geo, mat: new THREE.Matrix4().makeTranslation(x, y, z), move: new THREE.Vector3(...mv), step,
-    ...(all ? { all: new THREE.Vector3(...all) } : {}), ...(from ? { from: new THREE.Vector3(...from) } : {}) });
+  return kx.legs > 0.02 ? kallaxOnFrameKit(p, kx) : kallaxUnitKit(p, kx);
+}
+/* What both share: the boxes and booklets, the wall's screws, the tools, the shop's price. */
+function kallaxKitBase(p, boxNames, text) {
+  const boxes = boxNames.map(b => { const [name, art, booklet] = KALLAX_BOOKLETS[b]; return { name, art, booklet, items: KALLAX_FIXINGS[b] }; });
+  return {
+    title: p.name, sub: `${uDims(p.w, p.d, p.h)}, from IKEA’s booklets`,
+    view: new THREE.Vector3(1.1, 0.75, 1.6),           // a three-quarter view from the front right, above it
+    apart: 1,                                          // All opens fully apart: only then does nothing cover anything else
+    stock: { kind: 'box', boxes, text },
+    supplies: [[SUPPLIES.wall, '2 round-headed screws, and plugs if your wall needs them']], tools: IKEA_TOOLS.map(t => TOOLS[t]),
+    bought: true,                                      // its price is the shop's, not what it costs to make
+    cost: p.price !== null && p.price !== undefined ? [{ text: p.name, amount: p.price, url: p.url, ref: p.ref }] : [],
+    unpriced: [...(p.price === null || p.price === undefined ? ['the furniture itself (its shop gives no price)'] : []), 'the screws and plugs for your wall (Amazon shows their prices)'],
+  };
+}
+/* The KALLAX 2 × 2 itself, panel by panel. Apart, as a booklet draws it from the view's front right: the bottom stays; the sides go
+   out to either side, far enough that the column between them clears them on screen; the dividers, the shelf and the top lift out of
+   the box in a column, in the order they go in, a gap g between each (seen from above, a panel's depth shows, so the gap grows with
+   it), a little more above the lower divider so the shelf clears the side's top in its own step. Fully apart (where All opens) and
+   in every step, nothing crosses another piece, in 3D or on screen. */
+function kallaxUnitKit(p, kx) {
+  const { w, d, h } = p, k = Math.max(w, d, h) * 0.45, { pieces, row, piece, list } = kitParts();
   const size = (a, b) => `${cm1(Math.max(a, b))} × ${cm1(Math.min(a, b))}`;
-  // Apart, as a booklet draws it from the view's front right: the bottom stays; the sides go out to either side, far enough that the
-  // column between them clears them on screen; the dividers, the shelf and the top lift out of the box in a column, in the order
-  // they go in, a gap g between each (seen from above, a panel's depth shows, so the gap grows with it), a little more above the
-  // lower divider so the shelf clears the side's top in its own step; under the bottom, the plugs drop and the frame drops as a
-  // whole, its rails well above the legs they hook into (from the front right the back legs show between the front ones) and its
-  // feet below them. Fully apart (where All opens: apart) and in every step, nothing crosses another piece, in 3D or on screen.
   const g = d * 0.5 + 0.03, side = k * 1.25, mid = kx.legs + kx.body / 2;
   const MV = { bottom: [0, 0, 0], top: [0, 4.4 * g, 0], left: [-side, 0, 0], right: [side, 0, 0], low: [0, g, 0], shelf: [0, 2.4 * g, 0], high: [0, 3.4 * g, 0] };
   let xd = 0, ys = 0;                                // the dividers' x, the shelf's height
@@ -333,71 +369,88 @@ function kallaxKit(p) {
   const dowel = (axis) => () => { const c = new THREE.CylinderGeometry(KX_DOWEL.dia / 2, KX_DOWEL.dia / 2, KX_DOWEL.len, 12); return axis === 'x' ? c.rotateZ(Math.PI / 2) : c; };
   for (const sz of [-1, 1]) {
     const z = sz * d / 4;
-    piece('L', dowel('y'), xd, yB, z, [0, 0, 0], 2, MV.bottom);                    // in the bottom, for the lower divider
-    piece('L', dowel('x'), -xi, ys, z, [0, 0, 0], 3, MV.left);                     // in the left side, for the shelf
-    piece('L', dowel('y'), xd, ys + KALLAX_IN / 2, z, [0, 0, 0], 4, MV.shelf);     // in the shelf, for the upper divider
-    piece('L', dowel('x'), xi, ys, z, [0, 0, 0], 5, MV.shelf);                     // in the shelf's free end, for the right side
-    piece('L', dowel('y'), xd, yT, z, [0, 0, 0], 5, MV.high);                      // in the upper divider's top, for the top
+    piece('L', dowel('y'), xd, yB, z, [0, 0, 0], 2, { all: MV.bottom });                    // in the bottom, for the lower divider
+    piece('L', dowel('x'), -xi, ys, z, [0, 0, 0], 3, { all: MV.left });                     // in the left side, for the shelf
+    piece('L', dowel('y'), xd, ys + KALLAX_IN / 2, z, [0, 0, 0], 4, { all: MV.shelf });     // in the shelf, for the upper divider
+    piece('L', dowel('x'), xi, ys, z, [0, 0, 0], 5, { all: MV.shelf });                     // in the shelf's free end, for the right side
+    piece('L', dowel('y'), xd, yT, z, [0, 0, 0], 5, { all: MV.high });                      // in the upper divider's top, for the top
   }
   for (let i = 0; i < 10; i++) row('L', 'Wooden dowels', cm1(KX_DOWEL.len), 'IKEA part 101339');
-  const hang = KX_SCREW.len + 0.24, screw = (up) => () => { const s = screwGeo(KX_SCREW.len, KX_SCREW.head, KX_SCREW.shaft); return up ? s : s.rotateX(Math.PI); };
+  const hang = KX_SCREW.len + 0.24;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    piece('K', screw(true), sx * xs, y0, sz * zs, [0, -hang, 0], sx < 0 ? 1 : 5);                       // up through the bottom
-    piece('K', screw(false), sx * xs, y0 + kx.body, sz * zs, [0, MV.top[1] + hang, 0], 5, null, MV.top);             // down through the top
-    row('K', 'Long screws', cm1(KX_SCREW.len), 'IKEA part 104321'); row('K', 'Long screws', cm1(KX_SCREW.len), 'IKEA part 104321');
+    piece('K', kxScrew(true), sx * xs, y0, sz * zs, [0, -hang, 0], sx < 0 ? 1 : 5);                                   // up through the bottom
+    piece('K', kxScrew(false), sx * xs, y0 + kx.body, sz * zs, [0, MV.top[1] + hang, 0], 5, { from: MV.top });     // down through the top
+    for (let i = 0; i < 2; i++) row('K', 'Long screws', cm1(KX_SCREW.len), 'IKEA part 104321');
   }
   // the wall brackets, inside each side at the top at the back (the booklet's step 10): apart, inwards and up over the top; in All,
   // inwards of their side, wherever it goes
-  for (const sx of [-1, 1]) { piece('M', () => bracketGeo(sx), sx * xi, yT, -d / 2, [-sx * 0.06, KALLAX_T + 0.1, 0], legs ? 8 : 7, [MV[sx < 0 ? 'left' : 'right'][0] - sx * 0.06, 0, 0], MV[sx < 0 ? 'left' : 'right']); row('M', 'Corner brackets, for the wall', 'two short screws each', 'IKEA part 115753'); }
-  if (!legs) for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+  for (const sx of [-1, 1]) {
+    const S = MV[sx < 0 ? 'left' : 'right'];
+    piece('M', () => bracketGeo(sx), sx * xi, yT, -d / 2, [-sx * 0.06, KALLAX_T + 0.1, 0], 7, { all: [S[0] - sx * 0.06, 0, 0], from: S });
+    row('M', 'Corner brackets, for the wall', 'two short screws each', 'IKEA part 115753');
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     piece('P', () => new THREE.CylinderGeometry(0.02, 0.02, 0.003, 6), sx * (w / 2 - 0.03), 0.0015, sz * (d / 2 - 0.03), [0, -0.4, 0], 6);   // below the screws
     row('P', 'Felt pads', 'stuck under the corners', 'IKEA part 10002300');
   }
-  if (legs) {
-    // the plugs, under the bottom where each leg's top takes one; then the frame: legs, rails, the screws that hold its corners, and
-    // feet
-    const drop = k * 2.2, out = k * 0.12, lift = k * 0.8;
-    for (const [kind, x, y, z, sx, sy, sz] of kallaxFrame(p, kx)) {
-      const geo = () => new THREE.BoxGeometry(sx, sy, sz), ox = Math.sign(x) * out, oz = Math.sign(z) * out, s = Math.sign(x);
-      if (kind === 'leg') {
-        piece('E', geo, x, y, z, [ox, -drop, oz], 7); row('E', 'Legs', `${cm1(sy)} high`, 'steel');
-        piece('J', () => new THREE.CylinderGeometry(0.014, 0.014, 0.012, 20), x, kx.legs - 0.006, z, [0, -0.19, 0], 6);   // between the bottom and its screw, which goes through it row('J', 'Round plugs', 'under the bottom', 'in the underframe’s box');
-        // a short screw into the leg's inner face, at the rail's height: apart, a little inwards of its leg
-        piece('N', () => screwGeo(0.014, 0.008, 0.004).rotateZ(-s * Math.PI / 2), x - s * 0.0175, kx.legs - 0.0175, z, [ox - s * 0.06, -drop + lift * 0.5, oz], 7);
-        row('N', 'Screws, for the frame’s corners', cm1(0.014), 'IKEA part 116654');
-      }
-      if (kind === 'foot') { piece('H', () => hexFoot(sx, sy), x, y, z, [ox, -drop - k * 0.25, oz], 7); row('H', 'Feet', 'screwed into the legs', 'in the underframe’s box'); }
-      if (kind === 'rail') { piece('F', geo, x, y, z, [0, -drop + lift, oz], 7); row('F', 'Rails, front and back', cm1(sx), 'steel'); }
-      if (kind === 'end') { piece('G', geo, x, y, z, [ox, -drop + lift, 0], 7); row('G', 'Rails, the ends', cm1(sz), 'steel'); }
-    }
-  }
-  const wallStep = { text: 'Fix it to the wall, so it can’t tip over: screw a corner bracket M inside each side, at the top at the back, with two short screws. Stand it where it goes, check it’s level and mark the wall through the brackets. At each mark drive a round-headed screw, with a plug if your wall needs one, its head left out; hang the wall plates on them, clip them into the brackets, tighten, and push the covers on.' };
   const steps = [
     { text: 'Lay a rug or the box’s cardboard on the floor: it’s put together lying on its back. Join the bottom A and a side B at their corner with two long screws K, up through the bottom, turned in with the hex key.' },
     { text: 'Tap two dowels L into the bottom, in the middle, and push a divider D onto them.' },
     { text: 'Tap two dowels L into the side and push the middle shelf C onto them, on top of the divider.' },
     { text: 'Tap two dowels L into the middle shelf and push the other divider D onto them, in line with the first.' },
     { text: 'Tap four dowels L into the free ends of the shelf and the divider. Push the other side B and the top A on, and turn in the six long screws K left at the three open corners.' },
-    ...(legs ? [
-      { text: 'Lay it on its top. One at a time, take out the four long screws K at the bottom’s corners with the hex key, put each through a round plug J and turn it back in.' },
-      { text: 'Hook the rails F and G into the legs E and fix each corner with a screw N, then screw a foot H into the bottom of each leg. With two people, lift the shelving unit onto the frame, the plugs into the tops of the legs: lift it, don’t tip it over its front edge.' },
-    ] : [{ text: 'Stand it up. To stand it on the floor, stick the four felt pads P under its corners.' }]),
-    wallStep,
+    { text: 'Stand it up. To stand it on the floor, stick the four felt pads P under its corners.' },
+    { text: KALLAX_WALL },
   ];
-  const boxes = (legs ? ['unit', 'frame'] : ['unit']).map(b => { const [name, art, booklet] = KALLAX_BOOKLETS[b]; return { name, art, booklet, items: KALLAX_FIXINGS[b] }; });
   const cube = (w - 2 * KALLAX_T - KALLAX_IN) / 2;
-  return {
-    title: p.name, sub: `${uDims(w, d, h)}, from IKEA’s booklets`,
-    alike: `IKEA gives only the outside sizes. The panels are measured: about ${mm(KALLAX_T)} mm for the frame and ${mm(KALLAX_IN)} mm inside, so a cube is about ${cm1(cube)} across inside${legs ? '; the steel is as the underframe’s booklet draws it' : ''}.`,
-    view: new THREE.Vector3(1.1, 0.75, 1.6),           // a three-quarter view from the front right, above it
-    apart: 1,                                          // All opens fully apart: only then does nothing cover anything else
-    pieces, parts: [...parts.values()].sort((a, b) => a.letter.localeCompare(b.letter)), steps,
-    stock: { kind: 'box', boxes, text: `Everything above comes in IKEA’s ${legs ? 'two boxes' : 'box'}, with ${legs ? 'their' : 'its'} booklet${legs ? 's' : ''}.${legs ? ' Both boxes have a set of fixings for the wall: you need one.' : ''}` },
-    supplies: [[SUPPLIES.wall, '2 round-headed screws, and plugs if your wall needs them']], tools: IKEA_TOOLS.map(t => TOOLS[t]),
-    bought: true,                                      // its price is the shop's, not what it costs to make
-    cost: p.price !== null && p.price !== undefined ? [{ text: p.name, amount: p.price, url: p.url, ref: p.ref }] : [],
-    unpriced: [...(p.price === null || p.price === undefined ? ['the furniture itself (its shop gives no price)'] : []), 'the screws and plugs for your wall (Amazon shows their prices)'],
-  };
+  return { ...kallaxKitBase(p, ['unit'], 'Everything above comes in IKEA’s box, with its booklet.'),
+    alike: `IKEA gives only the outside sizes. The panels are measured: about ${mm(KALLAX_T)} mm for the frame and ${mm(KALLAX_IN)} mm inside, so a cube is about ${cm1(cube)} across inside.`,
+    pieces, parts: list(), steps, uses: [] };
+}
+const kxScrew = (up) => () => { const s = screwGeo(KX_SCREW.len, KX_SCREW.head, KX_SCREW.shaft); return up ? s : s.rotateX(Math.PI); };
+/* A KALLAX 2 × 2 on IKEA's underframe: a project made from a whole KALLAX. The KALLAX is one grey block, made as its own guide shows
+   (double-click it); only what the underframe adds comes apart: under the KALLAX, its four bottom screws come out and go back
+   through the plugs, and the frame drops as a whole, its rails well above the legs they hook into (from the front right the back
+   legs show between the front ones) and its feet below them. */
+function kallaxOnFrameKit(p, kx) {
+  const { w, d, h } = p, k = Math.max(w, d, h) * 0.45, { pieces, row, piece, list } = kitParts();
+  const y0 = kx.legs, yT = y0 + kx.body - KALLAX_T, xi = w / 2 - KALLAX_T, xs = w / 2 - KALLAX_T / 2, zs = d / 2 - 0.0175;
+  piece('A', () => mergedBoxes(kallaxPanels(p, kx)), 0, 0, 0, [0, 0, 0], 1, { whole: KALLAX_UNIT });
+  row('A', KALLAX_UNIT.name, 'made as its own guide shows', `IKEA article ${KALLAX_UNIT.art}`, { go: true });
+  const hang = KX_SCREW.len + 0.24;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    piece('K', kxScrew(true), sx * xs, y0, sz * zs, [0, -hang, 0], 2);
+    row('K', 'Long screws, the KALLAX’s own', cm1(KX_SCREW.len), 'IKEA part 104321: 4 of its 8');
+  }
+  // the plugs, under the bottom where each leg's top takes one, between the bottom and its screw, which goes through it; then the
+  // frame: legs, rails, the screws that hold its corners, and feet
+  const drop = k * 2.2, out = k * 0.12, lift = k * 0.8;
+  for (const [kind, x, y, z, sx, sy, sz] of kallaxFrame(p, kx)) {
+    const geo = () => new THREE.BoxGeometry(sx, sy, sz), ox = Math.sign(x) * out, oz = Math.sign(z) * out, s = Math.sign(x);
+    if (kind === 'leg') {
+      piece('E', geo, x, y, z, [ox, -drop, oz], 3); row('E', 'Legs', `${cm1(sy)} high`, 'steel');
+      piece('J', () => new THREE.CylinderGeometry(0.014, 0.014, 0.012, 20), x, kx.legs - 0.006, z, [0, -0.19, 0], 2); row('J', 'Round plugs', 'under the bottom', 'IKEA part 10082310');
+      // a short screw into the leg's inner face, at the rail's height: apart, a little inwards of its leg
+      piece('N', () => screwGeo(0.014, 0.008, 0.004).rotateZ(-s * Math.PI / 2), x - s * 0.0175, kx.legs - 0.0175, z, [ox - s * 0.06, -drop + lift * 0.5, oz], 3);
+      row('N', 'Screws, for the frame’s corners', cm1(0.014), 'IKEA part 116654');
+    }
+    if (kind === 'foot') { piece('H', () => hexFoot(sx, sy), x, y, z, [ox, -drop - k * 0.25, oz], 3); row('H', 'Feet', 'screwed into the legs', 'IKEA part 157732'); }
+    if (kind === 'rail') { piece('F', geo, x, y, z, [0, -drop + lift, oz], 3); row('F', 'Rails, front and back', cm1(sx), 'steel'); }
+    if (kind === 'end') { piece('G', geo, x, y, z, [ox, -drop + lift, 0], 3); row('G', 'Rails, the ends', cm1(sz), 'steel'); }
+  }
+  for (const sx of [-1, 1]) {
+    piece('M', () => bracketGeo(sx), sx * xi, yT, -d / 2, [-sx * 0.06, KALLAX_T + 0.1, 0], 4);
+    row('M', 'Corner brackets, for the wall', 'two short screws each', 'IKEA part 115753');
+  }
+  const steps = [
+    { text: 'Put the KALLAX A together first, as its own guide shows: double-click it, or open “Its guide” beside it under Parts.' },
+    { text: 'Lay it on its top. One at a time, take out the four long screws K at the bottom’s corners with the hex key, put each through a round plug J and turn it back in.' },
+    { text: 'Hook the rails F and G into the legs E and fix each corner with a screw N, then screw a foot H into the bottom of each leg. With two people, lift the shelving unit onto the frame, the plugs into the tops of the legs: lift it, don’t tip it over its front edge.' },
+    { text: KALLAX_WALL },
+  ];
+  return { ...kallaxKitBase(p, ['unit', 'frame'], 'Everything above comes in IKEA’s two boxes, with their booklets; the KALLAX’s own fixings are in its guide. Both boxes have a set of fixings for the wall: you need one.'),
+    alike: 'The KALLAX is made as its own guide shows, so here it’s one grey piece: only what the underframe adds comes apart. The steel is as the underframe’s booklet draws it.',
+    pieces, parts: list(), steps, uses: [{ ref: KALLAX_UNIT.ref, whole: true }] };
 }
 
 /* ---------- Cut plans ---------- */
@@ -465,6 +518,7 @@ function sheetsSvg(list, SW, SH, label) {
 /* ---------- The view ---------- */
 const ASM_MAT = {
   face: new THREE.MeshLambertMaterial({ color: 0xf6f4ef }),
+  whole: new THREE.MeshLambertMaterial({ color: 0xc9c7c1 }),          // a finished piece used whole: grey, double-click for its guide
   wall: new THREE.MeshBasicMaterial({ color: 0xeceae4 }),
   edge: new THREE.LineBasicMaterial({ color: 0x141414 }),
   faint: new THREE.LineBasicMaterial({ color: 0x141414, transparent: true, opacity: 0.28 }),
@@ -484,6 +538,7 @@ function asmKit() {
   const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100), ctl = new OrbitControls(cam, r.domElement);
   ctl.enableDamping = false;
   ctl.addEventListener('change', asmDraw);
+  r.domElement.addEventListener('dblclick', asmDouble);
   const root = new THREE.Group(), dashes = new THREE.LineSegments(new THREE.BufferGeometry(), ASM_MAT.dash);
   s.add(root, dashes);
   asm = { el, r, s, cam, ctl, root, dashes };
@@ -603,7 +658,7 @@ function asmInfo(kit) {
   const fill = [], f = (t) => `data-af="${fill.push(t) - 1}"`;          // names from shops: set as text
   const link = ([, q]) => shopLink(amazonSearch(q), WORKSHOP_REF, 'Amazon ↗', ' class="asm-buy"');
   const parts = kit.parts.map(p => `<div class="asm-row"><span class="asm-tag">${p.letter}</span>
-    <span class="tx"><b>${p.name}</b><small>${p.size}${p.each ? ' · ' + p.each : ''}${p.note ? ' · ' + p.note : ''}</small></span><span class="num">× ${p.count}</span></div>`).join('');
+    <span class="tx"><b>${p.name}</b><small>${p.size}${p.each ? ' · ' + p.each : ''}${p.note ? ' · ' + p.note : ''}</small></span>${p.go ? `<button type="button" class="asm-buy link" data-whole="${p.letter}">Its guide</button>` : ''}<span class="num">× ${p.count}</span></div>`).join('');
   // what it's cut from; or, for a shop's flat-pack, its boxes: each with its booklet and the fixings in it, by the shop's part numbers
   const st = kit.stock, boxed = st.kind === 'box', many = boxed && st.boxes.length > 1, plan = st.kind === 'strips'
     ? `<div class="asm-plan"><span class="asm-prof">${profileSvg(st.prof, '#e7e1d6')}</span><b ${f(st.name)}></b></div>${stripsSvg(st)}`
@@ -640,7 +695,7 @@ let asmOpener = null;
 function openAssembly(kit, keep = false) {
   if (!kit) return;
   const A = asmKit(), was = keep && asmState ? { step: asmState.step, e: asmState.target ?? asmState.e, scroll: $('asm-info').scrollTop } : null;
-  if (!was) asmOpener = document.activeElement;      // focus goes back there on closing
+  if (!was && $('asm').hidden) asmOpener = document.activeElement;      // focus goes back there on closing (not a guide opened over one)
   disposeTree(A.root); A.root.clear();
   const size = kit.wall ? Math.max(kit.wall.w, kit.wall.h) : Math.max(...kit.pieces.map(pc => pc.move.length()), 0.3);
   ASM_MAT.dash.dashSize = size * 0.025; ASM_MAT.dash.gapSize = size * 0.018;
@@ -653,7 +708,7 @@ function openAssembly(kit, keep = false) {
   }
   const pieces = kit.pieces.map(pc => {
     const geo = pc.geo(), obj = new THREE.Group(), lines = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), ASM_MAT.edge);
-    obj.add(new THREE.Mesh(geo, ASM_MAT.face), lines);
+    obj.add(new THREE.Mesh(geo, pc.whole ? ASM_MAT.whole : ASM_MAT.face), lines);
     const base = new THREE.Vector3(), quat = new THREE.Quaternion(), scale = new THREE.Vector3();
     pc.mat.decompose(base, quat, scale); obj.quaternion.copy(quat);
     geo.computeBoundingBox();
@@ -677,7 +732,12 @@ function openAssembly(kit, keep = false) {
   info.scrollTop = 0; asmFit(); asmStep(0);
   $('asm-close').focus();
 }
-function closeAssembly() {
+/* Close the view: back to the guide it was opened over (a whole piece's, from a project's), or out of it. A guide at its own address
+   (kit.route: a published piece, a catalogue product's) goes back to where the person was before; fromRoute: the address already
+   changed (Back, another link), so it's left as it is. */
+function closeAssembly(fromRoute = false) {
+  const st = asmState, back = st && st.kit.back, route = st && st.kit.route;
+  if (back && !fromRoute) { openAssembly(back); return; }
   cancelAnimationFrame(asmAnim);
   $('asm').hidden = true;
   if (asm) { disposeTree(asm.root); asm.root.clear(); }
@@ -685,10 +745,32 @@ function closeAssembly() {
   pauseRoom(false);
   if (asmOpener && asmOpener.isConnected) asmOpener.focus();
   asmOpener = null;
+  if (route && !fromRoute) location.hash = '#' + guideFrom;
 }
-$('asm-close').addEventListener('click', closeAssembly);
+/* Double-click a whole piece (a KALLAX in a project made from one): its own guide. */
+function asmDouble(e) {
+  const A = asm, st = asmState; if (!A || !st) return;
+  const b = A.r.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1), A.cam);
+  const objs = st.pieces.filter(pc => pc.whole && pc.obj.visible).map(pc => pc.obj), hit = ray.intersectObjects(objs, true)[0];
+  const pc = hit && st.pieces.find(x => x.whole && x.obj === hit.object.parent);
+  if (pc) openWhole(pc.whole);
+}
+/* A whole piece's guide: at its own address when this guide has one (Back comes back), otherwise opened over this one (from a room's
+   piece), which closing it brings back. */
+function openWhole(w) {
+  const st = asmState;
+  if (st && st.kit.route) { location.hash = '#' + w.route; return; }
+  const p = allProducts().find(x => x.ref === w.ref), kit = p && canTakeApart(p) ? pieceKit(JSON.parse(JSON.stringify(p))) : null;
+  if (!kit) { toast('Kobo can’t show how that one is made.'); return; }
+  kit.back = st ? st.kit : null; openAssembly(kit);
+}
+$('asm-close').addEventListener('click', () => closeAssembly());
 $('asm-info').addEventListener('click', (e) => {
-  const kit = asmState && asmState.kit; if (!kit || !kit.choose) return;
+  const kit = asmState && asmState.kit; if (!kit) return;
+  const wb = e.target.closest('[data-whole]');                   // a whole piece's guide, from its row under Parts
+  if (wb) { const pc = asmState.pieces.find(x => x.whole && x.letter === wb.dataset.whole); if (pc) openWhole(pc.whole); return; }
+  if (!kit.choose) return;
   // another kind of runner: the piece takes it and its drawers are made again, the step and the slider kept
   const r = e.target.closest('[data-runner]');
   if (r) {

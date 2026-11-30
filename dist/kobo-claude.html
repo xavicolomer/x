@@ -379,6 +379,18 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
 .kv dt { color: var(--muted); } .kv dd { margin: 0; text-align: right; }
 .total { display: flex; justify-content: space-between; align-items: baseline; font-weight: 800; border-top: 1px solid var(--line); padding-top: 8px; }
+.fb-btn { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.fb-btn:not([hidden]) + .who { margin-left: 8px; }
+.asm-end { display: grid; place-items: center; }
+/* the admins' list of feedback people sent */
+.fbk { border: 1px solid var(--line); border-radius: var(--r-panel); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.fbk.done { opacity: .55; }
+.fbk-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fbk-h small { color: var(--muted); font-size: 12px; }
+.fbk p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Asking about analytics: once, at the bottom, both answers alike (analytics.js) */
+.consent { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); max-width: 560px; margin: 0 auto; z-index: 58; background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: var(--r-panel); box-shadow: var(--elev); padding: 14px 16px; }
+.consent p { margin: 0 0 12px; font-size: 14px; line-height: 1.45; }
 .toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 9px 16px; border-radius: var(--r-panel); z-index: 90; font-weight: 600; box-shadow: var(--elev); max-width: calc(100% - 32px); }
 .mlabel { position: absolute; z-index: 2; transform: translate(-50%, -140%); background: var(--fg); color: var(--bg); font-weight: 800; font-size: 13px; padding: 3px 9px; border-radius: var(--r-btn); pointer-events: none; white-space: nowrap; font-variant-numeric: tabular-nums; box-shadow: var(--elev); }
 .mlabel.dim { transform: translate(-50%, -50%); font-size: 12px; padding: 2px 8px; }     /* a dragged window's distances, on their lines */
@@ -464,6 +476,7 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 .asm-row .tx b { font-size: 13px; }
 .asm-row .tx small { color: var(--muted); font-size: 12px; }
 .asm-buy { flex: none; font-size: 12.5px; font-weight: 700; padding: 10px 0 10px 8px; }
+button.asm-buy { background: none; border: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font-family: inherit; }
 .asm-plan { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .asm-prof { width: 44px; height: 30px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--r-media); background: var(--surface-2); }
 .asm-info > svg { width: 100%; height: auto; display: block; flex: none; }
@@ -512,6 +525,7 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
       <a href="#catalogue" data-nav="catalogue">Catalogue</a>
       <a href="#shop" data-nav="shop">For shops</a>
     </nav>
+    <button type="button" class="btn small fb-btn" id="fb-open" hidden title="Send feedback"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/><path d="M7 11h10"/><path d="M7 15h6"/><path d="M7 7h8"/></svg><span class="lbl-long">Feedback</span></button>
     <div class="who" id="who"><span id="who-text">Connecting…</span></div>
   </div>
 </header>
@@ -652,7 +666,7 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
   <div class="asm-bar">
     <button type="button" class="ibtn asm-close" id="asm-close" aria-label="Close" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     <div class="asm-name"><span class="asm-t"><b id="asm-title"></b><span class="pill live num" id="asm-many" hidden></span></span><small id="asm-sub"></small></div>
-    <span aria-hidden="true"></span>
+    <span class="asm-end"><button type="button" class="ibtn" id="asm-fb" aria-label="Send feedback" title="Send feedback" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h20a2 2 0 0 1 2 2z"/><path d="M7 11h10"/><path d="M7 15h6"/><path d="M7 7h8"/></svg></button></span>
   </div>
   <div class="asm-stage" id="asm-stage">
     <div class="asm-labels" id="asm-labels" aria-hidden="true"></div>
@@ -678,6 +692,10 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 </div>
 <div class="pj-full" id="pj-full" hidden><canvas id="pj-fc"></canvas><div class="pj-keys" id="pj-keys" role="status"></div></div>
 <div class="dlg-back" id="dlg" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title" id="dlg-box"></div></div>
+<div class="consent" id="consent" hidden role="region" aria-label="Analytics">
+  <p>Can Kobo count your visits and clicks with Google Analytics? It shows us what people use, so we know what to make better. It never sends your homes, your name or what you type. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
+  <div class="pair"><button type="button" class="btn" data-consent="denied">No, thanks</button><button type="button" class="btn" data-consent="granted">Yes, count them</button></div>
+</div>
 <div class="toast" id="toast" hidden role="status"></div>
 
 <script type="importmap">
@@ -4760,9 +4778,15 @@ function awsRuntime(cfg) {
     unshare: (id) => api('DELETE', `/me/lists/${enc(id)}/link`),
     async open(token) { const r = await api('GET', `/lists/${enc(token)}`); return { ...r, doc: parse(r.doc) }; },
   };
+  /* ----- feedback (only here): anyone sends it, signed in with their account; admins read it all and mark it done ----- */
+  const feedback = {
+    send: (f) => api('POST', me() ? '/me/feedback' : '/feedback', { kind: f.kind, text: f.text, where: f.where }),
+    async list() { return (await api('GET', '/feedback')).feedback || []; },
+    done: (id, done) => api('PUT', `/feedback/${enc(id)}`, { done: !!done }),
+  };
   return {
     use: async (name) => ({ db, user, assets, downloads }[name] || null),
-    ready: finishSignIn, signIn, signOut, sharing, pieces, ratings, lists,
+    ready: finishSignIn, signIn, signOut, sharing, pieces, ratings, lists, feedback,
     get signedIn() { return !!me(); },
   };
 }
@@ -5324,7 +5348,7 @@ async function connect() {
     try {
       const r = await fetch('config.json', { cache: 'no-store' });
       const cfg = r.ok ? await r.json() : null;
-      if (cfg && cfg.apiBase) { rt = awsRuntime(cfg); await rt.ready(); S.cloud = rt; }
+      if (cfg && cfg.apiBase) { rt = awsRuntime(cfg); await rt.ready(); S.cloud = rt; S.gaId = typeof cfg.gaId === 'string' ? cfg.gaId : null; }
     } catch (e) {}
   }
   if (!rt && typeof localRuntime !== 'undefined') rt = localRuntime;
@@ -5431,6 +5455,8 @@ function cleanPieceSummary(x) {
   const s = x.summary && typeof x.summary === 'object' ? x.summary : {};
   return { owner: x.owner, id: x.id, ownerName: str(x.ownerName, 60), name: str(s.name, 60, 'Piece'), cover: ASSET.test(s.cover || '') ? s.cover : null,
     w: num(s.w, 0.05, 5, 0.6), d: num(s.d, 0.05, 5, 0.4), h: num(s.h, 0.05, 5, 0.8), rating: cleanRating(x.rating), updatedAt: num(x.updatedAt, 0, 1e14, 0),
+    // the products it's made from (a whole KALLAX), by their catalogue refs: a product's guide lists what's made with it
+    uses: (Array.isArray(s.uses) ? s.uses.slice(0, 8) : []).filter(u => u && typeof u.ref === 'string' && /^(shop|basic):[\w:-]{1,130}$/.test(u.ref)).map(u => ({ ref: u.ref, whole: u.whole === true })),
     offers: (Array.isArray(s.offers) ? s.offers.slice(0, 20) : []).filter((o, i, a) => o && hasKey(OFFER_TYPES, o.type) && a.findIndex(x => x && x.type === o.type) === i).slice(0, 2)
       .map(o => ({ type: o.type, price: num(o.price, 0, 1e6, null), currency: hasKey(CURRENCIES, o.currency) ? o.currency : 'EUR' })) };
 }
@@ -5910,8 +5936,15 @@ function roomSVG(r, s, ox, oy, wrap) {
 /* ---------- Router ---------- */
 const VIEWS = ['explore', 'rooms', 'saved', 'catalogue', 'shop'];
 let view = 'explore';
+/* Guides have their own addresses: a published piece's page (#piece=owner/id) and How it's made for a catalogue product
+   (#make=shop/product, basic/id for Kobo's own), opened over Explore. guideFrom: where closing one goes back to. */
+let guideFrom = 'explore', pendingMake = null;
 function route() {
   const h = location.hash.slice(1), join = h.startsWith('join='), pm = /^piece=([\w-]{1,80})\/([\w-]{1,60})$/.exec(h);
+  const mm = /^make=([\w-]{1,60})\/([\w-]{1,80})$/.exec(h);
+  if (!pm && !mm) guideFrom = h && !join ? h : 'explore';
+  if (asmState && asmState.kit.route && asmState.kit.route !== h) closeAssembly(true);      // Back, or another link: that guide closes
+  pendingMake = mm ? [mm[1], mm[2]] : null;
   const lm = /^saved\/([\w-]{1,60})$/.exec(h), sm = /^list=([\w-]{20,100})$/.exec(h);
   view = VIEWS.includes(h) ? h : join ? 'rooms' : lm || sm ? 'saved' : 'explore';     // an invite's link: My homes, then the invite
   openListId = lm ? lm[1] : null; armedList = null;                              // one of your lists, or one shared by its link
@@ -5923,12 +5956,15 @@ function route() {
   for (const a of document.querySelectorAll('[data-nav]')) { if (a.dataset.nav === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   if (view === 'rooms' && S.connected) loadShared();
   render();
+  trackPage();                                         // analytics.js: only with a yes, and only the page's kind
   if (join) { takeJoin(); if (S.connected) offerJoin(); }
   if (pendingPiece && S.connected) takePiece();
+  if (pendingMake && S.ready.shops) takeMake();
 }
 window.addEventListener('hashchange', route);
 function render() {
   renderWho();
+  if (pendingMake && S.ready.shops) takeMake();                 // a product's guide from its link, once the catalogue is in
   $('nav-saved').hidden = !listsOn();
   if (view === 'explore') renderExplore();
   else if (view === 'rooms') renderMyRooms();
@@ -5949,7 +5985,7 @@ function renderWho() {
   if (S.cloud) {
     if (!S.uid) { el.innerHTML = '<span>Your homes stay in this browser until you sign in</span><button type="button" class="btn small primary" id="sign-in">Sign in</button>'; return; }
     el.innerHTML = `<button type="button" class="who-btn" id="who-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="who-menu"><img alt="" referrerpolicy="no-referrer" src="${esc(S.me.avatarUrl)}"></button>
-      <div class="menu" id="who-menu" role="menu" aria-labelledby="who-btn" hidden><div class="menu-h"><b></b><small></small></div>${S.isAdmin ? '<button type="button" role="menuitem" id="open-settings">Settings</button><button type="button" role="menuitem" id="open-explore">Explore’s hero and ads</button>' : ''}<button type="button" role="menuitem" id="open-units">Units…</button><button type="button" role="menuitem" id="sign-out">Sign out</button></div>`;
+      <div class="menu" id="who-menu" role="menu" aria-labelledby="who-btn" hidden><div class="menu-h"><b></b><small></small></div>${S.isAdmin ? '<button type="button" role="menuitem" id="open-settings">Settings</button><button type="button" role="menuitem" id="open-explore">Explore’s hero and ads</button><button type="button" role="menuitem" id="open-feedback">Feedback people sent</button>' : ''}<button type="button" role="menuitem" id="open-units">Units…</button>${analyticsAsks() ? '<button type="button" role="menuitem" id="open-privacy">Privacy and cookies…</button>' : ''}<button type="button" role="menuitem" id="sign-out">Sign out</button></div>`;
     const name = S.me.name || 'You', b = el.querySelector('#who-btn'), img = b.querySelector('img');
     b.setAttribute('aria-label', `Your account: ${name}`); b.title = name;
     img.addEventListener('error', () => { if (S.me.initialsUrl) img.src = S.me.initialsUrl; }, { once: true });   // a photo that won't load: the initials
@@ -6459,10 +6495,10 @@ async function openPiece(owner, id) {
   let r = null;
   try { r = await S.cloud.pieces.open(owner, id); } catch (e) { r = null; }
   const pc = r && r.doc ? cleanPiece(r.doc) : null;
-  if (!pc || !canTakeApart(pc.p)) { toast(r ? 'This piece can’t be shown here.' : 'This piece isn’t in Explore any more.'); return; }
+  if (!pc || !canTakeApart(pc.p)) { history.replaceState(null, '', location.pathname + '#' + guideFrom); toast(r ? 'This piece can’t be shown here.' : 'This piece isn’t in Explore any more.'); return; }
   const kit = pieceKit(pc.p), by = str(r.ownerName, 60) || 'someone', url = `${location.origin}${location.pathname}#piece=${owner}/${id}`;
   kit.title = pc.name; kit.sub = `By ${by}`;
-  kit.piece = { owner, id, pc, url };
+  kit.piece = { owner, id, pc, url }; kit.route = `piece=${owner}/${id}`;
   kit.top = (f) => `<div class="pc-top">
       ${pc.notes ? `<p class="pc-notes" ${f(pc.notes)}></p>` : ''}
       ${rateHtml('piece', owner, id)}
@@ -6477,8 +6513,27 @@ async function openPiece(owner, id) {
 }
 function takePiece() {
   const [o, id] = pendingPiece; pendingPiece = null;
-  history.replaceState(null, '', location.pathname + '#explore');
-  if (piecesOn()) { loadPieces(); openPiece(o, id); } else toast('Furniture projects open in Kobo on the web.');
+  if (asmState && asmState.kit.route === `piece=${o}/${id}`) return;                       // already open
+  if (piecesOn()) { loadPieces(); openPiece(o, id); }
+  else { history.replaceState(null, '', location.pathname + '#' + guideFrom); toast('Furniture projects open in Kobo on the web.'); }
+}
+/* How it's made for a product in the catalogue, at its own address: Place in a room, its shop, its link, and the projects published
+   as made with it (what a project made from a whole one, like a KALLAX on legs, opens on double-clicking its grey block). */
+function takeMake() {
+  const [a, b] = pendingMake, route = `make=${a}/${b}`; pendingMake = null;
+  if (asmState && asmState.kit.route === route) return;
+  const ref = a === 'basic' ? 'basic:' + b : `shop:${a}:${b}`, p = allProducts().find(x => x.ref === ref);
+  const kit = p && canTakeApart(p) ? pieceKit(JSON.parse(JSON.stringify(p))) : null;
+  if (!kit) { history.replaceState(null, '', location.pathname + '#' + guideFrom); toast('Kobo can’t show how that one is made.'); return; }
+  const made = piecesOn() ? S.pieces.filter(x => x.uses.some(u => u.ref === ref)) : [];
+  kit.route = route;
+  kit.piece = { pc: { p, name: p.name }, url: `${location.origin}${location.pathname}#${route}` };
+  kit.top = (f) => `<div class="pc-top">
+      <div class="pair"><button type="button" class="btn primary" data-pc="place">Place in a room</button><button type="button" class="btn" data-pc="link">Copy its link</button></div>
+      ${shopLink(p.url, p.ref, 'See it in the shop ↗', ' class="btn small"')}
+      ${made.length ? `<div class="sec-h">Made with it</div><div class="asm-list">${made.map(x => `<a class="asm-row" href="#piece=${x.owner}/${x.id}"><span class="tx"><b ${f(x.name)}></b><small ${f('By ' + (x.ownerName || 'someone'))}></small></span></a>`).join('')}</div>` : ''}
+    </div>`;
+  openAssembly(kit);
 }
 $('asm-info').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-pc]'), P = asmState && asmState.kit && asmState.kit.piece; if (!b || !P) return;
@@ -6545,8 +6600,10 @@ async function publishPiece(it, f) {
   let cover = null;
   try { const png = await (await fetch(await productPreview(it.p))).blob(); cover = (await S.assets.upload(png, { type: 'image/png' })).id; } catch (e) { /* published without a picture */ }
   const doc = cleanPiece({ name: f.name, notes: f.notes, p: it.p, cover, offers: f.offers, updatedAt: Date.now() });
-  const summary = { name: doc.name, cover: doc.cover, w: doc.p.w, d: doc.p.d, h: doc.p.h, offers: doc.offers.map(o => ({ type: o.type, price: o.price, currency: o.currency })) };
+  const kit = pieceKit(doc.p), uses = kit && kit.uses ? kit.uses : [];        // what it's made from, so a product's guide lists it
+  const summary = { name: doc.name, cover: doc.cover, w: doc.p.w, d: doc.p.d, h: doc.p.h, uses, offers: doc.offers.map(o => ({ type: o.type, price: o.price, currency: o.currency })) };
   await S.cloud.pieces.publish(id, doc, summary, !!f.asKobo);
+  track('publish', { content_type: 'piece', as_kobo: !!f.asKobo });
   if (studio && studio.mode === 'edit' && it.piece !== id) { it.piece = id; changed(false); renderProps(); }
   loadPieces(true);
 }
@@ -6958,6 +7015,72 @@ $('shop-form').addEventListener('submit', async (e) => {
   try { await saveVendor(v); pendingLogo = null; $('shop-status').textContent = v.curated ? 'Saved. This vendor is in the catalogue.' : 'Saved. Your shop is in the catalogue.'; }
   catch (er) { $('shop-status').textContent = 'Couldn’t save. Check your access and try again.'; }
 });
+/* ---------- Feedback: from anywhere on the web, kept in Kobo's database for its admins ----------
+   The header's Feedback, How it's made's bar, the studio's ⋯. What someone writes goes with its kind and where they are: the page's
+   kind (analytics.js's pagePath), the studio's mode, a guide at its own address (its title: a published piece's or a product's
+   name); never a home's name. Signed in, with their account, so Kobo can answer; signed out, without a name. */
+const FEEDBACK_KINDS = { idea: 'An idea', problem: 'Something’s wrong', praise: 'Something I like', privacy: 'My data' };
+function feedbackWhere() {
+  const st = asmState, guide = st && st.kit.route ? ` · ${st.kit.title}` : st ? ' · How it’s made' : '';
+  return (studio ? '/studio/' + (studio.mode === 'edit' ? 'edit' : 'view') : pagePath()) + guide;
+}
+function feedbackDialog() {
+  if (!S.cloud || !S.cloud.feedback) { toast('Feedback is sent from Kobo on the web.'); return; }
+  let kind = 'idea';
+  const box = openDialog(`<form style="display:flex;flex-direction:column;gap:12px"><div class="dlg-h"><h2 id="dlg-title">Send feedback</h2><button type="button" class="btn small" data-close>Cancel</button></div>
+    <div class="chips" role="group" aria-label="What it's about">${Object.entries(FEEDBACK_KINDS).map(([k, n]) => `<button type="button" class="chip" data-fb-kind="${k}" aria-pressed="${k === kind}">${n}</button>`).join('')}</div>
+    <label class="field"><span>What would you tell us?</span><span class="in"><textarea id="fb-text" maxlength="2000" rows="5" required placeholder="What you were doing, what you expected, what would make Kobo better"></textarea></span></label>
+    <p class="note" style="margin:0">${S.uid ? 'Sent with your account, so we can answer you.' : 'Sent without your name. Sign in first if you’d like an answer.'} It says which page you’re on, never what’s in your homes. ${analyticsAsks() ? '<button type="button" class="asm-buy link" data-fb-privacy style="padding:0">Privacy and cookies</button>' : ''}</p>
+    <div style="display:flex;justify-content:flex-end"><button type="submit" class="btn primary" id="fb-send">Send</button></div></form>`,
+  (e) => {
+    const k = e.target.closest('[data-fb-kind]');
+    if (k) { kind = k.dataset.fbKind; for (const c of box.querySelectorAll('[data-fb-kind]')) c.setAttribute('aria-pressed', c === k); return; }
+    if (e.target.closest('[data-fb-privacy]')) privacyDialog();
+  },
+  async () => {
+    const text = $('fb-text').value.trim(), send = $('fb-send');
+    if (!text) { $('fb-text').focus(); return; }
+    send.disabled = true;
+    try { await S.cloud.feedback.send({ kind, text, where: feedbackWhere() }); closeDialog(); track('feedback_sent', { kind }); toast('Thanks: it’s with us now.'); }
+    catch (er) { send.disabled = false; toast('Couldn’t send it just now. Try again in a moment.'); }
+  });
+  box.style.width = 'min(520px, 100%)';
+  $('fb-text').focus();
+}
+/* Privacy and cookies: the one choice Kobo asks for (analytics.js), changed at any time, and its page. */
+function privacyDialog() {
+  const on = consentRead() === 'granted';
+  const box = openDialog(`<div class="dlg-h"><h2 id="dlg-title">Privacy and cookies</h2><button type="button" class="btn small" data-close>Done</button></div>
+    <label class="switch" for="pv-ga"><input type="checkbox" role="switch" id="pv-ga"${on ? ' checked' : ''}><span class="sw" aria-hidden="true"></span><span>Count my visits and clicks with Google Analytics</span></label>
+    <p class="note" style="margin:0">It shows us what people use, so we know what to make better: the kinds of page you open and the controls you click, never your homes, your name or what you type. Off, nothing from Google loads, and its cookies are deleted.</p>
+    <p class="note" style="margin:0"><a href="privacy.html" target="_blank" rel="noopener">What Kobo keeps, and why ↗</a></p>`);
+  box.style.cssText += ';display:flex;flex-direction:column;gap:12px;width:min(480px, 100%)';
+  box.onchange = (e) => { if (e.target.id === 'pv-ga') { setConsent(e.target.checked ? 'granted' : 'denied'); toast(e.target.checked ? 'Thanks: Kobo counts your visits now.' : 'Off: nothing more goes to Google, and its cookies are gone.'); } };
+}
+/* What people sent, for Kobo's admins: open first, newest first, each with its kind, where it came from, who (when signed in), and
+   Done. Their words go in as text. */
+async function feedbackList() {
+  let list = [];
+  try { list = await S.cloud.feedback.list(); } catch (e) { toast('Couldn’t load the feedback just now.'); return; }
+  const fill = [], f = (t) => `data-ff="${fill.push(t) - 1}"`;
+  const rows = () => [...list].sort((a, b) => (a.done - b.done) || (b.at - a.at)).map(x => `<div class="fbk${x.done ? ' done' : ''}">
+      <div class="fbk-h"><span class="pill">${esc(FEEDBACK_KINDS[x.kind] || 'Other')}</span><small ${f(`${new Date(x.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${x.signedIn ? x.ownerName || 'Signed in' : 'Signed out'} · ${x.where || '—'}`)}></small></div>
+      <p ${f(x.text)}></p>
+      <label class="check"><input type="checkbox" data-fb-done="${esc(x.id)}"${x.done ? ' checked' : ''}><span>Done</span></label>
+    </div>`).join('') || '<p class="note">Nothing yet.</p>';
+  const draw = () => { box.querySelector('#fbk-list').innerHTML = rows(); for (const el of box.querySelectorAll('[data-ff]')) el.textContent = fill[+el.dataset.ff] || ''; };
+  const box = openDialog(`<div class="dlg-h"><h2 id="dlg-title">Feedback people sent</h2><button type="button" class="btn small" data-close>Close</button></div>
+    <p class="note" style="margin:0">${list.filter(x => !x.done).length} open, ${list.filter(x => x.done).length} done.</p><div id="fbk-list" style="display:flex;flex-direction:column;gap:10px"></div>`);
+  box.style.cssText += ';display:flex;flex-direction:column;gap:12px;width:min(640px, 100%)';
+  draw();
+  box.onchange = async (e) => {
+    const id = e.target.dataset && e.target.dataset.fbDone; if (!id) return;
+    const x = list.find(y => y.id === id); if (!x) return;
+    e.target.disabled = true;
+    try { await S.cloud.feedback.done(id, e.target.checked); x.done = e.target.checked; fill.length = 0; draw(); }
+    catch (er) { e.target.checked = !e.target.checked; e.target.disabled = false; toast('Couldn’t change that just now.'); }
+  };
+}
 /* ---------- Units: metric or imperial, for this device (app-data.js) ---------- */
 function unitsDialog() {
   const region = browserRegion();
@@ -7351,11 +7474,14 @@ document.addEventListener('click', async (e) => {
   if (t.id === 'sign-out') { whoMenu(false); S.cloud.signOut(); return; }
   if (t.id === 'open-settings' || t.hasAttribute('data-settings')) { if ($('who-menu')) whoMenu(false); settingsDialog(); return; }
   if (t.id === 'open-units') { whoMenu(false); unitsDialog(); return; }
+  if (t.id === 'fb-open' || t.id === 'asm-fb') { feedbackDialog(); return; }
+  if (t.id === 'open-privacy') { whoMenu(false); privacyDialog(); return; }
+  if (t.id === 'open-feedback') { whoMenu(false); feedbackList(); return; }
   if (t.id === 'open-explore' || t.dataset.exploreEdit) { if ($('who-menu')) whoMenu(false); exploreDialog(t.dataset.exploreEdit); return; }
   if (t.dataset.edit) { openEditor(t.dataset.edit); return; }
   if (t.dataset.openPub) { const [o, id] = t.dataset.openPub.split('|'); openViewer(o, id); return; }
   if (t.dataset.openShared) { const [o, id] = t.dataset.openShared.split('|'); openShared(o, id); return; }
-  if (t.dataset.openPiece) { const [o, id] = t.dataset.openPiece.split('|'); openPiece(o, id); return; }
+  if (t.dataset.openPiece) { const [o, id] = t.dataset.openPiece.split('|'); location.hash = `#piece=${o}/${id}`; return; }     // its own address: route() opens it
   if (t.dataset.leave) {                 // asks again, like Delete; its owner can invite them back
     const k = t.dataset.leave;
     if (armedLeave !== k) { armedLeave = k; renderMyRooms(); setTimeout(() => { if (armedLeave === k) { armedLeave = null; renderMyRooms(); } }, 4000); return; }
@@ -7404,6 +7530,7 @@ let studio = null, saveTimer = 0;
 function openStudio(st) {
   studio = st;
   histReset();
+  trackPage('/studio/' + (st.version ? 'version' : st.share ? 'shared' : st.mode === 'edit' ? 'edit' : 'view'));     // its kind, never its name
   const one = st.home.rooms.length === 1;
   studio.room = st.focus ? st.home.rooms.find(r => r.id === st.focus) || null : one ? st.home.rooms[0] : null;
   document.body.classList.add('studio-open');
@@ -7470,6 +7597,7 @@ function closeStudio() {
   stMenu(false); endNames();
   document.body.classList.remove('studio-open');
   render();
+  trackPage();                                          // back on the page it opened from
 }
 $('st-back').addEventListener('click', closeStudio);
 
@@ -7856,6 +7984,7 @@ function renderStudio() {
   } else if (h.looks) more.push('<button type="button" role="menuitem" id="st-look-cmp">Compare looks</button>');
   if (S.downloads) more.push('<button type="button" role="menuitem" id="st-dl">Download</button>');
   more.push('<button type="button" role="menuitem" id="st-units">Units…</button>');
+  if (S.cloud && S.cloud.feedback) more.push('<button type="button" role="menuitem" id="st-feedback">Send feedback…</button>');
   if (st.version) acts.innerHTML = moreMenu(more) + '<button type="button" class="btn small primary" id="st-restore"><span class="lbl-long">Restore this version</span><span class="lbl-short">Restore</span></button>';
   else if (edit && st.share) acts.innerHTML = UNDO_BTNS + moreMenu(more);          // only its owner publishes it
   else if (edit) {
@@ -7909,6 +8038,7 @@ $('st-actions').addEventListener('click', async (e) => {
   if (b.id === 'st-look-ren') { lookNameDialog(st.home.looks.find(l => l.id === st.home.look)); return; }
   if (b.id === 'st-look-cmp') { compareLooks(); return; }
   if (b.id === 'st-units') { unitsDialog(); return; }
+  if (b.id === 'st-feedback') { feedbackDialog(); return; }
   if (b.id === 'st-look-del') {
     if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Click again to delete it'; return; }
     stMenu(false);
@@ -7923,6 +8053,7 @@ $('st-actions').addEventListener('click', async (e) => {
     try {
       const picked = !!st.home.coverPicked;
       await publish(st.id, st.home, picked ? null : await captureCover());
+      track('publish', { content_type: 'home', rooms: st.home.rooms.length });
       const lk = st.home.looks && st.home.looks.find(l => l.id === st.home.look);        // one look goes to Explore: the one you're in
       toast(`${lk ? `Published as the look ${lk.name}; the others stay with you.` : 'Published.'} ${picked ? 'It’s in Explore with the picture you chose.' : 'It’s in Explore with a picture of this view.'}`);
     }
@@ -9272,6 +9403,7 @@ function addProduct(ref, product = null) {
   const p = product || allProducts().find(x => x.ref === ref); if (!p) return;
   if (!studio.room) { toast('Pick a room first, then add furniture to it.'); return; }
   const r = studio.room, it = { id: newId('i'), x: 0, z: 0, rot: 0, p: cleanProduct(p) };
+  track('add_to_room', { item_id: gaRef(p.ref), item_category: p.kind });
   ctx(r);
   const c = freeSpot(r, it); it.x = c.x; it.z = c.z;
   r.items.push(it);
@@ -9522,10 +9654,138 @@ queueMicrotask(() => { route(); connect().then(() => {
   }
   if (S.cloud) $('rooms-intro').textContent = 'A single room or a whole flat. Only you, and the people you share one with, see these. Publishing puts a copy in Explore, with a picture of the view you’re looking at.';
   S.connected = true;
+  // on the web: Feedback in the header and How it's made's bar, and analytics, which asks first (analytics.js)
+  $('fb-open').hidden = $('asm-fb').hidden = !(S.cloud && S.cloud.feedback);
+  analyticsStart(S.gaId);
   loadShared(true);
   // an invite's link, also when it's back from the sign-in page (which brings the address's #join= back only now): route() offers it
-  if (/^#(join|piece|list)=/.test(location.hash)) route(); else render();
+  if (/^#(join|piece|list|make)=/.test(location.hash)) route(); else render();
 }); });
+
+/* =====================================================================
+   Analytics: Google Analytics 4, only with a yes.
+   On the web, when config.json names a measurement id (gaId, from the stack's cdk.json), Kobo asks once, with a bar at the bottom,
+   whether it may count visits and clicks. Nothing from Google loads before a yes (basic consent mode); on a no, or a yes taken back
+   (Privacy and cookies, in the account menu and in the feedback dialog), sending stops at once (Google's ga-disable switch) and the
+   _ga cookies are deleted. A choice counts for 12 months and for this version of the privacy page (PRIVACY_VERSION), then the bar
+   asks again. The offline app and claude.ai never load it.
+   What's sent is how the app is used, never who or what's theirs: pages by their kind (/explore, /piece/<id>, /make/<shop>/<product>,
+   /studio/edit; invites, shared lists and your own lists without their tokens or ids), clicks by the control's own name in the code
+   (a data-* attribute, with its value only when it's a plain word or a small number; an id without digits), never its text, so no
+   home's or person's name goes out, and no account id. Advertising features are off.
+   ===================================================================== */
+const CONSENT_KEY = 'kobo-consent', PRIVACY_VERSION = '2026-11-30', CONSENT_MONTHS = 12;
+let gaId = null, gtagFn = null;
+function consentRead() {
+  try {
+    const c = JSON.parse(localStorage.getItem(CONSENT_KEY) || 'null');
+    if (!c || (c.analytics !== 'granted' && c.analytics !== 'denied') || c.version !== PRIVACY_VERSION) return null;
+    const until = new Date(Date.parse(c.at)); if (isNaN(until)) return null;
+    until.setUTCMonth(until.getUTCMonth() + CONSENT_MONTHS);
+    return Date.now() < until.getTime() ? c.analytics : null;
+  } catch (e) { return null; }
+}
+function consentWrite(v) { try { localStorage.setItem(CONSENT_KEY, JSON.stringify({ analytics: v, at: new Date().toISOString(), version: PRIVACY_VERSION })); } catch (e) { /* this visit only */ } }
+const analyticsOn = () => !!gtagFn && !!gaId && !window['ga-disable-' + gaId];
+const analyticsAsks = () => !!gaId;                                  // on the web with a measurement id: there's a choice to make
+/* Start, once the app knows whether it's on the web with a measurement id: after an earlier yes, load Google's script; with no choice
+   yet (or one too old, or for another version of the privacy page), ask. */
+function analyticsStart(id) {
+  gaId = typeof id === 'string' && /^G-[A-Z0-9]{4,16}$/.test(id) ? id : null;
+  if (!gaId) return;
+  const c = consentRead();
+  if (c === 'granted') gaLoad(); else if (!c) consentBar(true);
+}
+function gaLoad() {
+  if (!gaId) return;
+  window['ga-disable-' + gaId] = false;
+  if (!gtagFn) {
+    window.dataLayer = window.dataLayer || [];
+    gtagFn = function () { window.dataLayer.push(arguments); };      // gtag.js reads these arguments objects as they are
+    gtagFn('js', new Date());
+    gtagFn('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
+    gaSetPage(pagePath());
+    gtagFn('config', gaId, { send_page_view: false, cookie_expires: 34128000, allow_google_signals: false, allow_ad_personalization_signals: false });
+    const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(gaId);
+    document.head.appendChild(s);
+  } else gtagFn('consent', 'update', { analytics_storage: 'granted' });
+  trackPage();
+}
+/* A no, or a yes taken back: nothing more is sent, and the _ga and _ga_<id> cookies go, on every domain they can carry. */
+function gaStop() {
+  if (!gaId) return;
+  window['ga-disable-' + gaId] = true;
+  if (gtagFn) gtagFn('consent', 'update', { analytics_storage: 'denied' });
+  const names = [...new Set(document.cookie.split(';').map(p => p.split('=')[0].trim()).filter(n => n === '_ga' || n.startsWith('_ga_')))];
+  const labels = location.hostname.split('.'), domains = [null];
+  for (let i = 0; i < labels.length - 1; i++) { const d = labels.slice(i).join('.'); domains.push(d, '.' + d); }
+  for (const n of names) for (const d of domains) document.cookie = `${n}=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/${d ? '; Domain=' + d : ''}`;
+}
+function setConsent(v) { consentWrite(v); consentBar(false); if (v === 'granted') gaLoad(); else gaStop(); }
+function consentBar(show) { const b = $('consent'); if (b) b.hidden = !show; }
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-consent]'); if (b) setConsent(b.dataset.consent === 'granted' ? 'granted' : 'denied'); });
+
+/* The page as analytics sees it: its kind, and only ids that are public anyway (a published piece's, a catalogue product's). */
+function pagePath(hash = location.hash) {
+  const h = String(hash).replace(/^#/, '');
+  let m;
+  if ((m = /^piece=[\w-]+\/([\w-]+)$/.exec(h))) return '/piece/' + m[1];
+  if ((m = /^make=([\w-]+)\/([\w-]+)$/.exec(h))) return `/make/${m[1]}/${m[2]}`;
+  if (/^join=/.test(h)) return '/join';
+  if (/^list=/.test(h)) return '/shared-list';
+  if (/^saved\//.test(h)) return '/saved/list';
+  return '/' + (/^[a-z]{1,20}$/.test(h) ? h : 'explore');
+}
+/* Every later event (Kobo's and gtag.js's own) takes this address and title, not the address bar's. */
+function gaSetPage(path) { if (gtagFn) gtagFn('set', { page_location: location.origin + path, page_title: 'Kobo ' + path }); }
+function trackPage(path = pagePath()) {
+  if (!analyticsOn()) return;
+  gaSetPage(path); gtagFn('event', 'page_view', { page_location: location.origin + path, page_title: 'Kobo ' + path });
+}
+// before gtag.js's own history listener (added when it loads): a Back or Forward sets the page first
+window.addEventListener('popstate', () => gaSetPage(pagePath()));
+/* Parameters that could carry a person's words or who they are: never sent, whatever a caller passes. */
+const GA_BLOCKED = new Set(['name', 'text', 'title', 'email', 'owner', 'owner_name', 'note', 'notes', 'uid', 'user_id', 'sub']);
+function track(name, params = {}) {
+  if (!analyticsOn() || !/^[a-z][a-z0-9_]{0,39}$/.test(name)) return;
+  const out = {};
+  for (const [k, v] of Object.entries(params)) {
+    if (v === null || v === undefined || GA_BLOCKED.has(k)) continue;
+    out[k] = typeof v === 'string' ? v.trim().slice(0, 100) : v;
+  }
+  gtagFn('event', name, out);
+}
+/* A catalogue product's ref, when it's public (a built-in shop's, or Kobo's basics); a vendor's shop is keyed by its account. */
+const gaRef = (ref) => (/^(basic:|shop:(ikea-es|servei-estacio|kobo-paint|bruguer|titanlux):)/.test(String(ref || '')) ? String(ref).slice(0, 100) : 'vendor');
+
+/* Every click on something that does something: what it is by its name in the code, where it is, and which screen. */
+const GA_PLAIN = /^[a-z][a-z-]{0,24}$/i, GA_SKIP = new Set(['af', 'fill', 'tex', 'pv', 'id', 'owner', 'key', 'rateKey']);
+function gaControl(el) {
+  if (el.dataset.ga) return el.dataset.ga;
+  for (const [k, v] of Object.entries(el.dataset)) {
+    if (GA_SKIP.has(k)) continue;
+    const key = k.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
+    return GA_PLAIN.test(v) || /^\d{1,2}$/.test(v) ? `${key}:${v}` : key;
+  }
+  if (el.id && /^[a-z][a-z-]{0,24}$/.test(el.id)) return el.id;
+  const href = el.tagName === 'A' ? el.getAttribute('href') || '' : '';
+  if (href.startsWith('#')) return 'link:' + pagePath(href).split('/')[1];
+  return (el.getAttribute('role') || el.tagName).toLowerCase();
+}
+function gaArea(el) {
+  const at = (sel) => !!el.closest(sel);
+  return at('#consent') ? 'consent' : at('#dlg') ? 'dialog' : at('.menu') ? 'menu' : at('#asm') ? 'guide' : at('#props') ? 'piece-panel'
+    : at('#studio') ? 'studio' : at('header.top') ? 'header' : ((el.closest('[id^="view-"]') || {}).id || 'page').replace(/^view-/, '');
+}
+function gaScreen() { return !$('asm').hidden ? 'guide' : typeof studio !== 'undefined' && studio ? 'studio' : pagePath().split('/')[1]; }
+document.addEventListener('click', (e) => {
+  if (!analyticsOn()) return;
+  const el = e.target.closest('button, a[href], [role="button"], [role="menuitem"], [role="tab"], input[type="checkbox"], input[type="radio"], select, summary');
+  if (!el) return;
+  let out = null;
+  if (el.tagName === 'A') { try { const u = new URL(el.href, location.href); if (u.origin !== location.origin) out = u.hostname; } catch (er) { /* not a link */ } }
+  track(out ? 'click_out' : 'ui_click', { control: gaControl(el), area: gaArea(el), screen: gaScreen(), ...(out ? { link_domain: out } : {}) });
+}, true);
 
 /* =====================================================================
    How it's made: an assembly view, like a flat-pack booklet, for what Kobo can take apart.
@@ -9829,21 +10089,57 @@ function bracketGeo(sx) {
   const geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, z))), { depth: 0.035, bevelEnabled: false });
   return geo.rotateX(Math.PI / 2);                   // the shape's second axis to z (forwards from the back edge), its depth down
 }
+/* Boxes [kind, x, y, z, w, h, d] as one geometry: a whole piece drawn as one block (a KALLAX in a project made from one). */
+function mergedBoxes(list) {
+  const pos = [], nor = [];
+  for (const [, x, y, z, sx, sy, sz] of list) {
+    const g = new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z).toNonIndexed();
+    pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); g.dispose();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  return geo;
+}
+/* A kit's pieces and its parts list, filled together: row counts one more of a kind (a letter), piece places one.
+   all: where a fixing goes in the All view, when that's not where its step shows it (a dowel stays in the panel it was tapped into);
+   from: where its dashed line starts there, when not at its place in the assembled piece (a screw's, at its panel's hole);
+   whole: a finished piece used whole, drawn as one grey block that opens its own guide (its ref, its guide's address, its name). */
+function kitParts() {
+  const pieces = [], parts = new Map();
+  const row = (letter, name, size, note, extra = null) => { const r = parts.get(letter) || { letter, name, size, note, count: 0, ...(extra || {}) }; r.count++; parts.set(letter, r); };
+  const piece = (letter, geo, x, y, z, mv, step, { all = null, from = null, whole = null } = {}) => pieces.push({ letter, geo, mat: new THREE.Matrix4().makeTranslation(x, y, z),
+    move: new THREE.Vector3(...mv), step, ...(all ? { all: new THREE.Vector3(...all) } : {}), ...(from ? { from: new THREE.Vector3(...from) } : {}), ...(whole ? { whole } : {}) });
+  return { pieces, parts, row, piece, list: () => [...parts.values()].sort((a, b) => a.letter.localeCompare(b.letter)) };
+}
+const KALLAX_WALL = 'Fix it to the wall, so it can’t tip over: screw a corner bracket M inside each side, at the top at the back, with two short screws. Stand it where it goes, check it’s level and mark the wall through the brackets. At each mark drive a round-headed screw, with a plug if your wall needs one, its head left out; hang the wall plates on them, clip them into the brackets, tighten, and push the covers on.';
+/* The KALLAX 2 × 2 that a KALLAX project is made from, whole: its catalogue product and its guide's address. */
+const KALLAX_UNIT = { ref: 'shop:ikea-es:ikea-20275814', route: 'make=ikea-es/ikea-20275814', name: 'KALLAX shelving unit, 2 × 2', art: '202.758.14' };
 function kallaxKit(p) {
   const kx = kallaxOf(p); if (!kx) return null;
-  const { w, d, h } = p, legs = kx.legs > 0.02, k = Math.max(w, d, h) * 0.45, pieces = [], parts = new Map();
-  const row = (letter, name, size, note) => { const r = parts.get(letter) || { letter, name, size, note, count: 0 }; r.count++; parts.set(letter, r); };
-  // all: where a fixing goes in the All view, when that's not where its step shows it (a dowel stays in the panel it was tapped into);
-  // from: where its dashed line starts there, when not at its place in the assembled piece (a screw's, at its panel's hole)
-  const piece = (letter, geo, x, y, z, mv, step, all = null, from = null) => pieces.push({ letter, geo, mat: new THREE.Matrix4().makeTranslation(x, y, z), move: new THREE.Vector3(...mv), step,
-    ...(all ? { all: new THREE.Vector3(...all) } : {}), ...(from ? { from: new THREE.Vector3(...from) } : {}) });
+  return kx.legs > 0.02 ? kallaxOnFrameKit(p, kx) : kallaxUnitKit(p, kx);
+}
+/* What both share: the boxes and booklets, the wall's screws, the tools, the shop's price. */
+function kallaxKitBase(p, boxNames, text) {
+  const boxes = boxNames.map(b => { const [name, art, booklet] = KALLAX_BOOKLETS[b]; return { name, art, booklet, items: KALLAX_FIXINGS[b] }; });
+  return {
+    title: p.name, sub: `${uDims(p.w, p.d, p.h)}, from IKEA’s booklets`,
+    view: new THREE.Vector3(1.1, 0.75, 1.6),           // a three-quarter view from the front right, above it
+    apart: 1,                                          // All opens fully apart: only then does nothing cover anything else
+    stock: { kind: 'box', boxes, text },
+    supplies: [[SUPPLIES.wall, '2 round-headed screws, and plugs if your wall needs them']], tools: IKEA_TOOLS.map(t => TOOLS[t]),
+    bought: true,                                      // its price is the shop's, not what it costs to make
+    cost: p.price !== null && p.price !== undefined ? [{ text: p.name, amount: p.price, url: p.url, ref: p.ref }] : [],
+    unpriced: [...(p.price === null || p.price === undefined ? ['the furniture itself (its shop gives no price)'] : []), 'the screws and plugs for your wall (Amazon shows their prices)'],
+  };
+}
+/* The KALLAX 2 × 2 itself, panel by panel. Apart, as a booklet draws it from the view's front right: the bottom stays; the sides go
+   out to either side, far enough that the column between them clears them on screen; the dividers, the shelf and the top lift out of
+   the box in a column, in the order they go in, a gap g between each (seen from above, a panel's depth shows, so the gap grows with
+   it), a little more above the lower divider so the shelf clears the side's top in its own step. Fully apart (where All opens) and
+   in every step, nothing crosses another piece, in 3D or on screen. */
+function kallaxUnitKit(p, kx) {
+  const { w, d, h } = p, k = Math.max(w, d, h) * 0.45, { pieces, row, piece, list } = kitParts();
   const size = (a, b) => `${cm1(Math.max(a, b))} × ${cm1(Math.min(a, b))}`;
-  // Apart, as a booklet draws it from the view's front right: the bottom stays; the sides go out to either side, far enough that the
-  // column between them clears them on screen; the dividers, the shelf and the top lift out of the box in a column, in the order
-  // they go in, a gap g between each (seen from above, a panel's depth shows, so the gap grows with it), a little more above the
-  // lower divider so the shelf clears the side's top in its own step; under the bottom, the plugs drop and the frame drops as a
-  // whole, its rails well above the legs they hook into (from the front right the back legs show between the front ones) and its
-  // feet below them. Fully apart (where All opens: apart) and in every step, nothing crosses another piece, in 3D or on screen.
   const g = d * 0.5 + 0.03, side = k * 1.25, mid = kx.legs + kx.body / 2;
   const MV = { bottom: [0, 0, 0], top: [0, 4.4 * g, 0], left: [-side, 0, 0], right: [side, 0, 0], low: [0, g, 0], shelf: [0, 2.4 * g, 0], high: [0, 3.4 * g, 0] };
   let xd = 0, ys = 0;                                // the dividers' x, the shelf's height
@@ -9862,71 +10158,88 @@ function kallaxKit(p) {
   const dowel = (axis) => () => { const c = new THREE.CylinderGeometry(KX_DOWEL.dia / 2, KX_DOWEL.dia / 2, KX_DOWEL.len, 12); return axis === 'x' ? c.rotateZ(Math.PI / 2) : c; };
   for (const sz of [-1, 1]) {
     const z = sz * d / 4;
-    piece('L', dowel('y'), xd, yB, z, [0, 0, 0], 2, MV.bottom);                    // in the bottom, for the lower divider
-    piece('L', dowel('x'), -xi, ys, z, [0, 0, 0], 3, MV.left);                     // in the left side, for the shelf
-    piece('L', dowel('y'), xd, ys + KALLAX_IN / 2, z, [0, 0, 0], 4, MV.shelf);     // in the shelf, for the upper divider
-    piece('L', dowel('x'), xi, ys, z, [0, 0, 0], 5, MV.shelf);                     // in the shelf's free end, for the right side
-    piece('L', dowel('y'), xd, yT, z, [0, 0, 0], 5, MV.high);                      // in the upper divider's top, for the top
+    piece('L', dowel('y'), xd, yB, z, [0, 0, 0], 2, { all: MV.bottom });                    // in the bottom, for the lower divider
+    piece('L', dowel('x'), -xi, ys, z, [0, 0, 0], 3, { all: MV.left });                     // in the left side, for the shelf
+    piece('L', dowel('y'), xd, ys + KALLAX_IN / 2, z, [0, 0, 0], 4, { all: MV.shelf });     // in the shelf, for the upper divider
+    piece('L', dowel('x'), xi, ys, z, [0, 0, 0], 5, { all: MV.shelf });                     // in the shelf's free end, for the right side
+    piece('L', dowel('y'), xd, yT, z, [0, 0, 0], 5, { all: MV.high });                      // in the upper divider's top, for the top
   }
   for (let i = 0; i < 10; i++) row('L', 'Wooden dowels', cm1(KX_DOWEL.len), 'IKEA part 101339');
-  const hang = KX_SCREW.len + 0.24, screw = (up) => () => { const s = screwGeo(KX_SCREW.len, KX_SCREW.head, KX_SCREW.shaft); return up ? s : s.rotateX(Math.PI); };
+  const hang = KX_SCREW.len + 0.24;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    piece('K', screw(true), sx * xs, y0, sz * zs, [0, -hang, 0], sx < 0 ? 1 : 5);                       // up through the bottom
-    piece('K', screw(false), sx * xs, y0 + kx.body, sz * zs, [0, MV.top[1] + hang, 0], 5, null, MV.top);             // down through the top
-    row('K', 'Long screws', cm1(KX_SCREW.len), 'IKEA part 104321'); row('K', 'Long screws', cm1(KX_SCREW.len), 'IKEA part 104321');
+    piece('K', kxScrew(true), sx * xs, y0, sz * zs, [0, -hang, 0], sx < 0 ? 1 : 5);                                   // up through the bottom
+    piece('K', kxScrew(false), sx * xs, y0 + kx.body, sz * zs, [0, MV.top[1] + hang, 0], 5, { from: MV.top });     // down through the top
+    for (let i = 0; i < 2; i++) row('K', 'Long screws', cm1(KX_SCREW.len), 'IKEA part 104321');
   }
   // the wall brackets, inside each side at the top at the back (the booklet's step 10): apart, inwards and up over the top; in All,
   // inwards of their side, wherever it goes
-  for (const sx of [-1, 1]) { piece('M', () => bracketGeo(sx), sx * xi, yT, -d / 2, [-sx * 0.06, KALLAX_T + 0.1, 0], legs ? 8 : 7, [MV[sx < 0 ? 'left' : 'right'][0] - sx * 0.06, 0, 0], MV[sx < 0 ? 'left' : 'right']); row('M', 'Corner brackets, for the wall', 'two short screws each', 'IKEA part 115753'); }
-  if (!legs) for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+  for (const sx of [-1, 1]) {
+    const S = MV[sx < 0 ? 'left' : 'right'];
+    piece('M', () => bracketGeo(sx), sx * xi, yT, -d / 2, [-sx * 0.06, KALLAX_T + 0.1, 0], 7, { all: [S[0] - sx * 0.06, 0, 0], from: S });
+    row('M', 'Corner brackets, for the wall', 'two short screws each', 'IKEA part 115753');
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     piece('P', () => new THREE.CylinderGeometry(0.02, 0.02, 0.003, 6), sx * (w / 2 - 0.03), 0.0015, sz * (d / 2 - 0.03), [0, -0.4, 0], 6);   // below the screws
     row('P', 'Felt pads', 'stuck under the corners', 'IKEA part 10002300');
   }
-  if (legs) {
-    // the plugs, under the bottom where each leg's top takes one; then the frame: legs, rails, the screws that hold its corners, and
-    // feet
-    const drop = k * 2.2, out = k * 0.12, lift = k * 0.8;
-    for (const [kind, x, y, z, sx, sy, sz] of kallaxFrame(p, kx)) {
-      const geo = () => new THREE.BoxGeometry(sx, sy, sz), ox = Math.sign(x) * out, oz = Math.sign(z) * out, s = Math.sign(x);
-      if (kind === 'leg') {
-        piece('E', geo, x, y, z, [ox, -drop, oz], 7); row('E', 'Legs', `${cm1(sy)} high`, 'steel');
-        piece('J', () => new THREE.CylinderGeometry(0.014, 0.014, 0.012, 20), x, kx.legs - 0.006, z, [0, -0.19, 0], 6);   // between the bottom and its screw, which goes through it row('J', 'Round plugs', 'under the bottom', 'in the underframe’s box');
-        // a short screw into the leg's inner face, at the rail's height: apart, a little inwards of its leg
-        piece('N', () => screwGeo(0.014, 0.008, 0.004).rotateZ(-s * Math.PI / 2), x - s * 0.0175, kx.legs - 0.0175, z, [ox - s * 0.06, -drop + lift * 0.5, oz], 7);
-        row('N', 'Screws, for the frame’s corners', cm1(0.014), 'IKEA part 116654');
-      }
-      if (kind === 'foot') { piece('H', () => hexFoot(sx, sy), x, y, z, [ox, -drop - k * 0.25, oz], 7); row('H', 'Feet', 'screwed into the legs', 'in the underframe’s box'); }
-      if (kind === 'rail') { piece('F', geo, x, y, z, [0, -drop + lift, oz], 7); row('F', 'Rails, front and back', cm1(sx), 'steel'); }
-      if (kind === 'end') { piece('G', geo, x, y, z, [ox, -drop + lift, 0], 7); row('G', 'Rails, the ends', cm1(sz), 'steel'); }
-    }
-  }
-  const wallStep = { text: 'Fix it to the wall, so it can’t tip over: screw a corner bracket M inside each side, at the top at the back, with two short screws. Stand it where it goes, check it’s level and mark the wall through the brackets. At each mark drive a round-headed screw, with a plug if your wall needs one, its head left out; hang the wall plates on them, clip them into the brackets, tighten, and push the covers on.' };
   const steps = [
     { text: 'Lay a rug or the box’s cardboard on the floor: it’s put together lying on its back. Join the bottom A and a side B at their corner with two long screws K, up through the bottom, turned in with the hex key.' },
     { text: 'Tap two dowels L into the bottom, in the middle, and push a divider D onto them.' },
     { text: 'Tap two dowels L into the side and push the middle shelf C onto them, on top of the divider.' },
     { text: 'Tap two dowels L into the middle shelf and push the other divider D onto them, in line with the first.' },
     { text: 'Tap four dowels L into the free ends of the shelf and the divider. Push the other side B and the top A on, and turn in the six long screws K left at the three open corners.' },
-    ...(legs ? [
-      { text: 'Lay it on its top. One at a time, take out the four long screws K at the bottom’s corners with the hex key, put each through a round plug J and turn it back in.' },
-      { text: 'Hook the rails F and G into the legs E and fix each corner with a screw N, then screw a foot H into the bottom of each leg. With two people, lift the shelving unit onto the frame, the plugs into the tops of the legs: lift it, don’t tip it over its front edge.' },
-    ] : [{ text: 'Stand it up. To stand it on the floor, stick the four felt pads P under its corners.' }]),
-    wallStep,
+    { text: 'Stand it up. To stand it on the floor, stick the four felt pads P under its corners.' },
+    { text: KALLAX_WALL },
   ];
-  const boxes = (legs ? ['unit', 'frame'] : ['unit']).map(b => { const [name, art, booklet] = KALLAX_BOOKLETS[b]; return { name, art, booklet, items: KALLAX_FIXINGS[b] }; });
   const cube = (w - 2 * KALLAX_T - KALLAX_IN) / 2;
-  return {
-    title: p.name, sub: `${uDims(w, d, h)}, from IKEA’s booklets`,
-    alike: `IKEA gives only the outside sizes. The panels are measured: about ${mm(KALLAX_T)} mm for the frame and ${mm(KALLAX_IN)} mm inside, so a cube is about ${cm1(cube)} across inside${legs ? '; the steel is as the underframe’s booklet draws it' : ''}.`,
-    view: new THREE.Vector3(1.1, 0.75, 1.6),           // a three-quarter view from the front right, above it
-    apart: 1,                                          // All opens fully apart: only then does nothing cover anything else
-    pieces, parts: [...parts.values()].sort((a, b) => a.letter.localeCompare(b.letter)), steps,
-    stock: { kind: 'box', boxes, text: `Everything above comes in IKEA’s ${legs ? 'two boxes' : 'box'}, with ${legs ? 'their' : 'its'} booklet${legs ? 's' : ''}.${legs ? ' Both boxes have a set of fixings for the wall: you need one.' : ''}` },
-    supplies: [[SUPPLIES.wall, '2 round-headed screws, and plugs if your wall needs them']], tools: IKEA_TOOLS.map(t => TOOLS[t]),
-    bought: true,                                      // its price is the shop's, not what it costs to make
-    cost: p.price !== null && p.price !== undefined ? [{ text: p.name, amount: p.price, url: p.url, ref: p.ref }] : [],
-    unpriced: [...(p.price === null || p.price === undefined ? ['the furniture itself (its shop gives no price)'] : []), 'the screws and plugs for your wall (Amazon shows their prices)'],
-  };
+  return { ...kallaxKitBase(p, ['unit'], 'Everything above comes in IKEA’s box, with its booklet.'),
+    alike: `IKEA gives only the outside sizes. The panels are measured: about ${mm(KALLAX_T)} mm for the frame and ${mm(KALLAX_IN)} mm inside, so a cube is about ${cm1(cube)} across inside.`,
+    pieces, parts: list(), steps, uses: [] };
+}
+const kxScrew = (up) => () => { const s = screwGeo(KX_SCREW.len, KX_SCREW.head, KX_SCREW.shaft); return up ? s : s.rotateX(Math.PI); };
+/* A KALLAX 2 × 2 on IKEA's underframe: a project made from a whole KALLAX. The KALLAX is one grey block, made as its own guide shows
+   (double-click it); only what the underframe adds comes apart: under the KALLAX, its four bottom screws come out and go back
+   through the plugs, and the frame drops as a whole, its rails well above the legs they hook into (from the front right the back
+   legs show between the front ones) and its feet below them. */
+function kallaxOnFrameKit(p, kx) {
+  const { w, d, h } = p, k = Math.max(w, d, h) * 0.45, { pieces, row, piece, list } = kitParts();
+  const y0 = kx.legs, yT = y0 + kx.body - KALLAX_T, xi = w / 2 - KALLAX_T, xs = w / 2 - KALLAX_T / 2, zs = d / 2 - 0.0175;
+  piece('A', () => mergedBoxes(kallaxPanels(p, kx)), 0, 0, 0, [0, 0, 0], 1, { whole: KALLAX_UNIT });
+  row('A', KALLAX_UNIT.name, 'made as its own guide shows', `IKEA article ${KALLAX_UNIT.art}`, { go: true });
+  const hang = KX_SCREW.len + 0.24;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    piece('K', kxScrew(true), sx * xs, y0, sz * zs, [0, -hang, 0], 2);
+    row('K', 'Long screws, the KALLAX’s own', cm1(KX_SCREW.len), 'IKEA part 104321: 4 of its 8');
+  }
+  // the plugs, under the bottom where each leg's top takes one, between the bottom and its screw, which goes through it; then the
+  // frame: legs, rails, the screws that hold its corners, and feet
+  const drop = k * 2.2, out = k * 0.12, lift = k * 0.8;
+  for (const [kind, x, y, z, sx, sy, sz] of kallaxFrame(p, kx)) {
+    const geo = () => new THREE.BoxGeometry(sx, sy, sz), ox = Math.sign(x) * out, oz = Math.sign(z) * out, s = Math.sign(x);
+    if (kind === 'leg') {
+      piece('E', geo, x, y, z, [ox, -drop, oz], 3); row('E', 'Legs', `${cm1(sy)} high`, 'steel');
+      piece('J', () => new THREE.CylinderGeometry(0.014, 0.014, 0.012, 20), x, kx.legs - 0.006, z, [0, -0.19, 0], 2); row('J', 'Round plugs', 'under the bottom', 'IKEA part 10082310');
+      // a short screw into the leg's inner face, at the rail's height: apart, a little inwards of its leg
+      piece('N', () => screwGeo(0.014, 0.008, 0.004).rotateZ(-s * Math.PI / 2), x - s * 0.0175, kx.legs - 0.0175, z, [ox - s * 0.06, -drop + lift * 0.5, oz], 3);
+      row('N', 'Screws, for the frame’s corners', cm1(0.014), 'IKEA part 116654');
+    }
+    if (kind === 'foot') { piece('H', () => hexFoot(sx, sy), x, y, z, [ox, -drop - k * 0.25, oz], 3); row('H', 'Feet', 'screwed into the legs', 'IKEA part 157732'); }
+    if (kind === 'rail') { piece('F', geo, x, y, z, [0, -drop + lift, oz], 3); row('F', 'Rails, front and back', cm1(sx), 'steel'); }
+    if (kind === 'end') { piece('G', geo, x, y, z, [ox, -drop + lift, 0], 3); row('G', 'Rails, the ends', cm1(sz), 'steel'); }
+  }
+  for (const sx of [-1, 1]) {
+    piece('M', () => bracketGeo(sx), sx * xi, yT, -d / 2, [-sx * 0.06, KALLAX_T + 0.1, 0], 4);
+    row('M', 'Corner brackets, for the wall', 'two short screws each', 'IKEA part 115753');
+  }
+  const steps = [
+    { text: 'Put the KALLAX A together first, as its own guide shows: double-click it, or open “Its guide” beside it under Parts.' },
+    { text: 'Lay it on its top. One at a time, take out the four long screws K at the bottom’s corners with the hex key, put each through a round plug J and turn it back in.' },
+    { text: 'Hook the rails F and G into the legs E and fix each corner with a screw N, then screw a foot H into the bottom of each leg. With two people, lift the shelving unit onto the frame, the plugs into the tops of the legs: lift it, don’t tip it over its front edge.' },
+    { text: KALLAX_WALL },
+  ];
+  return { ...kallaxKitBase(p, ['unit', 'frame'], 'Everything above comes in IKEA’s two boxes, with their booklets; the KALLAX’s own fixings are in its guide. Both boxes have a set of fixings for the wall: you need one.'),
+    alike: 'The KALLAX is made as its own guide shows, so here it’s one grey piece: only what the underframe adds comes apart. The steel is as the underframe’s booklet draws it.',
+    pieces, parts: list(), steps, uses: [{ ref: KALLAX_UNIT.ref, whole: true }] };
 }
 
 /* ---------- Cut plans ---------- */
@@ -9994,6 +10307,7 @@ function sheetsSvg(list, SW, SH, label) {
 /* ---------- The view ---------- */
 const ASM_MAT = {
   face: new THREE.MeshLambertMaterial({ color: 0xf6f4ef }),
+  whole: new THREE.MeshLambertMaterial({ color: 0xc9c7c1 }),          // a finished piece used whole: grey, double-click for its guide
   wall: new THREE.MeshBasicMaterial({ color: 0xeceae4 }),
   edge: new THREE.LineBasicMaterial({ color: 0x141414 }),
   faint: new THREE.LineBasicMaterial({ color: 0x141414, transparent: true, opacity: 0.28 }),
@@ -10013,6 +10327,7 @@ function asmKit() {
   const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100), ctl = new OrbitControls(cam, r.domElement);
   ctl.enableDamping = false;
   ctl.addEventListener('change', asmDraw);
+  r.domElement.addEventListener('dblclick', asmDouble);
   const root = new THREE.Group(), dashes = new THREE.LineSegments(new THREE.BufferGeometry(), ASM_MAT.dash);
   s.add(root, dashes);
   asm = { el, r, s, cam, ctl, root, dashes };
@@ -10132,7 +10447,7 @@ function asmInfo(kit) {
   const fill = [], f = (t) => `data-af="${fill.push(t) - 1}"`;          // names from shops: set as text
   const link = ([, q]) => shopLink(amazonSearch(q), WORKSHOP_REF, 'Amazon ↗', ' class="asm-buy"');
   const parts = kit.parts.map(p => `<div class="asm-row"><span class="asm-tag">${p.letter}</span>
-    <span class="tx"><b>${p.name}</b><small>${p.size}${p.each ? ' · ' + p.each : ''}${p.note ? ' · ' + p.note : ''}</small></span><span class="num">× ${p.count}</span></div>`).join('');
+    <span class="tx"><b>${p.name}</b><small>${p.size}${p.each ? ' · ' + p.each : ''}${p.note ? ' · ' + p.note : ''}</small></span>${p.go ? `<button type="button" class="asm-buy link" data-whole="${p.letter}">Its guide</button>` : ''}<span class="num">× ${p.count}</span></div>`).join('');
   // what it's cut from; or, for a shop's flat-pack, its boxes: each with its booklet and the fixings in it, by the shop's part numbers
   const st = kit.stock, boxed = st.kind === 'box', many = boxed && st.boxes.length > 1, plan = st.kind === 'strips'
     ? `<div class="asm-plan"><span class="asm-prof">${profileSvg(st.prof, '#e7e1d6')}</span><b ${f(st.name)}></b></div>${stripsSvg(st)}`
@@ -10169,7 +10484,7 @@ let asmOpener = null;
 function openAssembly(kit, keep = false) {
   if (!kit) return;
   const A = asmKit(), was = keep && asmState ? { step: asmState.step, e: asmState.target ?? asmState.e, scroll: $('asm-info').scrollTop } : null;
-  if (!was) asmOpener = document.activeElement;      // focus goes back there on closing
+  if (!was && $('asm').hidden) asmOpener = document.activeElement;      // focus goes back there on closing (not a guide opened over one)
   disposeTree(A.root); A.root.clear();
   const size = kit.wall ? Math.max(kit.wall.w, kit.wall.h) : Math.max(...kit.pieces.map(pc => pc.move.length()), 0.3);
   ASM_MAT.dash.dashSize = size * 0.025; ASM_MAT.dash.gapSize = size * 0.018;
@@ -10182,7 +10497,7 @@ function openAssembly(kit, keep = false) {
   }
   const pieces = kit.pieces.map(pc => {
     const geo = pc.geo(), obj = new THREE.Group(), lines = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), ASM_MAT.edge);
-    obj.add(new THREE.Mesh(geo, ASM_MAT.face), lines);
+    obj.add(new THREE.Mesh(geo, pc.whole ? ASM_MAT.whole : ASM_MAT.face), lines);
     const base = new THREE.Vector3(), quat = new THREE.Quaternion(), scale = new THREE.Vector3();
     pc.mat.decompose(base, quat, scale); obj.quaternion.copy(quat);
     geo.computeBoundingBox();
@@ -10206,7 +10521,12 @@ function openAssembly(kit, keep = false) {
   info.scrollTop = 0; asmFit(); asmStep(0);
   $('asm-close').focus();
 }
-function closeAssembly() {
+/* Close the view: back to the guide it was opened over (a whole piece's, from a project's), or out of it. A guide at its own address
+   (kit.route: a published piece, a catalogue product's) goes back to where the person was before; fromRoute: the address already
+   changed (Back, another link), so it's left as it is. */
+function closeAssembly(fromRoute = false) {
+  const st = asmState, back = st && st.kit.back, route = st && st.kit.route;
+  if (back && !fromRoute) { openAssembly(back); return; }
   cancelAnimationFrame(asmAnim);
   $('asm').hidden = true;
   if (asm) { disposeTree(asm.root); asm.root.clear(); }
@@ -10214,10 +10534,32 @@ function closeAssembly() {
   pauseRoom(false);
   if (asmOpener && asmOpener.isConnected) asmOpener.focus();
   asmOpener = null;
+  if (route && !fromRoute) location.hash = '#' + guideFrom;
 }
-$('asm-close').addEventListener('click', closeAssembly);
+/* Double-click a whole piece (a KALLAX in a project made from one): its own guide. */
+function asmDouble(e) {
+  const A = asm, st = asmState; if (!A || !st) return;
+  const b = A.r.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1), A.cam);
+  const objs = st.pieces.filter(pc => pc.whole && pc.obj.visible).map(pc => pc.obj), hit = ray.intersectObjects(objs, true)[0];
+  const pc = hit && st.pieces.find(x => x.whole && x.obj === hit.object.parent);
+  if (pc) openWhole(pc.whole);
+}
+/* A whole piece's guide: at its own address when this guide has one (Back comes back), otherwise opened over this one (from a room's
+   piece), which closing it brings back. */
+function openWhole(w) {
+  const st = asmState;
+  if (st && st.kit.route) { location.hash = '#' + w.route; return; }
+  const p = allProducts().find(x => x.ref === w.ref), kit = p && canTakeApart(p) ? pieceKit(JSON.parse(JSON.stringify(p))) : null;
+  if (!kit) { toast('Kobo can’t show how that one is made.'); return; }
+  kit.back = st ? st.kit : null; openAssembly(kit);
+}
+$('asm-close').addEventListener('click', () => closeAssembly());
 $('asm-info').addEventListener('click', (e) => {
-  const kit = asmState && asmState.kit; if (!kit || !kit.choose) return;
+  const kit = asmState && asmState.kit; if (!kit) return;
+  const wb = e.target.closest('[data-whole]');                   // a whole piece's guide, from its row under Parts
+  if (wb) { const pc = asmState.pieces.find(x => x.whole && x.letter === wb.dataset.whole); if (pc) openWhole(pc.whole); return; }
+  if (!kit.choose) return;
   // another kind of runner: the piece takes it and its drawers are made again, the step and the slider kept
   const r = e.target.closest('[data-runner]');
   if (r) {

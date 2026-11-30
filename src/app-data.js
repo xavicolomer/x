@@ -555,7 +555,7 @@ async function connect() {
     try {
       const r = await fetch('config.json', { cache: 'no-store' });
       const cfg = r.ok ? await r.json() : null;
-      if (cfg && cfg.apiBase) { rt = awsRuntime(cfg); await rt.ready(); S.cloud = rt; }
+      if (cfg && cfg.apiBase) { rt = awsRuntime(cfg); await rt.ready(); S.cloud = rt; S.gaId = typeof cfg.gaId === 'string' ? cfg.gaId : null; }
     } catch (e) {}
   }
   if (!rt && typeof localRuntime !== 'undefined') rt = localRuntime;
@@ -662,6 +662,8 @@ function cleanPieceSummary(x) {
   const s = x.summary && typeof x.summary === 'object' ? x.summary : {};
   return { owner: x.owner, id: x.id, ownerName: str(x.ownerName, 60), name: str(s.name, 60, 'Piece'), cover: ASSET.test(s.cover || '') ? s.cover : null,
     w: num(s.w, 0.05, 5, 0.6), d: num(s.d, 0.05, 5, 0.4), h: num(s.h, 0.05, 5, 0.8), rating: cleanRating(x.rating), updatedAt: num(x.updatedAt, 0, 1e14, 0),
+    // the products it's made from (a whole KALLAX), by their catalogue refs: a product's guide lists what's made with it
+    uses: (Array.isArray(s.uses) ? s.uses.slice(0, 8) : []).filter(u => u && typeof u.ref === 'string' && /^(shop|basic):[\w:-]{1,130}$/.test(u.ref)).map(u => ({ ref: u.ref, whole: u.whole === true })),
     offers: (Array.isArray(s.offers) ? s.offers.slice(0, 20) : []).filter((o, i, a) => o && hasKey(OFFER_TYPES, o.type) && a.findIndex(x => x && x.type === o.type) === i).slice(0, 2)
       .map(o => ({ type: o.type, price: num(o.price, 0, 1e6, null), currency: hasKey(CURRENCIES, o.currency) ? o.currency : 'EUR' })) };
 }

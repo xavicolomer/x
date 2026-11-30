@@ -97,8 +97,15 @@ function roomSVG(r, s, ox, oy, wrap) {
 /* ---------- Router ---------- */
 const VIEWS = ['explore', 'rooms', 'saved', 'catalogue', 'shop'];
 let view = 'explore';
+/* Guides have their own addresses: a published piece's page (#piece=owner/id) and How it's made for a catalogue product
+   (#make=shop/product, basic/id for Kobo's own), opened over Explore. guideFrom: where closing one goes back to. */
+let guideFrom = 'explore', pendingMake = null;
 function route() {
   const h = location.hash.slice(1), join = h.startsWith('join='), pm = /^piece=([\w-]{1,80})\/([\w-]{1,60})$/.exec(h);
+  const mm = /^make=([\w-]{1,60})\/([\w-]{1,80})$/.exec(h);
+  if (!pm && !mm) guideFrom = h && !join ? h : 'explore';
+  if (asmState && asmState.kit.route && asmState.kit.route !== h) closeAssembly(true);      // Back, or another link: that guide closes
+  pendingMake = mm ? [mm[1], mm[2]] : null;
   const lm = /^saved\/([\w-]{1,60})$/.exec(h), sm = /^list=([\w-]{20,100})$/.exec(h);
   view = VIEWS.includes(h) ? h : join ? 'rooms' : lm || sm ? 'saved' : 'explore';     // an invite's link: My homes, then the invite
   openListId = lm ? lm[1] : null; armedList = null;                              // one of your lists, or one shared by its link
@@ -110,12 +117,15 @@ function route() {
   for (const a of document.querySelectorAll('[data-nav]')) { if (a.dataset.nav === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   if (view === 'rooms' && S.connected) loadShared();
   render();
+  trackPage();                                         // analytics.js: only with a yes, and only the page's kind
   if (join) { takeJoin(); if (S.connected) offerJoin(); }
   if (pendingPiece && S.connected) takePiece();
+  if (pendingMake && S.ready.shops) takeMake();
 }
 window.addEventListener('hashchange', route);
 function render() {
   renderWho();
+  if (pendingMake && S.ready.shops) takeMake();                 // a product's guide from its link, once the catalogue is in
   $('nav-saved').hidden = !listsOn();
   if (view === 'explore') renderExplore();
   else if (view === 'rooms') renderMyRooms();
@@ -136,7 +146,7 @@ function renderWho() {
   if (S.cloud) {
     if (!S.uid) { el.innerHTML = '<span>Your homes stay in this browser until you sign in</span><button type="button" class="btn small primary" id="sign-in">Sign in</button>'; return; }
     el.innerHTML = `<button type="button" class="who-btn" id="who-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="who-menu"><img alt="" referrerpolicy="no-referrer" src="${esc(S.me.avatarUrl)}"></button>
-      <div class="menu" id="who-menu" role="menu" aria-labelledby="who-btn" hidden><div class="menu-h"><b></b><small></small></div>${S.isAdmin ? '<button type="button" role="menuitem" id="open-settings">Settings</button><button type="button" role="menuitem" id="open-explore">Explore’s hero and ads</button>' : ''}<button type="button" role="menuitem" id="open-units">Units…</button><button type="button" role="menuitem" id="sign-out">Sign out</button></div>`;
+      <div class="menu" id="who-menu" role="menu" aria-labelledby="who-btn" hidden><div class="menu-h"><b></b><small></small></div>${S.isAdmin ? '<button type="button" role="menuitem" id="open-settings">Settings</button><button type="button" role="menuitem" id="open-explore">Explore’s hero and ads</button><button type="button" role="menuitem" id="open-feedback">Feedback people sent</button>' : ''}<button type="button" role="menuitem" id="open-units">Units…</button>${analyticsAsks() ? '<button type="button" role="menuitem" id="open-privacy">Privacy and cookies…</button>' : ''}<button type="button" role="menuitem" id="sign-out">Sign out</button></div>`;
     const name = S.me.name || 'You', b = el.querySelector('#who-btn'), img = b.querySelector('img');
     b.setAttribute('aria-label', `Your account: ${name}`); b.title = name;
     img.addEventListener('error', () => { if (S.me.initialsUrl) img.src = S.me.initialsUrl; }, { once: true });   // a photo that won't load: the initials
@@ -646,10 +656,10 @@ async function openPiece(owner, id) {
   let r = null;
   try { r = await S.cloud.pieces.open(owner, id); } catch (e) { r = null; }
   const pc = r && r.doc ? cleanPiece(r.doc) : null;
-  if (!pc || !canTakeApart(pc.p)) { toast(r ? 'This piece can’t be shown here.' : 'This piece isn’t in Explore any more.'); return; }
+  if (!pc || !canTakeApart(pc.p)) { history.replaceState(null, '', location.pathname + '#' + guideFrom); toast(r ? 'This piece can’t be shown here.' : 'This piece isn’t in Explore any more.'); return; }
   const kit = pieceKit(pc.p), by = str(r.ownerName, 60) || 'someone', url = `${location.origin}${location.pathname}#piece=${owner}/${id}`;
   kit.title = pc.name; kit.sub = `By ${by}`;
-  kit.piece = { owner, id, pc, url };
+  kit.piece = { owner, id, pc, url }; kit.route = `piece=${owner}/${id}`;
   kit.top = (f) => `<div class="pc-top">
       ${pc.notes ? `<p class="pc-notes" ${f(pc.notes)}></p>` : ''}
       ${rateHtml('piece', owner, id)}
@@ -664,8 +674,27 @@ async function openPiece(owner, id) {
 }
 function takePiece() {
   const [o, id] = pendingPiece; pendingPiece = null;
-  history.replaceState(null, '', location.pathname + '#explore');
-  if (piecesOn()) { loadPieces(); openPiece(o, id); } else toast('Furniture projects open in Kobo on the web.');
+  if (asmState && asmState.kit.route === `piece=${o}/${id}`) return;                       // already open
+  if (piecesOn()) { loadPieces(); openPiece(o, id); }
+  else { history.replaceState(null, '', location.pathname + '#' + guideFrom); toast('Furniture projects open in Kobo on the web.'); }
+}
+/* How it's made for a product in the catalogue, at its own address: Place in a room, its shop, its link, and the projects published
+   as made with it (what a project made from a whole one, like a KALLAX on legs, opens on double-clicking its grey block). */
+function takeMake() {
+  const [a, b] = pendingMake, route = `make=${a}/${b}`; pendingMake = null;
+  if (asmState && asmState.kit.route === route) return;
+  const ref = a === 'basic' ? 'basic:' + b : `shop:${a}:${b}`, p = allProducts().find(x => x.ref === ref);
+  const kit = p && canTakeApart(p) ? pieceKit(JSON.parse(JSON.stringify(p))) : null;
+  if (!kit) { history.replaceState(null, '', location.pathname + '#' + guideFrom); toast('Kobo can’t show how that one is made.'); return; }
+  const made = piecesOn() ? S.pieces.filter(x => x.uses.some(u => u.ref === ref)) : [];
+  kit.route = route;
+  kit.piece = { pc: { p, name: p.name }, url: `${location.origin}${location.pathname}#${route}` };
+  kit.top = (f) => `<div class="pc-top">
+      <div class="pair"><button type="button" class="btn primary" data-pc="place">Place in a room</button><button type="button" class="btn" data-pc="link">Copy its link</button></div>
+      ${shopLink(p.url, p.ref, 'See it in the shop ↗', ' class="btn small"')}
+      ${made.length ? `<div class="sec-h">Made with it</div><div class="asm-list">${made.map(x => `<a class="asm-row" href="#piece=${x.owner}/${x.id}"><span class="tx"><b ${f(x.name)}></b><small ${f('By ' + (x.ownerName || 'someone'))}></small></span></a>`).join('')}</div>` : ''}
+    </div>`;
+  openAssembly(kit);
 }
 $('asm-info').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-pc]'), P = asmState && asmState.kit && asmState.kit.piece; if (!b || !P) return;
@@ -732,8 +761,10 @@ async function publishPiece(it, f) {
   let cover = null;
   try { const png = await (await fetch(await productPreview(it.p))).blob(); cover = (await S.assets.upload(png, { type: 'image/png' })).id; } catch (e) { /* published without a picture */ }
   const doc = cleanPiece({ name: f.name, notes: f.notes, p: it.p, cover, offers: f.offers, updatedAt: Date.now() });
-  const summary = { name: doc.name, cover: doc.cover, w: doc.p.w, d: doc.p.d, h: doc.p.h, offers: doc.offers.map(o => ({ type: o.type, price: o.price, currency: o.currency })) };
+  const kit = pieceKit(doc.p), uses = kit && kit.uses ? kit.uses : [];        // what it's made from, so a product's guide lists it
+  const summary = { name: doc.name, cover: doc.cover, w: doc.p.w, d: doc.p.d, h: doc.p.h, uses, offers: doc.offers.map(o => ({ type: o.type, price: o.price, currency: o.currency })) };
   await S.cloud.pieces.publish(id, doc, summary, !!f.asKobo);
+  track('publish', { content_type: 'piece', as_kobo: !!f.asKobo });
   if (studio && studio.mode === 'edit' && it.piece !== id) { it.piece = id; changed(false); renderProps(); }
   loadPieces(true);
 }
@@ -1145,6 +1176,72 @@ $('shop-form').addEventListener('submit', async (e) => {
   try { await saveVendor(v); pendingLogo = null; $('shop-status').textContent = v.curated ? 'Saved. This vendor is in the catalogue.' : 'Saved. Your shop is in the catalogue.'; }
   catch (er) { $('shop-status').textContent = 'Couldn’t save. Check your access and try again.'; }
 });
+/* ---------- Feedback: from anywhere on the web, kept in Kobo's database for its admins ----------
+   The header's Feedback, How it's made's bar, the studio's ⋯. What someone writes goes with its kind and where they are: the page's
+   kind (analytics.js's pagePath), the studio's mode, a guide at its own address (its title: a published piece's or a product's
+   name); never a home's name. Signed in, with their account, so Kobo can answer; signed out, without a name. */
+const FEEDBACK_KINDS = { idea: 'An idea', problem: 'Something’s wrong', praise: 'Something I like', privacy: 'My data' };
+function feedbackWhere() {
+  const st = asmState, guide = st && st.kit.route ? ` · ${st.kit.title}` : st ? ' · How it’s made' : '';
+  return (studio ? '/studio/' + (studio.mode === 'edit' ? 'edit' : 'view') : pagePath()) + guide;
+}
+function feedbackDialog() {
+  if (!S.cloud || !S.cloud.feedback) { toast('Feedback is sent from Kobo on the web.'); return; }
+  let kind = 'idea';
+  const box = openDialog(`<form style="display:flex;flex-direction:column;gap:12px"><div class="dlg-h"><h2 id="dlg-title">Send feedback</h2><button type="button" class="btn small" data-close>Cancel</button></div>
+    <div class="chips" role="group" aria-label="What it's about">${Object.entries(FEEDBACK_KINDS).map(([k, n]) => `<button type="button" class="chip" data-fb-kind="${k}" aria-pressed="${k === kind}">${n}</button>`).join('')}</div>
+    <label class="field"><span>What would you tell us?</span><span class="in"><textarea id="fb-text" maxlength="2000" rows="5" required placeholder="What you were doing, what you expected, what would make Kobo better"></textarea></span></label>
+    <p class="note" style="margin:0">${S.uid ? 'Sent with your account, so we can answer you.' : 'Sent without your name. Sign in first if you’d like an answer.'} It says which page you’re on, never what’s in your homes. ${analyticsAsks() ? '<button type="button" class="asm-buy link" data-fb-privacy style="padding:0">Privacy and cookies</button>' : ''}</p>
+    <div style="display:flex;justify-content:flex-end"><button type="submit" class="btn primary" id="fb-send">Send</button></div></form>`,
+  (e) => {
+    const k = e.target.closest('[data-fb-kind]');
+    if (k) { kind = k.dataset.fbKind; for (const c of box.querySelectorAll('[data-fb-kind]')) c.setAttribute('aria-pressed', c === k); return; }
+    if (e.target.closest('[data-fb-privacy]')) privacyDialog();
+  },
+  async () => {
+    const text = $('fb-text').value.trim(), send = $('fb-send');
+    if (!text) { $('fb-text').focus(); return; }
+    send.disabled = true;
+    try { await S.cloud.feedback.send({ kind, text, where: feedbackWhere() }); closeDialog(); track('feedback_sent', { kind }); toast('Thanks: it’s with us now.'); }
+    catch (er) { send.disabled = false; toast('Couldn’t send it just now. Try again in a moment.'); }
+  });
+  box.style.width = 'min(520px, 100%)';
+  $('fb-text').focus();
+}
+/* Privacy and cookies: the one choice Kobo asks for (analytics.js), changed at any time, and its page. */
+function privacyDialog() {
+  const on = consentRead() === 'granted';
+  const box = openDialog(`<div class="dlg-h"><h2 id="dlg-title">Privacy and cookies</h2><button type="button" class="btn small" data-close>Done</button></div>
+    <label class="switch" for="pv-ga"><input type="checkbox" role="switch" id="pv-ga"${on ? ' checked' : ''}><span class="sw" aria-hidden="true"></span><span>Count my visits and clicks with Google Analytics</span></label>
+    <p class="note" style="margin:0">It shows us what people use, so we know what to make better: the kinds of page you open and the controls you click, never your homes, your name or what you type. Off, nothing from Google loads, and its cookies are deleted.</p>
+    <p class="note" style="margin:0"><a href="privacy.html" target="_blank" rel="noopener">What Kobo keeps, and why ↗</a></p>`);
+  box.style.cssText += ';display:flex;flex-direction:column;gap:12px;width:min(480px, 100%)';
+  box.onchange = (e) => { if (e.target.id === 'pv-ga') { setConsent(e.target.checked ? 'granted' : 'denied'); toast(e.target.checked ? 'Thanks: Kobo counts your visits now.' : 'Off: nothing more goes to Google, and its cookies are gone.'); } };
+}
+/* What people sent, for Kobo's admins: open first, newest first, each with its kind, where it came from, who (when signed in), and
+   Done. Their words go in as text. */
+async function feedbackList() {
+  let list = [];
+  try { list = await S.cloud.feedback.list(); } catch (e) { toast('Couldn’t load the feedback just now.'); return; }
+  const fill = [], f = (t) => `data-ff="${fill.push(t) - 1}"`;
+  const rows = () => [...list].sort((a, b) => (a.done - b.done) || (b.at - a.at)).map(x => `<div class="fbk${x.done ? ' done' : ''}">
+      <div class="fbk-h"><span class="pill">${esc(FEEDBACK_KINDS[x.kind] || 'Other')}</span><small ${f(`${new Date(x.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${x.signedIn ? x.ownerName || 'Signed in' : 'Signed out'} · ${x.where || '—'}`)}></small></div>
+      <p ${f(x.text)}></p>
+      <label class="check"><input type="checkbox" data-fb-done="${esc(x.id)}"${x.done ? ' checked' : ''}><span>Done</span></label>
+    </div>`).join('') || '<p class="note">Nothing yet.</p>';
+  const draw = () => { box.querySelector('#fbk-list').innerHTML = rows(); for (const el of box.querySelectorAll('[data-ff]')) el.textContent = fill[+el.dataset.ff] || ''; };
+  const box = openDialog(`<div class="dlg-h"><h2 id="dlg-title">Feedback people sent</h2><button type="button" class="btn small" data-close>Close</button></div>
+    <p class="note" style="margin:0">${list.filter(x => !x.done).length} open, ${list.filter(x => x.done).length} done.</p><div id="fbk-list" style="display:flex;flex-direction:column;gap:10px"></div>`);
+  box.style.cssText += ';display:flex;flex-direction:column;gap:12px;width:min(640px, 100%)';
+  draw();
+  box.onchange = async (e) => {
+    const id = e.target.dataset && e.target.dataset.fbDone; if (!id) return;
+    const x = list.find(y => y.id === id); if (!x) return;
+    e.target.disabled = true;
+    try { await S.cloud.feedback.done(id, e.target.checked); x.done = e.target.checked; fill.length = 0; draw(); }
+    catch (er) { e.target.checked = !e.target.checked; e.target.disabled = false; toast('Couldn’t change that just now.'); }
+  };
+}
 /* ---------- Units: metric or imperial, for this device (app-data.js) ---------- */
 function unitsDialog() {
   const region = browserRegion();
@@ -1538,11 +1635,14 @@ document.addEventListener('click', async (e) => {
   if (t.id === 'sign-out') { whoMenu(false); S.cloud.signOut(); return; }
   if (t.id === 'open-settings' || t.hasAttribute('data-settings')) { if ($('who-menu')) whoMenu(false); settingsDialog(); return; }
   if (t.id === 'open-units') { whoMenu(false); unitsDialog(); return; }
+  if (t.id === 'fb-open' || t.id === 'asm-fb') { feedbackDialog(); return; }
+  if (t.id === 'open-privacy') { whoMenu(false); privacyDialog(); return; }
+  if (t.id === 'open-feedback') { whoMenu(false); feedbackList(); return; }
   if (t.id === 'open-explore' || t.dataset.exploreEdit) { if ($('who-menu')) whoMenu(false); exploreDialog(t.dataset.exploreEdit); return; }
   if (t.dataset.edit) { openEditor(t.dataset.edit); return; }
   if (t.dataset.openPub) { const [o, id] = t.dataset.openPub.split('|'); openViewer(o, id); return; }
   if (t.dataset.openShared) { const [o, id] = t.dataset.openShared.split('|'); openShared(o, id); return; }
-  if (t.dataset.openPiece) { const [o, id] = t.dataset.openPiece.split('|'); openPiece(o, id); return; }
+  if (t.dataset.openPiece) { const [o, id] = t.dataset.openPiece.split('|'); location.hash = `#piece=${o}/${id}`; return; }     // its own address: route() opens it
   if (t.dataset.leave) {                 // asks again, like Delete; its owner can invite them back
     const k = t.dataset.leave;
     if (armedLeave !== k) { armedLeave = k; renderMyRooms(); setTimeout(() => { if (armedLeave === k) { armedLeave = null; renderMyRooms(); } }, 4000); return; }
@@ -1591,6 +1691,7 @@ let studio = null, saveTimer = 0;
 function openStudio(st) {
   studio = st;
   histReset();
+  trackPage('/studio/' + (st.version ? 'version' : st.share ? 'shared' : st.mode === 'edit' ? 'edit' : 'view'));     // its kind, never its name
   const one = st.home.rooms.length === 1;
   studio.room = st.focus ? st.home.rooms.find(r => r.id === st.focus) || null : one ? st.home.rooms[0] : null;
   document.body.classList.add('studio-open');
@@ -1657,6 +1758,7 @@ function closeStudio() {
   stMenu(false); endNames();
   document.body.classList.remove('studio-open');
   render();
+  trackPage();                                          // back on the page it opened from
 }
 $('st-back').addEventListener('click', closeStudio);
 
@@ -2043,6 +2145,7 @@ function renderStudio() {
   } else if (h.looks) more.push('<button type="button" role="menuitem" id="st-look-cmp">Compare looks</button>');
   if (S.downloads) more.push('<button type="button" role="menuitem" id="st-dl">Download</button>');
   more.push('<button type="button" role="menuitem" id="st-units">Units…</button>');
+  if (S.cloud && S.cloud.feedback) more.push('<button type="button" role="menuitem" id="st-feedback">Send feedback…</button>');
   if (st.version) acts.innerHTML = moreMenu(more) + '<button type="button" class="btn small primary" id="st-restore"><span class="lbl-long">Restore this version</span><span class="lbl-short">Restore</span></button>';
   else if (edit && st.share) acts.innerHTML = UNDO_BTNS + moreMenu(more);          // only its owner publishes it
   else if (edit) {
@@ -2096,6 +2199,7 @@ $('st-actions').addEventListener('click', async (e) => {
   if (b.id === 'st-look-ren') { lookNameDialog(st.home.looks.find(l => l.id === st.home.look)); return; }
   if (b.id === 'st-look-cmp') { compareLooks(); return; }
   if (b.id === 'st-units') { unitsDialog(); return; }
+  if (b.id === 'st-feedback') { feedbackDialog(); return; }
   if (b.id === 'st-look-del') {
     if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Click again to delete it'; return; }
     stMenu(false);
@@ -2110,6 +2214,7 @@ $('st-actions').addEventListener('click', async (e) => {
     try {
       const picked = !!st.home.coverPicked;
       await publish(st.id, st.home, picked ? null : await captureCover());
+      track('publish', { content_type: 'home', rooms: st.home.rooms.length });
       const lk = st.home.looks && st.home.looks.find(l => l.id === st.home.look);        // one look goes to Explore: the one you're in
       toast(`${lk ? `Published as the look ${lk.name}; the others stay with you.` : 'Published.'} ${picked ? 'It’s in Explore with the picture you chose.' : 'It’s in Explore with a picture of this view.'}`);
     }
@@ -3459,6 +3564,7 @@ function addProduct(ref, product = null) {
   const p = product || allProducts().find(x => x.ref === ref); if (!p) return;
   if (!studio.room) { toast('Pick a room first, then add furniture to it.'); return; }
   const r = studio.room, it = { id: newId('i'), x: 0, z: 0, rot: 0, p: cleanProduct(p) };
+  track('add_to_room', { item_id: gaRef(p.ref), item_category: p.kind });
   ctx(r);
   const c = freeSpot(r, it); it.x = c.x; it.z = c.z;
   r.items.push(it);
@@ -3709,7 +3815,10 @@ queueMicrotask(() => { route(); connect().then(() => {
   }
   if (S.cloud) $('rooms-intro').textContent = 'A single room or a whole flat. Only you, and the people you share one with, see these. Publishing puts a copy in Explore, with a picture of the view you’re looking at.';
   S.connected = true;
+  // on the web: Feedback in the header and How it's made's bar, and analytics, which asks first (analytics.js)
+  $('fb-open').hidden = $('asm-fb').hidden = !(S.cloud && S.cloud.feedback);
+  analyticsStart(S.gaId);
   loadShared(true);
   // an invite's link, also when it's back from the sign-in page (which brings the address's #join= back only now): route() offers it
-  if (/^#(join|piece|list)=/.test(location.hash)) route(); else render();
+  if (/^#(join|piece|list|make)=/.test(location.hash)) route(); else render();
 }); });

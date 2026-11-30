@@ -49,6 +49,7 @@ Options, passed as `-c name=value`:
 | `rateLimit`, `burstLimit` | `10`, `20` | API requests per second |
 | `authDomainPrefix` | `kobo-<account id>`; `cdk.json` sets `kobo-design` | Prefix of the Cognito sign-in page address (must be unique worldwide) |
 | `devOrigins` | none | Extra addresses allowed to sign in, e.g. `http://localhost:8080` |
+| `gaId` | none; `cdk.json` sets this deployment's, `G-3GDL2QQJV3` | Google Analytics 4's measurement id, passed to the app in `config.json`; the app asks for consent before loading it, and without one never does |
 | `domain` | none; `cdk.json` sets this deployment's, `app.kobo.design` | The site's own address: see [Own address](#own-address) |
 | `zone` | the `domain` itself; `cdk.json` sets `kobo.design` | The Route 53 zone the address goes in |
 | `googleSignIn` | `false`; `cdk.json` sets `true` | Offers Google on the sign-in page: see [Google sign-in](#google-sign-in) |
@@ -127,6 +128,7 @@ One table, keys `PK` and `SK`, and one index `GSI1`:
 | `USER#<sub>` | `LIST#<id>` | A list of projects someone saved (`doc`), with `token` while it's shared with a link. At most 100 each | |
 | `LISTLINK#<token>` | `LINK` | A list's share link: whoever has the token reads the list (`GET /api/lists/{token}`). Deleted when sharing is turned off or the list is deleted | |
 | `RATING#<kind>#<owner>#<id>` | `TOTAL` | That project's ratings added up (`sum`, `count`, `ver`), changed in one transaction with the rating; kept after unpublishing | `RATINGS#<kind>` / `<owner>#<id>` |
+| `FEEDBACK` | `FB#<id>` | What someone sent from Feedback in the app: `kind` (idea, problem, praise, privacy, other), `text` (at most 2,000 characters), `where` (the page's kind), `at`, and `owner` and `ownerName` when signed in; `done` when an admin marks it. Sent with `POST /api/feedback` (signed out) or `POST /api/me/feedback`; only admins read it (`GET /api/feedback`) and mark it (`PUT /api/feedback/{id}`) | |
 
 Homes, shops and settings are stored as JSON text. The app checks and cleans everything it reads, and the API limits each document to 350 KB.
 

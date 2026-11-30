@@ -24,7 +24,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // The catalogues that ship with the app (src/data, docs/CATALOG.md); the API serves the same files (BUILTIN_SHOPS in infra/lambda/api.mjs).
 const SHOPS = ['ikea-es', 'servei-estacio', 'kobo-paint', 'bruguer', 'titanlux'];
 const seed = `const SHOP_SEEDS = { ${SHOPS.map(id => `'${id}': ${read(`data/${id}.json`).trim()}`).join(', ')} };\n`;
-const app = read('engine.js').replace('/*@@FINISH@@*/', read('finish.js')) + '\n' + read('runtime-local.js') + '\n' + read('runtime-aws.js') + '\n' + read('app-data.js') + '\n' + read('catalog.js') + '\n' + read('app-ui.js') + '\n' + read('assembly.js') + '\n' + read('projector.js');
+const app = read('engine.js').replace('/*@@FINISH@@*/', read('finish.js')) + '\n' + read('runtime-local.js') + '\n' + read('runtime-aws.js') + '\n' + read('app-data.js') + '\n' + read('catalog.js') + '\n' + read('app-ui.js') + '\n' + read('analytics.js') + '\n' + read('assembly.js') + '\n' + read('projector.js');
 const source = imports + seed + app;
 
 // index.html: everything before <header> belongs in <head>; the rest is the body. Drop its CDN import map and module script.
@@ -56,6 +56,8 @@ writeFileSync(join(DIST, 'kobo.html'), shell(offlineHead, `<script type="module"
 // The same file is the website for AWS: served with a config.json, it uses the API instead of this browser's storage.
 mkdirSync(join(DIST, 'web'), { recursive: true });
 writeFileSync(join(DIST, 'web', 'index.html'), readFileSync(join(DIST, 'kobo.html')));
+// its privacy page, served beside it: the consent bar, the feedback dialog and Google's sign-in screen link to it
+writeFileSync(join(DIST, 'web', 'privacy.html'), read('privacy.html'));
 
 // 2. claude.ai artifact: the page content only (the platform adds the document shell), three.js from the CDN.
 const artifactScript = `<script type="importmap">

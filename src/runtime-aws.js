@@ -258,9 +258,15 @@ function awsRuntime(cfg) {
     unshare: (id) => api('DELETE', `/me/lists/${enc(id)}/link`),
     async open(token) { const r = await api('GET', `/lists/${enc(token)}`); return { ...r, doc: parse(r.doc) }; },
   };
+  /* ----- feedback (only here): anyone sends it, signed in with their account; admins read it all and mark it done ----- */
+  const feedback = {
+    send: (f) => api('POST', me() ? '/me/feedback' : '/feedback', { kind: f.kind, text: f.text, where: f.where }),
+    async list() { return (await api('GET', '/feedback')).feedback || []; },
+    done: (id, done) => api('PUT', `/feedback/${enc(id)}`, { done: !!done }),
+  };
   return {
     use: async (name) => ({ db, user, assets, downloads }[name] || null),
-    ready: finishSignIn, signIn, signOut, sharing, pieces, ratings, lists,
+    ready: finishSignIn, signIn, signOut, sharing, pieces, ratings, lists, feedback,
     get signedIn() { return !!me(); },
   };
 }

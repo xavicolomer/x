@@ -149,6 +149,25 @@ test('pieces as Kobo: only admins publish one, shown by Kobo and marked house, s
   assert.equal((await call(h, 'DELETE /api/pieces/{owner}/{id}', { params: { owner: 'mod', id: 'pc-1' }, user: as('mod', 'Mod', '[admins]') })).status, 200);
 });
 
+test('feedback: anyone sends it, signed in with their account; only admins read it and mark it done', async () => {
+  const h = setup();
+  const send = (body, user) => call(h, user ? 'POST /api/me/feedback' : 'POST /api/feedback', { body, user });
+  assert.equal((await send({ text: '   ' })).status, 400);
+  assert.equal((await send({ text: 'x'.repeat(2001) })).status, 400);
+  assert.equal((await send({ kind: 'idea', text: ' Search for what people made from a KALLAX ', where: '/explore · Furniture' })).status, 200);
+  const mine = await send({ kind: 'nope', text: 'The hammer showed through the cubes', where: '/piece/pc-1\u0007' }, as('ana', 'Ana'));
+  assert.equal(mine.status, 200); assert.match(mine.body.id, /^fb-[\w-]+$/);
+  assert.equal((await call(h, 'GET /api/feedback', { user: as('ana', 'Ana') })).status, 403);
+  const all = (await call(h, 'GET /api/feedback', { user: as('mod', 'Mod', '[admins]') })).body.feedback;
+  assert.deepEqual(all.map(f => [f.kind, f.text, f.where, f.ownerName, f.signedIn, f.done]), [
+    ['other', 'The hammer showed through the cubes', '/piece/pc-1', 'Ana', true, false],
+    ['idea', 'Search for what people made from a KALLAX', '/explore · Furniture', '', false, false]]);
+  assert.equal((await call(h, 'PUT /api/feedback/{id}', { params: { id: all[0].id }, body: { done: true }, user: as('ana', 'Ana') })).status, 403);
+  assert.equal((await call(h, 'PUT /api/feedback/{id}', { params: { id: 'fb-nope' }, body: { done: true }, user: as('mod', 'Mod', '[admins]') })).status, 404);
+  assert.equal((await call(h, 'PUT /api/feedback/{id}', { params: { id: all[0].id }, body: { done: true }, user: as('mod', 'Mod', '[admins]') })).status, 200);
+  assert.equal((await call(h, 'GET /api/feedback', { user: as('mod', 'Mod', '[admins]') })).body.feedback[0].done, true);
+});
+
 test('ratings: 1 to 5 stars, one each, changed or taken back, never your own; the lists carry the totals', async () => {
   const h = setup();
   await call(h, 'PUT /api/homes/{id}', { params: { id: 'r-1' }, body: { home, summary: { ...summary, rating: { sum: 999, count: 1 } } }, user: as('ana', 'Ana') });
