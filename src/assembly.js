@@ -304,9 +304,10 @@ function kallaxKit(p) {
   const kx = kallaxOf(p); if (!kx) return null;
   const { w, d, h } = p, legs = kx.legs > 0.02, k = Math.max(w, d, h) * 0.45, pieces = [], parts = new Map();
   const row = (letter, name, size, note) => { const r = parts.get(letter) || { letter, name, size, note, count: 0 }; r.count++; parts.set(letter, r); };
-  // all: where a fixing goes in the All view, when that's not where its step shows it (a dowel stays in the panel it was tapped into)
-  const piece = (letter, geo, x, y, z, mv, step, all = null) => pieces.push({ letter, geo, mat: new THREE.Matrix4().makeTranslation(x, y, z), move: new THREE.Vector3(...mv), step,
-    ...(all ? { all: new THREE.Vector3(...all) } : {}) });
+  // all: where a fixing goes in the All view, when that's not where its step shows it (a dowel stays in the panel it was tapped into);
+  // from: where its dashed line starts there, when not at its place in the assembled piece (a screw's, at its panel's hole)
+  const piece = (letter, geo, x, y, z, mv, step, all = null, from = null) => pieces.push({ letter, geo, mat: new THREE.Matrix4().makeTranslation(x, y, z), move: new THREE.Vector3(...mv), step,
+    ...(all ? { all: new THREE.Vector3(...all) } : {}), ...(from ? { from: new THREE.Vector3(...from) } : {}) });
   const size = (a, b) => `${cm1(Math.max(a, b))} × ${cm1(Math.min(a, b))}`;
   // Apart, as a booklet draws it from the view's front right: the bottom stays; the sides go out to either side, far enough that the
   // column between them clears them on screen; the dividers, the shelf and the top lift out of the box in a column, in the order
@@ -342,12 +343,12 @@ function kallaxKit(p) {
   const hang = KX_SCREW.len + 0.24, screw = (up) => () => { const s = screwGeo(KX_SCREW.len, KX_SCREW.head, KX_SCREW.shaft); return up ? s : s.rotateX(Math.PI); };
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     piece('K', screw(true), sx * xs, y0, sz * zs, [0, -hang, 0], sx < 0 ? 1 : 5);                       // up through the bottom
-    piece('K', screw(false), sx * xs, y0 + kx.body, sz * zs, [0, MV.top[1] + hang, 0], 5);             // down through the top
+    piece('K', screw(false), sx * xs, y0 + kx.body, sz * zs, [0, MV.top[1] + hang, 0], 5, null, MV.top);             // down through the top
     row('K', 'Long screws', cm1(KX_SCREW.len), 'IKEA part 104321'); row('K', 'Long screws', cm1(KX_SCREW.len), 'IKEA part 104321');
   }
   // the wall brackets, inside each side at the top at the back (the booklet's step 10): apart, inwards and up over the top; in All,
   // inwards of their side, wherever it goes
-  for (const sx of [-1, 1]) { piece('M', () => bracketGeo(sx), sx * xi, yT, -d / 2, [-sx * 0.06, KALLAX_T + 0.1, 0], legs ? 8 : 7, [MV[sx < 0 ? 'left' : 'right'][0] - sx * 0.06, 0, 0]); row('M', 'Corner brackets, for the wall', 'two short screws each', 'IKEA part 115753'); }
+  for (const sx of [-1, 1]) { piece('M', () => bracketGeo(sx), sx * xi, yT, -d / 2, [-sx * 0.06, KALLAX_T + 0.1, 0], legs ? 8 : 7, [MV[sx < 0 ? 'left' : 'right'][0] - sx * 0.06, 0, 0], MV[sx < 0 ? 'left' : 'right']); row('M', 'Corner brackets, for the wall', 'two short screws each', 'IKEA part 115753'); }
   if (!legs) for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     piece('P', () => new THREE.CylinderGeometry(0.02, 0.02, 0.003, 6), sx * (w / 2 - 0.03), 0.0015, sz * (d / 2 - 0.03), [0, -0.4, 0], 6);   // below the screws
     row('P', 'Felt pads', 'stuck under the corners', 'IKEA part 10002300');
@@ -518,7 +519,8 @@ function asmDraw() {
     pc.obj.position.copy(pc.base).addScaledVector(mv, e);
     pc.lines.material = how === 'fixed' ? ASM_MAT.faint : ASM_MAT.edge;
     pc.at.copy(pc.home).addScaledVector(mv, e);
-    if (how === 'apart' && e > 0.03 && pc.move.lengthSq() > 1e-6) dash.push(pc.home.clone(), pc.at.clone());
+    const from = !st.step && pc.from ? pc.home.clone().addScaledVector(pc.from, e) : pc.home.clone();      // in All, from its panel's hole
+    if (how === 'apart' && e > 0.03 && pc.move.lengthSq() > 1e-6 && from.distanceToSquared(pc.at) > 1e-6) dash.push(from, pc.at.clone());
   }
   A.dashes.geometry.dispose();
   A.dashes.geometry = new THREE.BufferGeometry().setFromPoints(dash);
