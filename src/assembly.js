@@ -292,27 +292,32 @@ function kallaxKit(p) {
   const row = (letter, name, size, note) => { const r = parts.get(letter) || { letter, name, size, note, count: 0 }; r.count++; parts.set(letter, r); };
   const piece = (letter, geo, x, y, z, mv, step) => pieces.push({ letter, geo, mat: new THREE.Matrix4().makeTranslation(x, y, z), move: new THREE.Vector3(...mv), step });
   const size = (a, b) => `${cm1(Math.max(a, b))} × ${cm1(Math.min(a, b))}`;
-  // the panels, in the booklet's order: the bottom and a side, a divider on the bottom, the shelf across, the other divider, then
-  // the top and the other side
-  const mid = kx.legs + kx.body / 2;
+  // Apart, as a booklet draws it from the view's front right: the bottom stays; the sides go out to either side, far enough that the
+  // column between them clears them on screen; the dividers, the shelf and the top lift out of the box in a column, in the order
+  // they go in, a gap g between each (seen from above, a panel's depth shows, so the gap grows with it), a little more above the
+  // lower divider so the shelf clears the side's top in its own step; under the bottom, the plugs drop and the frame drops as a
+  // whole, its rails well above the legs they hook into (from the front right the back legs show between the front ones) and its
+  // feet below them. Fully apart (where All opens: apart) and in every step, nothing crosses another piece, in 3D or on screen.
+  const g = d * 0.5 + 0.03, side = k * 1.25, mid = kx.legs + kx.body / 2;
   for (const [kind, x, y, z, sx, sy, sz] of kallaxPanels(p, kx)) {
     const geo = () => new THREE.BoxGeometry(sx, sy, sz);
-    if (kind === 'bottom' || kind === 'top') { piece('A', geo, x, y, z, [0, kind === 'top' ? k : 0, 0], kind === 'top' ? 5 : 1); row('A', 'Top and bottom', size(sx, sz), `${mm(KALLAX_T)} mm panel`); }
-    if (kind === 'side') { piece('B', geo, x, y, z, [Math.sign(x) * k, 0, 0], x < 0 ? 1 : 5); row('B', 'Sides', size(sy, sz), `${mm(KALLAX_T)} mm panel`); }
-    if (kind === 'shelf') { piece('C', geo, x, y, z, [0, k * 0.15, k * 1.4], 3); row('C', 'Middle shelf', size(sx, sz), `${mm(KALLAX_IN)} mm panel`); }
-    if (kind === 'divider') { const low = y < mid; piece('D', geo, x, y, z, [0, low ? 0 : k * 0.25, k * 0.9], low ? 2 : 4); row('D', 'Dividers', size(sy, sz), `${mm(KALLAX_IN)} mm panel`); }
+    if (kind === 'bottom' || kind === 'top') { piece('A', geo, x, y, z, [0, kind === 'top' ? 4.4 * g : 0, 0], kind === 'top' ? 5 : 1); row('A', 'Top and bottom', size(sx, sz), `${mm(KALLAX_T)} mm panel`); }
+    if (kind === 'side') { piece('B', geo, x, y, z, [Math.sign(x) * side, 0, 0], x < 0 ? 1 : 5); row('B', 'Sides', size(sy, sz), `${mm(KALLAX_T)} mm panel`); }
+    if (kind === 'shelf') { piece('C', geo, x, y, z, [0, 2.4 * g, 0], 3); row('C', 'Middle shelf', size(sx, sz), `${mm(KALLAX_IN)} mm panel`); }
+    if (kind === 'divider') { const low = y < mid; piece('D', geo, x, y, z, [0, low ? g : 3.4 * g, 0], low ? 2 : 4); row('D', 'Dividers', size(sy, sz), `${mm(KALLAX_IN)} mm panel`); }
   }
   if (legs) {
     // the plugs, under the bottom where each leg's top takes one; then the frame: legs, rails, and feet
+    const drop = k * 1.5, out = k * 0.12, lift = k * 0.8;
     for (const [kind, x, y, z, sx, sy, sz] of kallaxFrame(p, kx)) {
-      const geo = () => new THREE.BoxGeometry(sx, sy, sz), out = [Math.sign(x) * k * 0.3, 0, Math.sign(z) * k * 0.3];
+      const geo = () => new THREE.BoxGeometry(sx, sy, sz), ox = Math.sign(x) * out, oz = Math.sign(z) * out;
       if (kind === 'leg') {
-        piece('E', geo, x, y, z, [out[0], -k * 0.8, out[2]], 7); row('E', 'Legs', `${cm1(sy)} high`, 'steel');
-        piece('J', () => new THREE.CylinderGeometry(0.014, 0.014, 0.012, 20), x, kx.legs - 0.006, z, [0, -k * 0.35, 0], 6); row('J', 'Round plugs', 'under the bottom', 'in the underframe’s box');
+        piece('E', geo, x, y, z, [ox, -drop, oz], 7); row('E', 'Legs', `${cm1(sy)} high`, 'steel');
+        piece('J', () => new THREE.CylinderGeometry(0.014, 0.014, 0.012, 20), x, kx.legs - 0.006, z, [0, -k * 0.5, 0], 6); row('J', 'Round plugs', 'under the bottom', 'in the underframe’s box');
       }
-      if (kind === 'foot') { piece('H', () => hexFoot(sx, sy), x, y, z, [out[0], -k * 1.2, out[2]], 7); row('H', 'Feet', 'screwed into the legs', 'in the underframe’s box'); }
-      if (kind === 'rail') { piece('F', geo, x, y, z, [0, -k * 0.8, Math.sign(z) * k * 0.55], 7); row('F', 'Rails, front and back', cm1(sx), 'steel'); }
-      if (kind === 'end') { piece('G', geo, x, y, z, [Math.sign(x) * k * 0.55, -k * 0.8, 0], 7); row('G', 'Rails, the ends', cm1(sz), 'steel'); }
+      if (kind === 'foot') { piece('H', () => hexFoot(sx, sy), x, y, z, [ox, -drop - k * 0.25, oz], 7); row('H', 'Feet', 'screwed into the legs', 'in the underframe’s box'); }
+      if (kind === 'rail') { piece('F', geo, x, y, z, [0, -drop + lift, oz], 7); row('F', 'Rails, front and back', cm1(sx), 'steel'); }
+      if (kind === 'end') { piece('G', geo, x, y, z, [ox, -drop + lift, 0], 7); row('G', 'Rails, the ends', cm1(sz), 'steel'); }
     }
   }
   const wallStep = { text: 'Fix it to the wall, so it can’t tip over: screw the two corner brackets to the back of the top, near the sides, two short screws each. Stand it where it goes, check it’s level and mark the wall through the brackets. At each mark drive a round-headed screw, with a plug if your wall needs one, its head left out; hang the wall plates on them, clip them into the brackets, tighten, and push the covers on.' };
@@ -334,6 +339,7 @@ function kallaxKit(p) {
     title: p.name, sub: `${uDims(w, d, h)}, from IKEA’s booklets`,
     alike: `IKEA gives only the outside sizes. The panels are measured: about ${mm(KALLAX_T)} mm for the frame and ${mm(KALLAX_IN)} mm inside, so a cube is about ${cm1(cube)} across inside${legs ? '; the steel is as the underframe’s booklet draws it' : ''}.`,
     view: new THREE.Vector3(1.1, 0.75, 1.6),           // a three-quarter view from the front right, above it
+    apart: 1,                                          // All opens fully apart: only then does nothing cover anything else
     pieces, parts: [...parts.values()].sort((a, b) => a.letter.localeCompare(b.letter)), steps,
     stock: { kind: 'box', boxes, text: `Everything above comes in IKEA’s ${legs ? 'two boxes' : 'box'}, with ${legs ? 'their' : 'its'} booklet${legs ? 's' : ''}.${legs ? ' Both boxes have a set of fixings for the wall: you need one.' : ''}` },
     supplies: [[SUPPLIES.wall, '2 round-headed screws, and plugs if your wall needs them']], tools: IKEA_TOOLS.map(t => TOOLS[t]),
@@ -537,7 +543,7 @@ function asmStep(s, e) {
   const box = $('asm-now');
   box.querySelector('b').textContent = s ? `Step ${s} of ${st.kit.steps.length}` : 'All the parts';
   box.querySelector('p').textContent = s ? st.kit.steps[s - 1].text : 'Take it apart with the slider, or go through it step by step.';
-  asmTo(e ?? (s ? 1 : Math.max(st.e, 0.6)));
+  asmTo(e ?? (s ? 1 : Math.max(st.e, st.kit.apart || 0.6)));      // All: at least partly apart, or as far as the kit asks
 }
 function asmInfo(kit) {
   const fill = [], f = (t) => `data-af="${fill.push(t) - 1}"`;          // names from shops: set as text
