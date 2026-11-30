@@ -252,7 +252,7 @@ function cleanLight(l) {
 }
 function cleanProduct(p) {
   p = p && typeof p === 'object' ? p : {};
-  const kind = KINDS[p.kind] || MATERIALS[p.kind] ? p.kind : 'box', make = cleanMake(p.make);
+  const kind = KINDS[p.kind] || MATERIALS[p.kind] || p.kind === SPACE_KIND ? p.kind : 'box', make = cleanMake(p.make);      // a space to fill: spaces.js
   return { kind, name: str(p.name, 80, 'Item'), w: num(p.w, 0.05, 8, 0.6), d: num(p.d, 0.05, 8, 0.6), h: num(p.h, 0.004, 4, 0.6),
     color: HEX.test(p.color || '') ? p.color : '#d4dad5', photo: ASSET.test(p.photo || '') ? p.photo : null, model: ASSET.test(p.model || '') ? p.model : null,
     price: num(p.price, 0, 1000000, null), url: safeUrl(p.url), shop: str(p.shop, 60), shopId: str(p.shopId, 80), ref: str(p.ref, 140),
@@ -530,7 +530,7 @@ function fromPlannerFile(text) {
   return cleanHome({ name: 'Imported room', rooms: [{ name: 'Imported room', w, l, h, openings, walls, items }] });
 }
 function roomSummary(home, id) {
-  const all = home.rooms.flatMap(r => r.items), b = homeBox(home);
+  const all = home.rooms.flatMap(r => r.items).filter(i => i.p.kind !== SPACE_KIND), b = homeBox(home);
   return { id, name: home.name, w: b.w, l: b.l, h: home.rooms[0].h, rooms: home.rooms.length, area: homeArea(home), cover: home.cover, items: all.length,
     shops: [...new Set(all.map(i => i.p.shop).filter(s => s && s !== 'Kobo basics'))].slice(0, 6), total: shopping(home).total, updatedAt: home.updatedAt };
 }
@@ -723,6 +723,7 @@ async function publish(id, room, coverBlob) {
     try { const up = await S.assets.upload(coverBlob, { type: 'image/jpeg' }); cover = up.id; } catch (e) { /* keep the old picture */ }
   }
   const { recent, looks, look, ...shown } = room;    // what the owner picked lately, and the other looks, stay in their draft
+  if (Array.isArray(shown.rooms)) shown.rooms = shown.rooms.map(r => ({ ...r, items: r.items.filter(i => i.p.kind !== SPACE_KIND) }));   // and the spaces they measured
   const pub = JSON.parse(JSON.stringify({ ...shown, cover, published: true, updatedAt: Date.now() }));
   await S.db.doc(`homes/${S.uid}/rooms/${id}`).set(pub);
   const list = (S.homes.get(S.uid) || []).filter(x => x.id !== id).map(({ owner, ...x }) => x);

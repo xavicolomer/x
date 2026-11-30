@@ -70,6 +70,7 @@ function pagePath(hash = location.hash) {
   if (/^join=/.test(h)) return '/join';
   if (/^list=/.test(h)) return '/shared-list';
   if (/^saved\//.test(h)) return '/saved/list';
+  if (/^maker=/.test(h)) return '/maker';                 // a maker's id is their account's: never sent
   return '/' + (/^[a-z]{1,20}$/.test(h) ? h : 'explore');
 }
 /* Every later event (Kobo's and gtag.js's own) takes this address and title, not the address bar's. */

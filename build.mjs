@@ -24,7 +24,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // The catalogues that ship with the app (src/data, docs/CATALOG.md); the API serves the same files (BUILTIN_SHOPS in infra/lambda/api.mjs).
 const SHOPS = ['ikea-es', 'servei-estacio', 'kobo-paint', 'bruguer', 'titanlux'];
 const seed = `const SHOP_SEEDS = { ${SHOPS.map(id => `'${id}': ${read(`data/${id}.json`).trim()}`).join(', ')} };\n`;
-const app = read('engine.js').replace('/*@@FINISH@@*/', read('finish.js')) + '\n' + read('runtime-local.js') + '\n' + read('runtime-aws.js') + '\n' + read('app-data.js') + '\n' + read('catalog.js') + '\n' + read('app-ui.js') + '\n' + read('analytics.js') + '\n' + read('assembly.js') + '\n' + read('projector.js');
+const app = read('engine.js').replace('/*@@FINISH@@*/', read('finish.js')) + '\n' + read('runtime-local.js') + '\n' + read('runtime-aws.js') + '\n' + read('app-data.js') + '\n' + read('catalog.js') + '\n' + read('app-ui.js') + '\n' + read('spaces.js') + '\n' + read('analytics.js') + '\n' + read('makers.js') + '\n' + read('assembly.js') + '\n' + read('projector.js');
 const source = imports + seed + app;
 
 // index.html: everything before <header> belongs in <head>; the rest is the body. Drop its CDN import map and module script.

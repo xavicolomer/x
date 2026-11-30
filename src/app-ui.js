@@ -9,9 +9,38 @@ function openDialog(html, onClick, onSubmit, opts) {
   box.innerHTML = html; back.hidden = false; back.classList.toggle('full', !!(opts && opts.full));
   box.onclick = (e) => { const t = e.target.closest('[data-close]'); if (t) { closeDialog(); return; } onClick && onClick(e); };
   box.onsubmit = (e) => { e.preventDefault(); onSubmit && onSubmit(e); };
-  box.onchange = box.oninput = null; box.style.width = '';
-  const first = box.querySelector('input, select, button'); first && first.focus();
+  box.onchange = box.oninput = null; box.style.cssText = '';
+  dialogButtons(box, !!(opts && opts.full));
+  const first = box.querySelector('input, select, textarea, button:not(.dlg-x)') || box.querySelector('button'); first && first.focus();
   return box;
+}
+/* Where a dialog's buttons go (DESIGN.md, Dialogs), whatever its own markup says: the way out written in its header (Cancel, Close)
+   joins the main button at the bottom right, on its left, and is called Cancel there. That's when the main button (the filled one,
+   or the form's submit) ends the dialog, with nothing to fill in after it. Otherwise, the way out stays at the top right as an ×,
+   for a dialog that does its work as you go (Units, Privacy) or has a main button partway down (Share). Pickers keep their Done at
+   the top, which stays put while the choices scroll. */
+function dialogButtons(box, full) {
+  const out = box.querySelector('.dlg-h > [data-close]');
+  if (!out || full) return;
+  const main = [...box.querySelectorAll('.btn.primary:not(.small), button[type="submit"]')].filter(b => !b.closest('.dlg-h, .card, .grid, .opts')).pop();
+  const row = main && main.parentElement;
+  const later = row && [...box.querySelectorAll('button, input, select, textarea, a[href]')].some(el => !row.contains(el) && (row.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
+  if (main && !later) {
+    let foot = row;
+    if (row === box || row.tagName === 'FORM' || row.children.length > 6) {         // the button stands alone in the dialog: give it a row
+      foot = document.createElement('div'); row.insertBefore(foot, main); foot.appendChild(main);
+    }
+    foot.classList.add('dlg-foot');
+    if (foot.querySelector('[data-close]')) { out.remove(); return; }              // it has its own Cancel there already
+    const spacer = [...foot.children].find(c => c.classList.contains('grow') || /flex:\s*1/.test(c.getAttribute('style') || ''));
+    out.classList.remove('small');
+    if (/^(close|done)$/i.test(out.textContent.trim())) out.textContent = 'Cancel';
+    foot.insertBefore(out, spacer ? spacer.nextSibling : foot.firstElementChild);
+    return;
+  }
+  const label = out.textContent.trim() || 'Close';
+  out.className = 'dlg-x'; out.setAttribute('aria-label', label); out.title = label;
+  out.innerHTML = icon('x', 20);
 }
 function closeDialog() { $('dlg').hidden = true; $('dlg').classList.remove('full'); $('dlg-box').innerHTML = ''; }
 $('dlg').addEventListener('click', (e) => { if (e.target === $('dlg')) closeDialog(); });
@@ -61,6 +90,9 @@ const ICONS = {
   'undo-2': '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>',
   'redo-2': '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/>',
   package: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/>',
+  'badge-check': '<path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m9 12 2 2 4-4"/>',
+  flag: '<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
 };
 /* A Lucide icon: size in px; stroke 2 as Lucide draws them (thinner for big pictures). Decorative: its label says what it is. */
 const icon = (name, size = 16, stroke = 2) => `<svg class="ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.toolbox}</svg>`;
@@ -95,7 +127,7 @@ function roomSVG(r, s, ox, oy, wrap) {
 }
 
 /* ---------- Router ---------- */
-const VIEWS = ['explore', 'rooms', 'saved', 'catalogue', 'shop'];
+const VIEWS = ['explore', 'rooms', 'saved', 'catalogue', 'shop', 'makers', 'admin'];       // makers and admin: makers.js
 let view = 'explore';
 /* Guides have their own addresses: a published piece's page (#piece=owner/id) and How it's made for a catalogue product
    (#make=shop/product, basic/id for Kobo's own), opened over Explore. guideFrom: where closing one goes back to. */
@@ -106,8 +138,9 @@ function route() {
   if (!pm && !mm) guideFrom = h && !join ? h : 'explore';
   if (asmState && asmState.kit.route && asmState.kit.route !== h) closeAssembly(true);      // Back, or another link: that guide closes
   pendingMake = mm ? [mm[1], mm[2]] : null;
-  const lm = /^saved\/([\w-]{1,60})$/.exec(h), sm = /^list=([\w-]{20,100})$/.exec(h);
-  view = VIEWS.includes(h) ? h : join ? 'rooms' : lm || sm ? 'saved' : 'explore';     // an invite's link: My homes, then the invite
+  const lm = /^saved\/([\w-]{1,60})$/.exec(h), sm = /^list=([\w-]{20,100})$/.exec(h), km = /^maker=([\w-]{1,60})$/.exec(h);
+  view = VIEWS.includes(h) ? h : join ? 'rooms' : lm || sm ? 'saved' : km ? 'makers' : 'explore';     // an invite's link: My homes, then the invite
+  makerOpen = km ? km[1] : null;                                                   // a maker's page (makers.js)
   openListId = lm ? lm[1] : null; armedList = null;                              // one of your lists, or one shared by its link
   if (!sm) sharedList = null;
   else if (!S.connected) sharedList = { token: sm[1], state: 'wait' };
@@ -127,11 +160,14 @@ function render() {
   renderWho();
   if (pendingMake && S.ready.shops) takeMake();                 // a product's guide from its link, once the catalogue is in
   $('nav-saved').hidden = !listsOn();
+  $('nav-makers').hidden = !makersOn();
   if (view === 'explore') renderExplore();
   else if (view === 'rooms') renderMyRooms();
   else if (view === 'saved') renderSaved();
   else if (view === 'catalogue') renderCatalogue();
   else if (view === 'shop') renderShop();
+  else if (view === 'makers') renderMakers();
+  else if (view === 'admin') renderAdmin();
 }
 /* The profile menu: your name opens it; a click anywhere else or Escape closes it. */
 function whoMenu(open) {
@@ -146,7 +182,7 @@ function renderWho() {
   if (S.cloud) {
     if (!S.uid) { el.innerHTML = '<span>Your homes stay in this browser until you sign in</span><button type="button" class="btn small primary" id="sign-in">Sign in</button>'; return; }
     el.innerHTML = `<button type="button" class="who-btn" id="who-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="who-menu"><img alt="" referrerpolicy="no-referrer" src="${esc(S.me.avatarUrl)}"></button>
-      <div class="menu" id="who-menu" role="menu" aria-labelledby="who-btn" hidden><div class="menu-h"><b></b><small></small></div>${S.isAdmin ? '<button type="button" role="menuitem" id="open-settings">Settings</button><button type="button" role="menuitem" id="open-explore">Explore’s hero and ads</button><button type="button" role="menuitem" id="open-feedback">Feedback people sent</button>' : ''}<button type="button" role="menuitem" id="open-units">Units…</button>${analyticsAsks() ? '<button type="button" role="menuitem" id="open-privacy">Privacy and cookies…</button>' : ''}<button type="button" role="menuitem" id="sign-out">Sign out</button></div>`;
+      <div class="menu" id="who-menu" role="menu" aria-labelledby="who-btn" hidden><div class="menu-h"><b></b><small></small></div>${S.isAdmin ? '<button type="button" role="menuitem" id="open-admin">Admin</button><button type="button" role="menuitem" id="open-settings">Settings</button><button type="button" role="menuitem" id="open-explore">Explore’s hero and ads</button><button type="button" role="menuitem" id="open-feedback">Feedback people sent</button>' : ''}<button type="button" role="menuitem" id="open-units">Units…</button>${analyticsAsks() ? '<button type="button" role="menuitem" id="open-privacy">Privacy and cookies…</button>' : ''}<button type="button" role="menuitem" id="sign-out">Sign out</button></div>`;
     const name = S.me.name || 'You', b = el.querySelector('#who-btn'), img = b.querySelector('img');
     b.setAttribute('aria-label', `Your account: ${name}`); b.title = name;
     img.addEventListener('error', () => { if (S.me.initialsUrl) img.src = S.me.initialsUrl; }, { once: true });   // a photo that won't load: the initials
@@ -452,7 +488,7 @@ async function saveDialog(kind, owner, id) {
     if (S.lists.size + rows.filter(r => !S.lists.has(r.id)).length >= 100) { $('sv-status').textContent = 'You have 100 lists, the most there can be. Delete one in Saved first.'; return; }
     rows.unshift({ id: newId('l'), name, on: true, was: false }); inp.value = ''; draw(); $('sv-0').focus();
   };
-  const box = openDialog(`<form style="display:flex;flex-direction:column;gap:12px"><div class="dlg-h"><h2 id="dlg-title">Save to a list</h2><button type="button" class="btn small" data-close>Cancel</button></div>
+  const box = openDialog(`<form class="dlg-form"><div class="dlg-h"><h2 id="dlg-title">Save to a list</h2><button type="button" class="btn small" data-close>Cancel</button></div>
     <p class="note" data-svw style="margin:0"></p>
     <div id="sv-lists" class="sv-lists"></div>
     <div class="sv-add"><label class="field" for="sv-new"><span>A new list</span><span class="in"><input id="sv-new" maxlength="60" placeholder="Bedroom ideas" enterkeyhint="done"></span></label><button type="button" class="btn small" data-sv-add>Add</button></div>
@@ -598,7 +634,7 @@ $('view-saved').addEventListener('click', async (e) => {
 /* A list's name and note. A new list starts here too (Saved's New list) and opens once made. */
 function listEditDialog(l) {
   const fresh = !l;
-  const box = openDialog(`<form style="display:flex;flex-direction:column;gap:12px"><div class="dlg-h"><h2 id="dlg-title">${fresh ? 'New list' : 'Edit the list'}</h2><button type="button" class="btn small" data-close>Cancel</button></div>
+  const box = openDialog(`<form class="dlg-form"><div class="dlg-h"><h2 id="dlg-title">${fresh ? 'New list' : 'Edit the list'}</h2><button type="button" class="btn small" data-close>Cancel</button></div>
     <label class="field" for="le-name"><span>Name</span><span class="in"><input id="le-name" maxlength="60" placeholder="Bedroom ideas"></span></label>
     <label class="field" for="le-note"><span>Note</span><span class="in"><textarea id="le-note" maxlength="300" placeholder="What it’s for, what to look out for"></textarea></span></label>
     <p class="note" id="le-status" role="status"></p>
@@ -619,7 +655,7 @@ function listEditDialog(l) {
 /* Sharing a list: one switch, "Anyone with the link can see it". On, its link to copy or send; off, the link stops working for
    good, and turning it on again makes a new one. */
 function listShareDialog(l) {
-  const box = openDialog(`<div style="display:flex;flex-direction:column;gap:14px"><div class="dlg-h"><h2 id="dlg-title">Share the list</h2><button type="button" class="btn small" data-close>Done</button></div>
+  const box = openDialog(`<div class="dlg-form"><div class="dlg-h"><h2 id="dlg-title">Share the list</h2><button type="button" class="btn small" data-close>Done</button></div>
     <label class="switch" for="ls-on"><input type="checkbox" role="switch" id="ls-on"${l.token ? ' checked' : ''}><span class="sw" aria-hidden="true"></span><span>Anyone with the link can see it</span></label>
     <div id="ls-link" class="dlg-stack"></div></div>`,
   async (e) => {
@@ -784,7 +820,7 @@ function renderMyRooms() {
     <button type="button" class="pic" data-edit="${esc(id)}" tabindex="-1" aria-hidden="true">${r.cover ? `<img alt="" src="${assetSrc(r.cover)}" onerror="this.remove()">` : `<span class="plan">${planSVG(r)}</span>`}</button>
     <div class="body"><button type="button" class="t" data-edit="${esc(id)}"></button>
       <div class="meta"><span class="num">${homeSize(r)}</span>${r.published ? '<span class="pill live">In Explore</span>' : '<span class="pill">Draft</span>'}</div>
-      <div class="meta"><span>${r.rooms.reduce((t, x) => t + x.items.length, 0)} pieces</span>${r.looks ? `<span>${r.looks.length} looks</span>` : ''}<span>Saved ${ago(r.updatedAt)}</span></div>
+      <div class="meta"><span>${((n) => `${n} piece${n === 1 ? '' : 's'}`)(r.rooms.reduce((t, x) => t + pieceCount(x), 0))}</span>${r.looks ? `<span>${r.looks.length} looks</span>` : ''}<span>Saved ${ago(r.updatedAt)}</span></div>
       <div class="row"><button type="button" class="btn small" data-dup="${esc(id)}">Duplicate</button><button type="button" class="btn small danger" data-del="${esc(id)}">${armedDelete === id ? 'Click again to delete' : 'Delete'}</button></div>
     </div></article>`).join('');
   [...g.querySelectorAll('.card')].forEach((c, i) => { c.querySelector('.t').textContent = list[i][1].name; });
@@ -821,7 +857,7 @@ async function loadShared(force) {
 }
 function newRoomDialog(after) {
   let tpl = 'empty';
-  const box = openDialog(`<form id="nr" style="display:flex;flex-direction:column;gap:14px">
+  const box = openDialog(`<form id="nr" class="dlg-form">
     <div class="dlg-h"><h2 id="dlg-title">New home</h2><button type="button" class="btn small" data-close>Close</button></div>
     <label class="field" for="nr-name"><span>Name</span><span class="in"><input id="nr-name" maxlength="60" value="My room" required></span></label>
     <div><div class="sec-h" style="margin-bottom:6px">Start from</div><div class="templates" id="nr-tpl">${Object.entries(TEMPLATES).map(([k, t]) => `<button type="button" class="tpl" data-tpl="${k}" aria-pressed="${k === 'empty'}"><b>${esc(t.name)}</b><span>${esc(t.note)}</span></button>`).join('')}</div></div>
@@ -1052,7 +1088,7 @@ function groupChips(el, groups, sel, pre) {
 function catalogueList() {
   const q = catQ.trim().toLowerCase(), sel = { group: catGroup, kind: catKind };
   return allProducts().filter(p => inGroup(p, sel) && (catGroup !== 'paint' || catFam === 'all' || (p.kind === 'paint' && paintFam(p) === catFam))
-    && (!q || [p.name, p.shop, p.line, p.paint && p.paint.code].join(' ').toLowerCase().includes(q)));
+    && (!q || [p.name, p.shop, p.line, p.paint && p.paint.code].join(' ').toLowerCase().includes(q)) && catFiltOk(p));     // Fits in, colour, price, shop: spaces.js
 }
 /* Paint's second row of chips: its colour families, each with a dot of its colour. focus: the family whose chip had the focus. */
 function famChips(el, sel, focus) {
@@ -1064,10 +1100,12 @@ function renderCatalogue() {
   const famFocus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.catFam : null;
   groupChips($('cat-kinds'), GROUPS, { group: catGroup, kind: catKind }, 'cat');
   if (catGroup === 'paint') famChips($('cat-kinds'), catFam, famFocus);
+  drawCatFilters();
   const all = catalogueList(), g = $('catalogue');
   if (!all.length) {                     // a search or a colour that matches nothing, or a kind no shop has listed yet
     const one = GROUPS.find(([id]) => id === catGroup), k = catKind !== 'all' ? catKind : one && one[2].length === 1 ? one[2][0] : null;
-    g.innerHTML = catQ.trim() || (catGroup === 'paint' && catFam !== 'all') ? '<div class="empty" style="grid-column:1/-1"><b>Nothing matches</b><span>Try another word or colour.</span></div>'
+    g.innerHTML = catFiltOn() && catFiltSet() ? '<div class="empty" style="grid-column:1/-1"><b>Nothing matches</b><span>Try a bigger size, or fewer filters.</span></div>'
+      : catQ.trim() || (catGroup === 'paint' && catFam !== 'all') ? '<div class="empty" style="grid-column:1/-1"><b>Nothing matches</b><span>Try another word or colour.</span></div>'
       : `<div class="empty" style="grid-column:1/-1"><b>Nothing here yet</b><span>${MATERIALS[k] ? `No shop has listed ${MATERIALS[k].toLowerCase()} yet.` : 'No products match.'} Shops can list theirs under For shops.</span></div>`;
     return;
   }
@@ -1153,7 +1191,7 @@ const rawLocations = () => [...$('shop-locs').querySelectorAll('.locrow')].map(r
 const readLocations = () => rawLocations().map(cleanLocation).filter(Boolean);
 $('vendor-pick').addEventListener('change', (e) => {
   if (e.target.value !== '+') { vendorId = e.target.value || null; pendingLogo = null; renderShop(); return; }
-  openDialog(`<form style="display:flex;flex-direction:column;gap:12px"><div class="dlg-h"><h2 id="dlg-title">New vendor</h2><button type="button" class="btn small" data-close>Close</button></div>
+  openDialog(`<form class="dlg-form"><div class="dlg-h"><h2 id="dlg-title">New vendor</h2><button type="button" class="btn small" data-close>Close</button></div>
     <label class="field" for="nv-name"><span>Vendor name</span><span class="in"><input id="nv-name" maxlength="60" required placeholder="Bruguer"></span></label>
     <p class="note">A shop, a brand or a marketplace that isn't on Kobo itself. It shows in the catalogue as added by Kobo.</p>
     <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">Continue</button></div></form>`, null, () => {
@@ -1188,10 +1226,10 @@ function feedbackWhere() {
 function feedbackDialog() {
   if (!S.cloud || !S.cloud.feedback) { toast('Feedback is sent from Kobo on the web.'); return; }
   let kind = 'idea';
-  const box = openDialog(`<form style="display:flex;flex-direction:column;gap:12px"><div class="dlg-h"><h2 id="dlg-title">Send feedback</h2><button type="button" class="btn small" data-close>Cancel</button></div>
+  const box = openDialog(`<form class="dlg-form"><div class="dlg-h"><h2 id="dlg-title">Send feedback</h2><button type="button" class="btn small" data-close>Cancel</button></div>
     <div class="chips" role="group" aria-label="What it's about">${Object.entries(FEEDBACK_KINDS).map(([k, n]) => `<button type="button" class="chip" data-fb-kind="${k}" aria-pressed="${k === kind}">${n}</button>`).join('')}</div>
     <label class="field"><span>What would you tell us?</span><span class="in"><textarea id="fb-text" maxlength="2000" rows="5" required placeholder="What you were doing, what you expected, what would make Kobo better"></textarea></span></label>
-    <p class="note" style="margin:0">${S.uid ? 'Sent with your account, so we can answer you.' : 'Sent without your name. Sign in first if you’d like an answer.'} It says which page you’re on, never what’s in your homes. ${analyticsAsks() ? '<button type="button" class="asm-buy link" data-fb-privacy style="padding:0">Privacy and cookies</button>' : ''}</p>
+    <p class="note" style="margin:0">${S.uid ? 'Sent with your account, so we can answer you.' : 'Sent without your name. Sign in first if you’d like an answer.'} It says which page you’re on, never what’s in your homes.${S.cloud.contact ? ` Or write to <a href="mailto:${esc(S.cloud.contact)}">${esc(S.cloud.contact)}</a>.` : ''} ${analyticsAsks() ? '<button type="button" class="asm-buy link" data-fb-privacy style="padding:0">Privacy and cookies</button>' : ''}</p>
     <div style="display:flex;justify-content:flex-end"><button type="submit" class="btn primary" id="fb-send">Send</button></div></form>`,
   (e) => {
     const k = e.target.closest('[data-fb-kind]');
@@ -1205,7 +1243,7 @@ function feedbackDialog() {
     try { await S.cloud.feedback.send({ kind, text, where: feedbackWhere() }); closeDialog(); track('feedback_sent', { kind }); toast('Thanks: it’s with us now.'); }
     catch (er) { send.disabled = false; toast('Couldn’t send it just now. Try again in a moment.'); }
   });
-  box.style.width = 'min(520px, 100%)';
+  box.style.width = 'min(580px, 100%)';
   $('fb-text').focus();
 }
 /* Privacy and cookies: the one choice Kobo asks for (analytics.js), changed at any time, and its page. */
@@ -1215,7 +1253,7 @@ function privacyDialog() {
     <label class="switch" for="pv-ga"><input type="checkbox" role="switch" id="pv-ga"${on ? ' checked' : ''}><span class="sw" aria-hidden="true"></span><span>Count my visits and clicks with Google Analytics</span></label>
     <p class="note" style="margin:0">It shows us what people use, so we know what to make better: the kinds of page you open and the controls you click, never your homes, your name or what you type. Off, nothing from Google loads, and its cookies are deleted.</p>
     <p class="note" style="margin:0"><a href="privacy.html" target="_blank" rel="noopener">What Kobo keeps, and why ↗</a></p>`);
-  box.style.cssText += ';display:flex;flex-direction:column;gap:12px;width:min(480px, 100%)';
+  box.style.cssText += ';width:min(480px, 100%)';
   box.onchange = (e) => { if (e.target.id === 'pv-ga') { setConsent(e.target.checked ? 'granted' : 'denied'); toast(e.target.checked ? 'Thanks: Kobo counts your visits now.' : 'Off: nothing more goes to Google, and its cookies are gone.'); } };
 }
 /* What people sent, for Kobo's admins: open first, newest first, each with its kind, where it came from, who (when signed in), and
@@ -1232,7 +1270,7 @@ async function feedbackList() {
   const draw = () => { box.querySelector('#fbk-list').innerHTML = rows(); for (const el of box.querySelectorAll('[data-ff]')) el.textContent = fill[+el.dataset.ff] || ''; };
   const box = openDialog(`<div class="dlg-h"><h2 id="dlg-title">Feedback people sent</h2><button type="button" class="btn small" data-close>Close</button></div>
     <p class="note" style="margin:0">${list.filter(x => !x.done).length} open, ${list.filter(x => x.done).length} done.</p><div id="fbk-list" style="display:flex;flex-direction:column;gap:10px"></div>`);
-  box.style.cssText += ';display:flex;flex-direction:column;gap:12px;width:min(640px, 100%)';
+  box.style.cssText += ';width:min(640px, 100%)';
   draw();
   box.onchange = async (e) => {
     const id = e.target.dataset && e.target.dataset.fbDone; if (!id) return;
@@ -1248,7 +1286,7 @@ function unitsDialog() {
   let place = region; try { place = region ? new Intl.DisplayNames(['en'], { type: 'region' }).of(region) || region : ''; } catch (e) { /* the code, then */ }
   const opt = (u, name, about) => `<button type="button" class="tpl" data-units="${u}" aria-pressed="${unitSys() === u}"><b>${name}</b><span>${about}</span></button>`;
   const note = () => { $('un-note').textContent = `${unitsPicked() ? 'Your choice, on this device.' : `Chosen from your browser’s country${place ? `, ${place}` : ''}.`} Your measurements stay as they are; only how they’re shown and typed changes.`; };
-  const box = openDialog(`<div style="display:flex;flex-direction:column;gap:14px"><div class="dlg-h"><h2 id="dlg-title">Units</h2><button type="button" class="btn small" data-close>Close</button></div>
+  const box = openDialog(`<div class="dlg-form"><div class="dlg-h"><h2 id="dlg-title">Units</h2><button type="button" class="btn small" data-close>Close</button></div>
     <div class="templates" role="group" aria-label="Units">${opt('metric', 'Metric', 'Centimetres and metres, m², litres')}${opt('imperial', 'Imperial', 'Feet and inches, square feet, US gallons')}</div>
     <p class="note" id="un-note"></p></div>`, (e) => {
     const b = e.target.closest('[data-units]'); if (!b) return;
@@ -1311,7 +1349,7 @@ function settingsDialog() {
     }
     return true;
   };
-  const box = openDialog(`<form style="display:flex;flex-direction:column;gap:14px"><div class="dlg-h"><h2 id="dlg-title">Settings</h2><button type="button" class="btn small" data-close>Close</button></div>
+  const box = openDialog(`<form class="dlg-form"><div class="dlg-h"><h2 id="dlg-title">Settings</h2><button type="button" class="btn small" data-close>Close</button></div>
     <div class="sec-h">Affiliate links</div>
     <p class="note">Kobo adds each programme’s tracking to every link to its shop’s website, whichever vendor’s product it is. Homes keep plain links, so a change here reaches every home.${own.length ? ` <span data-own></span>` : ''}</p>
     <div id="set-progs" style="display:flex;flex-direction:column;gap:12px"></div>
@@ -1380,7 +1418,7 @@ function exploreDialog(focus) {
     fill($('ex-ads'), '[data-ad]', ads, ['sponsor', 'title', 'text', 'url', 'from', 'to']);
   };
   const status = (m, el) => { $('ex-status').textContent = m; if (el) el.focus(); };
-  const box = openDialog(`<form style="display:flex;flex-direction:column;gap:14px"><div class="dlg-h"><h2 id="dlg-title">Explore’s hero and ads</h2><button type="button" class="btn small" data-close>Close</button></div>
+  const box = openDialog(`<form class="dlg-form"><div class="dlg-h"><h2 id="dlg-title">Explore’s hero and ads</h2><button type="button" class="btn small" data-close>Close</button></div>
     <div class="sec-h">Seasons on the hero</div>
     <p class="note">The hero shows the season of the day with the projects it features; when two overlap, the one that started last.</p>
     <div id="ex-seasons" class="dlg-stack"></div>
@@ -1437,7 +1475,7 @@ function exploreDialog(focus) {
 function featureDialog(pick) {
   if (!S.db) return;
   const seasons = S.explore.seasons;
-  const box = openDialog(`<form style="display:flex;flex-direction:column;gap:12px"><div class="dlg-h"><h2 id="dlg-title">Feature on Explore</h2><button type="button" class="btn small" data-close>Cancel</button></div>
+  const box = openDialog(`<form class="dlg-form"><div class="dlg-h"><h2 id="dlg-title">Feature on Explore</h2><button type="button" class="btn small" data-close>Cancel</button></div>
     <p class="note" data-fn></p>
     <label class="field" for="ft-season"><span>Season</span><span class="in"><select id="ft-season">${seasons.map(s => `<option value="${esc(s.id)}"></option>`).join('')}<option value="">A new season…</option></select></span></label>
     <div id="ft-new" class="dlg-stack"${seasons.length ? ' hidden' : ''}>
@@ -1491,7 +1529,7 @@ function productDialog(pid) {
   const o = curOffer ? { ...curOffer } : cleanOffer({ productId: p.id });
   let rows = specRows(p.type, p.specs);
   const typeOpts = [['furniture', 'In rooms'], ['floor', 'On floors'], ['wall', 'On walls'], ['wood', 'To build with']].map(([g, n]) => `<optgroup label="${n}">${Object.entries(TYPES).filter(([, T]) => T.group === g).map(([k, T]) => `<option value="${k}" ${k === p.type ? 'selected' : ''}>${esc(T.label)}</option>`).join('')}</optgroup>`).join('');
-  const box = openDialog(`<form id="pf" style="display:flex;flex-direction:column;gap:12px">
+  const box = openDialog(`<form id="pf" class="dlg-form">
     <div class="dlg-h"><h2 id="dlg-title">${cur ? 'Edit product' : 'Add a product'}</h2><button type="button" class="btn small" data-close>Close</button></div>
     <div class="fields two">
       <label class="field" for="pf-name"><span>Name</span><span class="in"><input id="pf-name" maxlength="80" required></span></label>
@@ -1638,6 +1676,7 @@ document.addEventListener('click', async (e) => {
   if (t.id === 'fb-open' || t.id === 'asm-fb') { feedbackDialog(); return; }
   if (t.id === 'open-privacy') { whoMenu(false); privacyDialog(); return; }
   if (t.id === 'open-feedback') { whoMenu(false); feedbackList(); return; }
+  if (t.id === 'open-admin') { whoMenu(false); location.hash = '#admin'; return; }
   if (t.id === 'open-explore' || t.dataset.exploreEdit) { if ($('who-menu')) whoMenu(false); exploreDialog(t.dataset.exploreEdit); return; }
   if (t.dataset.edit) { openEditor(t.dataset.edit); return; }
   if (t.dataset.openPub) { const [o, id] = t.dataset.openPub.split('|'); openViewer(o, id); return; }
@@ -1862,7 +1901,7 @@ function peekInfo() {
   if (f) return [f.it.p.name, uDims(f.it.p.w, f.it.p.d, f.it.p.h)];
   if (st.tab === 'list') return [st.mode === 'edit' ? 'Shopping' : r ? 'In this room' : 'In this home', `${euro(shopping(h).total)} in all`];
   if (st.tab === 'flat' || !r) return ['Rooms', `${h.rooms.length} rooms · ${uArea(homeArea(h), 0)}`];
-  if (!st.node) return ['Room', `${sizeText(r)} · ${uLen(r.h)} high · ${r.items.length} piece${r.items.length === 1 ? '' : 's'}`];
+  if (!st.node) return ['Room', `${sizeText(r)} · ${uLen(r.h)} high · ${pieceCount(r)} piece${pieceCount(r) === 1 ? '' : 's'}`];
   return [nodeName(st.node), nodeSummary(st.node)];
 }
 /* The ⋯ menu in the top bar: what most people need less often (Download, Take out of Explore). */
@@ -2267,7 +2306,7 @@ $('st-look').addEventListener('change', (e) => useLook(e.target.value));
 function lookNameDialog(l) {
   const h = studio.home, fresh = !l;
   if (fresh && h.looks && h.looks.length >= MAX_LOOKS) { toast(`A home can have ${MAX_LOOKS} looks. Delete one to make another.`); return; }
-  openDialog(`<form style="display:flex;flex-direction:column;gap:12px"><div class="dlg-h"><h2 id="dlg-title">${fresh ? 'New look' : 'Rename the look'}</h2><button type="button" class="btn small" data-close>Cancel</button></div>
+  openDialog(`<form class="dlg-form"><div class="dlg-h"><h2 id="dlg-title">${fresh ? 'New look' : 'Rename the look'}</h2><button type="button" class="btn small" data-close>Cancel</button></div>
     ${fresh ? '<p class="note" style="margin:0">A copy of the look you’re in, to change its paint, wallpaper, mouldings, floor and furniture. The rooms’ sizes, windows and doors stay the same in every look.</p>' : ''}
     <label class="field" for="lk-name"><span>Name</span><span class="in"><input id="lk-name" maxlength="40" placeholder="Warm oak"></span></label>
     <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">${fresh ? 'Make the look' : 'Rename'}</button></div></form>`, null,
@@ -2497,7 +2536,7 @@ function flatPane() {
   return `<label class="field"><span>Home name</span><span class="in"><input data-act="hname" maxlength="60" value="${esc(h.name)}"></span></label>
     <div class="sec-h">Rooms · ${h.rooms.length} · ${uArea(homeArea(h), 0)}</div>
     <div class="list">${h.rooms.map(r => `<button type="button" class="lrow" data-act="focus" data-id="${esc(r.id)}"><span class="thumb" style="display:grid;place-items:center;font-size:10px;font-weight:800;color:var(--muted);line-height:1.1;text-align:center">${uAreaNum(r.w * r.l, 0)}<br>${uAreaUnit()}</span>
-      <span class="tx"><b data-fill="${fills.push(r.name) - 1}"></b><small class="num">${lockMark(r.lockMeasures)}${sizeText(r)} · ${r.items.length} piece${r.items.length === 1 ? '' : 's'}</small></span></button>`).join('')}</div>
+      <span class="tx"><b data-fill="${fills.push(r.name) - 1}"></b><small class="num">${lockMark(r.lockMeasures)}${sizeText(r)} · ${pieceCount(r)} piece${pieceCount(r) === 1 ? '' : 's'}</small></span></button>`).join('')}</div>
     <button type="button" class="btn primary" data-act="addroom">Add a room</button>
     <p class="note">Tap a room, here or in the 3D view, to work on it on its own. In Plan view, drag rooms to arrange them: they snap together with a ${uLen(0.1)} wall between, and doors cut through both sides.</p>`;
 }
@@ -2516,7 +2555,7 @@ function copyName(name, taken) {
 }
 function addRoomDialog() {
   const h = studio.home, last = h.rooms[h.rooms.length - 1];
-  const box = openDialog(`<form id="ar" style="display:flex;flex-direction:column;gap:12px">
+  const box = openDialog(`<form id="ar" class="dlg-form">
     <div class="dlg-h"><h2 id="dlg-title">Add a room</h2><button type="button" class="btn small" data-close>Close</button></div>
     <label class="field" for="ar-name"><span>Name</span><span class="in"><input id="ar-name" maxlength="60" value="Bedroom" required></span></label>
     <div class="fields">
@@ -2628,7 +2667,7 @@ function nodeSummary(n) {
   const [k, a, b] = n.split(':'), r = studio.room, cfg = r.walls[a];
   if (k === 'room') return `${sizeText(r)} · ${uLen(r.h)} high`;
   if (k === 'floor') return r.flooring ? r.flooring.name : FLOORS[r.floor][0];
-  if (k === 'furniture') return r.items.length ? `${r.items.length} piece${r.items.length === 1 ? '' : 's'}` : 'None yet';
+  if (k === 'furniture') return pieceCount(r) ? `${pieceCount(r)} piece${pieceCount(r) === 1 ? '' : 's'}` : 'None yet';
   if (k === 'op') { const o = r.openings.find(x => x.id === a); return o ? opText(o) : ''; }
   if (k === 'wall') return cfg ? wallText(cfg) : '';
   if (k === 'frame') { const f = curFrame(); return f ? frameSub(f) : ''; }
@@ -2650,7 +2689,7 @@ function wallKids(r, wid) {
   return out.join('');
 }
 function roomTree() {
-  const r = studio.room, fl = r.flooring, n = r.items.length;
+  const r = studio.room, fl = r.flooring, n = pieceCount(r);
   const walls = WALL_IDS.map(wid => {
     const cfg = r.walls[wid], split = cfg.layout === 'split', kids = wallKids(r, wid);
     return tnode('wall:' + wid, finishPic(cfg[split ? 'hi' : 'lo'].f), WALL_NAMES[wid], wallText(cfg)) + (kids ? `<div class="tgroup">${kids}</div>` : '');
@@ -2663,7 +2702,7 @@ function roomTree() {
     ${tnode('floor', { style: fl ? (fl.src ? `background-image:url(${blobSrc(fl.src)})` : `background:${fl.color}`) : `background-image:url(${floorPic(r.floor)})` }, 'Floor', fl ? fl.name : FLOORS[r.floor][0])}
     ${walls}
     ${tnode('furniture', { glyph: 'furniture' }, 'Furniture', n ? `${n} piece${n === 1 ? '' : 's'}` : 'None yet')}
-    <div class="tgroup">${items}<button type="button" class="tadd" data-act="addfurn">+ Add furniture</button></div></div>
+    <div class="tgroup">${items}<button type="button" class="tadd" data-act="addfurn">+ Add furniture</button><button type="button" class="tadd" data-act="addspace">+ Find what fits a space</button></div></div>
     <p class="note">Tap a line to change it, or tap a wall or a piece of furniture in the room.</p>`;
 }
 /* The page a line opens: a way back, its name, its editor. */
@@ -2737,7 +2776,7 @@ function roomEditor() {
 }
 function furnitureEditor() {
   const r = studio.room;
-  return `<button type="button" class="btn primary" data-act="addfurn">Add furniture</button>
+  return `<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-act="addfurn">Add furniture</button><button type="button" class="btn" data-act="addspace">Find what fits a space</button></div>
     <div class="list">${r.items.map(it => `<button type="button" class="lrow" data-act="sel" data-id="${it.id}" aria-pressed="${selId === it.id}">
       <span class="thumb" style="${it.p.photo ? `background-image:url(${assetSrc(it.p.photo)})` : `background-color:${it.p.color}`}"></span>
       <span class="tx"><b data-fill="${fills.push(it.p.name) - 1}"></b><small class="num">${lockMark(it.locked)}${uDims(it.p.w, it.p.d, it.p.h)}</small></span></button>`).join('') || '<p class="note">Nothing yet. Add a sofa, a bed or anything from a shop.</p>'}</div>
@@ -2761,6 +2800,7 @@ function opEditor(id) {
 function shopping(home) {
   const groups = new Map(), rooms = home.rooms;
   for (const it of rooms.flatMap(x => x.items)) {
+    if (it.p.kind === SPACE_KIND) continue;                    // a space to fill isn't bought
     const k = it.p.ref || it.p.name;
     const g = groups.get(k) || { p: it.p, n: 0 }; g.n++; groups.set(k, g);
   }
@@ -3235,6 +3275,7 @@ async function paneEvent(e) {
   }
   // furniture
   if (act === 'addfurn') { pickFurnitureDialog(); return; }
+  if (act === 'addspace') { addSpace(); return; }                  // spaces.js
   if (act === 'sel') { selectItem(t.dataset.id); return; }
   // walls
   const wid = studio.wall, cfg = r.walls[wid], z = zoneOf(), part = cfg.layout === 'split' ? studio.part : 'lo';
@@ -3376,28 +3417,40 @@ for (const ev of ['click', 'change', 'input']) $('pane').addEventListener(ev, pa
 $('pane').addEventListener('keydown', (e) => { const l = e.target.closest('label[for^="up-"]'); if (l && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); $(l.htmlFor).click(); } });
 
 /* ---------- Furniture: add, inspect, rotate ---------- */
-function pickFurnitureDialog() {
+/* Add furniture, and "Find what fits" for a space to fill (opts.space: its item's id; spaces.js): then only what fits in it, turned
+   either way, the ones that fill it most first, and "Put it here" puts one in its place. Both filter by category (the chips), and by
+   colour, price and shop (furnFilters, spaces.js). */
+function pickFurnitureDialog(opts = {}) {
+  const sp = opts.space ? findItem(opts.space) : null, space = sp && sp.it.p.kind === SPACE_KIND ? sp.it.p : null;
   let sel = { group: 'all', kind: 'all' }, q = '';
+  const filt = { colour: 'all', price: 0, shop: '' };
   const PLACED = GROUPS.filter(([, , ks]) => ks.every(k => KINDS[k]));        // what goes in a room: furniture, lights, decoration
+  const pool = allProducts().filter(p => placeable(p) && (!space || fitsIn(p, space)));
   const draw = () => {
     groupChips($('pick-chips'), PLACED, sel, 'pk');
-    const list = allProducts().filter(p => placeable(p) && inGroup(p, sel) && (!q || (p.name + ' ' + p.shop).toLowerCase().includes(q)));
+    const list = pool.filter(p => inGroup(p, sel) && furnMatch(p, filt) && (!q || (p.name + ' ' + p.shop).toLowerCase().includes(q)));
+    if (space) list.sort((a, b) => spaceUse(b, space) - spaceUse(a, space));
     const g = $('pick-grid');
-    g.innerHTML = list.map((p, i) => productCard(p, `<button type="button" class="btn small primary" data-add="${esc(p.ref)}">Add</button>`, i)).join('') || '<p class="note">No products match.</p>';
+    g.innerHTML = list.map((p, i) => productCard(p, space ? `<button type="button" class="btn small primary" data-put="${esc(p.ref)}">Put it here</button>`
+      : `<button type="button" class="btn small primary" data-add="${esc(p.ref)}">Add</button>`, i)).join('')
+      || `<p class="note">${space ? (pool.length ? 'Nothing that fits matches these filters.' : 'Nothing in the catalogue fits in this space. Make it bigger, or try Fill the gap.') : 'No products match.'}</p>`;
     [...g.querySelectorAll('.card')].forEach((c, i) => { c.querySelector('[data-name]').textContent = list[i].name; c.querySelector('[data-shop]').textContent = list[i].shop; });
     wirePreviews(g, list);
     gridDisclosure(g, list);
+    if (space) $('pick-count').textContent = `${list.length} of ${pool.length} that fit${list.length === 1 ? 's' : ''}, turned either way, the ones that fill it most first.`;
   };
-  const box = openDialog(`<div class="dlg-top"><div class="dlg-h"><h2 id="dlg-title">Add furniture</h2><button type="button" class="btn small" data-close>Done</button></div>
+  const box = openDialog(`<div class="dlg-top"><div class="dlg-h"><h2 id="dlg-title">${space ? `What fits in ${uDims(space.w, space.d, space.h)}` : 'Add furniture'}</h2><button type="button" class="btn small" data-close>Done</button></div>
     <label class="in" for="pick-q"><input id="pick-q" type="search" placeholder="Search products or shops" aria-label="Search products or shops"></label>
-    <div class="chip-rows" id="pick-chips"></div></div>
+    <div class="chip-rows" id="pick-chips"></div><div class="mk-bar" id="pick-filters">${furnFilters(pool, filt)}</div>${space ? '<p class="note" id="pick-count"></p>' : ''}</div>
     <div class="grid" id="pick-grid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))"></div>`,
   (e) => {
     const g = e.target.closest('[data-pk-group]'); if (g) { sel = { group: g.dataset.pkGroup, kind: 'all' }; draw(); return; }
     const k = e.target.closest('[data-pk-kind]'); if (k) { sel = { ...sel, kind: k.dataset.pkKind }; draw(); return; }
-    const a = e.target.closest('[data-add]'); if (a) { addProduct(a.dataset.add); toast('Added to the room. Drag it into place.'); }
+    const a = e.target.closest('[data-add]'); if (a) { addProduct(a.dataset.add); toast('Added to the room. Drag it into place.'); return; }
+    const pt = e.target.closest('[data-put]'); if (pt) { closeDialog(); putInSpace(pt.dataset.put, opts.space); }
   }, null, { full: true });
   box.oninput = (e) => { if (e.target.id === 'pick-q') { q = e.target.value.trim().toLowerCase(); draw(); } };
+  box.onchange = (e) => { if (readFurnFilter(e.target, filt)) draw(); };
   $('dlg-box').style.width = 'min(860px, 100%)';
   draw();
 }
@@ -3596,8 +3649,8 @@ engineHooks.onToolTap = (t, hit) => {
     renderProps(); return;
   }
   if (t === 'paint') {
-    const s = hit && surfaceOf(hit);
-    if (!s) { toast('Tap a wall or a piece of furniture.'); return; }
+    const s = hit && surfaceOf(hit), f = s && s.item && findItem(s.item);
+    if (!s || (f && f.it.p.kind === SPACE_KIND)) { toast('Tap a wall or a piece of furniture.'); return; }
     const P = studio.paint, i = P.surfaces.findIndex(x => sameSurface(x, s));
     if (i >= 0) P.surfaces.splice(i, 1); else P.surfaces.push(s);
     renderProps();
@@ -3692,6 +3745,7 @@ function drawProps() {
   const found = studio && selId && findItem(selId), it = found && found.it;
   if (!it) { el.hidden = true; return; }
   const edit = studio.mode === 'edit', locked = !!it.locked, p = it.p, canSize = edit && p.editable && !locked;
+  if (p.kind === SPACE_KIND) { el.hidden = false; el.innerHTML = spaceProps(it, edit); $('pr-name').textContent = 'Space to fill'; return; }     // spaces.js
   /* What it costs, at the top right: to make it (How it's made's total, when its boards have prices), or the shop's price (a shop's
      flat-pack Kobo takes apart, like IKEA's KALLAX, too). */
   const kit = canTakeApart(p) ? pieceKit(p) : null, how = !!kit, made = kit && !kit.bought ? kit.cost.reduce((t, c) => t + c.amount, 0) : 0;
@@ -3739,6 +3793,8 @@ async function propsEvent(e) {
       return;
     }
     if (k === 'publish') { pieceDialog(it); return; }
+    if (k === 'fill') { fillSpace(room, it); return; }                                      // spaces.js
+    if (k === 'fits') { pickFurnitureDialog({ space: it.id }); return; }
     if (k === 'rot') { it.rot = (it.rot + 1) % 4; const c = clampItem(room, it); it.x = c.x; it.z = c.z; placeItem(it); showSelection(); changed(false); return; }
     if (k === 'dup') { const c2 = JSON.parse(JSON.stringify(it)); delete c2.locked; delete c2.piece; c2.id = newId('i'); c2.x += 0.3; c2.z += 0.3; const c = clampItem(room, c2); c2.x = c.x; c2.z = c.z; room.items.push(c2); syncItems(); selectItem(c2.id); changed(false); return; }
     if (k === 'del') { room.items = room.items.filter(i => i !== it); syncItems(); selectItem(null); changed(false); renderPane(); return; }

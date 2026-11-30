@@ -10,7 +10,8 @@
 /* Design tokens (DESIGN.md): clean, white, minimal. Buttons are pills, panels have 10px corners; one edge or one shadow, never both. */
 :root {
   --bg: #ffffff; --scene: #f2f2f0; --surface: #ffffff; --surface-2: #f4f4f2; --fg: #141414; --muted: #6a6a66; --line: #e7e7e4;
-  --accent: #2c6b58; --accent-ink: #ffffff; --accent-soft: #e8f2ee; --clay: #a5543f; --clay-soft: #f8ece7;
+  --accent: #2c6b58; --accent-ink: #ffffff; --accent-soft: #e8f2ee; --clay: #a5543f; --clay-soft: #f8ece7; --clay-ink: #8a4430;
+  --ico-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E");
   --bad: #b2391b; --bad-bg: #fcebe5; --star: #b77a0a;
   --r-btn: 999px; --r-panel: 10px; --r-media: 6px;
   --elev: 0 6px 24px rgba(17, 17, 17, .08); --shadow: var(--elev);
@@ -24,6 +25,16 @@ html, body { height: 100%; }
 body { background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 14px; line-height: 1.45; }
 body.studio-open { overflow: hidden; }
 button, input, select, textarea { font: inherit; color: inherit; }
+/* Scrollbars, as quiet as macOS's (DESIGN.md): no track and no arrows, a thin rounded thumb, faint at rest, clearer while you point at
+   what scrolls, clearest on the thumb itself. Chrome, Edge and Safari take the ::-webkit-scrollbar rules; Firefox, which has only
+   the standard two properties, gets a thin bar in the same colour. */
+::-webkit-scrollbar { width: 11px; height: 11px; background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-thumb { background-color: rgb(20 20 20 / .14); border: 3px solid transparent; border-radius: 999px; background-clip: padding-box; min-height: 40px; }
+:hover::-webkit-scrollbar-thumb { background-color: rgb(20 20 20 / .26); }
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background-color: rgb(20 20 20 / .42); }
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: rgb(20 20 20 / .26) transparent; } }
 a { color: var(--accent); }
 .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -70,7 +81,14 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 .btn.small { padding: 5px 12px; font-size: 12.5px; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .note { color: var(--muted); font-size: 12.5px; margin: 0; }
-.banner { background: var(--clay-soft); color: var(--fg); border-radius: var(--r-panel); padding: 10px 14px; font-size: 13px; }
+/* A notice (DESIGN.md): clay, with Lucide's info icon (ISC, like the icons in app-ui.js) and its words in the same clay, deeper
+   (--clay-ink: 6:1 on --clay-soft), with room around them. The icon is a mask, so it takes the text's colour and whatever is in the
+   notice (words, a bold part, a link) flows as it is. */
+.banner { position: relative; background: var(--clay-soft); color: var(--clay-ink); border: 1px solid rgb(165 84 63 / .16); border-radius: var(--r-panel);
+  padding: 14px 18px 14px 48px; font-size: 14px; line-height: 1.5; font-weight: 500; }
+.banner::before { content: ""; position: absolute; left: 17px; top: 15px; width: 20px; height: 20px; background: currentColor;
+  -webkit-mask: var(--ico-info) center / contain no-repeat; mask: var(--ico-info) center / contain no-repeat; }
+.banner a, .banner b { color: inherit; }
 .empty { border: 1.5px dashed var(--line); border-radius: var(--r-panel); padding: 34px 20px; text-align: center; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .empty b { color: var(--fg); font-size: 15px; }
 
@@ -192,8 +210,9 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 
 /* forms */
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.field > span { font-size: 12px; color: var(--muted); font-weight: 600; }
-.in { display: flex; align-items: center; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-panel); min-width: 0; }
+.field > span:not(.in) { font-size: 12px; color: var(--muted); font-weight: 600; }
+/* what's typed reads as text: ink, regular weight (the label above it is the small grey one) */
+.in { display: flex; align-items: center; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-panel); min-width: 0; font-weight: 400; color: var(--fg); }
 .in:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .in input, .in select, .in textarea { flex: 1; min-width: 0; border: 0; background: transparent; padding: 7px 9px; outline: none; }
 .in .u { padding-right: 9px; color: var(--muted); font-size: 12px; font-family: var(--font-num); }
@@ -223,8 +242,26 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 
 /* dialog */
 .dlg-back { position: fixed; inset: 0; background: rgba(20, 20, 20, .28); z-index: 60; display: grid; place-items: center; padding: 16px; }
-.dlg { --pad: 20px; background: var(--surface); border-radius: var(--r-panel); box-shadow: var(--elev); width: min(640px, 100%); max-height: calc(100% - 32px); overflow: auto; padding: var(--pad); display: flex; flex-direction: column; gap: 14px; }
-.dlg-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+/* Dialogs (DESIGN.md, Dialogs): room around everything, a calm title, text read without leaning in, and the buttons together at the
+   bottom right, Cancel to the left of the main one (dialogButtons, app-ui.js). */
+.dlg { --pad: 28px; background: var(--surface); border-radius: var(--r-panel); box-shadow: var(--elev); width: min(640px, 100%); max-height: calc(100% - 32px); overflow: auto; padding: var(--pad); display: flex; flex-direction: column; gap: 20px;
+  font-size: 15px; line-height: 1.55; }
+.dlg-h { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.dlg h2 { font-size: 21px; font-weight: 600; letter-spacing: -.01em; line-height: 1.25; }
+.dlg h3 { font-size: 16px; font-weight: 600; }
+.dlg .note { font-size: 13.5px; line-height: 1.5; }
+.dlg .field { gap: 6px; }
+.dlg .field > span:not(.in) { font-size: 13.5px; }
+.dlg .in input, .dlg .in select, .dlg .in textarea { font-size: 16px; padding: 10px 12px; }      /* 16 px: phones don't zoom in to type */
+.dlg .in textarea { min-height: 96px; line-height: 1.5; }
+.dlg .chips { gap: 8px; }
+.dlg .chip { font-size: 14px; padding: 7px 14px; }
+.dlg .btn:not(.small) { padding: 10px 20px; font-size: 15px; }
+.dlg-form { display: flex; flex-direction: column; gap: 20px; }
+.dlg-foot { display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 4px; }
+.dlg-x { flex: none; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.dlg-x:hover { background: var(--surface-2); color: var(--fg); }
+.dlg-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* a picker's title, search and filters stay put while its choices scroll under them */
 .dlg-top { position: sticky; top: calc(-1 * var(--pad)); z-index: 4; background: var(--surface); margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 0; padding: var(--pad) var(--pad) 12px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid var(--line); }
 /* option cards: one button each, tap to choose */
@@ -432,6 +469,7 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
   .lbl-long { display: none; }
   .lbl-short { display: inline; }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dlg { --pad: 20px; gap: 16px; }
   /* pickers take the whole screen on phones */
   .dlg-back.full { padding: 0; }
   .dlg-back.full .dlg { --pad: 16px; width: 100% !important; height: 100%; max-height: none; border-radius: 0; box-shadow: none;
@@ -509,6 +547,44 @@ button.asm-buy { background: none; border: 0; color: var(--accent); text-decorat
   .asm-info { border-left: 0; border-top: 1px solid var(--line); }
   .asm-x input { width: 110px; }
 }
+/* in a picker's header the rows stack: .chip-rows' basis (made for sitting beside the search) would be a height there */
+.dlg-top .chip-rows { flex: none; }
+/* Makers (makers.js): the Makers page, a maker's page, the application, Admin */
+.mk-checked { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--accent); }
+.mk-bar { display: flex; gap: 10px 14px; flex-wrap: wrap; align-items: center; }
+.mk-bar .field { flex-direction: row; align-items: center; gap: 8px; }
+.mk-page { display: flex; flex-direction: column; gap: 18px; }
+.mk-page .head p.meta { margin: 6px 0 0; color: var(--muted); }
+.mk-trust { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: var(--r-panel); padding: 12px 14px; background: var(--surface); max-width: 72ch; }
+.mk-trust .ico { color: var(--accent); margin-top: 2px; }
+.mk-trust p { margin: 0; font-size: 13.5px; }
+.mk-about { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 72ch; }
+.mk-photos:empty { display: none; }
+.mk-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.mk-photos .ph { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mk-photos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-media); display: block; background: var(--surface-2); }
+.mk-photos .ph > button { position: absolute; top: 6px; right: 6px; }
+.mk-foot { display: flex; gap: 14px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--line); }
+.mk-code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; border-radius: var(--r-panel); background: var(--accent-soft); }
+.mk-code b { font-family: var(--font-num); font-size: 18px; letter-spacing: .05em; color: var(--accent); }
+.mk-code .note { flex-basis: 100%; color: var(--fg); }
+.mk-form { display: flex; flex-direction: column; gap: 20px; }
+.mk-form .sec-h { padding-top: 10px; border-top: 1px solid var(--line); }
+.mk-group { display: flex; flex-direction: column; gap: 6px; }
+.mk-group > span { font-size: 12px; color: var(--muted); font-weight: 600; }
+.mk-said { margin: 0; padding-left: 18px; font-size: 13px; }
+.mk-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mk-actions .grow { flex: 1; }
+.adm-list { display: flex; flex-direction: column; gap: 10px; }
+.adm-row { border: 1px solid var(--line); border-radius: var(--r-panel); padding: 10px 12px; display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; }
+.adm-row .who { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; }
+.adm-row .who small { color: var(--muted); }
+.adm-svc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 17rem); gap: 6px 10px; align-items: center; }
+.adm-checks { display: flex; flex-direction: column; gap: 6px; }
+.adm-reports { margin: 0; padding-left: 18px; font-size: 13px; }
+.svc-edit { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) minmax(0, 1.4fr) 9.5rem auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.svc-edit code { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+@media (max-width: 760px) { .svc-edit { grid-template-columns: 1fr; } .adm-svc { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
@@ -523,6 +599,7 @@ button.asm-buy { background: none; border: 0; color: var(--accent); text-decorat
       <a href="#rooms" data-nav="rooms">My homes</a>
       <a href="#saved" data-nav="saved" id="nav-saved" hidden>Saved</a>
       <a href="#catalogue" data-nav="catalogue">Catalogue</a>
+      <a href="#makers" data-nav="makers" id="nav-makers" hidden>Makers</a>
       <a href="#shop" data-nav="shop">For shops</a>
     </nav>
     <button type="button" class="btn small fb-btn" id="fb-open" hidden title="Send feedback"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/><path d="M7 11h10"/><path d="M7 15h6"/><path d="M7 7h8"/></svg><span class="lbl-long">Feedback</span></button>
@@ -567,6 +644,10 @@ button.asm-buy { background: none; border: 0; color: var(--accent); text-decorat
 
   <section class="view" id="view-saved" hidden><div id="saved-body"></div></section>
 
+  <section class="view" id="view-makers" hidden><div id="makers-body"></div></section>
+
+  <section class="view" id="view-admin" hidden><div id="admin-body"></div></section>
+
   <section class="view" id="view-catalogue" hidden>
     <div class="head">
       <div>
@@ -578,6 +659,7 @@ button.asm-buy { background: none; border: 0; color: var(--accent); text-decorat
       <label class="in search" for="cat-q"><input id="cat-q" type="search" placeholder="Search products, shops or colour codes" aria-label="Search products, shops or colour codes"></label>
       <div class="chip-rows" id="cat-kinds"></div>
     </div>
+    <div class="mk-bar" id="cat-filters" hidden></div>
     <div class="grid" id="catalogue"></div>
   </section>
 

@@ -18,6 +18,8 @@ Which control does which job follows the shared "one job, one control" standard 
 | `--accent` | `#2c6b58` | The one accent: primary buttons, selection, focus, links |
 | `--accent-soft` | `#e8f2ee` | Selected tabs and tags |
 | `--clay` | `#a5543f` | Prices, and the Paint tool's surface tints in the 3D |
+| `--clay-soft` | `#f8ece7` | Behind notices |
+| `--clay-ink` | `#8a4430` | A notice's words and icon (6:1 on `--clay-soft`) |
 | `--bad` | `#b2391b` | Destructive actions and errors |
 
 White only: there is no dark theme.
@@ -39,6 +41,14 @@ One or the other, never both:
 - **On the page:** a 1px `--line` border, no shadow (cards, boxes, list rows).
 - **Floating over the 3D or the page:** `--elev`, a single soft shadow, and no border (studio panels and toolbars, dialogs, toasts).
 
+## Notices
+
+A notice (`.banner`: "Sign in to keep your homes…", a maker's status, "Changed since its last check") is clay: `--clay-soft` behind, a hairline of clay around it, and its words in the same clay made deep (`--clay-ink`, #8a4430, 6:1 on its background), at 14px and medium weight, after Lucide's info icon in the same colour. 14 px above and below, 18 px at the sides, the icon in a 48 px margin of its own.
+
+## Scrollbars
+
+As quiet as macOS's, everywhere (the page, panels, dialogs, lists): no track and no arrows, a thin rounded thumb in ink at 14% at rest, 26% while the pointer is over what scrolls, 42% on the thumb. A row of chips that scrolls sideways on a phone shows none at all.
+
 ## Logo
 
 A house inside a scan frame, drawn in Lucide's line style: four rounded corner marks (Lucide's `scan`) around a small house. It reads as "your home, measured to the centimetre". Strokes are 2 on a 24-unit grid, with round caps and joins, in `--accent`, next to the word "Kobo". The same mark, in `#2c6b58`, is the browser-tab icon.
@@ -53,7 +63,7 @@ A house inside a scan frame, drawn in Lucide's line style: four rounded corner m
 
 ## Type
 
-Geist for everything, Geist Mono for numbers that must line up (sizes, prices, strip counts): technical, but clear. Headings are Geist at 800 with tight tracking (-0.025em); body 14px; small text 12.5px. Both are open-licensed (SIL OFL), loaded from Google Fonts on the web and bundled in `src/fonts` for the offline file.
+Geist for everything, Geist Mono for numbers that must line up (sizes, prices, strip counts): technical, but clear. Page headings are Geist at 800 with tight tracking (-0.025em); a dialog's title is 21px at 600, calm rather than loud; body 14px (15px in dialogs); small text 12.5px (13.5px in dialogs). What's typed in a field is regular weight, in ink; the label above it is the small grey one. Both are open-licensed (SIL OFL), loaded from Google Fonts on the web and bundled in `src/fonts` for the offline file.
 
 ## Controls
 
@@ -106,4 +116,11 @@ Geist for everything, Geist Mono for numbers that must line up (sizes, prices, s
   - Versions lists the home's versions, newest first (when, and who saved it), each with Look and Restore. Look opens it read-only in the studio ("As it was Thu 27 Nov, 18:40") with Restore this version; the back arrow returns to the home. A restore keeps the current home as a version first, so it can be undone.
   - Saving together: when someone saved the home after this page opened it (another device of yours, or someone it's shared with), saving stops and a dialog says who and when, with Open the newer one (primary) and Keep mine (the newer one goes into Versions, so nothing is lost). Until then the bar says "Not saved: it changed somewhere else", and the next change asks again.
   - Jobs (UI_CONTROLS.md): Share and Versions are actions in the ⋯ menu; what someone can do is an input (chips when inviting, a select per person, where space is short); each dialog has one primary button.
+- **Dialogs** follow the common rules of Material Design 3 and Apple's guidelines, the same in every dialog (`dialogButtons` in app-ui.js applies them, whatever a dialog's own markup says):
+  - **Room:** 28 px around the content (20 px on phones), 20 px between its parts, 6 px between a label and its field.
+  - **Title:** 21 px at 600, at the top left. Nothing else goes in the header except the × below.
+  - **Text:** 15 px; notes 13.5 px; labels 13.5 px in grey; fields 16 px (below 16 px, phones zoom in when you start typing); a text box at least four lines high; chips 14 px.
+  - **Buttons:** together at the bottom right, in one row, the main one (the one filled button) last and **Cancel just to its left**. Other actions sit at the left end of that row (Take my profile off Kobo, Hide from Makers), set apart, a danger one in the error colour.
+  - **A dialog that works as you go** (Units, Privacy and cookies, Feedback people sent) or whose main button sits partway down (Share) has no Cancel: an × at the top right closes it.
+  - **Pickers** (Add furniture, the material pickers) keep Done at the top right, where it stays while the choices scroll.
 - **Dialogs on phones** (760 px and narrower): picker dialogs fill the screen with square corners and two columns of cards; their title, search and filters stay at the top while the cards scroll, and the filter chips scroll sideways in one line. Other dialogs stay centred cards.

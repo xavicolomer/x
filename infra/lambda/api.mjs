@@ -17,6 +17,10 @@
      USER#<sub>      LIST#<id>               a list of projects someone saved              doc, token (while shared), updatedAt
      LISTLINK#<token>  LINK                  a list's share link: whoever has it reads the list   owner, id, ownerName, createdAt
      FEEDBACK        FB#<id>                 what someone told Kobo from the app; only admins read it   at, kind, text, where, owner and ownerName (signed in), done
+     MAKER#<id>      MAKER                   a maker (id: their account): their version (doc), the checked copy (pub); GSI1 = MAKERS / id while listed
+                                             doc, pub, svc (each service's last decision), code, email, account, queued, hidden, checks, note, rev
+     MAKER#<id>      REPORT#<sub>            someone's report of a listed maker, kept until an admin has looked   kind, text, by, byName, at
+     MAKERQ          MAKER#<id>              a maker waiting for an admin's check              id, at, why (new, changed, reports)
    Documents are stored as JSON strings: the app validates and cleans everything it reads.
    expiresAt (seconds) is the table's time to live: DynamoDB deletes invites and versions some time after it passes, so the API
    checks it too. An invite's link holds a random token; the table keeps only its SHA-256, so the table alone opens nothing.
@@ -56,7 +60,7 @@ export const BUILTIN_SHOPS = [['ikea-es', ikea], ['servei-estacio', serveiEstaci
   .map(([id, doc]) => ({ id, doc: JSON.stringify(doc) }));
 /* Kobo's own settings, one document each, which everyone reads and only admins write. affiliates: the affiliate programmes
    whose tracking the app adds to links to each shop's website (Settings, in the app). */
-export const SETTINGS = new Set(['affiliates', 'explore']);
+export const SETTINGS = new Set(['affiliates', 'explore', 'services']);
 /* Feedback: what people tell Kobo from the app, signed in (with their account) or not; only admins read it and mark it done. */
 const FEEDBACK_KINDS = new Set(['idea', 'problem', 'praise', 'privacy', 'other']), MAX_FEEDBACK = 2000, MAX_FEEDBACK_LIST = 500;
 /* Kobo's own projects: an admin can publish a piece as Kobo (asKobo), shown by HOUSE instead of their name and marked house; it stays
@@ -65,8 +69,76 @@ const HOUSE = 'Kobo', HOUSE_NAME = /^[\s\p{P}\p{S}]*kobo[\s\p{P}\p{S}]*$/iu;
 /* What can be rated, and the sort key of its published item. */
 const KINDS = { home: 'HOME', piece: 'PIECE' };
 
-/* db: a DynamoDB document client (anything with send(command)); presign({ key, type }) -> { url, fields }. */
-export function makeHandler({ db, presign, table, now = () => Date.now(), builtinShops = BUILTIN_SHOPS }) {
+/* Makers: workshops and people who make or fit what Kobo's projects need. Anyone signed in applies, with services from Kobo's
+   list (DEFAULT_SERVICES until admins save their own in the setting services; a service is retired, never removed, so nobody loses
+   one under them). Nothing shows on the Makers page until an admin has checked it, and the maker's own version (doc) is kept apart
+   from the checked copy (pub): a change waits for a check while the checked profile stays listed. A check proves who they are (their
+   code on one of their links) and that they've done this work (past work on their links, their own photos, a real area): all four
+   MAKER_CHECKS ticked before any service is approved. It says nothing about how good they are, and the app says so. */
+export const DEFAULT_SERVICES = [
+  { id: 'cut', group: 'make', name: 'Cut boards to size', about: 'Cuts boards from a Kobo cut plan' },
+  { id: 'edge', group: 'make', name: 'Edge banding', about: 'Edges boards that are cut to size' },
+  { id: 'cnc', group: 'make', name: 'CNC cutting', about: 'Cuts parts on a CNC router' },
+  { id: 'laser', group: 'make', name: 'Laser cutting', about: 'Wood and acrylic' },
+  { id: 'print3d', group: 'make', name: '3D printing', about: 'Parts, handles and fittings' },
+  { id: 'finish', group: 'make', name: 'Painting and finishing furniture', about: 'Paint, lacquer and oil' },
+  { id: 'build', group: 'make', name: 'Build to order', about: 'Builds a whole piece from a Kobo project' },
+  { id: 'assemble', group: 'make', name: 'Assemble flat-pack', about: 'IKEA and others, fixing to the wall included' },
+  { id: 'paint-walls', group: 'rooms', name: 'Painting walls', about: 'Walls and ceilings' },
+  { id: 'wall-finish', group: 'rooms', name: 'Wallpaper, panelling and mouldings', about: 'Hangs and fits what Kobo plans on a wall' },
+];
+export const MAKER_CHECKS = ['code', 'work', 'photos', 'area'];
+/* Why a service isn't listed, as the maker reads it in the email. */
+export const MAKER_REASONS = {
+  code: 'We couldn’t find your code on your links.',
+  work: 'Your links don’t show past work like this.',
+  photos: 'Some of the photos seem to be someone else’s.',
+  area: 'We couldn’t tell where you work.',
+  other: 'See the note below.',
+};
+export const REPORT_KINDS = new Set(['details', 'notthem', 'work', 'other']);
+export const REPORTS_TO_HIDE = 2, RECHECK_DAYS = 365;
+const MAX_MAKER_LINKS = 3, MAX_MAKER_PHOTOS = 6, MAX_ABOUT = 600, MAX_REPORT = 500, MAX_NOTE = 1000;
+const SERVICE_ID = /^[a-z0-9][a-z0-9-]{0,29}$/, SERVICE_GROUPS = new Set(['make', 'rooms']), BLOB_ID = /^[0-9a-f]{32}$/, HTTPS_URL = /^https:\/\/[^\s"'<>]{3,290}$/i;
+const CODE_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789';         // no 0, o, 1, i or l: read off a screen and typed into a bio
+const line = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f\s]+/g, ' ').trim().slice(0, max) : '');
+const para = (v, max) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max) : '');
+/* The list of services as admins saved it: each an id (never changed), a group, a name and a line about it, maybe retired. */
+export function cleanServices(doc) {
+  const list = doc && Array.isArray(doc.services) ? doc.services : null;
+  if (!list || !list.length || list.length > 60) return null;
+  const out = [], seen = new Set();
+  for (const s of list) {
+    const name = s && line(s.name, 60);
+    if (!s || typeof s.id !== 'string' || !SERVICE_ID.test(s.id) || seen.has(s.id) || !name) return null;
+    seen.add(s.id);
+    out.push({ id: s.id, group: SERVICE_GROUPS.has(s.group) ? s.group : 'make', name, about: line(s.about, 120), ...(s.retired === true ? { retired: true } : {}) });
+  }
+  return out;
+}
+/* A maker's profile as they send it, kept to what Kobo shows: allowed, the services they may pick. missing: what stops it being sent
+   for a check, in the order the form asks. */
+export function cleanMaker(d, allowed) {
+  const o = d && typeof d === 'object' && !Array.isArray(d) ? d : {}, uniq = (a) => [...new Set(a)];
+  const doc = {
+    name: line(o.name, 60), about: para(o.about, MAX_ABOUT), city: line(o.city, 60), ships: o.ships === true,
+    links: uniq((Array.isArray(o.links) ? o.links : []).map(l => line(l, 300)).filter(l => HTTPS_URL.test(l))).slice(0, MAX_MAKER_LINKS),
+    photos: uniq((Array.isArray(o.photos) ? o.photos : []).filter(x => typeof x === 'string' && BLOB_ID.test(x))).slice(0, MAX_MAKER_PHOTOS),
+    services: uniq((Array.isArray(o.services) ? o.services : []).filter(x => typeof x === 'string' && allowed.has(x))),
+  };
+  const missing = [];
+  if (!doc.name) missing.push('Give your workshop or business a name');
+  if (!doc.city) missing.push('Say which town or city you work from');
+  if (!doc.services.length) missing.push('Pick at least one service');
+  if (!doc.links.length) missing.push('Add a link to your website, or to a page that shows your work');
+  if (!doc.photos.length) missing.push('Add a photo of something you made');
+  return { doc, missing };
+}
+
+/* db: a DynamoDB document client (anything with send(command)); presign({ key, type }) -> { url, fields }.
+   mail({ to, subject, text }): sends one plain-text email (none: Kobo sends none); adminEmail: where admins are told a maker waits;
+   site: the app's address, for the links in emails. */
+export function makeHandler({ db, presign, table, now = () => Date.now(), builtinShops = BUILTIN_SHOPS, mail = null, adminEmail = '', site = '' }) {
   const json = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }, body: JSON.stringify(body) });
   const fail = (statusCode, message) => json(statusCode, { error: message });
   const who = (ev) => {
@@ -75,7 +147,9 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
     let name = String(c.name || c.given_name || (c.email ? String(c.email).split('@')[0] : '') || 'Someone').slice(0, 60);
     if (HOUSE_NAME.test(name)) name = 'Someone';      // only what Kobo's admins publish as Kobo is shown by Kobo
     const groups = String(c['cognito:groups'] || ''), admin = /(^|[\s,[\]"])admins([\s,[\]"]|$)/.test(groups);
-    return { sub: c.sub, name, admin, vendor: admin || /(^|[\s,[\]"])vendors([\s,[\]"]|$)/.test(groups) };
+    // their address, when the sign-in vouches for it: only to email them about their own maker's profile, never shown
+    const email = typeof c.email === 'string' && c.email_verified !== false && c.email_verified !== 'false' && /^[^\s@<>"]{1,64}@[^\s@<>"]{1,190}$/.test(c.email) ? c.email : '';
+    return { sub: c.sub, name, email, admin, vendor: admin || /(^|[\s,[\]"])vendors([\s,[\]"]|$)/.test(groups) };
   };
   const readBody = (ev) => {
     try { return JSON.parse(ev.isBase64Encoded ? Buffer.from(ev.body || '', 'base64').toString('utf8') : ev.body || '{}'); } catch (e) { return null; }
@@ -170,6 +244,48 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
     return json(200, { ok: true, id });
   };
 
+  /* ----- makers ----- */
+  const parse = (s) => { try { return JSON.parse(s); } catch (e) { return null; } };
+  const makerKey = (id) => ({ PK: `MAKER#${id}`, SK: 'MAKER' });
+  const queueKey = (id) => ({ PK: 'MAKERQ', SK: `MAKER#${id}` });
+  const services = async () => { const it = await get({ PK: 'SETTING#services', SK: 'SETTING' }); return (it && cleanServices(parse(it.doc))) || DEFAULT_SERVICES; };
+  const serviceNames = async () => new Map((await services()).map(s => [s.id, s.name]));
+  const newCode = () => 'kobo-' + [...randomBytes(6)].map(b => CODE_CHARS[b % CODE_CHARS.length]).join('');
+  const listed = (m) => !!m.pub && !m.hidden;
+  const makerStatus = (m) => (m.hidden ? 'hidden' : m.queued ? 'pending' : m.pub ? 'listed' : m.reviewedAt ? 'not-listed' : 'draft');
+  /* Saves a maker, on the Makers page (GSI1) only while listed. was: the revision it was read at (none: it's new); a save from an
+     older one is refused, so a maker's change and an admin's check can't overwrite each other. */
+  const storeMaker = (m, was) => {
+    const { GSI1PK, GSI1SK, ...rest } = m;
+    m.rev = rest.rev = was === undefined ? 0 : was + 1;
+    return put(listed(m) ? { ...rest, GSI1PK: 'MAKERS', GSI1SK: m.id } : rest, was === undefined ? { ConditionExpression: 'attribute_not_exists(PK)' }
+      : { ConditionExpression: '#r = :r', ExpressionAttributeNames: { '#r': 'rev' }, ExpressionAttributeValues: { ':r': was } });
+  };
+  /* Reads a maker, changes it (fn) and saves it, again from the top if it changed in between. */
+  const changeMaker = async (id, fn) => {
+    for (let tries = 0; tries < 4; tries++) {
+      const m = await get(makerKey(id)); if (!m) return null;
+      const was = m.rev || 0; fn(m);
+      try { await storeMaker(m, was); return m; } catch (e) { if (!refused(e)) throw e; }
+    }
+    throw new Error('The maker kept changing');
+  };
+  const reportsOf = (id) => under(`MAKER#${id}`, 'REPORT#', 100);
+  const ownView = (m) => ({ id: m.id, code: m.code, doc: parse(m.doc), pub: parse(m.pub), svc: m.svc || {}, status: makerStatus(m), queued: !!m.queued,
+    note: m.note || '', submittedAt: m.submittedAt || 0, reviewedAt: m.reviewedAt || 0, checkedAt: m.checkedAt || 0, rev: m.rev || 0 });
+  const adminView = (m, reports) => ({ id: m.id, rev: m.rev || 0, code: m.code, doc: m.doc || null, pub: m.pub || null, svc: m.svc || {}, account: m.account || '',
+    hidden: m.hidden || null, status: makerStatus(m), submittedAt: m.submittedAt || 0, reviewedAt: m.reviewedAt || 0, checkedAt: m.checkedAt || 0,
+    note: m.note || '', checks: m.checks || null, canEmail: !!m.email, reports: reports.map(r => ({ kind: r.kind, text: r.text, byName: r.byName, at: r.at })) });
+  /* Emails go out in the background of a change: one that fails (a bad address, or SES still in its sandbox) is logged, never undoes it. */
+  const link = (hash) => `${site}/#${hash}`;
+  const send = async (to, subject, lines) => {
+    if (!mail || !to) return;
+    try { await mail({ to, subject: line(subject, 140), text: [...lines, '', 'Kobo'].join('\n') }); }
+    catch (e) { console.error('email not sent:', subject.split(':')[0], e && (e.name || e.message)); }
+  };
+  const tellAdmins = (subject, lines) => send(adminEmail, subject, [...lines, '', `Check it in Kobo’s Admin: ${link('admin')}`]);
+  const nameList = (ids, names) => ids.map(s => names.get(s) || s).join(', ');
+
   return async (ev) => {
     const route = ev.routeKey, p = ev.pathParameters || {}, u = who(ev);
     if (p.id !== undefined && !ID.test(p.id)) return fail(400, 'Bad id');
@@ -213,6 +329,16 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
           if (!SETTINGS.has(p.id)) return fail(404, 'No such setting');
           const it = await get({ PK: `SETTING#${p.id}`, SK: 'SETTING' });
           return json(200, { doc: it ? it.doc : null });
+        }
+        // ----- makers: the services they can offer, and the ones an admin has checked -----
+        case 'GET /api/services': return json(200, { services: await services() });
+        case 'GET /api/makers': {
+          const items = await queryAll({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :p', ExpressionAttributeValues: { ':p': 'MAKERS' } }, 2000);
+          return json(200, { makers: items.filter(listed).map(m => ({ id: m.id, profile: m.pub, checkedAt: m.checkedAt || 0 })) });
+        }
+        case 'GET /api/makers/{id}': {
+          const m = await get(makerKey(p.id));
+          return m && listed(m) ? json(200, { id: m.id, profile: m.pub, checkedAt: m.checkedAt || 0 }) : fail(404, 'This maker isn’t listed');
         }
       }
       // ----- everything else needs a signed-in person -----
@@ -454,10 +580,130 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
         case 'PUT /api/settings/{id}': {
           if (!SETTINGS.has(p.id)) return fail(404, 'No such setting');
           if (!u.admin) return fail(403, 'Only Kobo’s admins can change its settings');
-          const b = readBody(ev), doc = b && docString(b.doc);
+          const b = readBody(ev);
+          let doc = b && docString(b.doc);
           if (!doc) return fail(400, 'The settings are missing or too big');
+          if (p.id === 'services') {             // makers' services: checked here, and none of them can go, only be retired
+            const next = cleanServices(b.doc);
+            if (!next) return fail(400, 'Each service needs a short id (letters, numbers and dashes) and a name');
+            const gone = (await services()).find(c => !next.some(n => n.id === c.id));
+            if (gone) return fail(400, `Retire ${gone.name} instead of removing it: makers may offer it`);
+            doc = JSON.stringify({ services: next });
+          }
           await put({ PK: `SETTING#${p.id}`, SK: 'SETTING', doc, editedBy: u.sub, updatedAt: now() });
           return json(200, { ok: true });
+        }
+        // ----- your maker's profile: applying, changing it, taking it off -----
+        case 'GET /api/me/maker': {
+          let m = await get(makerKey(u.sub));
+          if (!m) {                              // the code exists before they apply, so it can be on their links when an admin looks
+            m = { ...makerKey(u.sub), id: u.sub, code: newCode(), createdAt: now(), svc: {}, rev: 0, account: u.name, email: u.email };
+            try { await put(m, { ConditionExpression: 'attribute_not_exists(PK)' }); } catch (e) { if (!refused(e)) throw e; m = await get(makerKey(u.sub)); }
+          }
+          return json(200, { maker: ownView(m), services: await services() });
+        }
+        case 'PUT /api/me/maker': {
+          const b = readBody(ev) || {}, prev = await get(makerKey(u.sub)), list = await services();
+          const had = prev ? Object.keys(prev.svc || {}).filter(k => prev.svc[k].s === 'approved') : [];     // a retired service stays theirs
+          const { doc, missing } = cleanMaker(b.doc, new Set([...list.filter(s => !s.retired).map(s => s.id), ...had]));
+          const submit = b.submit === true;
+          if (submit && missing.length) return fail(400, missing[0]);
+          const m = { ...(prev || { ...makerKey(u.sub), id: u.sub, code: newCode(), createdAt: now(), svc: {} }), doc: JSON.stringify(doc), account: u.name,
+            email: u.email || (prev && prev.email) || '', updatedAt: now() };
+          if (m.pub) {                           // a service they stop offering leaves the Makers page at once; with none left, so do they
+            const pub = parse(m.pub) || {}, keep = (pub.services || []).filter(s => doc.services.includes(s));
+            if (keep.length) m.pub = JSON.stringify({ ...pub, services: keep }); else delete m.pub;
+          }
+          const first = submit && !m.queued;
+          if (submit) { m.queued = true; m.submittedAt = now(); }
+          try { await storeMaker(m, prev ? prev.rev || 0 : undefined); }
+          catch (e) { if (refused(e)) return fail(409, 'Your profile changed meanwhile. Open it again.'); throw e; }
+          if (first) {
+            if (!(await get(queueKey(u.sub)))) await put({ ...queueKey(u.sub), id: u.sub, at: m.submittedAt, why: prev && prev.pub ? 'changed' : 'new' });
+            const names = await serviceNames();
+            await send(m.email, 'We got your application', ['Hello,', '',
+              `Thanks for applying to list ${doc.name} on Kobo’s Makers page, for ${nameList(doc.services, names)}.`, '',
+              'An admin will check it and email you here. Before they do, put this code on one of the links you gave: on your website, or in your Instagram or Etsy bio.', '',
+              `    ${m.code}`, '', 'It’s how we know the links are yours. You can take it off once you’re listed.', '',
+              `Change your application at any time: ${link('makers')}`]);
+            await tellAdmins(`Maker to check: ${doc.name}`, [`${doc.name} (${doc.city}) ${prev && prev.pub ? 'changed their profile' : 'applied'}, for ${nameList(doc.services, names)}.`]);
+          }
+          return json(200, { maker: ownView(m) });
+        }
+        case 'DELETE /api/me/maker': {
+          for (const r of await reportsOf(u.sub)) await del({ PK: r.PK, SK: r.SK });
+          await del(queueKey(u.sub)); await del(makerKey(u.sub));
+          return json(200, { ok: true });
+        }
+        // ----- reporting a listed maker: one report each; enough of them hide the profile until an admin looks -----
+        case 'POST /api/makers/{id}/report': {
+          if (p.id === u.sub) return fail(403, 'You can’t report your own profile');
+          const m = await get(makerKey(p.id));
+          if (!m || !listed(m)) return fail(404, 'This maker isn’t listed');
+          const b = readBody(ev) || {};
+          try { await put({ PK: `MAKER#${p.id}`, SK: `REPORT#${u.sub}`, by: u.sub, byName: u.name, kind: REPORT_KINDS.has(b.kind) ? b.kind : 'other', text: para(b.text, MAX_REPORT), at: now() }, { ConditionExpression: 'attribute_not_exists(PK)' }); }
+          catch (e) { if (refused(e)) return fail(409, 'You’ve reported this profile already. An admin will look at it.'); throw e; }
+          const n = (await reportsOf(p.id)).length;
+          if (n >= REPORTS_TO_HIDE) {
+            let hid = false;
+            const after = await changeMaker(p.id, (x) => { hid = !x.hidden; if (hid) { x.hidden = 'reports'; x.queued = true; } });
+            if (after && hid) {
+              await put({ ...queueKey(p.id), id: p.id, at: now(), why: 'reports' });
+              const name = (parse(after.pub || after.doc) || {}).name || 'A maker';
+              await send(after.email, 'Your Kobo profile is hidden for now', ['Hello,', '',
+                `People reported ${name}, so it’s hidden from Kobo’s Makers page while an admin looks at it. We’ll email you when they have.`, '',
+                `Your profile: ${link('makers')}`]);
+              await tellAdmins(`Reported ${n} times: ${name}`, [`${name} was reported ${n} times, so it’s hidden from the Makers page until you check it.`]);
+            }
+          }
+          return json(200, { ok: true });
+        }
+        // ----- admins: makers waiting for a check, and checking one -----
+        case 'GET /api/admin/makers': {
+          if (!u.admin) return fail(403, 'Only Kobo’s admins check makers');
+          const queue = await under('MAKERQ', 'MAKER#', 500);
+          const waiting = (await Promise.all(queue.map(async (q) => { const m = await get(makerKey(q.id)); return m && m.doc ? { ...adminView(m, await reportsOf(q.id)), why: q.why, at: q.at } : null; }))).filter(Boolean);
+          const all = await queryAll({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :p', ExpressionAttributeValues: { ':p': 'MAKERS' } }, 2000);
+          const due = all.filter(m => !m.queued && now() - (m.checkedAt || 0) > RECHECK_DAYS * DAY).map(m => ({ ...adminView(m, []), why: 'recheck', at: m.checkedAt || 0 }));
+          return json(200, { makers: [...waiting.sort((a, b) => a.at - b.at), ...due], listed: all.length });
+        }
+        case 'PUT /api/admin/makers/{id}': {
+          if (!u.admin) return fail(403, 'Only Kobo’s admins check makers');
+          const b = readBody(ev) || {}, m = await get(makerKey(p.id));
+          if (!m || !m.doc) return fail(404, 'No such maker');
+          // a check is of the profile as the admin saw it; hiding one isn't, so it needs no revision (from the maker's own page)
+          if (b.action !== 'hide' && b.rev !== (m.rev || 0)) return fail(409, 'This profile changed while you were checking it. Open it again.');
+          const doc = parse(m.doc) || {}, name = doc.name || 'Your profile', note = para(b.note, MAX_NOTE), names = await serviceNames();
+          if (b.action === 'hide') {             // taken off the Makers page by an admin, until a check says otherwise
+            Object.assign(m, { hidden: 'admin', queued: false, note, reviewedAt: now(), reviewedBy: u.sub });
+            try { await storeMaker(m, m.rev || 0); } catch (e) { if (refused(e)) return fail(409, 'This profile changed while you were checking it. Open it again.'); throw e; }
+            await put({ ...queueKey(p.id), id: p.id, at: now(), why: 'hidden' });    // stays in Admin's list, under Hidden, until a check lists it again
+            await send(m.email, 'Your Kobo profile is hidden', ['Hello,', '', `An admin has hidden ${name} from Kobo’s Makers page.`, ...(note ? ['', note] : []), '',
+              'Reply to this email if you think it’s a mistake.']);
+            return json(200, { ok: true, status: makerStatus(m) });
+          }
+          const asked = Array.isArray(doc.services) ? doc.services : [], d = b.decisions || {}, why = b.reasons || {};
+          if (!asked.length || asked.some(s => d[s] !== 'approved' && d[s] !== 'rejected')) return fail(400, 'Approve or turn down every service');
+          const yes = asked.filter(s => d[s] === 'approved'), no = asked.filter(s => d[s] === 'rejected');
+          if (no.some(s => !Object.hasOwn(MAKER_REASONS, why[s]))) return fail(400, 'Give a reason for every service you turn down');
+          if (no.some(s => why[s] === 'other') && !note) return fail(400, 'Write a note to go with “Something else”');
+          const checks = Object.fromEntries(MAKER_CHECKS.map(k => [k, !!(b.checks && b.checks[k] === true)]));
+          if (yes.length && !MAKER_CHECKS.every(k => checks[k])) return fail(400, 'Tick the four checks before approving a service');
+          m.svc = Object.fromEntries([...yes.map(s => [s, { s: 'approved', at: now() }]), ...no.map(s => [s, { s: 'rejected', reason: why[s], at: now() }])]);
+          if (yes.length) { m.pub = JSON.stringify({ ...doc, services: yes }); m.checkedAt = now(); } else delete m.pub;
+          delete m.hidden;
+          Object.assign(m, { queued: false, reviewedAt: now(), reviewedBy: u.sub, checks, note });
+          try { await storeMaker(m, b.rev); } catch (e) { if (refused(e)) return fail(409, 'This profile changed while you were checking it. Open it again.'); throw e; }
+          await del(queueKey(p.id));
+          for (const r of await reportsOf(p.id)) await del({ PK: r.PK, SK: r.SK });           // looked at
+          await send(m.email, yes.length ? 'You’re on Kobo’s Makers page' : 'Your Kobo profile isn’t listed yet', ['Hello,', '',
+            ...(yes.length ? [`An admin checked ${name}. These services are on Kobo’s Makers page now, marked “Checked by Kobo”:`, ...yes.map(s => `  - ${names.get(s) || s}`), '']
+              : [`An admin checked ${name}, and it isn’t listed yet.`, '']),
+            ...(no.length ? [yes.length ? 'These aren’t listed yet:' : 'What stopped it:', ...no.map(s => `  - ${names.get(s) || s}: ${MAKER_REASONS[why[s]]}`), ''] : []),
+            ...(note ? ['A note from the admin:', note, ''] : []),
+            ...(yes.length ? [`Your profile: ${link('maker=' + m.id)}`] : []),
+            `Change your profile or apply again: ${link('makers')}`]);
+          return json(200, { ok: true, status: makerStatus(m) });
         }
         // ----- feedback: send it with your account; admins read it all and mark it done -----
         case 'POST /api/me/feedback': return saveFeedback(readBody(ev), u);
@@ -508,14 +754,24 @@ export const ROUTES = [
   ['GET', '/api/drafts/{owner}/{id}/versions', true], ['GET', '/api/drafts/{owner}/{id}/versions/{at}', true], ['POST', '/api/drafts/{owner}/{id}/versions/{at}/restore', true],
   ['PUT', '/api/shops/me', true], ['PUT', '/api/shops/{id}', true], ['PUT', '/api/settings/{id}', true], ['POST', '/api/uploads', true],
   ['POST', '/api/feedback'], ['POST', '/api/me/feedback', true], ['GET', '/api/feedback', true], ['PUT', '/api/feedback/{id}', true],
+  ['GET', '/api/services'], ['GET', '/api/makers'], ['GET', '/api/makers/{id}'],
+  ['GET', '/api/me/maker', true], ['PUT', '/api/me/maker', true], ['DELETE', '/api/me/maker', true], ['POST', '/api/makers/{id}/report', true],
+  ['GET', '/api/admin/makers', true], ['PUT', '/api/admin/makers/{id}', true],
 ];
 
-/* In Lambda: the real clients, configured from the environment. */
-let real = null;
+/* In Lambda: the real clients, configured from the environment. Email goes through SES when the stack set MAIL_FROM (infra/README.md,
+   "Email"); its client is the Lambda runtime's own copy of the SDK, loaded on the first email (the bundle leaves it out). */
+let real = null, sesv2 = null;
+const sendMail = async ({ to, subject, text }) => {
+  if (!sesv2) { const sdk = await import('@aws-sdk/client-sesv2'); sesv2 = { client: new sdk.SESv2Client({}), Send: sdk.SendEmailCommand }; }
+  await sesv2.client.send(new sesv2.Send({ FromEmailAddress: process.env.MAIL_FROM, Destination: { ToAddresses: [to] },
+    Content: { Simple: { Subject: { Data: subject, Charset: 'UTF-8' }, Body: { Text: { Data: text, Charset: 'UTF-8' } } } } }));
+};
 export const handler = async (ev) => {
   if (!real) {
     const s3 = new S3Client({});
     real = makeHandler({
+      mail: process.env.MAIL_FROM ? sendMail : null, adminEmail: process.env.ADMIN_EMAIL || '', site: process.env.SITE_URL || '',
       db: DynamoDBDocumentClient.from(new DynamoDBClient({})),
       table: process.env.TABLE,
       presign: ({ key, type }) => createPresignedPost(s3, {

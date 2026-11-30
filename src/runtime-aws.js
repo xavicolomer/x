@@ -69,7 +69,7 @@ function awsRuntime(cfg) {
     const r = await fetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
     if (!r.ok) {                         // 409: someone saved first (its body holds their home); 404: gone; 403: not yours to do
       const err = { code: r.status === 409 ? 'conflict' : r.status === 404 ? 'not_found' : r.status === 400 || r.status === 401 || r.status === 403 ? 'invalid_argument' : r.status === 413 ? 'too_large' : 'unavailable', status: r.status };
-      if (r.status === 409 || r.status === 404 || r.status === 403) { try { err.body = await r.json(); } catch (e) {} }
+      if (r.status === 409 || r.status === 404 || r.status === 403 || r.status === 400) { try { err.body = await r.json(); } catch (e) {} }   // 400: what to fix, in words
       throw err;
     }
     return r.json();
@@ -264,9 +264,23 @@ function awsRuntime(cfg) {
     async list() { return (await api('GET', '/feedback')).feedback || []; },
     done: (id, done) => api('PUT', `/feedback/${enc(id)}`, { done: !!done }),
   };
+  /* ----- makers (only here): the services they offer, the ones an admin has checked, your own application, reports, and for
+     admins the makers waiting for a check and the list of services. Profiles arrive parsed; the app cleans them (makers.js). ----- */
+  const makers = {
+    async services() { return (await api('GET', '/services')).services || []; },
+    async list() { return ((await api('GET', '/makers')).makers || []).map(m => ({ ...m, profile: parse(m.profile) })); },
+    async one(id) { const r = await api('GET', `/makers/${enc(id)}`); return { ...r, profile: parse(r.profile) }; },
+    mine: () => api('GET', '/me/maker'),
+    save: (doc, submit) => api('PUT', '/me/maker', { doc, submit: !!submit }),
+    remove: () => api('DELETE', '/me/maker'),
+    report: (id, kind, text) => api('POST', `/makers/${enc(id)}/report`, { kind, text }),
+    async queue() { const r = await api('GET', '/admin/makers'); return { listed: r.listed || 0, makers: (r.makers || []).map(m => ({ ...m, doc: parse(m.doc), pub: m.pub ? parse(m.pub) : null })) }; },
+    review: (id, body) => api('PUT', `/admin/makers/${enc(id)}`, body),
+    saveServices: (services) => api('PUT', '/settings/services', { doc: { services } }),
+  };
   return {
     use: async (name) => ({ db, user, assets, downloads }[name] || null),
-    ready: finishSignIn, signIn, signOut, sharing, pieces, ratings, lists, feedback,
+    ready: finishSignIn, signIn, signOut, sharing, pieces, ratings, lists, feedback, makers, contact: typeof cfg.contact === 'string' ? cfg.contact : '',
     get signedIn() { return !!me(); },
   };
 }

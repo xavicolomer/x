@@ -19,6 +19,10 @@ import * as apigw from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as budgets from 'aws-cdk-lib/aws-budgets';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import * as ses from 'aws-cdk-lib/aws-ses';
+import * as sesActions from 'aws-cdk-lib/aws-ses-actions';
+import { AwsCustomResource, AwsCustomResourcePolicy, PhysicalResourceId } from 'aws-cdk-lib/custom-resources';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { ROUTES } from '../lambda/api.mjs';
@@ -66,7 +70,8 @@ export class KoboStack extends Stack {
       memorySize: 256,
       timeout: Duration.seconds(10),
       environment: { TABLE: table.tableName, BUCKET: uploads.bucketName },
-      bundling: { minify: true, target: 'node22', sourceMap: false, externalModules: [] },   // bundle the SDK too: no surprises from the runtime's copy
+      // bundle the SDK too: no surprises from the runtime's copy. SES's client is the one exception: only emails use it (api.mjs, sendMail)
+      bundling: { minify: true, target: 'node22', sourceMap: false, externalModules: ['@aws-sdk/client-sesv2'] },
       logGroup: new logs.LogGroup(this, 'ApiLogs', { retention: logs.RetentionDays.ONE_WEEK, removalPolicy: RemovalPolicy.DESTROY }),
     });
     table.grantReadWriteData(fn);
@@ -98,8 +103,9 @@ export class KoboStack extends Stack {
     });
     const cdnUrl = `https://${dist.distributionDomainName}`;
     const siteUrl = siteDomain ? `https://${siteDomain}` : cdnUrl;
-    if (siteDomain) {             // the address in DNS, pointing at CloudFront, in the zone registering the domain made
-      const zone = route53.HostedZone.fromLookup(this, 'Zone', { domainName: props.zone || siteDomain });
+    const zoneName = props.zone || siteDomain;
+    const zone = siteDomain ? route53.HostedZone.fromLookup(this, 'Zone', { domainName: zoneName }) : null;
+    if (zone) {                   // the address in DNS, pointing at CloudFront, in the zone registering the domain made
       const target = route53.RecordTarget.fromAlias(new targets.CloudFrontTarget(dist));
       new route53.ARecord(this, 'SiteA', { zone, recordName: siteDomain, target });
       new route53.AaaaRecord(this, 'SiteAaaa', { zone, recordName: siteDomain, target });   // CloudFront answers on IPv6 too
@@ -135,10 +141,58 @@ export class KoboStack extends Stack {
     new cognito.CfnUserPoolGroup(this, 'Vendors', { userPoolId: pool.userPoolId, groupName: 'vendors', description: 'Can list products and sell pieces (a paid account)' });
 
     // ----- routes: public reads, signed-in writes -----
-    const integration = new HttpLambdaIntegration('ApiIntegration', fn);
+    // one permission for API Gateway to call the Lambda from any of its routes: one per route (the default) passed Lambda's 20 KB
+    // policy limit at about 50 routes
+    const integration = new HttpLambdaIntegration('ApiIntegration', fn, { scopePermissionToRoute: false });
     const authorizer = new HttpJwtAuthorizer('Jwt', `https://cognito-idp.${this.region}.amazonaws.com/${pool.userPoolId}`, { jwtAudience: [client.userPoolClientId] });
     // the API's own list (lambda/api.mjs, ROUTES), so the two can't drift apart; signed-in ones go through Cognito
     for (const [method, path, auth] of ROUTES) api.addRoutes({ path, methods: [apigw.HttpMethod[method]], integration, ...(auth ? { authorizer } : {}) });
+
+    // ----- email (optional): `email` in cdk.json, an address at the zone, is Kobo's own. The API sends from it through SES (makers
+    // hear about their applications, admins about makers waiting), and with `emailForward`, passed at deploy like budgetEmail so it
+    // stays out of the repository, mail sent to it reaches that inbox. Pay per email, nothing monthly. infra/README.md, "Email". -----
+    const email = String(ctx('email', '')), forwardTo = String(ctx('emailForward', ''));
+    if (email && !(zone && /^[a-z0-9._+-]+@/i.test(email) && email.toLowerCase().endsWith('@' + zoneName))) throw new Error(`email "${email}" must be an address at ${zoneName || 'the site’s own domain (set domain first)'}`);
+    if (forwardTo && !(email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(forwardTo))) throw new Error('emailForward needs email set, and an address to forward to');
+    const sesIdentities = `arn:aws:ses:${this.region}:${this.account}:identity/*`;
+    if (email) {
+      // the domain, proved with DKIM (three CNAME records) and with its own MAIL FROM (mail.<zone>: an MX and an SPF record), all
+      // written into the zone by CDK; DMARC asks receivers only to report, never to reject (p=none), which suits a new sender
+      new ses.EmailIdentity(this, 'MailDomain', { identity: ses.Identity.publicHostedZone(zone), mailFromDomain: `mail.${zoneName}` });
+      new route53.TxtRecord(this, 'Dmarc', { zone, recordName: `_dmarc.${zoneName}`, values: ['v=DMARC1; p=none'] });
+      fn.addEnvironment('MAIL_FROM', `Kobo <${email}>`);
+      fn.addEnvironment('ADMIN_EMAIL', email);              // admins are told at Kobo's own address, which forwards to them
+      fn.addEnvironment('SITE_URL', siteUrl);
+      fn.addToRolePolicy(new iam.PolicyStatement({ actions: ['ses:SendEmail'], resources: [sesIdentities] }));
+    }
+    if (forwardTo) {
+      // what arrives: SES keeps it in a private bucket for 30 days and calls a small Python Lambda, which forwards it
+      const mailBox = new s3.Bucket(this, 'Mail', { ...bucketProps, removalPolicy: RemovalPolicy.DESTROY, autoDeleteObjects: true,
+        lifecycleRules: [{ prefix: 'inbound/', expiration: Duration.days(30) }] });
+      const forward = new lambda.Function(this, 'MailForwardFn', {
+        runtime: lambda.Runtime.PYTHON_3_12, architecture: lambda.Architecture.ARM_64, handler: 'index.handler', memorySize: 256, timeout: Duration.seconds(30),
+        code: lambda.Code.fromAsset(join(here, '..', 'lambda', 'mail-forward')),
+        environment: { MAIL_BUCKET: mailBox.bucketName, MAIL_PREFIX: 'inbound/', FORWARD_TO: forwardTo, MAIL_FROM: email },
+        logGroup: new logs.LogGroup(this, 'MailForwardLogs', { retention: logs.RetentionDays.ONE_WEEK, removalPolicy: RemovalPolicy.DESTROY }),
+      });
+      mailBox.grantRead(forward, 'inbound/*');
+      forward.addToRolePolicy(new iam.PolicyStatement({ actions: ['ses:SendRawEmail', 'ses:SendEmail'], resources: [sesIdentities] }));
+      // While SES is in its sandbox it sends only to addresses it has verified: AWS emails this one a link to click, once.
+      new ses.EmailIdentity(this, 'MailForwardTo', { identity: ses.Identity.email(forwardTo) });
+      const rules = new ses.ReceiptRuleSet(this, 'MailRules', { receiptRuleSetName: 'kobo-inbound' });
+      rules.addRule('Forward', { recipients: [email], scanEnabled: true, actions: [
+        new sesActions.S3({ bucket: mailBox, objectKeyPrefix: 'inbound/' }),
+        new sesActions.Lambda({ function: forward, invocationType: sesActions.LambdaInvocationType.EVENT })] });
+      // A region has one active rule set, and CloudFormation can't make one active, so a small custom resource does. None was active
+      // in eu-west-1 when this was written; activating Kobo's turns off any other there. Removing the stack turns Kobo's off.
+      const setActive = (RuleSetName) => ({ service: 'SES', action: 'setActiveReceiptRuleSet', parameters: RuleSetName ? { RuleSetName } : {}, physicalResourceId: PhysicalResourceId.of('kobo-inbound-active') });
+      new AwsCustomResource(this, 'MailRulesActive', {
+        onCreate: setActive(rules.receiptRuleSetName), onUpdate: setActive(rules.receiptRuleSetName), onDelete: setActive(null),
+        policy: AwsCustomResourcePolicy.fromSdkCalls({ resources: AwsCustomResourcePolicy.ANY_RESOURCE }), installLatestAwsSdk: false,
+        logGroup: new logs.LogGroup(this, 'MailRulesActiveLogs', { retention: logs.RetentionDays.ONE_WEEK, removalPolicy: RemovalPolicy.DESTROY }),
+      }).node.addDependency(rules);
+      new route53.MxRecord(this, 'MailMx', { zone, recordName: zoneName, values: [{ priority: 10, hostName: `inbound-smtp.${this.region}.amazonaws.com` }] });
+    }
 
     // ----- the app itself, plus the config it reads to find the API and sign-in -----
     new s3deploy.BucketDeployment(this, 'DeploySite', {
@@ -146,7 +200,8 @@ export class KoboStack extends Stack {
       sources: [s3deploy.Source.asset(join(here, '..', '..', 'dist', 'web')),
         s3deploy.Source.jsonData('config.json', { apiBase: '/api', region: this.region, userPoolId: pool.userPoolId, clientId: client.userPoolClientId, authDomain: domain.baseUrl(),
           // Google Analytics 4's measurement id (gaId in cdk.json): the app asks before loading it, and without one it never does
-          ...(/^G-[A-Z0-9]{4,16}$/.test(String(ctx('gaId', ''))) ? { gaId: String(ctx('gaId', '')) } : {}) })],
+          ...(/^G-[A-Z0-9]{4,16}$/.test(String(ctx('gaId', ''))) ? { gaId: String(ctx('gaId', '')) } : {}),
+          ...(email ? { contact: email } : {}) })],              // Kobo's address, where the app says to write
       distribution: dist, distributionPaths: ['/*'],
     });
 
@@ -163,5 +218,6 @@ export class KoboStack extends Stack {
     if (siteDomain) new CfnOutput(this, 'CdnUrl', { value: cdnUrl, description: "CloudFront's own address, which keeps working" });
     new CfnOutput(this, 'UserPoolId', { value: pool.userPoolId, description: 'Add yourself to its "admins" group to moderate Explore' });
     new CfnOutput(this, 'SignInUrl', { value: domain.baseUrl() });
+    if (email) new CfnOutput(this, 'MailAddress', { value: email, description: forwardTo ? 'Kobo’s address: sends, and forwards what arrives' : 'Kobo’s address: sends only (no emailForward)' });
   }
 }

@@ -12,6 +12,7 @@ A proof-of-concept setup where everything is paid per use. Nothing runs, or bill
 | Logs | CloudWatch | Kept for one week. |
 | IKEA catalogue | Bundled in the Lambda | Stores nothing, needs no seeding. |
 | Own address (optional) | Route 53 records, and an ACM certificate in us-east-1 | The certificate is free and renews itself. Lookups of an address that points at CloudFront are free; the domain's zone costs $0.50 a month. |
+| Email (optional) | SES: sending from Kobo's address, and receiving at it (S3 for 30 days, a small Python Lambda that forwards) | About $0.10 per 1,000 emails sent or received; nothing monthly. |
 
 There's no VPC, NAT gateway or WAF; each of those costs money every month whether it's used or not. An own address costs a little every month too (its zone, plus the domain's yearly fee), so it's optional: see [Own address](#own-address). With a handful of testers, the rest typically costs well under a dollar a month, mostly within AWS's free allowances. Check current prices for your region before relying on that.
 
@@ -53,6 +54,8 @@ Options, passed as `-c name=value`:
 | `domain` | none; `cdk.json` sets this deployment's, `app.kobo.design` | The site's own address: see [Own address](#own-address) |
 | `zone` | the `domain` itself; `cdk.json` sets `kobo.design` | The Route 53 zone the address goes in |
 | `googleSignIn` | `false`; `cdk.json` sets `true` | Offers Google on the sign-in page: see [Google sign-in](#google-sign-in) |
+| `email` | none; `cdk.json` sets `hello@kobo.design` | Kobo's own address, at the zone: the API sends from it through SES, and the app shows it. See [Email](#email) |
+| `emailForward` | none | Where mail to `email` is forwarded. Pass it at deploy, like `budgetEmail`, so it stays out of the repository. Without it, Kobo sends but doesn't receive |
 
 ## Own address
 
@@ -78,6 +81,21 @@ With `googleSignIn` set, Cognito's sign-in page offers Google next to the email 
 3. Deploy. Until the provider exists, the deploy stops with "The provider Google does not exist".
 
 Someone who signed up with an email address and then signs in with Google gets a second, empty account. To join them, link the Google identity to the first account with `aws cognito-idp admin-link-provider-for-user`. It needs the Google account's id: sign in with Google once, note the new user's name (`Google_<id>`), delete that user, then link.
+
+## Email
+
+With `email` set (this deployment: `hello@kobo.design`), the deploy:
+
+- proves the domain to SES with DKIM (three CNAME records) and gives it its own MAIL FROM, `mail.<zone>` (an MX record and an SPF record), all written into the zone. It also adds a DMARC record that only asks for reports (`p=none`), which suits a new sender. The zone's own TXT record (Google's verification) isn't touched.
+- lets the API send from `Kobo <email>`. Makers hear that their application arrived, what the check decided and when their profile is hidden; admins hear, at `email` itself, that a maker is waiting. A refused email is logged and undoes nothing.
+
+With `emailForward` as well (`-c emailForward=you@example.com`):
+
+- the zone's MX record points at SES in the stack's region, and a receipt rule keeps each message for `email` in a private bucket for 30 days, then calls `lambda/mail-forward/index.py`. That forwards it from Kobo's address, named after the sender ("Ana via Kobo"), with Reply-To set to the sender, so answering reaches them. Messages with a virus are dropped; ones SES thinks are spam arrive with "[Spam?]" before the subject.
+- a region has one active receipt rule set, so a small custom resource makes Kobo's (`kobo-inbound`) the active one, and turns it off when the stack is removed. Any other rule set active in the same region would stop being active.
+- AWS emails `emailForward` a link to verify it: click it once.
+
+**SES starts in its sandbox.** In the sandbox it sends at most 200 emails a day, and only to verified addresses: Kobo's own domain (so admins' emails work) and the verified forward address. Makers' emails are refused until the account has production access. Ask for it once, in the SES console (Account dashboard, "Request production access"), saying what Kobo sends: emails about each maker's own application, to the address they signed in with, a handful a day. Until then the API logs each refused email and goes on.
 
 ## The landing page
 
@@ -129,6 +147,9 @@ One table, keys `PK` and `SK`, and one index `GSI1`:
 | `LISTLINK#<token>` | `LINK` | A list's share link: whoever has the token reads the list (`GET /api/lists/{token}`). Deleted when sharing is turned off or the list is deleted | |
 | `RATING#<kind>#<owner>#<id>` | `TOTAL` | That project's ratings added up (`sum`, `count`, `ver`), changed in one transaction with the rating; kept after unpublishing | `RATINGS#<kind>` / `<owner>#<id>` |
 | `FEEDBACK` | `FB#<id>` | What someone sent from Feedback in the app: `kind` (idea, problem, praise, privacy, other), `text` (at most 2,000 characters), `where` (the page's kind), `at`, and `owner` and `ownerName` when signed in; `done` when an admin marks it. Sent with `POST /api/feedback` (signed out) or `POST /api/me/feedback`; only admins read it (`GET /api/feedback`) and mark it (`PUT /api/feedback/{id}`) | |
+| `MAKER#<sub>` | `MAKER` | A maker, one per account: their own version (`doc`) and the copy an admin checked (`pub`, what the Makers page shows), each service's last decision (`svc`), their code, their account's email (only to write to them), `queued`, `hidden` (`reports` or `admin`), the last check's ticks and note, and `rev`, so a maker's change and an admin's check can't overwrite each other | `MAKERS` / `<sub>`, only while listed |
+| `MAKER#<sub>` | `REPORT#<reporter>` | Someone's report of a listed maker (one each): kind, text, their name. Two of them hide the profile; a check deletes them | |
+| `MAKERQ` | `MAKER#<sub>` | A maker in Admin's list: `why` is `new`, `changed`, `reports` or `hidden`. Makers checked more than a year ago join the list as `recheck` without an item | |
 
 Homes, shops and settings are stored as JSON text. The app checks and cleans everything it reads, and the API limits each document to 350 KB.
 
@@ -139,3 +160,10 @@ Homes, shops and settings are stored as JSON text. The app checks and cleans eve
 - Only a home's owner shares it. An invite is a link with a random 192-bit token that works once, for 7 days, to view or to edit; the table keeps only the token's hash. Accepting deletes the invite and records the share on both sides in one transaction, so two people can't both use it. At most 20 invites wait at once and 50 people share a home.
 - Viewers open a home; editors also save it and see and restore its versions; the owner also manages who has access, publishes and deletes. Deleting a home ends its shares and invites; its versions expire on their own.
 - `ROUTES` in `lambda/api.mjs` lists every route; the stack and the dev server both read it.
+
+**Makers** (`lambda/api.mjs`; tests in `test/makers.test.mjs`):
+
+- The services makers pick from are a setting, `services` (`DEFAULT_SERVICES` until an admin saves the list). A service can be renamed or retired, never removed: the API refuses a list that drops one. A maker keeps a retired service they have; nobody new can pick it.
+- `GET /api/me/maker` gives each person a code (`kobo-` and six letters and numbers) before they apply, to put on one of their links. `PUT /api/me/maker` saves their profile; with `submit` it goes to Admin, once complete. While they're listed, changes wait for a check and the Makers page keeps the checked copy, except that a service they stop offering leaves it at once.
+- `PUT /api/admin/makers/{id}` is a check: a decision for every service, the four checks (`MAKER_CHECKS`) ticked before any is approved, a reason from `MAKER_REASONS` for each one turned down. It needs the revision the admin saw. `action: 'hide'` takes a maker off the Makers page.
+- `POST /api/makers/{id}/report`: one report each, never your own; two hide the profile until a check.

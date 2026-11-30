@@ -10,7 +10,8 @@
 /* Design tokens (DESIGN.md): clean, white, minimal. Buttons are pills, panels have 10px corners; one edge or one shadow, never both. */
 :root {
   --bg: #ffffff; --scene: #f2f2f0; --surface: #ffffff; --surface-2: #f4f4f2; --fg: #141414; --muted: #6a6a66; --line: #e7e7e4;
-  --accent: #2c6b58; --accent-ink: #ffffff; --accent-soft: #e8f2ee; --clay: #a5543f; --clay-soft: #f8ece7;
+  --accent: #2c6b58; --accent-ink: #ffffff; --accent-soft: #e8f2ee; --clay: #a5543f; --clay-soft: #f8ece7; --clay-ink: #8a4430;
+  --ico-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E");
   --bad: #b2391b; --bad-bg: #fcebe5; --star: #b77a0a;
   --r-btn: 999px; --r-panel: 10px; --r-media: 6px;
   --elev: 0 6px 24px rgba(17, 17, 17, .08); --shadow: var(--elev);
@@ -24,6 +25,16 @@ html, body { height: 100%; }
 body { background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 14px; line-height: 1.45; }
 body.studio-open { overflow: hidden; }
 button, input, select, textarea { font: inherit; color: inherit; }
+/* Scrollbars, as quiet as macOS's (DESIGN.md): no track and no arrows, a thin rounded thumb, faint at rest, clearer while you point at
+   what scrolls, clearest on the thumb itself. Chrome, Edge and Safari take the ::-webkit-scrollbar rules; Firefox, which has only
+   the standard two properties, gets a thin bar in the same colour. */
+::-webkit-scrollbar { width: 11px; height: 11px; background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-thumb { background-color: rgb(20 20 20 / .14); border: 3px solid transparent; border-radius: 999px; background-clip: padding-box; min-height: 40px; }
+:hover::-webkit-scrollbar-thumb { background-color: rgb(20 20 20 / .26); }
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background-color: rgb(20 20 20 / .42); }
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: rgb(20 20 20 / .26) transparent; } }
 a { color: var(--accent); }
 .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -70,7 +81,14 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 .btn.small { padding: 5px 12px; font-size: 12.5px; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .note { color: var(--muted); font-size: 12.5px; margin: 0; }
-.banner { background: var(--clay-soft); color: var(--fg); border-radius: var(--r-panel); padding: 10px 14px; font-size: 13px; }
+/* A notice (DESIGN.md): clay, with Lucide's info icon (ISC, like the icons in app-ui.js) and its words in the same clay, deeper
+   (--clay-ink: 6:1 on --clay-soft), with room around them. The icon is a mask, so it takes the text's colour and whatever is in the
+   notice (words, a bold part, a link) flows as it is. */
+.banner { position: relative; background: var(--clay-soft); color: var(--clay-ink); border: 1px solid rgb(165 84 63 / .16); border-radius: var(--r-panel);
+  padding: 14px 18px 14px 48px; font-size: 14px; line-height: 1.5; font-weight: 500; }
+.banner::before { content: ""; position: absolute; left: 17px; top: 15px; width: 20px; height: 20px; background: currentColor;
+  -webkit-mask: var(--ico-info) center / contain no-repeat; mask: var(--ico-info) center / contain no-repeat; }
+.banner a, .banner b { color: inherit; }
 .empty { border: 1.5px dashed var(--line); border-radius: var(--r-panel); padding: 34px 20px; text-align: center; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .empty b { color: var(--fg); font-size: 15px; }
 
@@ -192,8 +210,9 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 
 /* forms */
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.field > span { font-size: 12px; color: var(--muted); font-weight: 600; }
-.in { display: flex; align-items: center; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-panel); min-width: 0; }
+.field > span:not(.in) { font-size: 12px; color: var(--muted); font-weight: 600; }
+/* what's typed reads as text: ink, regular weight (the label above it is the small grey one) */
+.in { display: flex; align-items: center; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-panel); min-width: 0; font-weight: 400; color: var(--fg); }
 .in:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .in input, .in select, .in textarea { flex: 1; min-width: 0; border: 0; background: transparent; padding: 7px 9px; outline: none; }
 .in .u { padding-right: 9px; color: var(--muted); font-size: 12px; font-family: var(--font-num); }
@@ -223,8 +242,26 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 
 /* dialog */
 .dlg-back { position: fixed; inset: 0; background: rgba(20, 20, 20, .28); z-index: 60; display: grid; place-items: center; padding: 16px; }
-.dlg { --pad: 20px; background: var(--surface); border-radius: var(--r-panel); box-shadow: var(--elev); width: min(640px, 100%); max-height: calc(100% - 32px); overflow: auto; padding: var(--pad); display: flex; flex-direction: column; gap: 14px; }
-.dlg-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+/* Dialogs (DESIGN.md, Dialogs): room around everything, a calm title, text read without leaning in, and the buttons together at the
+   bottom right, Cancel to the left of the main one (dialogButtons, app-ui.js). */
+.dlg { --pad: 28px; background: var(--surface); border-radius: var(--r-panel); box-shadow: var(--elev); width: min(640px, 100%); max-height: calc(100% - 32px); overflow: auto; padding: var(--pad); display: flex; flex-direction: column; gap: 20px;
+  font-size: 15px; line-height: 1.55; }
+.dlg-h { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.dlg h2 { font-size: 21px; font-weight: 600; letter-spacing: -.01em; line-height: 1.25; }
+.dlg h3 { font-size: 16px; font-weight: 600; }
+.dlg .note { font-size: 13.5px; line-height: 1.5; }
+.dlg .field { gap: 6px; }
+.dlg .field > span:not(.in) { font-size: 13.5px; }
+.dlg .in input, .dlg .in select, .dlg .in textarea { font-size: 16px; padding: 10px 12px; }      /* 16 px: phones don't zoom in to type */
+.dlg .in textarea { min-height: 96px; line-height: 1.5; }
+.dlg .chips { gap: 8px; }
+.dlg .chip { font-size: 14px; padding: 7px 14px; }
+.dlg .btn:not(.small) { padding: 10px 20px; font-size: 15px; }
+.dlg-form { display: flex; flex-direction: column; gap: 20px; }
+.dlg-foot { display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 4px; }
+.dlg-x { flex: none; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.dlg-x:hover { background: var(--surface-2); color: var(--fg); }
+.dlg-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* a picker's title, search and filters stay put while its choices scroll under them */
 .dlg-top { position: sticky; top: calc(-1 * var(--pad)); z-index: 4; background: var(--surface); margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 0; padding: var(--pad) var(--pad) 12px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid var(--line); }
 /* option cards: one button each, tap to choose */
@@ -432,6 +469,7 @@ h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
   .lbl-long { display: none; }
   .lbl-short { display: inline; }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dlg { --pad: 20px; gap: 16px; }
   /* pickers take the whole screen on phones */
   .dlg-back.full { padding: 0; }
   .dlg-back.full .dlg { --pad: 16px; width: 100% !important; height: 100%; max-height: none; border-radius: 0; box-shadow: none;
@@ -509,6 +547,44 @@ button.asm-buy { background: none; border: 0; color: var(--accent); text-decorat
   .asm-info { border-left: 0; border-top: 1px solid var(--line); }
   .asm-x input { width: 110px; }
 }
+/* in a picker's header the rows stack: .chip-rows' basis (made for sitting beside the search) would be a height there */
+.dlg-top .chip-rows { flex: none; }
+/* Makers (makers.js): the Makers page, a maker's page, the application, Admin */
+.mk-checked { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--accent); }
+.mk-bar { display: flex; gap: 10px 14px; flex-wrap: wrap; align-items: center; }
+.mk-bar .field { flex-direction: row; align-items: center; gap: 8px; }
+.mk-page { display: flex; flex-direction: column; gap: 18px; }
+.mk-page .head p.meta { margin: 6px 0 0; color: var(--muted); }
+.mk-trust { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: var(--r-panel); padding: 12px 14px; background: var(--surface); max-width: 72ch; }
+.mk-trust .ico { color: var(--accent); margin-top: 2px; }
+.mk-trust p { margin: 0; font-size: 13.5px; }
+.mk-about { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 72ch; }
+.mk-photos:empty { display: none; }
+.mk-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.mk-photos .ph { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mk-photos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-media); display: block; background: var(--surface-2); }
+.mk-photos .ph > button { position: absolute; top: 6px; right: 6px; }
+.mk-foot { display: flex; gap: 14px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--line); }
+.mk-code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; border-radius: var(--r-panel); background: var(--accent-soft); }
+.mk-code b { font-family: var(--font-num); font-size: 18px; letter-spacing: .05em; color: var(--accent); }
+.mk-code .note { flex-basis: 100%; color: var(--fg); }
+.mk-form { display: flex; flex-direction: column; gap: 20px; }
+.mk-form .sec-h { padding-top: 10px; border-top: 1px solid var(--line); }
+.mk-group { display: flex; flex-direction: column; gap: 6px; }
+.mk-group > span { font-size: 12px; color: var(--muted); font-weight: 600; }
+.mk-said { margin: 0; padding-left: 18px; font-size: 13px; }
+.mk-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mk-actions .grow { flex: 1; }
+.adm-list { display: flex; flex-direction: column; gap: 10px; }
+.adm-row { border: 1px solid var(--line); border-radius: var(--r-panel); padding: 10px 12px; display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; }
+.adm-row .who { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; }
+.adm-row .who small { color: var(--muted); }
+.adm-svc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 17rem); gap: 6px 10px; align-items: center; }
+.adm-checks { display: flex; flex-direction: column; gap: 6px; }
+.adm-reports { margin: 0; padding-left: 18px; font-size: 13px; }
+.svc-edit { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) minmax(0, 1.4fr) 9.5rem auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.svc-edit code { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+@media (max-width: 760px) { .svc-edit { grid-template-columns: 1fr; } .adm-svc { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
@@ -523,6 +599,7 @@ button.asm-buy { background: none; border: 0; color: var(--accent); text-decorat
       <a href="#rooms" data-nav="rooms">My homes</a>
       <a href="#saved" data-nav="saved" id="nav-saved" hidden>Saved</a>
       <a href="#catalogue" data-nav="catalogue">Catalogue</a>
+      <a href="#makers" data-nav="makers" id="nav-makers" hidden>Makers</a>
       <a href="#shop" data-nav="shop">For shops</a>
     </nav>
     <button type="button" class="btn small fb-btn" id="fb-open" hidden title="Send feedback"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/><path d="M7 11h10"/><path d="M7 15h6"/><path d="M7 7h8"/></svg><span class="lbl-long">Feedback</span></button>
@@ -567,6 +644,10 @@ button.asm-buy { background: none; border: 0; color: var(--accent); text-decorat
 
   <section class="view" id="view-saved" hidden><div id="saved-body"></div></section>
 
+  <section class="view" id="view-makers" hidden><div id="makers-body"></div></section>
+
+  <section class="view" id="view-admin" hidden><div id="admin-body"></div></section>
+
   <section class="view" id="view-catalogue" hidden>
     <div class="head">
       <div>
@@ -578,6 +659,7 @@ button.asm-buy { background: none; border: 0; color: var(--accent); text-decorat
       <label class="in search" for="cat-q"><input id="cat-q" type="search" placeholder="Search products, shops or colour codes" aria-label="Search products, shops or colour codes"></label>
       <div class="chip-rows" id="cat-kinds"></div>
     </div>
+    <div class="mk-bar" id="cat-filters" hidden></div>
     <div class="grid" id="catalogue"></div>
   </section>
 
@@ -3578,8 +3660,20 @@ function buildPlant(p) {
   return g;
 }
 function buildBox(p) { const g = new THREE.Group(); put(g, rbox(p.w, p.h, p.d, 0.015, paintM(p.color)), 0, p.h / 2, 0); return g; }
+/* A space to fill (spaces.js): not furniture but a measured gap, a see-through box in the selection's green with its edges drawn.
+   It casts no shadow; it's dragged and sized like a piece, and what's picked from "Find what fits" takes its place. Not in KINDS:
+   shops can't list one. */
+const SPACE_KIND = 'space';
+const spaceFill = new THREE.MeshBasicMaterial({ color: 0x2c6b58, transparent: true, opacity: 0.16, depthWrite: false });
+const spaceEdge = new THREE.LineBasicMaterial({ color: 0x2c6b58 });
+function buildSpace(p) {
+  const g = new THREE.Group(), geo = new THREE.BoxGeometry(p.w, p.h, p.d);
+  put(g, ghost(new THREE.Mesh(geo, spaceFill)), 0, p.h / 2, 0);
+  put(g, ghost(new THREE.LineSegments(new THREE.EdgesGeometry(geo), spaceEdge)), 0, p.h / 2, 0);
+  return g;
+}
 const BUILD = { sofa: buildSofa, bed: buildBed, cot: buildCot, wardrobe: buildWardrobe, dresser: buildDresser, bookcase: buildBookcase,
-  table: buildTable, chair: buildChair, lamp: buildLamp, rug: buildRug, plant: buildPlant, box: buildBox };
+  table: buildTable, chair: buildChair, lamp: buildLamp, rug: buildRug, plant: buildPlant, box: buildBox, [SPACE_KIND]: buildSpace };
 const assetUrl = (id) => blobSrc('/_blob/' + id);
 
 /* Shop 3D models (glTF), scaled to the product's measured size and stood on the floor. */
@@ -4589,7 +4683,7 @@ function awsRuntime(cfg) {
     const r = await fetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
     if (!r.ok) {                         // 409: someone saved first (its body holds their home); 404: gone; 403: not yours to do
       const err = { code: r.status === 409 ? 'conflict' : r.status === 404 ? 'not_found' : r.status === 400 || r.status === 401 || r.status === 403 ? 'invalid_argument' : r.status === 413 ? 'too_large' : 'unavailable', status: r.status };
-      if (r.status === 409 || r.status === 404 || r.status === 403) { try { err.body = await r.json(); } catch (e) {} }
+      if (r.status === 409 || r.status === 404 || r.status === 403 || r.status === 400) { try { err.body = await r.json(); } catch (e) {} }   // 400: what to fix, in words
       throw err;
     }
     return r.json();
@@ -4784,9 +4878,23 @@ function awsRuntime(cfg) {
     async list() { return (await api('GET', '/feedback')).feedback || []; },
     done: (id, done) => api('PUT', `/feedback/${enc(id)}`, { done: !!done }),
   };
+  /* ----- makers (only here): the services they offer, the ones an admin has checked, your own application, reports, and for
+     admins the makers waiting for a check and the list of services. Profiles arrive parsed; the app cleans them (makers.js). ----- */
+  const makers = {
+    async services() { return (await api('GET', '/services')).services || []; },
+    async list() { return ((await api('GET', '/makers')).makers || []).map(m => ({ ...m, profile: parse(m.profile) })); },
+    async one(id) { const r = await api('GET', `/makers/${enc(id)}`); return { ...r, profile: parse(r.profile) }; },
+    mine: () => api('GET', '/me/maker'),
+    save: (doc, submit) => api('PUT', '/me/maker', { doc, submit: !!submit }),
+    remove: () => api('DELETE', '/me/maker'),
+    report: (id, kind, text) => api('POST', `/makers/${enc(id)}/report`, { kind, text }),
+    async queue() { const r = await api('GET', '/admin/makers'); return { listed: r.listed || 0, makers: (r.makers || []).map(m => ({ ...m, doc: parse(m.doc), pub: m.pub ? parse(m.pub) : null })) }; },
+    review: (id, body) => api('PUT', `/admin/makers/${enc(id)}`, body),
+    saveServices: (services) => api('PUT', '/settings/services', { doc: { services } }),
+  };
   return {
     use: async (name) => ({ db, user, assets, downloads }[name] || null),
-    ready: finishSignIn, signIn, signOut, sharing, pieces, ratings, lists, feedback,
+    ready: finishSignIn, signIn, signOut, sharing, pieces, ratings, lists, feedback, makers, contact: typeof cfg.contact === 'string' ? cfg.contact : '',
     get signedIn() { return !!me(); },
   };
 }
@@ -5045,7 +5153,7 @@ function cleanLight(l) {
 }
 function cleanProduct(p) {
   p = p && typeof p === 'object' ? p : {};
-  const kind = KINDS[p.kind] || MATERIALS[p.kind] ? p.kind : 'box', make = cleanMake(p.make);
+  const kind = KINDS[p.kind] || MATERIALS[p.kind] || p.kind === SPACE_KIND ? p.kind : 'box', make = cleanMake(p.make);      // a space to fill: spaces.js
   return { kind, name: str(p.name, 80, 'Item'), w: num(p.w, 0.05, 8, 0.6), d: num(p.d, 0.05, 8, 0.6), h: num(p.h, 0.004, 4, 0.6),
     color: HEX.test(p.color || '') ? p.color : '#d4dad5', photo: ASSET.test(p.photo || '') ? p.photo : null, model: ASSET.test(p.model || '') ? p.model : null,
     price: num(p.price, 0, 1000000, null), url: safeUrl(p.url), shop: str(p.shop, 60), shopId: str(p.shopId, 80), ref: str(p.ref, 140),
@@ -5323,7 +5431,7 @@ function fromPlannerFile(text) {
   return cleanHome({ name: 'Imported room', rooms: [{ name: 'Imported room', w, l, h, openings, walls, items }] });
 }
 function roomSummary(home, id) {
-  const all = home.rooms.flatMap(r => r.items), b = homeBox(home);
+  const all = home.rooms.flatMap(r => r.items).filter(i => i.p.kind !== SPACE_KIND), b = homeBox(home);
   return { id, name: home.name, w: b.w, l: b.l, h: home.rooms[0].h, rooms: home.rooms.length, area: homeArea(home), cover: home.cover, items: all.length,
     shops: [...new Set(all.map(i => i.p.shop).filter(s => s && s !== 'Kobo basics'))].slice(0, 6), total: shopping(home).total, updatedAt: home.updatedAt };
 }
@@ -5516,6 +5624,7 @@ async function publish(id, room, coverBlob) {
     try { const up = await S.assets.upload(coverBlob, { type: 'image/jpeg' }); cover = up.id; } catch (e) { /* keep the old picture */ }
   }
   const { recent, looks, look, ...shown } = room;    // what the owner picked lately, and the other looks, stay in their draft
+  if (Array.isArray(shown.rooms)) shown.rooms = shown.rooms.map(r => ({ ...r, items: r.items.filter(i => i.p.kind !== SPACE_KIND) }));   // and the spaces they measured
   const pub = JSON.parse(JSON.stringify({ ...shown, cover, published: true, updatedAt: Date.now() }));
   await S.db.doc(`homes/${S.uid}/rooms/${id}`).set(pub);
   const list = (S.homes.get(S.uid) || []).filter(x => x.id !== id).map(({ owner, ...x }) => x);
@@ -5848,9 +5957,38 @@ function openDialog(html, onClick, onSubmit, opts) {
   box.innerHTML = html; back.hidden = false; back.classList.toggle('full', !!(opts && opts.full));
   box.onclick = (e) => { const t = e.target.closest('[data-close]'); if (t) { closeDialog(); return; } onClick && onClick(e); };
   box.onsubmit = (e) => { e.preventDefault(); onSubmit && onSubmit(e); };
-  box.onchange = box.oninput = null; box.style.width = '';
-  const first = box.querySelector('input, select, button'); first && first.focus();
+  box.onchange = box.oninput = null; box.style.cssText = '';
+  dialogButtons(box, !!(opts && opts.full));
+  const first = box.querySelector('input, select, textarea, button:not(.dlg-x)') || box.querySelector('button'); first && first.focus();
   return box;
+}
+/* Where a dialog's buttons go (DESIGN.md, Dialogs), whatever its own markup says: the way out written in its header (Cancel, Close)
+   joins the main button at the bottom right, on its left, and is called Cancel there. That's when the main button (the filled one,
+   or the form's submit) ends the dialog, with nothing to fill in after it. Otherwise, the way out stays at the top right as an ×,
+   for a dialog that does its work as you go (Units, Privacy) or has a main button partway down (Share). Pickers keep their Done at
+   the top, which stays put while the choices scroll. */
+function dialogButtons(box, full) {
+  const out = box.querySelector('.dlg-h > [data-close]');
+  if (!out || full) return;
+  const main = [...box.querySelectorAll('.btn.primary:not(.small), button[type="submit"]')].filter(b => !b.closest('.dlg-h, .card, .grid, .opts')).pop();
+  const row = main && main.parentElement;
+  const later = row && [...box.querySelectorAll('button, input, select, textarea, a[href]')].some(el => !row.contains(el) && (row.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
+  if (main && !later) {
+    let foot = row;
+    if (row === box || row.tagName === 'FORM' || row.children.length > 6) {         // the button stands alone in the dialog: give it a row
+      foot = document.createElement('div'); row.insertBefore(foot, main); foot.appendChild(main);
+    }
+    foot.classList.add('dlg-foot');
+    if (foot.querySelector('[data-close]')) { out.remove(); return; }              // it has its own Cancel there already
+    const spacer = [...foot.children].find(c => c.classList.contains('grow') || /flex:\s*1/.test(c.getAttribute('style') || ''));
+    out.classList.remove('small');
+    if (/^(close|done)$/i.test(out.textContent.trim())) out.textContent = 'Cancel';
+    foot.insertBefore(out, spacer ? spacer.nextSibling : foot.firstElementChild);
+    return;
+  }
+  const label = out.textContent.trim() || 'Close';
+  out.className = 'dlg-x'; out.setAttribute('aria-label', label); out.title = label;
+  out.innerHTML = icon('x', 20);
 }
 function closeDialog() { $('dlg').hidden = true; $('dlg').classList.remove('full'); $('dlg-box').innerHTML = ''; }
 $('dlg').addEventListener('click', (e) => { if (e.target === $('dlg')) closeDialog(); });
@@ -5900,6 +6038,9 @@ const ICONS = {
   'undo-2': '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>',
   'redo-2': '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/>',
   package: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/>',
+  'badge-check': '<path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m9 12 2 2 4-4"/>',
+  flag: '<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
 };
 /* A Lucide icon: size in px; stroke 2 as Lucide draws them (thinner for big pictures). Decorative: its label says what it is. */
 const icon = (name, size = 16, stroke = 2) => `<svg class="ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.toolbox}</svg>`;
@@ -5934,7 +6075,7 @@ function roomSVG(r, s, ox, oy, wrap) {
 }
 
 /* ---------- Router ---------- */
-const VIEWS = ['explore', 'rooms', 'saved', 'catalogue', 'shop'];
+const VIEWS = ['explore', 'rooms', 'saved', 'catalogue', 'shop', 'makers', 'admin'];       // makers and admin: makers.js
 let view = 'explore';
 /* Guides have their own addresses: a published piece's page (#piece=owner/id) and How it's made for a catalogue product
    (#make=shop/product, basic/id for Kobo's own), opened over Explore. guideFrom: where closing one goes back to. */
@@ -5945,8 +6086,9 @@ function route() {
   if (!pm && !mm) guideFrom = h && !join ? h : 'explore';
   if (asmState && asmState.kit.route && asmState.kit.route !== h) closeAssembly(true);      // Back, or another link: that guide closes
   pendingMake = mm ? [mm[1], mm[2]] : null;
-  const lm = /^saved\/([\w-]{1,60})$/.exec(h), sm = /^list=([\w-]{20,100})$/.exec(h);
-  view = VIEWS.includes(h) ? h : join ? 'rooms' : lm || sm ? 'saved' : 'explore';     // an invite's link: My homes, then the invite
+  const lm = /^saved\/([\w-]{1,60})$/.exec(h), sm = /^list=([\w-]{20,100})$/.exec(h), km = /^maker=([\w-]{1,60})$/.exec(h);
+  view = VIEWS.includes(h) ? h : join ? 'rooms' : lm || sm ? 'saved' : km ? 'makers' : 'explore';     // an invite's link: My homes, then the invite
+  makerOpen = km ? km[1] : null;                                                   // a maker's page (makers.js)
   openListId = lm ? lm[1] : null; armedList = null;                              // one of your lists, or one shared by its link
   if (!sm) sharedList = null;
   else if (!S.connected) sharedList = { token: sm[1], state: 'wait' };
@@ -5966,11 +6108,14 @@ function render() {
   renderWho();
   if (pendingMake && S.ready.shops) takeMake();                 // a product's guide from its link, once the catalogue is in
   $('nav-saved').hidden = !listsOn();
+  $('nav-makers').hidden = !makersOn();
   if (view === 'explore') renderExplore();
   else if (view === 'rooms') renderMyRooms();
   else if (view === 'saved') renderSaved();
   else if (view === 'catalogue') renderCatalogue();
   else if (view === 'shop') renderShop();
+  else if (view === 'makers') renderMakers();
+  else if (view === 'admin') renderAdmin();
 }
 /* The profile menu: your name opens it; a click anywhere else or Escape closes it. */
 function whoMenu(open) {
@@ -5985,7 +6130,7 @@ function renderWho() {
   if (S.cloud) {
     if (!S.uid) { el.innerHTML = '<span>Your homes stay in this browser until you sign in</span><button type="button" class="btn small primary" id="sign-in">Sign in</button>'; return; }
     el.innerHTML = `<button type="button" class="who-btn" id="who-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="who-menu"><img alt="" referrerpolicy="no-referrer" src="${esc(S.me.avatarUrl)}"></button>
-      <div class="menu" id="who-menu" role="menu" aria-labelledby="who-btn" hidden><div class="menu-h"><b></b><small></small></div>${S.isAdmin ? '<button type="button" role="menuitem" id="open-settings">Settings</button><button type="button" role="menuitem" id="open-explore">Explore’s hero and ads</button><button type="button" role="menuitem" id="open-feedback">Feedback people sent</button>' : ''}<button type="button" role="menuitem" id="open-units">Units…</button>${analyticsAsks() ? '<button type="button" role="menuitem" id="open-privacy">Privacy and cookies…</button>' : ''}<button type="button" role="menuitem" id="sign-out">Sign out</button></div>`;
+      <div class="menu" id="who-menu" role="menu" aria-labelledby="who-btn" hidden><div class="menu-h"><b></b><small></small></div>${S.isAdmin ? '<button type="button" role="menuitem" id="open-admin">Admin</button><button type="button" role="menuitem" id="open-settings">Settings</button><button type="button" role="menuitem" id="open-explore">Explore’s hero and ads</button><button type="button" role="menuitem" id="open-feedback">Feedback people sent</button>' : ''}<button type="button" role="menuitem" id="open-units">Units…</button>${analyticsAsks() ? '<button type="button" role="menuitem" id="open-privacy">Privacy and cookies…</button>' : ''}<button type="button" role="menuitem" id="sign-out">Sign out</button></div>`;
     const name = S.me.name || 'You', b = el.querySelector('#who-btn'), img = b.querySelector('img');
     b.setAttribute('aria-label', `Your account: ${name}`); b.title = name;
     img.addEventListener('error', () => { if (S.me.initialsUrl) img.src = S.me.initialsUrl; }, { once: true });   // a photo that won't load: the initials
@@ -6291,7 +6436,7 @@ async function saveDialog(kind, owner, id) {
     if (S.lists.size + rows.filter(r => !S.lists.has(r.id)).length >= 100) { $('sv-status').textContent = 'You have 100 lists, the most there can be. Delete one in Saved first.'; return; }
     rows.unshift({ id: newId('l'), name, on: true, was: false }); inp.value = ''; draw(); $('sv-0').focus();
   };
-  const box = openDialog(`<form style="display:flex;flex-direction:column;gap:12px"><div class="dlg-h"><h2 id="dlg-title">Save to a list</h2><button type="button" class="btn small" data-close>Cancel</button></div>
+  const box = openDialog(`<form class="dlg-form"><div class="dlg-h"><h2 id="dlg-title">Save to a list</h2><button type="button" class="btn small" data-close>Cancel</button></div>
     <p class="note" data-svw style="margin:0"></p>
     <div id="sv-lists" class="sv-lists"></div>
     <div class="sv-add"><label class="field" for="sv-new"><span>A new list</span><span class="in"><input id="sv-new" maxlength="60" placeholder="Bedroom ideas" enterkeyhint="done"></span></label><button type="button" class="btn small" data-sv-add>Add</button></div>
@@ -6437,7 +6582,7 @@ $('view-saved').addEventListener('click', async (e) => {
 /* A list's name and note. A new list starts here too (Saved's New list) and opens once made. */
 function listEditDialog(l) {
   const fresh = !l;
-  const box = openDialog(`<form style="display:flex;flex-direction:column;gap:12px"><div class="dlg-h"><h2 id="dlg-title">${fresh ? 'New list' : 'Edit the list'}</h2><button type="button" class="btn small" data-close>Cancel</button></div>
+  const box = openDialog(`<form class="dlg-form"><div class="dlg-h"><h2 id="dlg-title">${fresh ? 'New list' : 'Edit the list'}</h2><button type="button" class="btn small" data-close>Cancel</button></div>
     <label class="field" for="le-name"><span>Name</span><span class="in"><input id="le-name" maxlength="60" placeholder="Bedroom ideas"></span></label>
     <label class="field" for="le-note"><span>Note</span><span class="in"><textarea id="le-note" maxlength="300" placeholder="What it’s for, what to look out for"></textarea></span></label>
     <p class="note" id="le-status" role="status"></p>
@@ -6458,7 +6603,7 @@ function listEditDialog(l) {
 /* Sharing a list: one switch, "Anyone with the link can see it". On, its link to copy or send; off, the link stops working for
    good, and turning it on again makes a new one. */
 function listShareDialog(l) {
-  const box = openDialog(`<div style="display:flex;flex-direction:column;gap:14px"><div class="dlg-h"><h2 id="dlg-title">Share the list</h2><button type="button" class="btn small" data-close>Done</button></div>
+  const box = openDialog(`<div class="dlg-form"><div class="dlg-h"><h2 id="dlg-title">Share the list</h2><button type="button" class="btn small" data-close>Done</button></div>
     <label class="switch" for="ls-on"><input type="checkbox" role="switch" id="ls-on"${l.token ? ' checked' : ''}><span class="sw" aria-hidden="true"></span><span>Anyone with the link can see it</span></label>
     <div id="ls-link" class="dlg-stack"></div></div>`,
   async (e) => {
@@ -6623,7 +6768,7 @@ function renderMyRooms() {
     <button type="button" class="pic" data-edit="${esc(id)}" tabindex="-1" aria-hidden="true">${r.cover ? `<img alt="" src="${assetSrc(r.cover)}" onerror="this.remove()">` : `<span class="plan">${planSVG(r)}</span>`}</button>
     <div class="body"><button type="button" class="t" data-edit="${esc(id)}"></button>
       <div class="meta"><span class="num">${homeSize(r)}</span>${r.published ? '<span class="pill live">In Explore</span>' : '<span class="pill">Draft</span>'}</div>
-      <div class="meta"><span>${r.rooms.reduce((t, x) => t + x.items.length, 0)} pieces</span>${r.looks ? `<span>${r.looks.length} looks</span>` : ''}<span>Saved ${ago(r.updatedAt)}</span></div>
+      <div class="meta"><span>${((n) => `${n} piece${n === 1 ? '' : 's'}`)(r.rooms.reduce((t, x) => t + pieceCount(x), 0))}</span>${r.looks ? `<span>${r.looks.length} looks</span>` : ''}<span>Saved ${ago(r.updatedAt)}</span></div>
       <div class="row"><button type="button" class="btn small" data-dup="${esc(id)}">Duplicate</button><button type="button" class="btn small danger" data-del="${esc(id)}">${armedDelete === id ? 'Click again to delete' : 'Delete'}</button></div>
     </div></article>`).join('');
   [...g.querySelectorAll('.card')].forEach((c, i) => { c.querySelector('.t').textContent = list[i][1].name; });
@@ -6660,7 +6805,7 @@ async function loadShared(force) {
 }
 function newRoomDialog(after) {
   let tpl = 'empty';
-  const box = openDialog(`<form id="nr" style="display:flex;flex-direction:column;gap:14px">
+  const box = openDialog(`<form id="nr" class="dlg-form">
     <div class="dlg-h"><h2 id="dlg-title">New home</h2><button type="button" class="btn small" data-close>Close</button></div>
     <label class="field" for="nr-name"><span>Name</span><span class="in"><input id="nr-name" maxlength="60" value="My room" required></span></label>
     <div><div class="sec-h" style="margin-bottom:6px">Start from</div><div class="templates" id="nr-tpl">${Object.entries(TEMPLATES).map(([k, t]) => `<button type="button" class="tpl" data-tpl="${k}" aria-pressed="${k === 'empty'}"><b>${esc(t.name)}</b><span>${esc(t.note)}</span></button>`).join('')}</div></div>
@@ -6891,7 +7036,7 @@ function groupChips(el, groups, sel, pre) {
 function catalogueList() {
   const q = catQ.trim().toLowerCase(), sel = { group: catGroup, kind: catKind };
   return allProducts().filter(p => inGroup(p, sel) && (catGroup !== 'paint' || catFam === 'all' || (p.kind === 'paint' && paintFam(p) === catFam))
-    && (!q || [p.name, p.shop, p.line, p.paint && p.paint.code].join(' ').toLowerCase().includes(q)));
+    && (!q || [p.name, p.shop, p.line, p.paint && p.paint.code].join(' ').toLowerCase().includes(q)) && catFiltOk(p));     // Fits in, colour, price, shop: spaces.js
 }
 /* Paint's second row of chips: its colour families, each with a dot of its colour. focus: the family whose chip had the focus. */
 function famChips(el, sel, focus) {
@@ -6903,10 +7048,12 @@ function renderCatalogue() {
   const famFocus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.catFam : null;
   groupChips($('cat-kinds'), GROUPS, { group: catGroup, kind: catKind }, 'cat');
   if (catGroup === 'paint') famChips($('cat-kinds'), catFam, famFocus);
+  drawCatFilters();
   const all = catalogueList(), g = $('catalogue');
   if (!all.length) {                     // a search or a colour that matches nothing, or a kind no shop has listed yet
     const one = GROUPS.find(([id]) => id === catGroup), k = catKind !== 'all' ? catKind : one && one[2].length === 1 ? one[2][0] : null;
-    g.innerHTML = catQ.trim() || (catGroup === 'paint' && catFam !== 'all') ? '<div class="empty" style="grid-column:1/-1"><b>Nothing matches</b><span>Try another word or colour.</span></div>'
+    g.innerHTML = catFiltOn() && catFiltSet() ? '<div class="empty" style="grid-column:1/-1"><b>Nothing matches</b><span>Try a bigger size, or fewer filters.</span></div>'
+      : catQ.trim() || (catGroup === 'paint' && catFam !== 'all') ? '<div class="empty" style="grid-column:1/-1"><b>Nothing matches</b><span>Try another word or colour.</span></div>'
       : `<div class="empty" style="grid-column:1/-1"><b>Nothing here yet</b><span>${MATERIALS[k] ? `No shop has listed ${MATERIALS[k].toLowerCase()} yet.` : 'No products match.'} Shops can list theirs under For shops.</span></div>`;
     return;
   }
@@ -6992,7 +7139,7 @@ const rawLocations = () => [...$('shop-locs').querySelectorAll('.locrow')].map(r
 const readLocations = () => rawLocations().map(cleanLocation).filter(Boolean);
 $('vendor-pick').addEventListener('change', (e) => {
   if (e.target.value !== '+') { vendorId = e.target.value || null; pendingLogo = null; renderShop(); return; }
-  openDialog(`<form style="display:flex;flex-direction:column;gap:12px"><div class="dlg-h"><h2 id="dlg-title">New vendor</h2><button type="button" class="btn small" data-close>Close</button></div>
+  openDialog(`<form class="dlg-form"><div class="dlg-h"><h2 id="dlg-title">New vendor</h2><button type="button" class="btn small" data-close>Close</button></div>
     <label class="field" for="nv-name"><span>Vendor name</span><span class="in"><input id="nv-name" maxlength="60" required placeholder="Bruguer"></span></label>
     <p class="note">A shop, a brand or a marketplace that isn't on Kobo itself. It shows in the catalogue as added by Kobo.</p>
     <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">Continue</button></div></form>`, null, () => {
@@ -7027,10 +7174,10 @@ function feedbackWhere() {
 function feedbackDialog() {
   if (!S.cloud || !S.cloud.feedback) { toast('Feedback is sent from Kobo on the web.'); return; }
   let kind = 'idea';
-  const box = openDialog(`<form style="display:flex;flex-direction:column;gap:12px"><div class="dlg-h"><h2 id="dlg-title">Send feedback</h2><button type="button" class="btn small" data-close>Cancel</button></div>
+  const box = openDialog(`<form class="dlg-form"><div class="dlg-h"><h2 id="dlg-title">Send feedback</h2><button type="button" class="btn small" data-close>Cancel</button></div>
     <div class="chips" role="group" aria-label="What it's about">${Object.entries(FEEDBACK_KINDS).map(([k, n]) => `<button type="button" class="chip" data-fb-kind="${k}" aria-pressed="${k === kind}">${n}</button>`).join('')}</div>
     <label class="field"><span>What would you tell us?</span><span class="in"><textarea id="fb-text" maxlength="2000" rows="5" required placeholder="What you were doing, what you expected, what would make Kobo better"></textarea></span></label>
-    <p class="note" style="margin:0">${S.uid ? 'Sent with your account, so we can answer you.' : 'Sent without your name. Sign in first if you’d like an answer.'} It says which page you’re on, never what’s in your homes. ${analyticsAsks() ? '<button type="button" class="asm-buy link" data-fb-privacy style="padding:0">Privacy and cookies</button>' : ''}</p>
+    <p class="note" style="margin:0">${S.uid ? 'Sent with your account, so we can answer you.' : 'Sent without your name. Sign in first if you’d like an answer.'} It says which page you’re on, never what’s in your homes.${S.cloud.contact ? ` Or write to <a href="mailto:${esc(S.cloud.contact)}">${esc(S.cloud.contact)}</a>.` : ''} ${analyticsAsks() ? '<button type="button" class="asm-buy link" data-fb-privacy style="padding:0">Privacy and cookies</button>' : ''}</p>
     <div style="display:flex;justify-content:flex-end"><button type="submit" class="btn primary" id="fb-send">Send</button></div></form>`,
   (e) => {
     const k = e.target.closest('[data-fb-kind]');
@@ -7044,7 +7191,7 @@ function feedbackDialog() {
     try { await S.cloud.feedback.send({ kind, text, where: feedbackWhere() }); closeDialog(); track('feedback_sent', { kind }); toast('Thanks: it’s with us now.'); }
     catch (er) { send.disabled = false; toast('Couldn’t send it just now. Try again in a moment.'); }
   });
-  box.style.width = 'min(520px, 100%)';
+  box.style.width = 'min(580px, 100%)';
   $('fb-text').focus();
 }
 /* Privacy and cookies: the one choice Kobo asks for (analytics.js), changed at any time, and its page. */
@@ -7054,7 +7201,7 @@ function privacyDialog() {
     <label class="switch" for="pv-ga"><input type="checkbox" role="switch" id="pv-ga"${on ? ' checked' : ''}><span class="sw" aria-hidden="true"></span><span>Count my visits and clicks with Google Analytics</span></label>
     <p class="note" style="margin:0">It shows us what people use, so we know what to make better: the kinds of page you open and the controls you click, never your homes, your name or what you type. Off, nothing from Google loads, and its cookies are deleted.</p>
     <p class="note" style="margin:0"><a href="privacy.html" target="_blank" rel="noopener">What Kobo keeps, and why ↗</a></p>`);
-  box.style.cssText += ';display:flex;flex-direction:column;gap:12px;width:min(480px, 100%)';
+  box.style.cssText += ';width:min(480px, 100%)';
   box.onchange = (e) => { if (e.target.id === 'pv-ga') { setConsent(e.target.checked ? 'granted' : 'denied'); toast(e.target.checked ? 'Thanks: Kobo counts your visits now.' : 'Off: nothing more goes to Google, and its cookies are gone.'); } };
 }
 /* What people sent, for Kobo's admins: open first, newest first, each with its kind, where it came from, who (when signed in), and
@@ -7071,7 +7218,7 @@ async function feedbackList() {
   const draw = () => { box.querySelector('#fbk-list').innerHTML = rows(); for (const el of box.querySelectorAll('[data-ff]')) el.textContent = fill[+el.dataset.ff] || ''; };
   const box = openDialog(`<div class="dlg-h"><h2 id="dlg-title">Feedback people sent</h2><button type="button" class="btn small" data-close>Close</button></div>
     <p class="note" style="margin:0">${list.filter(x => !x.done).length} open, ${list.filter(x => x.done).length} done.</p><div id="fbk-list" style="display:flex;flex-direction:column;gap:10px"></div>`);
-  box.style.cssText += ';display:flex;flex-direction:column;gap:12px;width:min(640px, 100%)';
+  box.style.cssText += ';width:min(640px, 100%)';
   draw();
   box.onchange = async (e) => {
     const id = e.target.dataset && e.target.dataset.fbDone; if (!id) return;
@@ -7087,7 +7234,7 @@ function unitsDialog() {
   let place = region; try { place = region ? new Intl.DisplayNames(['en'], { type: 'region' }).of(region) || region : ''; } catch (e) { /* the code, then */ }
   const opt = (u, name, about) => `<button type="button" class="tpl" data-units="${u}" aria-pressed="${unitSys() === u}"><b>${name}</b><span>${about}</span></button>`;
   const note = () => { $('un-note').textContent = `${unitsPicked() ? 'Your choice, on this device.' : `Chosen from your browser’s country${place ? `, ${place}` : ''}.`} Your measurements stay as they are; only how they’re shown and typed changes.`; };
-  const box = openDialog(`<div style="display:flex;flex-direction:column;gap:14px"><div class="dlg-h"><h2 id="dlg-title">Units</h2><button type="button" class="btn small" data-close>Close</button></div>
+  const box = openDialog(`<div class="dlg-form"><div class="dlg-h"><h2 id="dlg-title">Units</h2><button type="button" class="btn small" data-close>Close</button></div>
     <div class="templates" role="group" aria-label="Units">${opt('metric', 'Metric', 'Centimetres and metres, m², litres')}${opt('imperial', 'Imperial', 'Feet and inches, square feet, US gallons')}</div>
     <p class="note" id="un-note"></p></div>`, (e) => {
     const b = e.target.closest('[data-units]'); if (!b) return;
@@ -7150,7 +7297,7 @@ function settingsDialog() {
     }
     return true;
   };
-  const box = openDialog(`<form style="display:flex;flex-direction:column;gap:14px"><div class="dlg-h"><h2 id="dlg-title">Settings</h2><button type="button" class="btn small" data-close>Close</button></div>
+  const box = openDialog(`<form class="dlg-form"><div class="dlg-h"><h2 id="dlg-title">Settings</h2><button type="button" class="btn small" data-close>Close</button></div>
     <div class="sec-h">Affiliate links</div>
     <p class="note">Kobo adds each programme’s tracking to every link to its shop’s website, whichever vendor’s product it is. Homes keep plain links, so a change here reaches every home.${own.length ? ` <span data-own></span>` : ''}</p>
     <div id="set-progs" style="display:flex;flex-direction:column;gap:12px"></div>
@@ -7219,7 +7366,7 @@ function exploreDialog(focus) {
     fill($('ex-ads'), '[data-ad]', ads, ['sponsor', 'title', 'text', 'url', 'from', 'to']);
   };
   const status = (m, el) => { $('ex-status').textContent = m; if (el) el.focus(); };
-  const box = openDialog(`<form style="display:flex;flex-direction:column;gap:14px"><div class="dlg-h"><h2 id="dlg-title">Explore’s hero and ads</h2><button type="button" class="btn small" data-close>Close</button></div>
+  const box = openDialog(`<form class="dlg-form"><div class="dlg-h"><h2 id="dlg-title">Explore’s hero and ads</h2><button type="button" class="btn small" data-close>Close</button></div>
     <div class="sec-h">Seasons on the hero</div>
     <p class="note">The hero shows the season of the day with the projects it features; when two overlap, the one that started last.</p>
     <div id="ex-seasons" class="dlg-stack"></div>
@@ -7276,7 +7423,7 @@ function exploreDialog(focus) {
 function featureDialog(pick) {
   if (!S.db) return;
   const seasons = S.explore.seasons;
-  const box = openDialog(`<form style="display:flex;flex-direction:column;gap:12px"><div class="dlg-h"><h2 id="dlg-title">Feature on Explore</h2><button type="button" class="btn small" data-close>Cancel</button></div>
+  const box = openDialog(`<form class="dlg-form"><div class="dlg-h"><h2 id="dlg-title">Feature on Explore</h2><button type="button" class="btn small" data-close>Cancel</button></div>
     <p class="note" data-fn></p>
     <label class="field" for="ft-season"><span>Season</span><span class="in"><select id="ft-season">${seasons.map(s => `<option value="${esc(s.id)}"></option>`).join('')}<option value="">A new season…</option></select></span></label>
     <div id="ft-new" class="dlg-stack"${seasons.length ? ' hidden' : ''}>
@@ -7330,7 +7477,7 @@ function productDialog(pid) {
   const o = curOffer ? { ...curOffer } : cleanOffer({ productId: p.id });
   let rows = specRows(p.type, p.specs);
   const typeOpts = [['furniture', 'In rooms'], ['floor', 'On floors'], ['wall', 'On walls'], ['wood', 'To build with']].map(([g, n]) => `<optgroup label="${n}">${Object.entries(TYPES).filter(([, T]) => T.group === g).map(([k, T]) => `<option value="${k}" ${k === p.type ? 'selected' : ''}>${esc(T.label)}</option>`).join('')}</optgroup>`).join('');
-  const box = openDialog(`<form id="pf" style="display:flex;flex-direction:column;gap:12px">
+  const box = openDialog(`<form id="pf" class="dlg-form">
     <div class="dlg-h"><h2 id="dlg-title">${cur ? 'Edit product' : 'Add a product'}</h2><button type="button" class="btn small" data-close>Close</button></div>
     <div class="fields two">
       <label class="field" for="pf-name"><span>Name</span><span class="in"><input id="pf-name" maxlength="80" required></span></label>
@@ -7477,6 +7624,7 @@ document.addEventListener('click', async (e) => {
   if (t.id === 'fb-open' || t.id === 'asm-fb') { feedbackDialog(); return; }
   if (t.id === 'open-privacy') { whoMenu(false); privacyDialog(); return; }
   if (t.id === 'open-feedback') { whoMenu(false); feedbackList(); return; }
+  if (t.id === 'open-admin') { whoMenu(false); location.hash = '#admin'; return; }
   if (t.id === 'open-explore' || t.dataset.exploreEdit) { if ($('who-menu')) whoMenu(false); exploreDialog(t.dataset.exploreEdit); return; }
   if (t.dataset.edit) { openEditor(t.dataset.edit); return; }
   if (t.dataset.openPub) { const [o, id] = t.dataset.openPub.split('|'); openViewer(o, id); return; }
@@ -7701,7 +7849,7 @@ function peekInfo() {
   if (f) return [f.it.p.name, uDims(f.it.p.w, f.it.p.d, f.it.p.h)];
   if (st.tab === 'list') return [st.mode === 'edit' ? 'Shopping' : r ? 'In this room' : 'In this home', `${euro(shopping(h).total)} in all`];
   if (st.tab === 'flat' || !r) return ['Rooms', `${h.rooms.length} rooms · ${uArea(homeArea(h), 0)}`];
-  if (!st.node) return ['Room', `${sizeText(r)} · ${uLen(r.h)} high · ${r.items.length} piece${r.items.length === 1 ? '' : 's'}`];
+  if (!st.node) return ['Room', `${sizeText(r)} · ${uLen(r.h)} high · ${pieceCount(r)} piece${pieceCount(r) === 1 ? '' : 's'}`];
   return [nodeName(st.node), nodeSummary(st.node)];
 }
 /* The ⋯ menu in the top bar: what most people need less often (Download, Take out of Explore). */
@@ -8106,7 +8254,7 @@ $('st-look').addEventListener('change', (e) => useLook(e.target.value));
 function lookNameDialog(l) {
   const h = studio.home, fresh = !l;
   if (fresh && h.looks && h.looks.length >= MAX_LOOKS) { toast(`A home can have ${MAX_LOOKS} looks. Delete one to make another.`); return; }
-  openDialog(`<form style="display:flex;flex-direction:column;gap:12px"><div class="dlg-h"><h2 id="dlg-title">${fresh ? 'New look' : 'Rename the look'}</h2><button type="button" class="btn small" data-close>Cancel</button></div>
+  openDialog(`<form class="dlg-form"><div class="dlg-h"><h2 id="dlg-title">${fresh ? 'New look' : 'Rename the look'}</h2><button type="button" class="btn small" data-close>Cancel</button></div>
     ${fresh ? '<p class="note" style="margin:0">A copy of the look you’re in, to change its paint, wallpaper, mouldings, floor and furniture. The rooms’ sizes, windows and doors stay the same in every look.</p>' : ''}
     <label class="field" for="lk-name"><span>Name</span><span class="in"><input id="lk-name" maxlength="40" placeholder="Warm oak"></span></label>
     <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">${fresh ? 'Make the look' : 'Rename'}</button></div></form>`, null,
@@ -8336,7 +8484,7 @@ function flatPane() {
   return `<label class="field"><span>Home name</span><span class="in"><input data-act="hname" maxlength="60" value="${esc(h.name)}"></span></label>
     <div class="sec-h">Rooms · ${h.rooms.length} · ${uArea(homeArea(h), 0)}</div>
     <div class="list">${h.rooms.map(r => `<button type="button" class="lrow" data-act="focus" data-id="${esc(r.id)}"><span class="thumb" style="display:grid;place-items:center;font-size:10px;font-weight:800;color:var(--muted);line-height:1.1;text-align:center">${uAreaNum(r.w * r.l, 0)}<br>${uAreaUnit()}</span>
-      <span class="tx"><b data-fill="${fills.push(r.name) - 1}"></b><small class="num">${lockMark(r.lockMeasures)}${sizeText(r)} · ${r.items.length} piece${r.items.length === 1 ? '' : 's'}</small></span></button>`).join('')}</div>
+      <span class="tx"><b data-fill="${fills.push(r.name) - 1}"></b><small class="num">${lockMark(r.lockMeasures)}${sizeText(r)} · ${pieceCount(r)} piece${pieceCount(r) === 1 ? '' : 's'}</small></span></button>`).join('')}</div>
     <button type="button" class="btn primary" data-act="addroom">Add a room</button>
     <p class="note">Tap a room, here or in the 3D view, to work on it on its own. In Plan view, drag rooms to arrange them: they snap together with a ${uLen(0.1)} wall between, and doors cut through both sides.</p>`;
 }
@@ -8355,7 +8503,7 @@ function copyName(name, taken) {
 }
 function addRoomDialog() {
   const h = studio.home, last = h.rooms[h.rooms.length - 1];
-  const box = openDialog(`<form id="ar" style="display:flex;flex-direction:column;gap:12px">
+  const box = openDialog(`<form id="ar" class="dlg-form">
     <div class="dlg-h"><h2 id="dlg-title">Add a room</h2><button type="button" class="btn small" data-close>Close</button></div>
     <label class="field" for="ar-name"><span>Name</span><span class="in"><input id="ar-name" maxlength="60" value="Bedroom" required></span></label>
     <div class="fields">
@@ -8467,7 +8615,7 @@ function nodeSummary(n) {
   const [k, a, b] = n.split(':'), r = studio.room, cfg = r.walls[a];
   if (k === 'room') return `${sizeText(r)} · ${uLen(r.h)} high`;
   if (k === 'floor') return r.flooring ? r.flooring.name : FLOORS[r.floor][0];
-  if (k === 'furniture') return r.items.length ? `${r.items.length} piece${r.items.length === 1 ? '' : 's'}` : 'None yet';
+  if (k === 'furniture') return pieceCount(r) ? `${pieceCount(r)} piece${pieceCount(r) === 1 ? '' : 's'}` : 'None yet';
   if (k === 'op') { const o = r.openings.find(x => x.id === a); return o ? opText(o) : ''; }
   if (k === 'wall') return cfg ? wallText(cfg) : '';
   if (k === 'frame') { const f = curFrame(); return f ? frameSub(f) : ''; }
@@ -8489,7 +8637,7 @@ function wallKids(r, wid) {
   return out.join('');
 }
 function roomTree() {
-  const r = studio.room, fl = r.flooring, n = r.items.length;
+  const r = studio.room, fl = r.flooring, n = pieceCount(r);
   const walls = WALL_IDS.map(wid => {
     const cfg = r.walls[wid], split = cfg.layout === 'split', kids = wallKids(r, wid);
     return tnode('wall:' + wid, finishPic(cfg[split ? 'hi' : 'lo'].f), WALL_NAMES[wid], wallText(cfg)) + (kids ? `<div class="tgroup">${kids}</div>` : '');
@@ -8502,7 +8650,7 @@ function roomTree() {
     ${tnode('floor', { style: fl ? (fl.src ? `background-image:url(${blobSrc(fl.src)})` : `background:${fl.color}`) : `background-image:url(${floorPic(r.floor)})` }, 'Floor', fl ? fl.name : FLOORS[r.floor][0])}
     ${walls}
     ${tnode('furniture', { glyph: 'furniture' }, 'Furniture', n ? `${n} piece${n === 1 ? '' : 's'}` : 'None yet')}
-    <div class="tgroup">${items}<button type="button" class="tadd" data-act="addfurn">+ Add furniture</button></div></div>
+    <div class="tgroup">${items}<button type="button" class="tadd" data-act="addfurn">+ Add furniture</button><button type="button" class="tadd" data-act="addspace">+ Find what fits a space</button></div></div>
     <p class="note">Tap a line to change it, or tap a wall or a piece of furniture in the room.</p>`;
 }
 /* The page a line opens: a way back, its name, its editor. */
@@ -8576,7 +8724,7 @@ function roomEditor() {
 }
 function furnitureEditor() {
   const r = studio.room;
-  return `<button type="button" class="btn primary" data-act="addfurn">Add furniture</button>
+  return `<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-act="addfurn">Add furniture</button><button type="button" class="btn" data-act="addspace">Find what fits a space</button></div>
     <div class="list">${r.items.map(it => `<button type="button" class="lrow" data-act="sel" data-id="${it.id}" aria-pressed="${selId === it.id}">
       <span class="thumb" style="${it.p.photo ? `background-image:url(${assetSrc(it.p.photo)})` : `background-color:${it.p.color}`}"></span>
       <span class="tx"><b data-fill="${fills.push(it.p.name) - 1}"></b><small class="num">${lockMark(it.locked)}${uDims(it.p.w, it.p.d, it.p.h)}</small></span></button>`).join('') || '<p class="note">Nothing yet. Add a sofa, a bed or anything from a shop.</p>'}</div>
@@ -8600,6 +8748,7 @@ function opEditor(id) {
 function shopping(home) {
   const groups = new Map(), rooms = home.rooms;
   for (const it of rooms.flatMap(x => x.items)) {
+    if (it.p.kind === SPACE_KIND) continue;                    // a space to fill isn't bought
     const k = it.p.ref || it.p.name;
     const g = groups.get(k) || { p: it.p, n: 0 }; g.n++; groups.set(k, g);
   }
@@ -9074,6 +9223,7 @@ async function paneEvent(e) {
   }
   // furniture
   if (act === 'addfurn') { pickFurnitureDialog(); return; }
+  if (act === 'addspace') { addSpace(); return; }                  // spaces.js
   if (act === 'sel') { selectItem(t.dataset.id); return; }
   // walls
   const wid = studio.wall, cfg = r.walls[wid], z = zoneOf(), part = cfg.layout === 'split' ? studio.part : 'lo';
@@ -9215,28 +9365,40 @@ for (const ev of ['click', 'change', 'input']) $('pane').addEventListener(ev, pa
 $('pane').addEventListener('keydown', (e) => { const l = e.target.closest('label[for^="up-"]'); if (l && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); $(l.htmlFor).click(); } });
 
 /* ---------- Furniture: add, inspect, rotate ---------- */
-function pickFurnitureDialog() {
+/* Add furniture, and "Find what fits" for a space to fill (opts.space: its item's id; spaces.js): then only what fits in it, turned
+   either way, the ones that fill it most first, and "Put it here" puts one in its place. Both filter by category (the chips), and by
+   colour, price and shop (furnFilters, spaces.js). */
+function pickFurnitureDialog(opts = {}) {
+  const sp = opts.space ? findItem(opts.space) : null, space = sp && sp.it.p.kind === SPACE_KIND ? sp.it.p : null;
   let sel = { group: 'all', kind: 'all' }, q = '';
+  const filt = { colour: 'all', price: 0, shop: '' };
   const PLACED = GROUPS.filter(([, , ks]) => ks.every(k => KINDS[k]));        // what goes in a room: furniture, lights, decoration
+  const pool = allProducts().filter(p => placeable(p) && (!space || fitsIn(p, space)));
   const draw = () => {
     groupChips($('pick-chips'), PLACED, sel, 'pk');
-    const list = allProducts().filter(p => placeable(p) && inGroup(p, sel) && (!q || (p.name + ' ' + p.shop).toLowerCase().includes(q)));
+    const list = pool.filter(p => inGroup(p, sel) && furnMatch(p, filt) && (!q || (p.name + ' ' + p.shop).toLowerCase().includes(q)));
+    if (space) list.sort((a, b) => spaceUse(b, space) - spaceUse(a, space));
     const g = $('pick-grid');
-    g.innerHTML = list.map((p, i) => productCard(p, `<button type="button" class="btn small primary" data-add="${esc(p.ref)}">Add</button>`, i)).join('') || '<p class="note">No products match.</p>';
+    g.innerHTML = list.map((p, i) => productCard(p, space ? `<button type="button" class="btn small primary" data-put="${esc(p.ref)}">Put it here</button>`
+      : `<button type="button" class="btn small primary" data-add="${esc(p.ref)}">Add</button>`, i)).join('')
+      || `<p class="note">${space ? (pool.length ? 'Nothing that fits matches these filters.' : 'Nothing in the catalogue fits in this space. Make it bigger, or try Fill the gap.') : 'No products match.'}</p>`;
     [...g.querySelectorAll('.card')].forEach((c, i) => { c.querySelector('[data-name]').textContent = list[i].name; c.querySelector('[data-shop]').textContent = list[i].shop; });
     wirePreviews(g, list);
     gridDisclosure(g, list);
+    if (space) $('pick-count').textContent = `${list.length} of ${pool.length} that fit${list.length === 1 ? 's' : ''}, turned either way, the ones that fill it most first.`;
   };
-  const box = openDialog(`<div class="dlg-top"><div class="dlg-h"><h2 id="dlg-title">Add furniture</h2><button type="button" class="btn small" data-close>Done</button></div>
+  const box = openDialog(`<div class="dlg-top"><div class="dlg-h"><h2 id="dlg-title">${space ? `What fits in ${uDims(space.w, space.d, space.h)}` : 'Add furniture'}</h2><button type="button" class="btn small" data-close>Done</button></div>
     <label class="in" for="pick-q"><input id="pick-q" type="search" placeholder="Search products or shops" aria-label="Search products or shops"></label>
-    <div class="chip-rows" id="pick-chips"></div></div>
+    <div class="chip-rows" id="pick-chips"></div><div class="mk-bar" id="pick-filters">${furnFilters(pool, filt)}</div>${space ? '<p class="note" id="pick-count"></p>' : ''}</div>
     <div class="grid" id="pick-grid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))"></div>`,
   (e) => {
     const g = e.target.closest('[data-pk-group]'); if (g) { sel = { group: g.dataset.pkGroup, kind: 'all' }; draw(); return; }
     const k = e.target.closest('[data-pk-kind]'); if (k) { sel = { ...sel, kind: k.dataset.pkKind }; draw(); return; }
-    const a = e.target.closest('[data-add]'); if (a) { addProduct(a.dataset.add); toast('Added to the room. Drag it into place.'); }
+    const a = e.target.closest('[data-add]'); if (a) { addProduct(a.dataset.add); toast('Added to the room. Drag it into place.'); return; }
+    const pt = e.target.closest('[data-put]'); if (pt) { closeDialog(); putInSpace(pt.dataset.put, opts.space); }
   }, null, { full: true });
   box.oninput = (e) => { if (e.target.id === 'pick-q') { q = e.target.value.trim().toLowerCase(); draw(); } };
+  box.onchange = (e) => { if (readFurnFilter(e.target, filt)) draw(); };
   $('dlg-box').style.width = 'min(860px, 100%)';
   draw();
 }
@@ -9435,8 +9597,8 @@ engineHooks.onToolTap = (t, hit) => {
     renderProps(); return;
   }
   if (t === 'paint') {
-    const s = hit && surfaceOf(hit);
-    if (!s) { toast('Tap a wall or a piece of furniture.'); return; }
+    const s = hit && surfaceOf(hit), f = s && s.item && findItem(s.item);
+    if (!s || (f && f.it.p.kind === SPACE_KIND)) { toast('Tap a wall or a piece of furniture.'); return; }
     const P = studio.paint, i = P.surfaces.findIndex(x => sameSurface(x, s));
     if (i >= 0) P.surfaces.splice(i, 1); else P.surfaces.push(s);
     renderProps();
@@ -9531,6 +9693,7 @@ function drawProps() {
   const found = studio && selId && findItem(selId), it = found && found.it;
   if (!it) { el.hidden = true; return; }
   const edit = studio.mode === 'edit', locked = !!it.locked, p = it.p, canSize = edit && p.editable && !locked;
+  if (p.kind === SPACE_KIND) { el.hidden = false; el.innerHTML = spaceProps(it, edit); $('pr-name').textContent = 'Space to fill'; return; }     // spaces.js
   /* What it costs, at the top right: to make it (How it's made's total, when its boards have prices), or the shop's price (a shop's
      flat-pack Kobo takes apart, like IKEA's KALLAX, too). */
   const kit = canTakeApart(p) ? pieceKit(p) : null, how = !!kit, made = kit && !kit.bought ? kit.cost.reduce((t, c) => t + c.amount, 0) : 0;
@@ -9578,6 +9741,8 @@ async function propsEvent(e) {
       return;
     }
     if (k === 'publish') { pieceDialog(it); return; }
+    if (k === 'fill') { fillSpace(room, it); return; }                                      // spaces.js
+    if (k === 'fits') { pickFurnitureDialog({ space: it.id }); return; }
     if (k === 'rot') { it.rot = (it.rot + 1) % 4; const c = clampItem(room, it); it.x = c.x; it.z = c.z; placeItem(it); showSelection(); changed(false); return; }
     if (k === 'dup') { const c2 = JSON.parse(JSON.stringify(it)); delete c2.locked; delete c2.piece; c2.id = newId('i'); c2.x += 0.3; c2.z += 0.3; const c = clampItem(room, c2); c2.x = c.x; c2.z = c.z; room.items.push(c2); syncItems(); selectItem(c2.id); changed(false); return; }
     if (k === 'del') { room.items = room.items.filter(i => i !== it); syncItems(); selectItem(null); changed(false); renderPane(); return; }
@@ -9663,6 +9828,212 @@ queueMicrotask(() => { route(); connect().then(() => {
 }); });
 
 /* =====================================================================
+   Spaces to fill: "I have room between the wall and the bed: what fits there?"
+   - In the studio, "Find what fits a space" adds a space (an item whose p.kind is SPACE_KIND, engine.js): a see-through box you drag
+     into the gap. "Fill the gap" stretches it to the walls and furniture around it (gapAround), keeping clear of a door's swing
+     and a radiator, and stops under a window's sill. "Find what fits" lists what fits in it, turned either way, and "Put it here"
+     puts the piece in its place, its back to the wall it stands against.
+   - The same filters (category, colour, price, shop) in Add furniture and the Catalogue, which also has "Fits in" sizes.
+   A space isn't bought, published or counted: the shopping list, publish() and roomSummary() leave it out.
+   ===================================================================== */
+const FIT_E = 0.001, RADIATOR_DEPTH = 0.12, PRICE_STEPS = [50, 100, 200, 500, 1000];
+/* Whether a product fits in a space { w, d, h }, standing up, turned either way. Rugs go under things: never asked for here. */
+const fitsIn = (p, s) => p.kind !== 'rug' && p.h <= s.h + FIT_E && ((p.w <= s.w + FIT_E && p.d <= s.d + FIT_E) || (p.d <= s.w + FIT_E && p.w <= s.d + FIT_E));
+/* How much of the space it takes, 0 to 1: the list shows the ones that fill it most first. */
+const spaceUse = (p, s) => (p.w * p.d * p.h) / (s.w * s.d * s.h);
+/* A room's furniture, as the counts say it ("2 pieces"): its spaces aren't pieces. */
+const pieceCount = (r) => r.items.filter(i => i.p.kind !== SPACE_KIND).length;
+
+function addSpace() {
+  if (!studio || studio.mode !== 'edit') return;
+  if (!studio.room) { toast('Pick a room first, then measure a space in it.'); return; }
+  const r = studio.room, it = { id: newId('i'), x: 0, z: 0, rot: 0,
+    p: cleanProduct({ kind: SPACE_KIND, name: 'Space to fill', w: 0.4, d: 0.4, h: Math.min(0.75, r.h), color: '#2c6b58', ref: 'space:', editable: true }) };
+  ctx(r);
+  const c = freeSpot(r, it); it.x = c.x; it.z = c.z;
+  r.items.push(it);
+  syncItems(); selectItem(it.id); changed(false);
+  if (studio.tab === 'room') renderPane();
+  toast('Drag the green box into the gap, then Fill the gap.');
+}
+/* A space's panel (drawProps hands it over): its size, Fill the gap, Find what fits. */
+function spaceProps(it, edit) {
+  const p = it.p;
+  return `<div class="pr-head"><div class="pr-top"><h3 id="pr-name"></h3><button type="button" class="btn small" data-pr="close" aria-label="Close">×</button></div></div>
+    <p class="note">${edit ? 'Drag it into a gap, like the one between the bed and the wall. Fill the gap stretches it to the walls and furniture around it; lower it if something hangs above.' : 'A space measured to fill.'}</p>
+    <dl class="kv"><dt>Size</dt><dd class="num">${uDims(p.w, p.d, p.h)}</dd></dl>
+    ${edit ? `<div class="fields">${lenField('Width', 'pw', p.w, 'data-k="w" min="5" max="800"', '', 'in')}${lenField('Depth', 'pw', p.d, 'data-k="d" min="5" max="800"', '', 'in')}${lenField('Height', 'pw', p.h, 'data-k="h" min="1" max="400"', '', 'in')}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn small" data-pr="fill">Fill the gap</button><button type="button" class="btn small primary" data-pr="fits">Find what fits</button><button type="button" class="btn small danger" data-pr="del">Remove</button></div>` : ''}
+    <p class="note">It isn’t furniture: the shopping list and what you publish leave it out.</p>`;
+}
+function fillSpace(r, it) {
+  const g = gapAround(r, it);
+  if (!g) { toast('It’s on furniture or in a door’s way. Drag it into the empty gap first.'); return; }
+  Object.assign(it, { x: g.x, z: g.z }); Object.assign(it.p, { w: g.w, d: g.d, h: g.h });
+  ctx(r); buildItem(it); showSelection(); changed(false); renderProps();
+  if (studio.tab === 'room') renderPane();          // the furniture list shows its new size
+  toast(`Filled: ${uDims(g.w, g.d, g.h)}${g.sill ? ', up to the window sill' : ''}. Lower it if something hangs above.`);
+}
+
+/* What's in the way on the floor plan, as rectangles in the room's own coordinates (x across its width, z along its length, 0 in
+   the middle): the furniture (not rugs, not other spaces), each door's swing (as deep as the door is wide) and each radiator. */
+function spaceBlockers(r, it) {
+  const W = r.w / 2, L = r.l / 2, out = [];
+  for (const o of r.items) {
+    if (o === it || o.p.kind === 'rug' || o.p.kind === SPACE_KIND) continue;
+    const [w, d] = o.rot % 2 ? [o.p.d, o.p.w] : [o.p.w, o.p.d];
+    out.push({ x0: o.x - w / 2, x1: o.x + w / 2, z0: o.z - d / 2, z1: o.z + d / 2 });
+  }
+  for (const o of r.openings || []) {
+    if (o.kind === 'window') continue;
+    const deep = o.kind === 'door' ? o.w : RADIATOR_DEPTH, [a, b] = alongWall(r, o);
+    if (o.wall === 'back') out.push({ x0: a, x1: b, z0: -L, z1: -L + deep });
+    else if (o.wall === 'front') out.push({ x0: a, x1: b, z0: L - deep, z1: L });
+    else if (o.wall === 'left') out.push({ x0: -W, x1: -W + deep, z0: a, z1: b });
+    else out.push({ x0: W - deep, x1: W, z0: a, z1: b });
+  }
+  return out;
+}
+/* Where an opening is along its wall, low end first: in x for the back and front walls, in z for the left and right ones. Its off is
+   measured from the left as you face the wall from inside the room. */
+function alongWall(r, o) {
+  const W = r.w / 2, L = r.l / 2;
+  if (o.wall === 'back') return [-W + o.off, -W + o.off + o.w];
+  if (o.wall === 'front') return [W - o.off - o.w, W - o.off];
+  if (o.wall === 'left') return [L - o.off - o.w, L - o.off];
+  return [-L + o.off, -L + o.off + o.w];
+}
+/* The empty box around a space, on the plan: first across the narrower way (the gap between the bed and the wall), then along it, up
+   to whatever is in the way, then as high as the room, or a window's sill when the space stands against a wall under one. null when
+   the space sits on furniture or in a door's way. Returns its middle, size (in the space's own width and depth) and whether a sill
+   capped it. Plain numbers in and out: no 3D. */
+function gapAround(r, it) {
+  const W = r.w / 2, L = r.l / 2, E = 0.002, T = 0.01, obs = spaceBlockers(r, it);
+  const [fw, fd] = it.rot % 2 ? [it.p.d, it.p.w] : [it.p.w, it.p.d];
+  const b = { x0: it.x - fw / 2, x1: it.x + fw / 2, z0: it.z - fd / 2, z1: it.z + fd / 2 };
+  const reach = (ax) => {                // the free stretch along ax, for the box's band across it
+    const [lim, a0, a1, c0, c1] = ax === 'x' ? [W, b.x0, b.x1, b.z0, b.z1] : [L, b.z0, b.z1, b.x0, b.x1];
+    let lo = -lim, hi = lim;
+    for (const o of obs) {
+      const [o0, o1, p0, p1] = ax === 'x' ? [o.x0, o.x1, o.z0, o.z1] : [o.z0, o.z1, o.x0, o.x1];
+      if (p1 <= c0 + E || p0 >= c1 - E) continue;                   // beside the band: not in the way
+      if (o1 <= a0 + E) lo = Math.max(lo, o1); else if (o0 >= a1 - E) hi = Math.min(hi, o0); else return null;
+    }
+    return [lo, hi];
+  };
+  const rx = reach('x'), rz = reach('z');
+  if (!rx || !rz) return null;
+  const first = rx[1] - rx[0] <= rz[1] - rz[0] ? 'x' : 'z', set = (ax, [lo, hi]) => { if (ax === 'x') { b.x0 = lo; b.x1 = hi; } else { b.z0 = lo; b.z1 = hi; } };
+  set(first, first === 'x' ? rx : rz);
+  const other = first === 'x' ? 'z' : 'x', ro = reach(other);
+  if (!ro) return null;
+  set(other, ro);
+  let h = r.h, sill = false;
+  for (const o of r.openings || []) {
+    if (o.kind !== 'window' || !(o.y > 0.05)) continue;
+    const touches = o.wall === 'back' ? b.z0 <= -L + T : o.wall === 'front' ? b.z1 >= L - T : o.wall === 'left' ? b.x0 <= -W + T : b.x1 >= W - T;
+    const [a, c] = alongWall(r, o), [s0, s1] = o.wall === 'back' || o.wall === 'front' ? [b.x0, b.x1] : [b.z0, b.z1];
+    if (touches && c > s0 + E && a < s1 - E && o.y < h) { h = o.y; sill = true; }
+  }
+  const mm = (v) => Math.floor(v * 1000 + 1e-6) / 1000, w = mm(b.x1 - b.x0), d = mm(b.z1 - b.z0);
+  if (w < 0.05 || d < 0.05) return null;
+  return { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, w: it.rot % 2 ? d : w, d: it.rot % 2 ? w : d, h: mm(h), sill };
+}
+/* The piece picked in "Find what fits" takes the space's place (placeInSpace), then the space goes. */
+function putInSpace(ref, spaceId) {
+  const f = findItem(spaceId), p = allProducts().find(x => x.ref === ref);
+  if (!f || !p || !studio || studio.mode !== 'edit') return;
+  const r = f.r, s = f.it, it = { id: newId('i'), ...placeInSpace(r, s, cleanProduct(p)) };
+  track('add_to_room', { item_id: gaRef(p.ref), item_category: p.kind });
+  r.items = r.items.filter(i => i !== s); r.items.push(it);
+  ctx(r); syncItems(); selectItem(it.id); changed(false);
+  if (studio.tab === 'room') renderPane();
+  toast('It’s in. Undo brings the space back.');
+}
+/* Where a product goes in a space s, and which way round ({ x, z, rot, p }). The walls the space stands against, the one along its
+   longer side first: its back goes to the first of them it fits against, facing into the room (unturned, a piece faces +z, its back
+   to the back wall; each quarter turn swings it towards +x: left wall 1, front wall 2, right wall 3), and it's pushed into the
+   corner when the space is in one. Against no wall, it stands in the middle, unturned if it fits that way. */
+function placeInSpace(r, s, p) {
+  const [sw, sd] = s.rot % 2 ? [s.p.d, s.p.w] : [s.p.w, s.p.d], T = 0.01;
+  const box = { x0: s.x - sw / 2, x1: s.x + sw / 2, z0: s.z - sd / 2, z1: s.z + sd / 2 };
+  const size = (rot) => (rot % 2 ? [p.d, p.w] : [p.w, p.d]), fits = (rot) => { const [w, d] = size(rot); return w <= sw + FIT_E && d <= sd + FIT_E; };
+  const walls = [[0, box.z0 <= -r.l / 2 + T, sw], [2, box.z1 >= r.l / 2 - T, sw], [1, box.x0 <= -r.w / 2 + T, sd], [3, box.x1 >= r.w / 2 - T, sd]]
+    .filter(t => t[1]).sort((a, b) => b[2] - a[2]).map(t => t[0]);
+  const back = walls.find(fits), rot = back !== undefined ? back : fits(0) ? 0 : 1, [w, d] = size(rot), out = { x: s.x, z: s.z, rot, p };
+  const done = new Set([back === undefined ? -1 : back % 2]);
+  for (const wall of back === undefined ? [] : [back, ...walls.filter(x => x % 2 !== back % 2)]) {
+    if (wall !== back && done.has(wall % 2)) continue;
+    done.add(wall % 2);
+    if (wall === 0) out.z = box.z0 + d / 2; else if (wall === 2) out.z = box.z1 - d / 2; else if (wall === 1) out.x = box.x0 + w / 2; else out.x = box.x1 - w / 2;
+  }
+  return out;
+}
+
+/* ---------- Filters: colour, price and shop, beside the category chips ----------
+   Colour is the family of the product's colour, as paints sort (paintFam), so every shop's sorts the same way; except that a muted
+   orange or yellow on furniture is wood, so it's with the beiges and browns. Only the colours and shops that the list has are
+   offered. Price keeps only products with a price at or under it. */
+const woodCache = new Map();
+function furnFam(p) {
+  const k = paintFam(p);
+  if (k !== 'orange' && k !== 'yellow') return k;
+  if (!woodCache.has(p.color)) {
+    const n = parseInt(String(p.color).slice(1), 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => v / 255);
+    const max = Math.max(...c), min = Math.min(...c), l = (max + min) / 2, s = max === min ? 0 : (max - min) / (1 - Math.abs(2 * l - 1));
+    woodCache.set(p.color, s < 0.6 ? 'neutral' : k);
+  }
+  return woodCache.get(p.color);
+}
+function furnFilters(pool, f) {
+  const fams = PAINT_FAMILIES.filter(([k]) => pool.some(p => furnFam(p) === k));
+  const shops = [...new Set(pool.map(p => p.shop).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const sel = (label, k, opts) => `<label class="field"><span>${label}</span><span class="in"><select data-ff="${k}">${opts}</select></span></label>`;
+  return sel('Colour', 'colour', `<option value="all">Any colour</option>${fams.map(([k, n]) => `<option value="${k}"${f.colour === k ? ' selected' : ''}>${n}</option>`).join('')}`)
+    + sel('Price', 'price', `<option value="0">Any price</option>${PRICE_STEPS.map(v => `<option value="${v}"${f.price === v ? ' selected' : ''}>Up to ${v.toLocaleString(undefined, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })}</option>`).join('')}`)
+    + (shops.length > 1 ? sel('Shop', 'shop', `<option value="">Any shop</option>${shops.map(s => `<option value="${esc(s)}"${f.shop === s ? ' selected' : ''}>${esc(s)}</option>`).join('')}`) : '');
+}
+const furnMatch = (p, f) => (f.colour === 'all' || furnFam(p) === f.colour) && (!f.price || (p.price !== null && p.price <= f.price)) && (!f.shop || p.shop === f.shop);
+/* A filter's select changed: its value into f; false when it wasn't one. */
+function readFurnFilter(el, f) {
+  const k = el && el.dataset && el.dataset.ff;
+  if (!k) return false;
+  f[k] = k === 'price' ? +el.value || 0 : el.value;
+  return true;
+}
+
+/* ---------- The Catalogue's filters: Fits in (any of width, depth, height) and the three above ----------
+   Shown for what goes in rooms (Everything, Furniture, Lights, Decoration); set, they keep only that. */
+const catFilt = { colour: 'all', price: 0, shop: '', fit: { w: 0, d: 0, h: 0 } };
+let catFiltKey = '';
+const catFiltOn = () => ['all', 'furniture', 'lights', 'decor'].includes(catGroup);
+const catFiltSet = () => catFilt.colour !== 'all' || !!catFilt.price || !!catFilt.shop || !!(catFilt.fit.w || catFilt.fit.d || catFilt.fit.h);
+function catFiltOk(p) {
+  if (!catFiltOn() || !catFiltSet()) return true;
+  const fit = catFilt.fit;
+  return placeable(p) && furnMatch(p, catFilt) && (!(fit.w || fit.d || fit.h) || fitsIn(p, { w: fit.w || 99, d: fit.d || 99, h: fit.h || 99 }));
+}
+/* Drawn again only when the category or the units change, so a field being typed in keeps its place. */
+function drawCatFilters() {
+  const el = $('cat-filters'); if (!el) return;
+  const key = `${catGroup}|${catKind}|${unitSys()}`;
+  el.hidden = !catFiltOn();
+  if (el.hidden || key === catFiltKey) return;
+  catFiltKey = key;
+  const pool = allProducts().filter(p => placeable(p) && inGroup(p, { group: catGroup, kind: catKind })), v = catFilt.fit;
+  const fin = (k, label) => `<label class="field"><span>${label}</span><span class="in">${imperial()
+    ? `<input type="text" data-cf="${k}" size="7" autocomplete="off" value="${v[k] ? esc(uLen(v[k], 'in')) : ''}" placeholder="Any" title="${LEN_HINT}">`
+    : `<input type="number" inputmode="decimal" data-cf="${k}" min="1" max="800" style="width:5.5em" value="${v[k] ? cm(v[k]) : ''}" placeholder="Any"><span class="u">cm</span>`}</span></label>`;
+  el.innerHTML = `<span class="sec-h" style="align-self:center">Fits in</span>${fin('w', 'Width')}${fin('d', 'Depth')}${fin('h', 'Height')}${furnFilters(pool, catFilt)}`;
+}
+$('cat-filters').addEventListener('change', (e) => {
+  const k = e.target.dataset.cf;
+  if (k) { const s = e.target.value.trim(), m = s ? readLen(s) : 0; catFilt.fit[k] = m > 0 && m <= 8 ? m : 0; if (s && !catFilt.fit[k]) e.target.value = ''; }
+  else if (!readFurnFilter(e.target, catFilt)) return;
+  catLimit = 0; renderCatalogue();
+});
+
+/* =====================================================================
    Analytics: Google Analytics 4, only with a yes.
    On the web, when config.json names a measurement id (gaId, from the stack's cdk.json), Kobo asks once, with a bar at the bottom,
    whether it may count visits and clicks. Nothing from Google loads before a yes (basic consent mode); on a no, or a yes taken back
@@ -9734,6 +10105,7 @@ function pagePath(hash = location.hash) {
   if (/^join=/.test(h)) return '/join';
   if (/^list=/.test(h)) return '/shared-list';
   if (/^saved\//.test(h)) return '/saved/list';
+  if (/^maker=/.test(h)) return '/maker';                 // a maker's id is their account's: never sent
   return '/' + (/^[a-z]{1,20}$/.test(h) ? h : 'explore');
 }
 /* Every later event (Kobo's and gtag.js's own) takes this address and title, not the address bar's. */
@@ -9786,6 +10158,398 @@ document.addEventListener('click', (e) => {
   if (el.tagName === 'A') { try { const u = new URL(el.href, location.href); if (u.origin !== location.origin) out = u.hostname; } catch (er) { /* not a link */ } }
   track(out ? 'click_out' : 'ui_click', { control: gaControl(el), area: gaArea(el), screen: gaScreen(), ...(out ? { link_domain: out } : {}) });
 }, true);
+
+/* =====================================================================
+   Makers: workshops and people who make or fit what Kobo's projects need. On the web only (S.cloud.makers).
+   - #makers: everyone an admin has checked, by service and town, and "List your services" (your application).
+   - #maker=<id>: one maker's page: what they do, their work, their links, Report.
+   - #admin: for Kobo's admins: makers waiting for a check (a checklist, then a decision for each service), and the list of services.
+   The API (infra/lambda/api.mjs) keeps a maker's own version apart from the checked one, sends the emails, and hides a profile that
+   two people report. A check says their links are theirs and that we've seen their work, never how good they are, and the pages
+   say so. Everything a maker wrote goes into the page as text (the fill pattern), never as HTML.
+   ===================================================================== */
+function makersOn() { return !!(S.cloud && S.cloud.makers); }
+let makerOpen = null, makerList = null, makerListAt = 0, makerServices = null, makersBusy = false;
+let makerFilter = { service: 'all', city: '' }, makerCities = [];
+let adminTab = 'makers', adminQueue = null, adminBusy = false;
+const MAKER_ID = /^[\w-]{1,60}$/, MAKER_PHOTO = /^[0-9a-f]{32}$/, SERVICE_RE = /^[a-z0-9][a-z0-9-]{0,29}$/;
+const SERVICE_GROUP_NAMES = { make: 'Making furniture', rooms: 'Decorating rooms' };
+/* Why a service isn't listed (the API's MAKER_REASONS, as the admin picks them and the maker reads them). */
+const MAKER_REASON_TEXT = { code: 'We couldn’t find your code on your links', work: 'Your links don’t show past work like this', photos: 'Some of the photos seem to be someone else’s',
+  area: 'We couldn’t tell where you work', other: 'Something else: see the note' };
+const MAKER_CHECK_TEXT = { code: 'Their code is on one of their links', work: 'Their links show past work like this, from before this week',
+  photos: 'The photos are theirs: I searched each one', area: 'Where they work is real, and their links reach them' };
+const REPORT_TEXT = { details: 'Its details are wrong', notthem: 'These aren’t their photos or links', work: 'Bad or unfinished work', other: 'Something else' };
+const WHY_TEXT = { new: 'New', changed: 'Changed', reports: 'Reported', recheck: 'Yearly check', hidden: 'Hidden' };
+
+/* A maker's profile as Kobo shows it, from anything (it's someone else's words). draft: their own, unfinished, may have no name. */
+function cleanMakerProfile(x, draft = false) {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return draft ? cleanMakerProfile({}, true) : null;
+  const p = { name: str(x.name, 60).trim(), about: str(x.about, 600), city: str(x.city, 60).trim(), ships: x.ships === true,
+    links: (Array.isArray(x.links) ? x.links : []).map(l => safeUrl(l)).filter(l => l && /^https:\/\//i.test(l)).slice(0, 3),
+    photos: (Array.isArray(x.photos) ? x.photos : []).filter(i => typeof i === 'string' && MAKER_PHOTO.test(i)).slice(0, 6),
+    services: (Array.isArray(x.services) ? x.services : []).filter(s => typeof s === 'string' && SERVICE_RE.test(s)).slice(0, 40) };
+  return p.name || draft ? p : null;
+}
+const cleanService = (s) => (s && SERVICE_RE.test(s.id) ? { id: s.id, group: s.group === 'rooms' ? 'rooms' : 'make', name: str(s.name, 60) || s.id, about: str(s.about, 120), ...(s.retired === true ? { retired: true } : {}) } : null);
+async function loadServices(force = false) {
+  if (makerServices && !force) return makerServices;
+  try { makerServices = (await S.cloud.makers.services()).map(cleanService).filter(Boolean); } catch (e) { makerServices = makerServices || []; }
+  return makerServices;
+}
+const serviceName = (id) => { const s = (makerServices || []).find(x => x.id === id); return s ? s.name : id; };
+async function loadMakers(force = false) {
+  if (makerList && !force && Date.now() - makerListAt < 60000) return makerList;
+  makerList = (await S.cloud.makers.list()).filter(m => m && MAKER_ID.test(m.id)).map(m => ({ id: m.id, checkedAt: num(m.checkedAt, 0, 1e14, 0), p: cleanMakerProfile(m.profile) })).filter(m => m.p);
+  makerListAt = Date.now();
+  return makerList;
+}
+const monthYear = (t) => new Date(t).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+const shortDate = (t) => (t ? new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+/* Words into the page as text: f(text) marks an element, put(el) fills every marked one. */
+function filler() {
+  const list = [], f = (t) => `data-mkf="${list.push(String(t ?? '')) - 1}"`;
+  f.put = (el) => { for (const n of el.querySelectorAll('[data-mkf]')) { n.textContent = list[+n.dataset.mkf]; n.removeAttribute('data-mkf'); } };
+  return f;
+}
+const errText = (er, d) => (er && er.body && typeof er.body.error === 'string' ? er.body.error : d);
+
+/* ---------- The Makers page, and one maker's page ---------- */
+async function renderMakers() {
+  const el = $('makers-body'); if (!el) return;
+  if (!S.connected) { el.innerHTML = '<p class="note">Loading…</p>'; return; }
+  if (!makersOn()) { el.innerHTML = '<div class="empty"><b>Makers are on Kobo on the web</b><span>Open Kobo at app.kobo.design to find people who cut, print, build and fit things.</span></div>'; return; }
+  if (makersBusy) return;
+  makersBusy = true;
+  try { await Promise.all([loadServices(), loadMakers()]); }
+  catch (e) { el.innerHTML = '<div class="empty"><b>Couldn’t load the makers</b><span>Try again in a moment.</span></div>'; return; }
+  finally { makersBusy = false; }
+  if (view !== 'makers') return;
+  if (makerOpen) drawMakerPage(el, makerOpen); else drawMakerList(el);
+}
+function drawMakerList(el) {
+  const all = makerList, f = filler();
+  const svcs = (makerServices || []).filter(s => !s.retired || all.some(m => m.p.services.includes(s.id)));
+  makerCities = [...new Set(all.map(m => m.p.city))].sort((a, b) => a.localeCompare(b));
+  if (makerFilter.city && !makerCities.includes(makerFilter.city)) makerFilter.city = '';
+  if (makerFilter.service !== 'all' && !svcs.some(s => s.id === makerFilter.service)) makerFilter.service = 'all';
+  // in a town: the makers there first, then the ones who send their work across Spain
+  const shown = all.filter(m => (makerFilter.service === 'all' || m.p.services.includes(makerFilter.service)) && (!makerFilter.city || m.p.city === makerFilter.city || m.p.ships))
+    .sort((a, b) => (makerFilter.city ? (b.p.city === makerFilter.city) - (a.p.city === makerFilter.city) : 0) || b.checkedAt - a.checkedAt);
+  el.innerHTML = `<div class="head"><div><h1>Makers</h1>
+      <p>Workshops and people who cut, print, build and fit what Kobo’s projects need. Kobo checked everyone here: their links are theirs, and we’ve seen their work. We don’t vouch for how good it is, so ask them for photos of similar jobs and a quote.</p></div>
+      <button type="button" class="btn primary" data-mk-apply>List your services</button></div>
+    <div class="mk-bar">
+      <div class="chips" role="group" aria-label="Service"><button type="button" class="chip" data-mk-svc="all" aria-pressed="${makerFilter.service === 'all'}">All</button>${svcs.map(s => `<button type="button" class="chip" data-mk-svc="${esc(s.id)}" aria-pressed="${makerFilter.service === s.id}" ${f(s.name)}></button>`).join('')}</div>
+      ${makerCities.length > 1 ? `<label class="field" for="mk-city"><span>Where</span><span class="in"><select id="mk-city"><option value="">Anywhere</option>${makerCities.map((c, i) => `<option value="${i}"${c === makerFilter.city ? ' selected' : ''} ${f(c)}></option>`).join('')}</select></span></label>` : ''}
+    </div>
+    <div class="grid">${shown.map(m => makerCard(m, f)).join('') || `<div class="empty"><b>${all.length ? 'Nobody here does that yet' : 'No makers yet'}</b><span>${all.length ? 'Try another service, or anywhere.' : 'If you cut, print, build or fit things, be the first.'}</span></div>`}</div>`;
+  f.put(el);
+}
+function makerCard(m, f) {
+  const names = m.p.services.map(serviceName), href = `#maker=${esc(m.id)}`;
+  return `<article class="card"><a class="pic" href="${href}" tabindex="-1" aria-hidden="true"><span class="plan">${icon('hammer', 40, 1.5)}</span>${m.p.photos[0] ? `<img alt="" loading="lazy" src="${assetSrc(m.p.photos[0])}" onerror="this.remove()">` : ''}</a>
+    <div class="body"><a class="t" href="${href}" ${f(m.p.name)}></a>
+      <div class="meta"><span ${f(m.p.city)}></span>${m.p.ships ? '<span>Sends across Spain</span>' : ''}</div>
+      <div class="chips">${names.slice(0, 3).map(n => `<span class="pill" ${f(n)}></span>`).join('')}${names.length > 3 ? `<span class="pill">+${names.length - 3}</span>` : ''}</div>
+      <span class="mk-checked">${icon('badge-check', 14)}Checked by Kobo</span></div></article>`;
+}
+async function drawMakerPage(el, id) {
+  let m = makerList.find(x => x.id === id);
+  if (!m) { try { const r = await S.cloud.makers.one(id); m = { id, checkedAt: num(r.checkedAt, 0, 1e14, 0), p: cleanMakerProfile(r.profile) }; } catch (e) { m = null; } }
+  if (makerOpen !== id || view !== 'makers') return;
+  if (!m || !m.p) { el.innerHTML = '<div class="empty"><b>This maker isn’t listed</b><span>They may have taken their profile off Kobo, or it’s waiting for a check.</span><a class="btn" href="#makers">All makers</a></div>'; return; }
+  const p = m.p, f = filler(), mine = id === S.uid;
+  el.innerHTML = `<div class="mk-page"><p style="margin:0"><a href="#makers">← All makers</a></p>
+    <div class="head"><div><h1 ${f(p.name)}></h1><p class="meta"><span ${f(p.city)}></span>${p.ships ? ' · Sends across Spain' : ''}</p></div>
+      <div class="mk-actions">${p.links.map((u, i) => `<a class="btn${i === 0 ? ' primary' : ''}" href="${esc(u)}" target="_blank" rel="noopener nofollow ugc" data-ga="maker_link" ${f(`${hostOf(u).replace(/^www\./, '')} ↗`)}></a>`).join('')}</div></div>
+    <div class="mk-trust">${icon('badge-check', 20)}<p><b>Checked by Kobo${m.checkedAt ? ` in ${esc(monthYear(m.checkedAt))}` : ''}.</b> Their links are theirs, and we’ve seen their work. Kobo doesn’t vouch for how good it is or take part in what you agree: ask for photos of similar jobs and a written quote.</p></div>
+    ${p.about ? `<p class="mk-about" ${f(p.about)}></p>` : ''}
+    <div class="sec-h">What they do</div><div class="chips">${p.services.map(s => `<span class="pill live" ${f(serviceName(s))}></span>`).join('')}</div>
+    <div class="sec-h">Their work</div><div class="mk-photos">${p.photos.map(ph => `<a class="ph" href="${assetSrc(ph)}" target="_blank" rel="noopener"><img alt="${esc('Work by ' + p.name)}" loading="lazy" src="${assetSrc(ph)}"></a>`).join('')}</div>
+    <div class="mk-foot">${mine ? '<button type="button" class="asm-buy link" data-mk-apply>Change your profile</button>' : `<button type="button" class="asm-buy link" data-mk-report="${esc(id)}">${icon('flag', 14)} Report this profile</button>`}
+      ${S.isAdmin && !mine ? `<button type="button" class="asm-buy link" data-mk-hide="${esc(id)}">Hide from Makers</button>` : ''}</div></div>`;
+  f.put(el);
+}
+$('makers-body').addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.hasAttribute('data-mk-apply')) { makerApplyDialog(); return; }
+  if (t.dataset.mkSvc) { makerFilter.service = t.dataset.mkSvc; drawMakerList($('makers-body')); return; }
+  if (t.dataset.mkReport) { makerReportDialog(t.dataset.mkReport); return; }
+  if (t.dataset.mkHide) { makerHideDialog(t.dataset.mkHide); return; }
+});
+$('makers-body').addEventListener('change', (e) => {
+  if (e.target.id === 'mk-city') { makerFilter.city = e.target.value === '' ? '' : makerCities[+e.target.value] || ''; drawMakerList($('makers-body')); }
+});
+
+/* Report a maker: once each; two reports hide the profile until an admin looks (the API). */
+function makerReportDialog(id) {
+  if (!S.uid) { toast('Sign in to report a profile.'); S.cloud.signIn(); return; }
+  let kind = 'details';
+  const box = openDialog(`<form class="mk-form"><div class="dlg-h"><h2 id="dlg-title">Report this profile</h2><button type="button" class="btn small" data-close>Cancel</button></div>
+    <div class="chips" role="group" aria-label="What’s wrong">${Object.entries(REPORT_TEXT).map(([k, n]) => `<button type="button" class="chip" data-rk="${k}" aria-pressed="${k === kind}">${n}</button>`).join('')}</div>
+    <label class="field"><span>What happened? (optional)</span><span class="in"><textarea id="rp-text" maxlength="500" rows="4"></textarea></span></label>
+    <p class="note">An admin reads it, with your account’s name. When two people report a profile, it’s hidden until an admin has looked.</p>
+    <div class="mk-actions"><span class="grow"></span><button type="submit" class="btn primary" id="rp-send">Send the report</button></div></form>`,
+  (e) => { const k = e.target.closest('[data-rk]'); if (!k) return; kind = k.dataset.rk; for (const c of box.querySelectorAll('[data-rk]')) c.setAttribute('aria-pressed', c === k); },
+  async () => {
+    $('rp-send').disabled = true;
+    try { await S.cloud.makers.report(id, kind, $('rp-text').value); closeDialog(); toast('Thanks. An admin will look at it.'); makerList = null; }
+    catch (er) { $('rp-send').disabled = false; toast(errText(er, 'Couldn’t send it just now. Try again in a moment.')); }
+  });
+  box.style.width = 'min(520px, 100%)';
+}
+/* Admins: take a maker off the Makers page from their page; they stay in Admin, under Hidden, until a check lists them again. */
+function makerHideDialog(id) {
+  const box = openDialog(`<form class="mk-form"><div class="dlg-h"><h2 id="dlg-title">Hide from Makers</h2><button type="button" class="btn small" data-close>Cancel</button></div>
+    <p class="note" style="color:var(--fg)">The profile leaves the Makers page now, and its maker gets an email saying so, with your note. It waits in Admin, under Hidden, until you check it again.</p>
+    <label class="field"><span>A note for them (goes in the email)</span><span class="in"><textarea id="hd-note" maxlength="1000" rows="3"></textarea></span></label>
+    <div class="mk-actions"><span class="grow"></span><button type="submit" class="btn primary" id="hd-go">Hide it</button></div></form>`, null,
+  async () => {
+    $('hd-go').disabled = true;
+    try { await S.cloud.makers.review(id, { action: 'hide', note: $('hd-note').value }); closeDialog(); toast('Hidden. It’s in Admin, under Hidden.'); makerList = null; adminQueue = null;
+      if (location.hash === '#makers') render(); else location.hash = '#makers'; }
+    catch (er) { $('hd-go').disabled = false; toast(errText(er, 'Couldn’t hide it just now.')); }
+  });
+  box.style.width = 'min(480px, 100%)';
+}
+
+/* ---------- Your application: the code first, then the profile, sent for a check ----------
+   Saving keeps it as yours; "Send for checking" puts it in Admin's queue. While it's listed, what you send waits for a check and the
+   Makers page keeps the checked copy, except that a service you stop offering leaves it at once. */
+async function makerApplyDialog() {
+  if (!makersOn()) return;
+  if (!S.uid) { toast('Sign in to list your services.'); S.cloud.signIn(); return; }
+  let r;
+  try { r = await S.cloud.makers.mine(); } catch (e) { toast('Couldn’t open your profile just now. Try again in a moment.'); return; }
+  makerServices = (r.services || []).map(cleanService).filter(Boolean);
+  const me = r.maker || {}, svc = me.svc && typeof me.svc === 'object' ? me.svc : {};
+  const d = cleanMakerProfile(me.doc, true), picked = new Set(d.services), photos = [...d.photos], code = /^kobo-[a-z2-9]{6}$/.test(me.code) ? me.code : '';
+  let armedDelete = false;
+  const f = filler(), status = me.status;
+  const statusText = status === 'pending' ? (me.pub ? 'Listed. Your changes wait for an admin’s check; until then the Makers page shows your profile as it was checked.' : 'Waiting for an admin’s check. We’ll email you when it’s done.')
+    : status === 'listed' ? `On the Makers page since ${shortDate(me.checkedAt)}. What you send now is checked before it shows.`
+    : status === 'not-listed' ? 'Not listed yet. See why below, change what’s needed, and send it again.'
+    : status === 'hidden' ? 'Hidden from the Makers page while an admin looks at it. We’ll email you when they have.'
+    : 'Not sent yet. Fill this in, put your code on one of your links, then send it for checking.';
+  const turned = Object.entries(svc).filter(([id, v]) => v && v.s === 'rejected' && picked.has(id));      // the last check's "not yet", and why
+  const groups = Object.entries(SERVICE_GROUP_NAMES).map(([g, gname]) => {
+    const list = makerServices.filter(s => s.group === g && (!s.retired || picked.has(s.id)));
+    return list.length ? `<div class="mk-group"><span>${gname}</span><div class="chips" role="group" aria-label="${gname}">${list.map(s => `<button type="button" class="chip" data-mk-pick="${esc(s.id)}" aria-pressed="${picked.has(s.id)}" title="${esc(s.about)}">${svc[s.id] && svc[s.id].s === 'approved' ? icon('badge-check', 13) : ''}<span ${f(s.name)}></span></button>`).join('')}</div></div>` : '';
+  }).join('');
+  const box = openDialog(`<form class="mk-form" novalidate><div class="dlg-h"><h2 id="dlg-title">Your maker’s profile</h2><button type="button" class="btn small" data-close>Close</button></div>
+    <div class="banner" ${f(statusText)}></div>
+    ${turned.length ? `<ul class="mk-said">${turned.map(([id, v]) => `<li ${f(`${serviceName(id)}: ${MAKER_REASON_TEXT[v.reason] || 'Not listed'}`)}></li>`).join('')}</ul>` : ''}
+    ${me.note ? `<p class="note" style="color:var(--fg)" ${f(`From the admin: ${me.note}`)}></p>` : ''}
+    <div class="mk-code"><span>Your code</span><b ${f(code)}></b><button type="button" class="btn small" data-mk-copy>Copy</button>
+      <p class="note">Put it on one of your links before you send this: on your website, or in your Instagram or Etsy bio. It’s how we know the links are yours. You can take it off once you’re listed.</p></div>
+    <label class="field" for="mk-name"><span>Workshop or business name</span><span class="in"><input id="mk-name" maxlength="60" autocomplete="organization"></span></label>
+    <label class="field" for="mk-town"><span>Town or city you work from</span><span class="in"><input id="mk-town" maxlength="60" placeholder="Girona" autocomplete="address-level2"></span></label>
+    <label class="switch" for="mk-ships"><input type="checkbox" role="switch" id="mk-ships"${d.ships ? ' checked' : ''}><span class="sw" aria-hidden="true"></span><span>I send my work across Spain</span></label>
+    <label class="field" for="mk-about"><span>About your work</span><span class="in"><textarea id="mk-about" maxlength="600" rows="4" placeholder="What you make, what with, how long a job usually takes"></textarea></span></label>
+    <div class="sec-h">What you offer</div>
+    <p class="note">Pick from Kobo’s list. Is something missing? Tell us with Feedback, at the top of the page.</p>
+    ${groups}
+    <div class="sec-h">Links to your work</div>
+    <p class="note">Your website, Instagram, Etsy, a Google Maps listing: pages that show work you’ve done before.</p>
+    ${[0, 1, 2].map(i => `<label class="field" for="mk-link-${i}"><span>Link ${i + 1}${i ? ' (optional)' : ''}</span><span class="in"><input id="mk-link-${i}" type="url" maxlength="300" placeholder="https://" inputmode="url"></span></label>`).join('')}
+    <div class="sec-h">Photos of things you made</div>
+    <div class="mk-photos" id="mk-photos"></div>
+    <div class="mk-actions"><label class="btn small" for="mk-photo-in">Add photos</label><input type="file" id="mk-photo-in" class="vh" accept="image/*" multiple><span class="note">Up to 6, of your own work. Kobo makes them smaller and removes their location before they go up.</span></div>
+    <p class="note">The answer goes to your account’s email, which is never shown. The Makers page shows your name, town, words, links and photos once they’re checked.</p>
+    <div class="mk-actions">${me.doc ? '<button type="button" class="btn danger" data-mk-delete>Take my profile off Kobo</button>' : ''}<span class="grow"></span>
+      <button type="button" class="btn" data-mk-save>Save</button><button type="submit" class="btn primary" id="mk-send">Send for checking</button></div>
+    <p class="note" id="mk-msg" role="status"></p></form>`,
+  async (e) => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.mkPick) { const id = t.dataset.mkPick; if (picked.has(id)) picked.delete(id); else picked.add(id); t.setAttribute('aria-pressed', picked.has(id)); return; }
+    if (t.hasAttribute('data-mk-copy')) { try { await navigator.clipboard.writeText(code); toast('Copied your code.'); } catch (er) { toast(`Your code: ${code}`); } return; }
+    if (t.dataset.mkUnphoto) { photos.splice(+t.dataset.mkUnphoto, 1); drawPhotos(); return; }
+    if (t.hasAttribute('data-mk-save')) { send(false); return; }
+    if (t.hasAttribute('data-mk-delete')) {
+      if (!armedDelete) { armedDelete = true; t.textContent = 'Click again: it can’t be undone'; setTimeout(() => { armedDelete = false; if (t.isConnected) t.textContent = 'Take my profile off Kobo'; }, 4000); return; }
+      t.disabled = true;
+      try { await S.cloud.makers.remove(); closeDialog(); toast('Your profile is off Kobo.'); makerList = null; render(); }
+      catch (er) { t.disabled = false; msg('Couldn’t take it off just now. Try again in a moment.'); }
+    }
+  },
+  () => send(true));
+  box.style.width = 'min(620px, 100%)';
+  f.put(box);
+  $('mk-name').value = d.name; $('mk-town').value = d.city; $('mk-about').value = d.about;
+  d.links.forEach((u, i) => { $('mk-link-' + i).value = u; });
+  function msg(t) { $('mk-msg').textContent = t; }
+  function drawPhotos() {
+    $('mk-photos').innerHTML = photos.map((id, i) => `<div class="ph"><img alt="Your photo ${i + 1}" src="${assetSrc(id)}"><button type="button" class="btn small" data-mk-unphoto="${i}" aria-label="Remove photo ${i + 1}">Remove</button></div>`).join('');
+  }
+  drawPhotos();
+  box.onchange = async (e) => {
+    if (e.target.id !== 'mk-photo-in') return;
+    const files = [...e.target.files].slice(0, 6 - photos.length); e.target.value = '';
+    if (!files.length) { msg('That’s 6 photos already. Remove one first.'); return; }
+    for (const [i, file] of files.entries()) {
+      msg(`Uploading photo ${i + 1} of ${files.length}…`);
+      try { photos.push((await uploadFile(await smallerPhoto(file), 'image/jpeg')).id); drawPhotos(); }
+      catch (er) { msg(uploadError(er)); return; }
+    }
+    msg('Photos uploaded. Save or send to keep them.');
+  };
+  function read() {
+    const links = [0, 1, 2].map(i => $('mk-link-' + i).value.trim()).filter(Boolean);
+    return { name: $('mk-name').value.trim(), city: $('mk-town').value.trim(), ships: $('mk-ships').checked, about: $('mk-about').value.trim(),
+      links: links.map(u => (/^https?:\/\//i.test(u) ? u : 'https://' + u).replace(/^http:/i, 'https:')), photos: [...photos], services: [...picked] };
+  }
+  async function send(submit) {
+    const doc = read(), go = $('mk-send');
+    const bad = doc.links.find(u => !safeUrl(u));
+    if (bad) { msg('Check your links: each one is a web address, like https://instagram.com/yourname.'); return; }
+    go.disabled = true; msg(submit ? 'Sending…' : 'Saving…');
+    try {
+      await S.cloud.makers.save(doc, submit);
+      makerList = null; adminQueue = null;
+      if (submit) { closeDialog(); toast('Sent. An admin will check it and email you.'); render(); } else msg('Saved. Send it for checking when it’s ready.');
+    } catch (er) { msg(errText(er, 'Couldn’t save it just now. Try again in a moment.')); }
+    go.disabled = false;
+  }
+}
+/* A photo for the web: at most 1600 pixels across, as a JPEG. Drawing it again also leaves its metadata behind, the place it was
+   taken included, which a photo from a workshop at home would otherwise give away. */
+async function smallerPhoto(file, max = 1600) {
+  try {
+    const img = await createImageBitmap(file), s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); if (img.close) img.close();
+    return await new Promise((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('jpeg'))), 'image/jpeg', 0.85));
+  } catch (e) { throw { code: 'unsupported_type' }; }
+}
+
+/* ---------- Admin: makers to check, and the list of services ---------- */
+async function renderAdmin() {
+  const el = $('admin-body'); if (!el) return;
+  if (!S.connected) { el.innerHTML = '<p class="note">Loading…</p>'; return; }
+  if (!S.isAdmin || !makersOn()) { el.innerHTML = '<div class="empty"><b>Only Kobo’s admins see this page</b><a class="btn" href="#explore">Go to Explore</a></div>'; return; }
+  if (adminBusy) return;
+  if (!adminQueue) {
+    adminBusy = true;
+    try { [adminQueue] = await Promise.all([S.cloud.makers.queue(), loadServices(true)]); }
+    catch (e) { el.innerHTML = '<div class="empty"><b>Couldn’t load Admin</b><span>Check that you’re signed in as an admin, and try again.</span></div>'; return; }
+    finally { adminBusy = false; }
+    if (view !== 'admin') return;
+  }
+  const q = adminQueue.makers, waiting = q.filter(x => x.why !== 'hidden' && x.why !== 'recheck').length;
+  el.innerHTML = `<div class="head"><div><h1>Admin</h1><p>Makers wait here for a check before they’re on the Makers page. Feedback, Explore’s hero and ads, and Settings are in your account’s menu.</p></div></div>
+    <div class="ptabs" role="tablist" aria-label="Admin"><button type="button" role="tab" data-adm-tab="makers" aria-selected="${adminTab === 'makers'}">Makers${waiting ? ` (${waiting})` : ''}</button><button type="button" role="tab" data-adm-tab="services" aria-selected="${adminTab === 'services'}">Services</button></div>
+    <div id="adm-pane"></div>`;
+  if (adminTab === 'makers') drawAdminMakers($('adm-pane')); else drawAdminServices($('adm-pane'));
+}
+function drawAdminMakers(el) {
+  const q = adminQueue.makers, f = filler();
+  const sections = [['To check', q.filter(x => x.why === 'new' || x.why === 'changed')], ['Reported', q.filter(x => x.why === 'reports')],
+    ['Due for their yearly check', q.filter(x => x.why === 'recheck')], ['Hidden', q.filter(x => x.why === 'hidden')]].filter(([, l]) => l.length);
+  el.innerHTML = `<p class="note">${adminQueue.listed} on the Makers page now.</p>${sections.map(([title, list]) => `<h2>${title}</h2><div class="adm-list">${list.map(x => {
+    const d = cleanMakerProfile(x.doc, true);
+    return `<div class="adm-row"><div class="who"><b ${f(d.name || 'No name')}></b><small ${f(`${d.city || 'No town'} · ${d.services.map(serviceName).join(', ') || 'No services'} · sent ${shortDate(x.submittedAt || x.at)}${x.account ? ` · account: ${x.account}` : ''}`)}></small></div>
+      <span class="pill${x.why === 'reports' ? '' : ' live'}">${WHY_TEXT[x.why] || 'To check'}</span><button type="button" class="btn small" data-adm-check="${esc(x.id)}">Check</button></div>`;
+  }).join('')}</div>`).join('') || '<div class="empty"><b>Nobody to check</b><span>New applications, reported makers and yearly checks show up here, and you get an email.</span></div>'}`;
+  f.put(el);
+}
+$('admin-body').addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.admTab) { adminTab = t.dataset.admTab; renderAdmin(); return; }
+  if (t.dataset.admCheck) { const x = adminQueue && adminQueue.makers.find(m => m.id === t.dataset.admCheck); if (x) adminCheckDialog(x); return; }
+});
+
+/* The check: what they sent next to the checklist, a decision for each service, a note that goes in the email. Approving any
+   service needs the four checks ticked; turning one down needs a reason, and "Something else" a note. */
+function adminCheckDialog(x) {
+  const d = cleanMakerProfile(x.doc, true), pub = x.pub ? cleanMakerProfile(x.pub) : null, f = filler();
+  const changed = pub ? ['name', 'city', 'ships', 'about', 'links', 'photos', 'services'].filter(k => JSON.stringify(d[k]) !== JSON.stringify(pub[k])) : [];
+  const lens = (id) => `https://lens.google.com/uploadbyurl?url=${encodeURIComponent(new URL(assetSrc(id), location.href).href)}`;
+  const was = (s) => (x.svc && x.svc[s] ? x.svc[s].s : '');
+  const option = (s) => `<option value="">Decide…</option><option value="approved"${was(s) === 'approved' ? ' selected' : ''}>List it</option>${Object.entries(MAKER_REASON_TEXT).map(([k, n]) => `<option value="r:${k}">Not yet: ${n}</option>`).join('')}`;
+  const box = openDialog(`<form class="mk-form" novalidate><div class="dlg-h"><h2 id="dlg-title" ${f(`Check ${d.name || 'this maker'}`)}></h2><button type="button" class="btn small" data-close>Close</button></div>
+    <p class="note" ${f(`${WHY_TEXT[x.why] || 'To check'} · sent ${shortDate(x.submittedAt)} · account: ${x.account || '—'} · ${x.canEmail ? 'gets an email' : 'no email to tell them'}${x.checkedAt ? ` · last checked ${shortDate(x.checkedAt)}` : ''}`)}></p>
+    ${changed.length ? `<div class="banner" ${f(`Changed since its last check: ${changed.join(', ')}. The Makers page shows the old version until you save this check.`)}></div>` : ''}
+    ${x.reports && x.reports.length ? `<div class="sec-h">Reports</div><ul class="adm-reports">${x.reports.map(r => `<li ${f(`${REPORT_TEXT[r.kind] || 'Something else'} — ${r.byName || 'Someone'}, ${shortDate(r.at)}${r.text ? `: “${r.text}”` : ''}`)}></li>`).join('')}</ul>` : ''}
+    <div class="sec-h">Who they are</div>
+    <p style="margin:0"><b ${f(d.name)}></b> · <span ${f(d.city)}></span>${d.ships ? ' · sends across Spain' : ''}</p>
+    ${d.about ? `<p class="mk-about" ${f(d.about)}></p>` : ''}
+    <div class="mk-code"><span>Look for this code on their links</span><b ${f(x.code)}></b></div>
+    <div class="mk-actions">${d.links.map(u => `<a class="btn small" href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow" ${f(`${hostOf(u).replace(/^www\./, '')} ↗`)}></a>`).join('') || '<span class="note">No links.</span>'}</div>
+    <div class="sec-h">Their photos</div>
+    <div class="mk-photos">${d.photos.map((id, i) => `<div class="ph"><a href="${assetSrc(id)}" target="_blank" rel="noopener"><img alt="Their photo ${i + 1}" src="${assetSrc(id)}"></a><a class="note" href="${esc(lens(id))}" target="_blank" rel="noopener noreferrer">Search this image ↗</a></div>`).join('')}</div>
+    <div class="sec-h">The checklist</div>
+    <div class="adm-checks">${Object.entries(MAKER_CHECK_TEXT).map(([k, n]) => `<label class="check"><input type="checkbox" data-adm-ck="${k}"><span>${n}</span></label>`).join('')}</div>
+    <p class="note">These say their links are theirs and they’ve done this work, never how good it is. Approving any service needs all four.</p>
+    <div class="sec-h">Each service</div>
+    <div class="adm-svc">${d.services.map(s => `<label for="adm-s-${esc(s)}" ${f(serviceName(s))}></label><span class="in"><select id="adm-s-${esc(s)}" data-adm-svc="${esc(s)}">${option(s)}</select></span>`).join('')}</div>
+    <label class="field" for="adm-note"><span>A note for them (goes in the email)</span><span class="in"><textarea id="adm-note" maxlength="1000" rows="3"></textarea></span></label>
+    <div class="mk-actions">${pub && !x.hidden ? '<button type="button" class="btn" data-adm-hide>Hide from Makers</button>' : ''}<span class="grow"></span><button type="submit" class="btn primary" id="adm-save">Save the check</button></div>
+    <p class="note" id="adm-msg" role="status"></p></form>`,
+  async (e) => {
+    if (!e.target.closest('[data-adm-hide]')) return;
+    closeDialog(); makerHideDialog(x.id);
+  },
+  async () => {
+    const decisions = {}, reasons = {}, checks = {};
+    for (const sel of box.querySelectorAll('[data-adm-svc]')) {
+      const v = sel.value, s = sel.dataset.admSvc;
+      if (!v) { $('adm-msg').textContent = `Decide ${serviceName(s)} first.`; sel.focus(); return; }
+      if (v === 'approved') decisions[s] = 'approved'; else { decisions[s] = 'rejected'; reasons[s] = v.slice(2); }
+    }
+    for (const c of box.querySelectorAll('[data-adm-ck]')) checks[c.dataset.admCk] = c.checked;
+    $('adm-save').disabled = true; $('adm-msg').textContent = 'Saving…';
+    try {
+      const r = await S.cloud.makers.review(x.id, { rev: x.rev, decisions, reasons, checks, note: $('adm-note').value });
+      closeDialog(); toast(r.status === 'listed' ? 'Saved: it’s on the Makers page, and they get an email.' : 'Saved: it’s not listed, and they get an email saying why.');
+      adminQueue = null; makerList = null; renderAdmin();
+    } catch (er) { $('adm-save').disabled = false; $('adm-msg').textContent = errText(er, 'Couldn’t save the check just now.'); }
+  });
+  box.style.width = 'min(680px, 100%)';
+  f.put(box);
+}
+
+/* The list of services makers pick from: rename one, say what it covers, move it, add one, or retire it (makers keep a retired
+   service they have; nobody new can pick it). Ids never change and nothing is deleted: the API refuses it. */
+function drawAdminServices(el) {
+  const list = JSON.parse(JSON.stringify(makerServices || []));
+  const draw = () => {
+    const f = filler();
+    el.innerHTML = `<p class="note">Makers pick their services from this list. Retire a service instead of removing it: makers who have it keep it, nobody new can pick it.</p>
+      <div>${list.map((s, i) => `<div class="svc-edit"><code ${f(s.id)}></code>
+        <label class="field"><span>Name</span><span class="in"><input data-se="${i}" data-k="name" maxlength="60"></span></label>
+        <label class="field"><span>What it covers</span><span class="in"><input data-se="${i}" data-k="about" maxlength="120"></span></label>
+        <label class="field"><span>Group</span><span class="in"><select data-se="${i}" data-k="group">${Object.entries(SERVICE_GROUP_NAMES).map(([g, n]) => `<option value="${g}"${s.group === g ? ' selected' : ''}>${n}</option>`).join('')}</select></span></label>
+        <label class="switch"><input type="checkbox" role="switch" data-se="${i}" data-k="retired"${s.retired ? ' checked' : ''}><span class="sw" aria-hidden="true"></span><span>Retired</span></label></div>`).join('')}</div>
+      <div class="mk-actions" style="margin-top:12px"><label class="field" for="se-new" style="flex:1;min-width:200px"><span>A new service</span><span class="in"><input id="se-new" maxlength="60" placeholder="Upholstery"></span></label>
+        <button type="button" class="btn" data-se-add style="align-self:flex-end">Add</button><span class="grow"></span><button type="button" class="btn primary" data-se-save style="align-self:flex-end">Save the list</button></div>
+      <p class="note" id="se-msg" role="status"></p>`;
+    f.put(el);
+    list.forEach((s, i) => { el.querySelector(`[data-se="${i}"][data-k="name"]`).value = s.name; el.querySelector(`[data-se="${i}"][data-k="about"]`).value = s.about || ''; });
+  };
+  draw();
+  el.oninput = el.onchange = (e) => {
+    const i = e.target.dataset.se; if (i === undefined) return;
+    const s = list[+i], k = e.target.dataset.k;
+    if (k === 'retired') { if (e.target.checked) s.retired = true; else delete s.retired; } else s[k] = e.target.value;
+  };
+  el.onclick = async (e) => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.hasAttribute('data-se-add')) {
+      const name = $('se-new').value.trim(); if (!name) { $('se-new').focus(); return; }
+      let id = name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 26) || 'service', n = 2;
+      if (!/^[a-z0-9]/.test(id)) id = 's-' + id;
+      while (list.some(s => s.id === id)) id = id.replace(/-\d+$/, '') + '-' + n++;
+      list.push({ id, group: 'make', name: name.slice(0, 60), about: '' }); draw(); return;
+    }
+    if (t.hasAttribute('data-se-save')) {
+      t.disabled = true; $('se-msg').textContent = 'Saving…';
+      try { await S.cloud.makers.saveServices(list.map(s => ({ ...s, name: s.name.trim() }))); makerServices = null; await loadServices(true); $('se-msg').textContent = 'Saved. Makers see the new list now.'; }
+      catch (er) { $('se-msg').textContent = errText(er, 'Couldn’t save the list just now.'); }
+      t.disabled = false;
+    }
+  };
+}
 
 /* =====================================================================
    How it's made: an assembly view, like a flat-pack booklet, for what Kobo can take apart.

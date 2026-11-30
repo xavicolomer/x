@@ -536,8 +536,20 @@ function buildPlant(p) {
   return g;
 }
 function buildBox(p) { const g = new THREE.Group(); put(g, rbox(p.w, p.h, p.d, 0.015, paintM(p.color)), 0, p.h / 2, 0); return g; }
+/* A space to fill (spaces.js): not furniture but a measured gap, a see-through box in the selection's green with its edges drawn.
+   It casts no shadow; it's dragged and sized like a piece, and what's picked from "Find what fits" takes its place. Not in KINDS:
+   shops can't list one. */
+const SPACE_KIND = 'space';
+const spaceFill = new THREE.MeshBasicMaterial({ color: 0x2c6b58, transparent: true, opacity: 0.16, depthWrite: false });
+const spaceEdge = new THREE.LineBasicMaterial({ color: 0x2c6b58 });
+function buildSpace(p) {
+  const g = new THREE.Group(), geo = new THREE.BoxGeometry(p.w, p.h, p.d);
+  put(g, ghost(new THREE.Mesh(geo, spaceFill)), 0, p.h / 2, 0);
+  put(g, ghost(new THREE.LineSegments(new THREE.EdgesGeometry(geo), spaceEdge)), 0, p.h / 2, 0);
+  return g;
+}
 const BUILD = { sofa: buildSofa, bed: buildBed, cot: buildCot, wardrobe: buildWardrobe, dresser: buildDresser, bookcase: buildBookcase,
-  table: buildTable, chair: buildChair, lamp: buildLamp, rug: buildRug, plant: buildPlant, box: buildBox };
+  table: buildTable, chair: buildChair, lamp: buildLamp, rug: buildRug, plant: buildPlant, box: buildBox, [SPACE_KIND]: buildSpace };
 const assetUrl = (id) => blobSrc('/_blob/' + id);
 
 /* Shop 3D models (glTF), scaled to the product's measured size and stood on the floor. */

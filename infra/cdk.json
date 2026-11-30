@@ -7,6 +7,7 @@
     "zone": "kobo.design",
     "authDomainPrefix": "kobo-design",
     "googleSignIn": true,
-    "gaId": "G-3GDL2QQJV3"
+    "gaId": "G-3GDL2QQJV3",
+    "email": "hello@kobo.design"
   }
 }
