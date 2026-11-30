@@ -3,7 +3,7 @@
    Table layout (PK, SK):
      USER#<sub>      DRAFT#<id>              a person's home: theirs, and the people they share it with   doc, rev, savedBy, savedByName, lastVer
      USER#<sub>      HOME#<id>               a published home; GSI1 = PUBLISHED / time     doc, summary, owner, ownerName
-     USER#<sub>      PIECE#<id>              a piece of furniture published as a project; GSI1 = PIECES / time   doc, summary, owner, ownerName
+     USER#<sub>      PIECE#<id>              a piece of furniture published as a project; GSI1 = PIECES / time   doc, summary, owner, ownerName, house
      USER#<member>   SHARED#<owner>#<id>     a home shared with someone (their side)       owner, id, role, ownerName, addedAt
      USER#<owner>    MEMBER#<id>#<member>    the same share (the owner's side)             member, name, role, addedAt
      USER#<owner>    PENDING#<id>#<hash>     an invite not used yet (the owner's side)     hash, role, createdAt, expiresAt
@@ -21,7 +21,7 @@
    checks it too. An invite's link holds a random token; the table keeps only its SHA-256, so the table alone opens nothing.
    Roles: the owner does everything; 'edit' opens, saves, and sees and restores versions; 'view' opens. Only the owner shares.
    Vendors (the Cognito group vendors, and admins): only they list products (For shops) and sell a piece, with links to where
-   they sell it made or as a kit. Anyone signed in publishes homes and pieces.
+   they sell it made or as a kit. Anyone signed in publishes homes and pieces; admins can publish a piece as Kobo (HOUSE).
    Ratings: 1 to 5 stars, one per person per home or piece, changed or taken back at any time; nobody rates their own. A rating and
    its project's total change together (one transaction, conditional on the total as it was read), and the lists of homes and
    pieces carry each total, set here and never from the owner's summary. Totals outlive unpublishing, so publishing again keeps them.
@@ -56,6 +56,9 @@ export const BUILTIN_SHOPS = [['ikea-es', ikea], ['servei-estacio', serveiEstaci
 /* Kobo's own settings, one document each, which everyone reads and only admins write. affiliates: the affiliate programmes
    whose tracking the app adds to links to each shop's website (Settings, in the app). */
 export const SETTINGS = new Set(['affiliates', 'explore']);
+/* Kobo's own projects: an admin can publish a piece as Kobo (asKobo), shown by HOUSE instead of their name and marked house; it stays
+   theirs to update or take out. Nobody else is ever shown by that name: a person whose name is it shows as Someone. */
+const HOUSE = 'Kobo', HOUSE_NAME = /^[\s\p{P}\p{S}]*kobo[\s\p{P}\p{S}]*$/iu;
 /* What can be rated, and the sort key of its published item. */
 const KINDS = { home: 'HOME', piece: 'PIECE' };
 
@@ -66,7 +69,8 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
   const who = (ev) => {
     const c = ev.requestContext && ev.requestContext.authorizer && ev.requestContext.authorizer.jwt && ev.requestContext.authorizer.jwt.claims;
     if (!c || !c.sub || !OWNER.test(c.sub)) return null;
-    const name = String(c.name || c.given_name || (c.email ? String(c.email).split('@')[0] : '') || 'Someone').slice(0, 60);
+    let name = String(c.name || c.given_name || (c.email ? String(c.email).split('@')[0] : '') || 'Someone').slice(0, 60);
+    if (HOUSE_NAME.test(name)) name = 'Someone';      // only what Kobo's admins publish as Kobo is shown by Kobo
     const groups = String(c['cognito:groups'] || ''), admin = /(^|[\s,[\]"])admins([\s,[\]"]|$)/.test(groups);
     return { sub: c.sub, name, admin, vendor: admin || /(^|[\s,[\]"])vendors([\s,[\]"]|$)/.test(groups) };
   };
@@ -173,11 +177,11 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
         }
         case 'GET /api/pieces': {
           const [items, t] = await Promise.all([queryAll({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :p', ExpressionAttributeValues: { ':p': 'PIECES' }, ScanIndexForward: false }), totals('piece')]);
-          return json(200, { pieces: items.map(i => ({ owner: i.owner, id: i.id, ownerName: i.ownerName, summary: i.summary, updatedAt: i.updatedAt, rating: t.get(`${i.owner}#${i.id}`) || null })) });
+          return json(200, { pieces: items.map(i => ({ owner: i.owner, id: i.id, ownerName: i.ownerName, house: !!i.house, summary: i.summary, updatedAt: i.updatedAt, rating: t.get(`${i.owner}#${i.id}`) || null })) });
         }
         case 'GET /api/pieces/{owner}/{id}': {
           const it = await get({ PK: `USER#${p.owner}`, SK: `PIECE#${p.id}` });
-          return it ? json(200, { doc: it.doc, ownerName: it.ownerName }) : fail(404, 'Not published');
+          return it ? json(200, { doc: it.doc, ownerName: it.ownerName, house: !!it.house }) : fail(404, 'Not published');
         }
         case 'GET /api/shops': {
           const items = await queryAll({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :p', ExpressionAttributeValues: { ':p': 'SHOPS' } });
@@ -219,8 +223,10 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
           if (!doc || !summary) return fail(400, 'The piece is missing or too big');
           const sells = (Array.isArray(b.piece.offers) && b.piece.offers.length > 0) || (Array.isArray(summary.offers) && summary.offers.length > 0);
           if (sells && !u.vendor) return fail(403, 'Selling a piece needs a vendor account');
+          const house = b.asKobo === true;
+          if (house && !u.admin) return fail(403, 'Only Kobo’s admins publish as Kobo');
           await put({ PK: `USER#${u.sub}`, SK: `PIECE#${p.id}`, GSI1PK: 'PIECES', GSI1SK: `${time()}#${u.sub}#${p.id}`,
-            owner: u.sub, id: p.id, ownerName: u.name, summary: { ...summary, id: p.id }, doc, updatedAt: now() });
+            owner: u.sub, id: p.id, ownerName: house ? HOUSE : u.name, house, summary: { ...summary, id: p.id }, doc, updatedAt: now() });
           return json(200, { ok: true });
         }
         case 'DELETE /api/pieces/{owner}/{id}': {

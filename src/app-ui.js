@@ -647,7 +647,7 @@ async function openPiece(owner, id) {
   try { r = await S.cloud.pieces.open(owner, id); } catch (e) { r = null; }
   const pc = r && r.doc ? cleanPiece(r.doc) : null;
   if (!pc || !canTakeApart(pc.p)) { toast(r ? 'This piece can’t be shown here.' : 'This piece isn’t in Explore any more.'); return; }
-  const kit = cabinetKit(pc.p), by = str(r.ownerName, 60) || 'someone', url = `${location.origin}${location.pathname}#piece=${owner}/${id}`;
+  const kit = pieceKit(pc.p), by = str(r.ownerName, 60) || 'someone', url = `${location.origin}${location.pathname}#piece=${owner}/${id}`;
   kit.title = pc.name; kit.sub = `By ${by}`;
   kit.piece = { owner, id, pc, url };
   kit.top = (f) => `<div class="pc-top">
@@ -683,18 +683,22 @@ $('asm-info').addEventListener('click', async (e) => {
   }
 });
 /* Publishing a piece from the studio: one Kobo can make, in your own home. The project keeps its id on the piece, so publishing
-   again updates it. Its picture is the piece alone, as the catalogue draws it. Selling it needs a vendor account. */
+   again updates it. Its picture is the piece alone, as the catalogue draws it. Selling it needs a vendor account. An admin can
+   publish it as Kobo: shown by Kobo instead of their name (Kobo's own projects), still theirs to update or take out. */
 async function pieceDialog(it) {
-  let was = null;
-  if (it.piece) { try { const r = await S.cloud.pieces.open(S.uid, it.piece); was = r && r.doc ? cleanPiece(r.doc) : null; } catch (e) { was = null; } }
+  let was = null, house = false;
+  if (it.piece) { try { const r = await S.cloud.pieces.open(S.uid, it.piece); was = r && r.doc ? cleanPiece(r.doc) : null; house = !!(was && r.house === true); } catch (e) { was = null; } }
   const vendor = !!S.isVendor, offer = (type) => (was && was.offers.find(o => o.type === type)) || null;
   const row = (type, label) => { const o = offer(type); return `<div class="fields two">
       <label class="field"><span>${label}: price</span><span class="in"><input type="number" inputmode="decimal" min="0" step="1" data-pf="${type}-price" value="${o && o.price !== null ? o.price : ''}"><span class="u">€</span></span></label>
       <label class="field"><span>Link to where you sell it</span><span class="in"><input type="url" data-pf="${type}-url" placeholder="https://" value="${o ? esc(o.url) : ''}"></span></label></div>`; };
   const box = openDialog(`<div class="dlg-h"><h2 id="dlg-title">${was ? 'Update the project' : 'Publish as a project'}</h2><button type="button" class="btn small" data-close>Cancel</button></div>
-    <p class="note" style="margin:0">It goes in Explore under Furniture with its parts, cut plan, fixings and cost, as How it’s made shows them. Anyone can place it in their rooms.</p>
+    <p class="note" style="margin:0">It goes in Explore under Furniture with its parts, steps, fixings and cost, as How it’s made shows them. Anyone can place it in their rooms.</p>
     <label class="field"><span>Name</span><span class="in"><input data-pf="name" maxlength="60"></span></label>
     <label class="field"><span>What to know</span><span class="in"><textarea data-pf="notes" maxlength="1200" placeholder="The wood you used, what you’d change, how long it took"></textarea></span></label>
+    ${S.isAdmin ? `<div class="sec-h">Who it’s by</div>
+    <label class="switch" for="pf-kobo"><input type="checkbox" role="switch" id="pf-kobo"${house ? ' checked' : ''}><span class="sw" aria-hidden="true"></span><span>Publish as Kobo</span></label>
+    <p class="note" style="margin:0">Explore shows it by Kobo instead of your name: for Kobo’s own projects. It stays yours to update or take out.</p>` : ''}
     <div class="sec-h">Sell it</div>
     ${vendor ? row('made', 'Made') + row('kit', 'As a kit') + '<p class="note">Buyers go to your link: Kobo takes no part in the sale. Leave a link empty to not offer it that way.</p>'
       : '<p class="note">Selling it made or as a kit, with links to your own shop, needs a vendor account.</p>'}
@@ -714,7 +718,8 @@ async function pieceDialog(it) {
     if (wrong) { toast('A link starts with https://, like the address of your shop’s page.'); box.querySelector(`[data-pf="${wrong}-url"]`).focus(); return; }
     const offers = vendor ? ['made', 'kit'].filter(t => val(t + '-url')).map(t => ({ type: t, url: val(t + '-url'), price: val(t + '-price') === '' ? null : +val(t + '-price'), currency: 'EUR' })) : [];
     go.disabled = true;
-    try { await publishPiece(it, { name: val('name'), notes: box.querySelector('[data-pf="notes"]').value, offers }); closeDialog(); toast(was ? 'Updated in Explore.' : 'Published. It’s in Explore under Furniture.'); }
+    const asKobo = !!S.isAdmin && !!(box.querySelector('#pf-kobo') || {}).checked;
+    try { await publishPiece(it, { name: val('name'), notes: box.querySelector('[data-pf="notes"]').value, offers, asKobo }); closeDialog(); toast(was ? 'Updated in Explore.' : 'Published. It’s in Explore under Furniture.'); }
     catch (er) { go.disabled = false; toast(er && er.code === 'invalid_argument' ? 'Selling it needs a vendor account.' : 'Couldn’t publish it. Try again.'); }
   });
   box.querySelector('[data-pf="name"]').value = was ? was.name : it.p.name;
@@ -728,7 +733,7 @@ async function publishPiece(it, f) {
   try { const png = await (await fetch(await productPreview(it.p))).blob(); cover = (await S.assets.upload(png, { type: 'image/png' })).id; } catch (e) { /* published without a picture */ }
   const doc = cleanPiece({ name: f.name, notes: f.notes, p: it.p, cover, offers: f.offers, updatedAt: Date.now() });
   const summary = { name: doc.name, cover: doc.cover, w: doc.p.w, d: doc.p.d, h: doc.p.h, offers: doc.offers.map(o => ({ type: o.type, price: o.price, currency: o.currency })) };
-  await S.cloud.pieces.publish(id, doc, summary);
+  await S.cloud.pieces.publish(id, doc, summary, !!f.asKobo);
   if (studio && studio.mode === 'edit' && it.piece !== id) { it.piece = id; changed(false); renderProps(); }
   loadPieces(true);
 }
@@ -3581,9 +3586,10 @@ function drawProps() {
   const found = studio && selId && findItem(selId), it = found && found.it;
   if (!it) { el.hidden = true; return; }
   const edit = studio.mode === 'edit', locked = !!it.locked, p = it.p, canSize = edit && p.editable && !locked;
-  /* What it costs, at the top right: to make it (How it's made's total, when its boards have prices), or the shop's price. */
-  const how = canTakeApart(p), made = how ? cabinetKit(p).cost.reduce((t, c) => t + c.amount, 0) : 0;
-  const cost = made > 0 ? `${euro(made)} <small>to make</small>` : !how && p.price !== null ? euro(p.price) : '';
+  /* What it costs, at the top right: to make it (How it's made's total, when its boards have prices), or the shop's price (a shop's
+     flat-pack Kobo takes apart, like IKEA's KALLAX, too). */
+  const kit = canTakeApart(p) ? pieceKit(p) : null, how = !!kit, made = kit && !kit.bought ? kit.cost.reduce((t, c) => t + c.amount, 0) : 0;
+  const cost = made > 0 ? `${euro(made)} <small>to make</small>` : (!kit || kit.bought) && p.price !== null ? euro(p.price) : '';
   el.hidden = false;
   el.innerHTML = `<div class="pr-head"><div class="pr-top"><h3 id="pr-name"></h3><button type="button" class="btn small" data-pr="close" aria-label="Close">×</button></div>
       ${cost || how ? `<div class="head-act">${cost ? `<span class="price">${cost}</span>` : ''}${how ? `<button type="button" class="btn small primary" data-pr="how">${icon('hammer', 15)}See how it’s made</button>` : ''}</div>` : ''}</div>
@@ -3619,7 +3625,7 @@ async function propsEvent(e) {
     if (k === 'close') { selectItem(null); return; }
     if (k === 'how') {                                  // assembly.js; a locked piece's choices there aren't kept
       const mine = studio.mode === 'edit' && !it.locked, piece = mine ? it.p : JSON.parse(JSON.stringify(it.p));
-      openAssembly(cabinetKit(piece, (change) => {
+      openAssembly(pieceKit(piece, (change) => {
         const make = cleanMake({ ...piece.make, ...change });
         if (make) piece.make = make; else delete piece.make;
         if (mine) { buildItem(it); changed(false); }

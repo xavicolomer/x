@@ -406,7 +406,57 @@ function buildDresser(p) {
   }
   return g;
 }
+/* IKEA's KALLAX, drawn as IKEA's booklets build it (docs/FURNITURE-SOURCES.md): a frame of thick panels (the top and the bottom the
+   whole width, the sides between them) round square cubes split by thin ones (a shelf across each row's top, dividers between the
+   columns), open at the back. The one on its underframe stands on four steel legs joined by rails at their tops, the unit's own
+   height above them. IKEA gives only the outside sizes: the panels are about 38 and 16 mm thick (measured by others, and as the
+   booklets draw them), so a cube is about 33.7 cm inside. Known by its product in IKEA España's catalogue: its columns and rows,
+   and on the underframe, the unit's height. How it's made takes apart the 2 × 2 ones (kallaxKit, assembly.js). */
+const KALLAX_T = 0.038, KALLAX_IN = 0.016;
+const KALLAX = { 'ikea-20275814': [2, 2], 'ikea-s89442641': [2, 2, 0.765], 'ikea-80275887': [2, 4], 'ikea-00275848': [1, 4] };
+function kallaxOf(p) {
+  const m = /^shop:ikea-es:(ikea-s?\d{8})$/.exec(String((p && p.ref) || ''));
+  const k = m && Object.prototype.hasOwnProperty.call(KALLAX, m[1]) ? KALLAX[m[1]] : null;
+  if (!k) return null;
+  const body = k[2] ? Math.min(k[2], p.h) : p.h;
+  return { id: m[1], cols: k[0], rows: k[1], body, legs: p.h - body };
+}
+/* Where a KALLAX's panels go, about the floor's centre with the front to +z: [kind, x, y, z, w, h, d], bottom row first. */
+function kallaxPanels(p, k) {
+  const { w, d } = p, T = KALLAX_T, t = KALLAX_IN, y0 = k.legs, H = k.body, iw = w - 2 * T, ih = H - 2 * T;
+  const cw = (iw - (k.cols - 1) * t) / k.cols, ch = (ih - (k.rows - 1) * t) / k.rows;
+  const out = [['bottom', 0, y0 + T / 2, 0, w, T, d], ['top', 0, y0 + H - T / 2, 0, w, T, d]];
+  for (const s of [-1, 1]) out.push(['side', s * (w / 2 - T / 2), y0 + H / 2, 0, T, ih, d]);
+  for (let r = 0; r < k.rows; r++) {
+    const y = y0 + T + r * (ch + t);
+    if (r) out.push(['shelf', 0, y - t / 2, 0, iw, t, d]);
+    for (let c = 1; c < k.cols; c++) out.push(['divider', -iw / 2 + c * cw + (c - 1) * t + t / 2, y + ch / 2, 0, t, ch, d]);
+  }
+  return out;
+}
+/* Its underframe, the same way: a leg under each end of the sides, on a foot, and rails between the legs' tops, their outer faces
+   flush with the legs'. IKEA gives the frame as 76 × 39 × 18 cm; the steel's own sizes are as its booklet draws them. */
+function kallaxFrame(p, k) {
+  const L = 0.035, R = 0.035, rt = 0.015, foot = 0.012, fw = Math.min(p.w, 0.76), fd = Math.min(p.d, 0.39), top = k.legs, out = [];
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const x = sx * (fw / 2 - L / 2), z = sz * (fd / 2 - L / 2);
+    out.push(['leg', x, foot + (top - foot) / 2, z, L, top - foot, L], ['foot', x, foot / 2, z, 0.026, foot, 0.026]);
+  }
+  for (const s of [-1, 1]) out.push(['rail', 0, top - R / 2, s * (fd / 2 - rt / 2), fw - 2 * L, R, rt], ['end', s * (fw / 2 - rt / 2), top - R / 2, 0, rt, R, fd - 2 * L]);
+  return out;
+}
+const hexFoot = (w, h) => new THREE.CylinderGeometry(w / 2, w / 2, h, 6);      // a foot: a hexagonal bolt head
+function buildKallax(p, k) {
+  const g = new THREE.Group(), m = paintM(p.color), steel = paintM(p.color, 0.35);
+  for (const [, x, y, z, sx, sy, sz] of kallaxPanels(p, k)) put(g, box(sx, sy, sz, m), x, y, z);
+  if (k.legs > 0.02) for (const [kind, x, y, z, sx, sy, sz] of kallaxFrame(p, k)) {
+    const part = kind === 'foot' ? new THREE.Mesh(hexFoot(sx, sy), M.plinth) : box(sx, sy, sz, steel);
+    part.castShadow = true; put(g, part, x, y, z);
+  }
+  return g;
+}
 function buildBookcase(p) {
+  const kx = kallaxOf(p); if (kx) return buildKallax(p, kx);
   const { w, d, h } = p, g = new THREE.Group(), m = paintM(p.color), t = 0.02, rnd = seeded(Math.round(w * 1000 + h * 10));
   for (const s of [-1, 1]) put(g, box(t, h, d, m), s * (w / 2 - t / 2), h / 2, 0);
   put(g, box(w, t, d, m), 0, h - t / 2, 0);

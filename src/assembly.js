@@ -2,7 +2,9 @@
    How it's made: an assembly view, like a flat-pack booklet, for what Kobo can take apart.
    - A frame moulding: four pieces cut at 45° from a shop's strips, fixed to the wall with adhesive and pins.
    - The cabinets among Kobo's basics (a bedside table, a chest of drawers, a bookcase): boards cut to size, glued and screwed.
-   A shop's own furniture isn't taken apart: Kobo can't know how it's really made, and its instructions are on the shop's page.
+   - IKEA's KALLAX 77 × 77, on the floor or on its underframe: what's in IKEA's boxes, put together as its booklets show.
+   A shop's own furniture isn't otherwise taken apart: Kobo can't know how it's really made, and its instructions are on the shop's
+   page. The KALLAX is the exception because its booklets were read, step by step, into kallaxKit.
    A kit says what something is made of: its pieces (a letter each, where each goes, which way it comes apart, the step that fixes
    it), the steps, the stock it's cut from (strips or boards) with a cut plan, the fixings and tools, and what it costs.
    The view (openAssembly) covers the studio. The room stops drawing while it's open (pauseRoom), and this view's own 3D draws
@@ -28,6 +30,7 @@ const SUPPLIES = {
   knobs: ['Knobs', 'pomos cajon', 'circle-dot', 'For drawers'],
   legs: ['Furniture legs with mounting plates', 'patas mueble con placa', 'package', 'For chests of drawers and bedside tables'],
   finish: ['Paint for furniture, or a wood oil', 'pintura muebles madera', 'paintbrush', 'For the furniture you make'],
+  wall: ['Screws and plugs for your wall', 'tacos y tornillos cabeza redonda pared', 'bolt', 'For fixing furniture to the wall: not in IKEA’s boxes'],
 };
 /* Each tool: its name, the Amazon search for it, and its Lucide icon (ICONS, app-ui.js): the nearest Lucide has, the toolbox when it
    has none near (no saw, caulking gun, filling knife or clamp: a blade, a syringe-like tube, a blade, the toolbox). */
@@ -47,14 +50,19 @@ const TOOLS = {
   bit6: ['6 mm wood drill bit', 'broca madera 6 mm', 'drill'],
   clamps: ['Two clamps', 'sargentos carpintero', 'toolbox'],
   brush: ['Brush', 'brocha', 'paintbrush'],
+  screwdrivers: ['Flat and cross-head screwdrivers', 'juego destornilladores plano estrella', 'toolbox'],
+  claw: ['Hammer', 'martillo carpintero', 'hammer'],
 };
-/* What each kind of kit needs (a cabinet's 6 mm bit only for hidden runners). */
+/* What each kind of kit needs (a cabinet's 6 mm bit only for hidden runners); IKEA's booklets draw theirs, and the drill is for the
+   wall. */
 const FRAME_TOOLS = ['tape', 'pencil', 'level', 'mitre', 'gun', 'hammer', 'knife', 'sander'];
 const CABINET_TOOLS = ['tape', 'pencil', 'square', 'saw', 'drill', 'bits', 'bit6', 'clamps', 'hammer', 'sander', 'brush'];
+const IKEA_TOOLS = ['screwdrivers', 'claw', 'pencil', 'level', 'drill'];
 /* The tools, and the fixings and supplies, as products for the Catalogue (under Wood and tools): Amazon searches like How it's
    made's, through Kobo Paint's vendor so they take its Amazon tag and disclosure and show no prices; each with its icon and what
    it's for. Only bought, never placed in a room. */
-const toolUse = (k) => (k === 'bit6' ? 'For hidden drawer runners' : FRAME_TOOLS.includes(k) && CABINET_TOOLS.includes(k) ? 'For frames and the furniture you make'
+const toolUse = (k) => (k === 'bit6' ? 'For hidden drawer runners' : !FRAME_TOOLS.includes(k) && !CABINET_TOOLS.includes(k) ? 'For flat-pack furniture'
+  : FRAME_TOOLS.includes(k) && CABINET_TOOLS.includes(k) ? 'For frames and the furniture you make'
   : FRAME_TOOLS.includes(k) ? 'For moulding frames' : 'For the furniture you make');
 const amazonProduct = (kind, key, [name, q, ic], use) => ({ ref: `shop:kobo-paint:${kind}-${key}`, id: `${kind}-${key}`, kind, name, shop: 'Amazon search',
   url: amazonSearch(q), price: null, priceOnSite: true, icon: ic, use, color: '#d4dad5', photo: null, model: null, w: 0.1, d: 0.1, h: 0.1 });
@@ -121,8 +129,12 @@ function frameKit(f, n = 1, title = 'Frame') {
     unpriced: [m ? '' : 'the moulding (none chosen from a shop)', 'the adhesive, pins, filler and sandpaper (Amazon shows its prices)'].filter(Boolean),
   };
 }
-/* The cabinets Kobo can take apart: its own basic pieces that are boxes of boards. */
-const canTakeApart = (p) => !!p && String(p.ref || '').startsWith('basic:') && (p.kind === 'dresser' || p.kind === 'bookcase');
+/* The pieces Kobo can take apart: its own basic pieces that are boxes of boards (cabinetKit), and IKEA's KALLAX 77 × 77 on the floor
+   or on its underframe, from IKEA's booklets (kallaxKit). pieceKit makes How it's made for one, null for anything else. */
+const isCabinet = (p) => !!p && String(p.ref || '').startsWith('basic:') && (p.kind === 'dresser' || p.kind === 'bookcase');
+const isKallax22 = (p) => { const k = kallaxOf(p); return !!k && k.cols === 2 && k.rows === 2; };
+const canTakeApart = (p) => isCabinet(p) || isKallax22(p);
+const pieceKit = (p, choose = null) => (isCabinet(p) ? cabinetKit(p, choose) : isKallax22(p) ? kallaxKit(p) : null);
 /* The boards a cabinet is cut from, chosen in the view and kept with the piece (p.make.main and .back): one 12 mm or thicker for the
    box and drawers, one under 8 mm for the back and the drawer bottoms. Any board in the catalogue; Kobo's basic pine and hardboard
    when none is chosen, or the chosen one is no longer listed. Its runners are p.make.runners (RUNNERS, app-data.js). */
@@ -251,6 +263,83 @@ function cabinetKit(p, choose = null) {
     supplies, tools: CABINET_TOOLS.filter(k => k !== 'bit6' || (drawers && run.under)).map(k => TOOLS[k]),
     cost: [[main, sheets.length], [back, sheets3.length]].filter(([b, n]) => b && n && b.price !== null).map(([b, n]) => ({ text: `${plural(n, 'sheet')} of ${b.name}`, amount: n * b.price, url: b.url, ref: b.ref })),
     unpriced: [...[main, back].filter(b => b && b.price === null).map(b => `${b.name} (${b.shop}, no price)`), 'the fixings and finish (Amazon shows its prices)'],
+  };
+}
+
+/* IKEA's KALLAX 77 × 77, on the floor or on its underframe, put together as IKEA's booklets do: AA-2703306 for the shelving unit (the
+   2026 version, from the same series as the underframe's, which older units don't always line up with) and AA-2703667 for the
+   underframe. Its panels and steel come in IKEA's boxes, so there's nothing to cut: the parts are what's in the boxes, where the
+   panels go is kallaxPanels and kallaxFrame (engine.js, as the room draws it), the fixings are IKEA's with their part numbers (which
+   IKEA's spare parts service asks for), and the cost is the piece's own price. Only the screws and plugs for the wall aren't in the
+   boxes. The booklets work with it lying on its back; the view shows it standing. */
+const KALLAX_BOOKLETS = {
+  unit: ['KALLAX shelving unit, 2 × 2', '202.758.14', 'https://www.ikea.com/es/es/assembly_instructions/kallax-estanteria-blanco__AA-2703306-1-2.pdf'],
+  frame: ['KALLAX underframe', '904.955.96', 'https://www.ikea.com/es/es/assembly_instructions/kallax-estructura-inferior-blanco__AA-2703667-1-2.pdf'],
+};
+/* Each box's fixings: [icon, name, how many, IKEA's part number]. Both boxes have a set for the wall: one is used. Where a booklet
+   gives a part several numbers (a colour each, it seems), the first both booklets share. */
+const KALLAX_FIXINGS = {
+  unit: [['bolt', 'Long screws, turned in with the hex key', 8, '104321'], ['pin', 'Wooden dowels', 10, '101339'], ['bolt', 'Short screws, for the wall brackets', 4, '100372'],
+    ['package', 'Corner brackets, for the wall', 2, '115753'], ['package', 'Wall plates', 2, '103693'], ['package', 'Bracket covers', 2, '115754'],
+    ['sticky-note', 'Felt pads, a sheet of four', 1, '10002300'], ['toolbox', 'Hex key', 1, '100001']],
+  frame: [['circle-dot', 'Feet', 4, '157732'], ['circle-dot', 'Round plugs', 4, '10082310'], ['bolt', 'Screws, for the frame’s corners', 4, '116654'],
+    ['bolt', 'Short screws, for the wall brackets', 4, '100372'], ['package', 'Corner brackets, for the wall', 2, '115753'], ['package', 'Wall plates', 2, '103693'],
+    ['package', 'Bracket covers', 2, '115754'], ['toolbox', 'Hex key', 1, '100001']],
+};
+function kallaxKit(p) {
+  const kx = kallaxOf(p); if (!kx) return null;
+  const { w, d, h } = p, legs = kx.legs > 0.02, k = Math.max(w, d, h) * 0.45, pieces = [], parts = new Map();
+  const row = (letter, name, size, note) => { const r = parts.get(letter) || { letter, name, size, note, count: 0 }; r.count++; parts.set(letter, r); };
+  const piece = (letter, geo, x, y, z, mv, step) => pieces.push({ letter, geo, mat: new THREE.Matrix4().makeTranslation(x, y, z), move: new THREE.Vector3(...mv), step });
+  const size = (a, b) => `${cm1(Math.max(a, b))} × ${cm1(Math.min(a, b))}`;
+  // the panels, in the booklet's order: the bottom and a side, a divider on the bottom, the shelf across, the other divider, then
+  // the top and the other side
+  const mid = kx.legs + kx.body / 2;
+  for (const [kind, x, y, z, sx, sy, sz] of kallaxPanels(p, kx)) {
+    const geo = () => new THREE.BoxGeometry(sx, sy, sz);
+    if (kind === 'bottom' || kind === 'top') { piece('A', geo, x, y, z, [0, kind === 'top' ? k : 0, 0], kind === 'top' ? 5 : 1); row('A', 'Top and bottom', size(sx, sz), `${mm(KALLAX_T)} mm panel`); }
+    if (kind === 'side') { piece('B', geo, x, y, z, [Math.sign(x) * k, 0, 0], x < 0 ? 1 : 5); row('B', 'Sides', size(sy, sz), `${mm(KALLAX_T)} mm panel`); }
+    if (kind === 'shelf') { piece('C', geo, x, y, z, [0, k * 0.15, k * 1.4], 3); row('C', 'Middle shelf', size(sx, sz), `${mm(KALLAX_IN)} mm panel`); }
+    if (kind === 'divider') { const low = y < mid; piece('D', geo, x, y, z, [0, low ? 0 : k * 0.25, k * 0.9], low ? 2 : 4); row('D', 'Dividers', size(sy, sz), `${mm(KALLAX_IN)} mm panel`); }
+  }
+  if (legs) {
+    // the plugs, under the bottom where each leg's top takes one; then the frame: legs, rails, and feet
+    for (const [kind, x, y, z, sx, sy, sz] of kallaxFrame(p, kx)) {
+      const geo = () => new THREE.BoxGeometry(sx, sy, sz), out = [Math.sign(x) * k * 0.3, 0, Math.sign(z) * k * 0.3];
+      if (kind === 'leg') {
+        piece('E', geo, x, y, z, [out[0], -k * 0.8, out[2]], 7); row('E', 'Legs', `${cm1(sy)} high`, 'steel');
+        piece('J', () => new THREE.CylinderGeometry(0.014, 0.014, 0.012, 20), x, kx.legs - 0.006, z, [0, -k * 0.35, 0], 6); row('J', 'Round plugs', 'under the bottom', 'in the underframe’s box');
+      }
+      if (kind === 'foot') { piece('H', () => hexFoot(sx, sy), x, y, z, [out[0], -k * 1.2, out[2]], 7); row('H', 'Feet', 'screwed into the legs', 'in the underframe’s box'); }
+      if (kind === 'rail') { piece('F', geo, x, y, z, [0, -k * 0.8, Math.sign(z) * k * 0.55], 7); row('F', 'Rails, front and back', cm1(sx), 'steel'); }
+      if (kind === 'end') { piece('G', geo, x, y, z, [Math.sign(x) * k * 0.55, -k * 0.8, 0], 7); row('G', 'Rails, the ends', cm1(sz), 'steel'); }
+    }
+  }
+  const wallStep = { text: 'Fix it to the wall, so it can’t tip over: screw the two corner brackets to the back of the top, near the sides, two short screws each. Stand it where it goes, check it’s level and mark the wall through the brackets. At each mark drive a round-headed screw, with a plug if your wall needs one, its head left out; hang the wall plates on them, clip them into the brackets, tighten, and push the covers on.' };
+  const steps = [
+    { text: 'Lay a rug or the box’s cardboard on the floor: it’s put together lying on its back. Join the bottom A and a side B at their corner with two long screws, turned in with the hex key.' },
+    { text: 'Tap two dowels into the bottom, in the middle, and push a divider D onto them.' },
+    { text: 'Tap two dowels in and push the middle shelf C onto the divider and against the side.' },
+    { text: 'Tap two dowels into the middle shelf and push the other divider D onto them, in line with the first.' },
+    { text: 'Tap four dowels into the free ends of the shelf and the divider. Push the other side B and the top A on, and turn in the six long screws left at the three open corners.' },
+    ...(legs ? [
+      { text: 'Lay it on its top. One at a time, take out the four long screws at the bottom’s corners with the hex key, put each through a round plug J and turn it back in.' },
+      { text: 'Hook the rails F and G into the legs E and screw each corner, then screw a foot H into the bottom of each leg. With two people, lift the shelving unit onto the frame, the plugs into the tops of the legs: lift it, don’t tip it over its front edge.' },
+    ] : [{ text: 'Stand it up. To stand it on the floor, stick the four felt pads under its corners.' }]),
+    wallStep,
+  ];
+  const boxes = (legs ? ['unit', 'frame'] : ['unit']).map(b => { const [name, art, booklet] = KALLAX_BOOKLETS[b]; return { name, art, booklet, items: KALLAX_FIXINGS[b] }; });
+  const cube = (w - 2 * KALLAX_T - KALLAX_IN) / 2;
+  return {
+    title: p.name, sub: `${uDims(w, d, h)}, from IKEA’s booklets`,
+    alike: `IKEA gives only the outside sizes. The panels are measured: about ${mm(KALLAX_T)} mm for the frame and ${mm(KALLAX_IN)} mm inside, so a cube is about ${cm1(cube)} across inside${legs ? '; the steel is as the underframe’s booklet draws it' : ''}.`,
+    view: new THREE.Vector3(1.1, 0.75, 1.6),           // a three-quarter view from the front right, above it
+    pieces, parts: [...parts.values()].sort((a, b) => a.letter.localeCompare(b.letter)), steps,
+    stock: { kind: 'box', boxes, text: `Everything above comes in IKEA’s ${legs ? 'two boxes' : 'box'}, with ${legs ? 'their' : 'its'} booklet${legs ? 's' : ''}.${legs ? ' Both boxes have a set of fixings for the wall: you need one.' : ''}` },
+    supplies: [[SUPPLIES.wall, '2 round-headed screws, and plugs if your wall needs them']], tools: IKEA_TOOLS.map(t => TOOLS[t]),
+    bought: true,                                      // its price is the shop's, not what it costs to make
+    cost: p.price !== null && p.price !== undefined ? [{ text: p.name, amount: p.price, url: p.url, ref: p.ref }] : [],
+    unpriced: [...(p.price === null || p.price === undefined ? ['the furniture itself (its shop gives no price)'] : []), 'the screws and plugs for your wall (Amazon shows their prices)'],
   };
 }
 
@@ -455,8 +544,11 @@ function asmInfo(kit) {
   const link = ([, q]) => shopLink(amazonSearch(q), WORKSHOP_REF, 'Amazon ↗', ' class="asm-buy"');
   const parts = kit.parts.map(p => `<div class="asm-row"><span class="asm-tag">${p.letter}</span>
     <span class="tx"><b>${p.name}</b><small>${p.size}${p.each ? ' · ' + p.each : ''}${p.note ? ' · ' + p.note : ''}</small></span><span class="num">× ${p.count}</span></div>`).join('');
-  const st = kit.stock, plan = st.kind === 'strips'
+  // what it's cut from; or, for a shop's flat-pack, its boxes: each with its booklet and the fixings in it, by the shop's part numbers
+  const st = kit.stock, boxed = st.kind === 'box', many = boxed && st.boxes.length > 1, plan = st.kind === 'strips'
     ? `<div class="asm-plan"><span class="asm-prof">${profileSvg(st.prof, '#e7e1d6')}</span><b ${f(st.name)}></b></div>${stripsSvg(st)}`
+    : boxed ? st.boxes.map(b => `<div class="asm-list"><div class="asm-row"><span class="tx"><b ${f(b.name)}></b><small ${f(`IKEA article ${b.art}`)}></small></span><a class="asm-buy" href="${esc(b.booklet)}" target="_blank" rel="noopener">Booklet ↗</a></div>
+      ${b.items.map(([ic, name, n, part]) => `<div class="asm-row"><span class="asm-ico">${icon(ic, 20)}</span><span class="tx"><b ${f(name)}></b><small ${f(`IKEA part ${part}`)}></small></span><span class="num">× ${n}</span></div>`).join('')}</div>`).join('')
     : `${sheetsSvg(st.list, st.main.len, st.main.wid, 'Board')}${sheetsSvg(st.thin, st.back.len, st.back.wid, 'Back board')}`;
   const total = kit.cost.reduce((t, c) => t + c.amount, 0);
   const cost = kit.cost.map(c => `<div class="asm-row"><span class="tx"><b ${f(c.text)}></b></span><span class="price">${euro(c.amount)}</span>${shopLink(c.url, c.ref, 'Shop ↗', ' class="asm-buy"')}</div>`).join('');
@@ -473,8 +565,8 @@ function asmInfo(kit) {
     <p class="note">${RUNNERS[kit.runners].about} Sizes vary between brands: check the runners’ sheet before cutting.</p>` : '';
   const html = `${kit.top ? kit.top(f) : ''}<div class="asm-now" id="asm-now"><b></b><p></p></div>
     <div class="sec-h">Parts</div>${kit.alike ? `<p class="note" ${f(kit.alike)}></p>` : ''}<div class="asm-list">${parts}</div>${boards}${runners}
-    <div class="sec-h">${st.kind === 'strips' ? 'Cut from strips' : 'Cut from boards'}</div>${plan}<p class="note" ${f(st.text)}></p>
-    <div class="sec-h">Fixings and supplies</div><div class="asm-list">${kit.supplies.map(([s, amount]) => `<div class="asm-row"><span class="asm-ico">${icon(s[2], 20)}</span><span class="tx"><b>${s[0]}</b><small>${amount}</small></span>${link(s)}</div>`).join('')}</div>
+    <div class="sec-h">${st.kind === 'strips' ? 'Cut from strips' : boxed ? (many ? 'In the boxes' : 'In the box') : 'Cut from boards'}</div>${plan}<p class="note" ${f(st.text)}></p>
+    <div class="sec-h">${boxed ? (many ? 'Not in the boxes' : 'Not in the box') : 'Fixings and supplies'}</div><div class="asm-list">${kit.supplies.map(([s, amount]) => `<div class="asm-row"><span class="asm-ico">${icon(s[2], 20)}</span><span class="tx"><b>${s[0]}</b><small>${amount}</small></span>${link(s)}</div>`).join('')}</div>
     <div class="sec-h">Tools</div><div class="asm-list">${kit.tools.map(tl => `<div class="asm-row"><span class="asm-ico">${icon(tl[2], 20)}</span><span class="tx"><b>${tl[0]}</b></span>${link(tl)}</div>`).join('')}</div>
     <div class="sec-h">Cost</div><div class="asm-list">${cost || '<p class="note">Nothing here has a price in Kobo yet.</p>'}
       ${kit.cost.length ? `<div class="total"><span>Total</span><span class="price">${euro(total)}</span></div>` : ''}</div>

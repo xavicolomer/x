@@ -127,6 +127,28 @@ test('pieces: anyone reads and publishes one, only vendors sell, only the owner 
   assert.equal((await call(h, 'GET /api/pieces')).body.pieces.length, 0);
 });
 
+test('pieces as Kobo: only admins publish one, shown by Kobo and marked house, still theirs; nobody else is shown as Kobo', async () => {
+  const h = setup();
+  const piece = { v: 1, kind: 'piece', name: 'KALLAX', p: { ref: 'shop:ikea-es:ikea-s89442641', kind: 'bookcase', w: 0.765, d: 0.39, h: 0.94 }, offers: [] };
+  const sum = { name: 'KALLAX', w: 0.765, d: 0.39, h: 0.94, offers: [] };
+  const pub = (id, body, user) => call(h, 'PUT /api/pieces/{id}', { params: { id }, body, user });
+  assert.equal((await pub('pc-1', { piece, summary: sum, asKobo: true }, as('ana', 'Ana'))).status, 403);
+  assert.equal((await pub('pc-1', { piece, summary: sum, asKobo: true }, as('bea', 'Bea', '[vendors]'))).status, 403);
+  assert.equal((await pub('pc-1', { piece, summary: sum, asKobo: true }, as('mod', 'Mod', '[admins]'))).status, 200);
+  assert.equal((await pub('pc-2', { piece, summary: sum, asKobo: 'yes' }, as('mod', 'Mod', '[admins]'))).status, 200);     // only true counts
+  for (const fake of ['Kobo', ' kobo ', 'KOBO!', '«Kobo»']) assert.equal((await pub('pc-3', { piece, summary: sum }, as('eve', fake))).status, 200);
+  const list = (await call(h, 'GET /api/pieces')).body.pieces;
+  assert.deepEqual(list.map(x => [x.owner, x.id, x.ownerName, x.house]), [['eve', 'pc-3', 'Someone', false], ['mod', 'pc-2', 'Mod', false], ['mod', 'pc-1', 'Kobo', true]]);
+  const one = (await call(h, 'GET /api/pieces/{owner}/{id}', { params: { owner: 'mod', id: 'pc-1' } })).body;
+  assert.deepEqual([one.ownerName, one.house], ['Kobo', true]);
+  // publishing it again without the tick puts the admin's own name back
+  await pub('pc-1', { piece, summary: sum }, as('mod', 'Mod', '[admins]'));
+  assert.deepEqual((await call(h, 'GET /api/pieces/{owner}/{id}', { params: { owner: 'mod', id: 'pc-1' } })).body.house, false);
+  // still the admin's: others can't take it out, the owner can
+  assert.equal((await call(h, 'DELETE /api/pieces/{owner}/{id}', { params: { owner: 'mod', id: 'pc-1' }, user: as('ana') })).status, 403);
+  assert.equal((await call(h, 'DELETE /api/pieces/{owner}/{id}', { params: { owner: 'mod', id: 'pc-1' }, user: as('mod', 'Mod', '[admins]') })).status, 200);
+});
+
 test('ratings: 1 to 5 stars, one each, changed or taken back, never your own; the lists carry the totals', async () => {
   const h = setup();
   await call(h, 'PUT /api/homes/{id}', { params: { id: 'r-1' }, body: { home, summary: { ...summary, rating: { sum: 999, count: 1 } } }, user: as('ana', 'Ana') });

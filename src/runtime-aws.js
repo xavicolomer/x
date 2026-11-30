@@ -241,7 +241,7 @@ function awsRuntime(cfg) {
   const pieces = {
     async list() { return (await api('GET', '/pieces')).pieces || []; },
     async open(owner, id) { const r = await api('GET', `/pieces/${enc(owner)}/${enc(id)}`); return { ...r, doc: parse(r.doc) }; },
-    publish: (id, piece, summary) => api('PUT', `/pieces/${enc(id)}`, { piece, summary }),
+    publish: (id, piece, summary, asKobo = false) => api('PUT', `/pieces/${enc(id)}`, { piece, summary, ...(asKobo ? { asKobo: true } : {}) }),   // as Kobo: admins only
     remove: (owner, id) => api('DELETE', `/pieces/${enc(owner)}/${enc(id)}`),
   };
   /* ----- ratings (only here): the lists of homes and pieces carry each one's total; signed in, you rate others' ----- */
