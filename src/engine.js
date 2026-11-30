@@ -1012,7 +1012,7 @@ const dimLines = ghost(new THREE.LineSegments(new THREE.BufferGeometry(), dimMat
 dimLines.renderOrder = 10; dimLines.visible = false; scene.add(dimLines);
 const dimLabels = [0, 1, 2, 3].map(() => { const l = document.createElement('div'); l.className = 'mlabel dim'; l.hidden = true; stage.appendChild(l); return l; });
 /* What's being dragged, its distances: left and right to the wall's ends; in 3D also down to the floor (not for a door) and up to the
-   ceiling. A line with a tick across each end, and its length in cm on it. */
+   ceiling. A line with a tick across each end, and its length on it (uLen, app-data.js). */
 function drawDims() {
   const r = drag && drag.kind && drag.moved && roomById(drag.wroom), t = r && wallThing(r, drag.kind, drag.id);
   if (!t) { if (dimLines.visible) { dimLines.visible = false; for (const l of dimLabels) l.hidden = true; } return; }
@@ -1029,7 +1029,7 @@ function drawDims() {
       else if (plan) pts.push(P(e, vm, -k), P(e, vm, k));
       else pts.push(P(e, vm - k), P(e, vm + k));
     }
-    mids.push({ p: A.clone().lerp(B, 0.5), text: `${Math.round((b - a) * 100)} cm` });
+    mids.push({ p: A.clone().lerp(B, 0.5), text: uLen(b - a) });
   };
   dim(0, u0, 'u'); dim(u1, len, 'u');
   if (!plan) { if (!t.floor) dim(0, v0, 'v'); dim(v1, r.h, 'v'); }

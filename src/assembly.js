@@ -60,7 +60,7 @@ const amazonProduct = (kind, key, [name, q, ic], use) => ({ ref: `shop:kobo-pain
   url: amazonSearch(q), price: null, priceOnSite: true, icon: ic, use, color: '#d4dad5', photo: null, model: null, w: 0.1, d: 0.1, h: 0.1 });
 const toolProducts = () => Object.entries(TOOLS).map(([k, t]) => amazonProduct('tool', k, t, toolUse(k)));
 const fixingProducts = () => Object.entries(SUPPLIES).map(([k, s]) => amazonProduct('fixing', k, s, s[3]));
-const cm1 = (m) => `${(m * 100).toFixed(1)} cm`;
+const cm1 = (m) => uLen(m, 'cut');                      // a cut: to the millimetre, or to the sixteenth of an inch
 const fmt1 = (v) => v.toLocaleString(undefined, { maximumFractionDigits: 1 });
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
@@ -108,13 +108,13 @@ function frameKit(f, n = 1, title = 'Frame') {
     steps: [
       { text: `Mark where it goes: its outer edge in pencil, ${cm1(lw)} wide and ${cm1(lh)} high, its bottom ${cm1(Math.max(0, f.v - prof.face / 2))} off the floor. Check the lines with a level.` },
       { text: `Cut the pieces, each at 45° at both ends with the long side out: A ${cm1(lw)} (${two}) and B ${cm1(lh)} (${two}). Cut one, hold it against the line, then cut the rest.`, all: true },
-      { text: 'Fix A along the bottom line: a bead of adhesive along its back, pressed on, and a pin every 30 cm. Check it is level.' },
+      { text: `Fix A along the bottom line: a bead of adhesive along its back, pressed on, and a pin every ${uLen(0.3)}. Check it is level.` },
       { text: 'Fix the sides B the same way, their mitres closing on the ends of A.' },
       { text: 'Fix the top A last, closing the corners. Wipe off any adhesive that squeezes out.' },
       { text: 'When the adhesive has set, punch the pins in, fill the joints and the holes, sand them smooth and paint.' },
     ],
     stock: { kind: 'strips', len: L, list: strips, name, prof,
-      text: `${plural(strips.length, 'strip')} of ${fmt1(L)} m${n > 1 ? ` for the ${n} frames` : ''} · ${plural(cuts.length, 'piece')}, ${fmt1(metres)} m along their long sides · 5 mm lost a cut` },
+      text: `${plural(strips.length, 'strip')} of ${uRun(L)}${n > 1 ? ` for the ${n} frames` : ''} · ${plural(cuts.length, 'piece')}, ${uRun(metres)} along their long sides · ${uMm(0.005)} lost a cut` },
     supplies: [[SUPPLIES.adhesive, plural(Math.max(1, Math.ceil(metres / 10)), 'cartridge')], [SUPPLIES.pins25, `about ${pins}`], [SUPPLIES.filler, 'a small tub'], [SUPPLIES.sand, 'a sheet or two']],
     tools: FRAME_TOOLS.map(k => TOOLS[k]),
     cost: m && m.price !== null ? [{ text: `${plural(strips.length, 'strip')} of ${m.name}`, amount: strips.length * m.price, url: m.url, ref: m.ref }] : [],
@@ -186,7 +186,7 @@ function cabinetKit(p, choose = null) {
       const [rw, rh, rx, ry] = run.under ? [0.022, 0.012, bw / 2 - t - 0.011, by + 0.006]
         : run.rollers ? [0.0125, 0.03, bw / 2 + 0.00625, by + 0.011] : [0.0127, Math.min(0.045, bh - 0.01), bw / 2 + 0.00635, by + bh / 2];
       for (const sx of [-1, 1])
-        bought('M', 'Runners', `${run.chip}, ${cm(NL)} cm, one each side`, () => new THREE.BoxGeometry(rw, rh, NL), sx * rx, ry, d / 2 - t - NL / 2, [sx * k * 0.45, 0, k * 0.9], 6);
+        bought('M', 'Runners', `${run.chip}, ${uLen(NL, 'in')}, one each side`, () => new THREE.BoxGeometry(rw, rh, NL), sx * rx, ry, d / 2 - t - NL / 2, [sx * k * 0.45, 0, k * 0.9], 6);
       board('E', 'Drawer fronts', w - 2 * t - 0.004, oh - 0.004, t, 0, y0 + oh / 2, d / 2 - t / 2, [0, 0, k * 1.6], 7);
       if (!run.push) bought('K', 'Knobs', 'any', () => new THREE.CylinderGeometry(0.014, 0.014, 0.024, 16).rotateX(Math.PI / 2), 0, y0 + oh / 2, d / 2 + 0.012, [0, 0, k * 2], 7);
     }
@@ -194,7 +194,7 @@ function cabinetKit(p, choose = null) {
     steps = [
       { text: 'Glue the bottom C between the sides A, flush at the front, and screw through each side into it. Drill 3 mm pilot holes and countersink them first.' },
       { text: 'Glue and screw the top B onto the sides, flush at the back and at the sides.' },
-      { text: 'Check the box is square (its two diagonals the same), then pin the back D on, a pin every 15 cm.' },
+      { text: `Check the box is square (its two diagonals the same), then pin the back D on, a pin every ${uLen(0.15)}.` },
       { text: 'Lay it on its back and screw a leg L into each corner of the bottom with its plate.' },
       { text: `Make ${make}: ${run.under
         ? 'glue and screw the bottom H between two sides F, 13 mm up from their lower edges so the runners fit under it, then the front and back G onto it, between the sides. Check it is square, then cut the notches and drill the holes the runners’ sheet shows at the back.'
@@ -221,7 +221,7 @@ function cabinetKit(p, choose = null) {
       { text: 'Glue the bottom C between the sides A, flush at the front, and screw through each side into it. Drill 3 mm pilot holes and countersink them first.' },
       { text: 'Glue and screw the top B onto the sides, flush at the back and at the sides.' },
       { text: sh > 1 ? 'Mark the shelves’ heights on both sides with a square, then glue and screw the shelves E in, two screws through each side.' : 'Check the box is square.' },
-      { text: 'Check the box is square (its two diagonals the same), then pin the back D on, a pin every 15 cm.' },
+      { text: `Check the box is square (its two diagonals the same), then pin the back D on, a pin every ${uLen(0.15)}.` },
       { text: 'Fill the screw holes, sand, and paint or oil it.' },
     ];
   }
@@ -237,11 +237,11 @@ function cabinetKit(p, choose = null) {
     [SUPPLIES.screws40, `about ${joints * perJoint + n * (run.under ? 14 : 8)}`],
     ...(drawers ? [[SUPPLIES.screws25, `about ${n * 4}, for the fronts`], [SUPPLIES.screws16, `about ${n * (run.under ? 12 : 16)}, for the runners`]] : []),
     [SUPPLIES.pins20, `about ${pins}`],
-    ...(drawers ? [[[`${run.name}, ${cm(NL)} cm`, `${run.q} ${Math.round(NL * 1000)} mm`, 'package'], plural(n, 'pair')], ...(run.push ? [] : [[SUPPLIES.knobs, String(n)]]), [SUPPLIES.legs, `4, ${cm1(legH)} high`]] : []),
-    [SUPPLIES.filler, 'a small tub'], [SUPPLIES.sand, 'a sheet or two'], [SUPPLIES.finish, `enough for about ${fmt1(area * 2)} m²`],
+    ...(drawers ? [[[`${run.name}, ${uLen(NL, 'in')}`, `${run.q} ${Math.round(NL * 1000)} mm`, 'package'], plural(n, 'pair')], ...(run.push ? [] : [[SUPPLIES.knobs, String(n)]]), [SUPPLIES.legs, `4, ${cm1(legH)} high`]] : []),
+    [SUPPLIES.filler, 'a small tub'], [SUPPLIES.sand, 'a sheet or two'], [SUPPLIES.finish, `enough for about ${uArea(area * 2)}`],
   ];
   return {
-    title: p.name, sub: `${cm(w)} × ${cm(d)} × ${cm(h)} cm, made from ${mm(t)} mm boards`,
+    title: p.name, sub: `${uDims(w, d, h)}, made from ${mm(t)} mm boards`,
     source: () => cabinetKit(p, choose), choose, runners: drawers ? Object.keys(RUNNERS).find(key => RUNNERS[key] === run) : null,
     boards: { main, back, labels: !drawers ? { main: 'Box and shelves', back: 'Back' } : run.under ? { main: 'Box and drawers', back: 'Back' } : { main: 'Box and drawers', back: 'Back and drawer bottoms' } },
     view: new THREE.Vector3(1.1, 0.75, 1.6),           // a three-quarter view from the front right, above it
@@ -300,7 +300,7 @@ function stripsSvg(stock) {
       const pw = Math.max(c.len * k, run * 2 + 2), r = c.joined ? 0 : run;
       const pts = flip ? [[x, y], [x + pw, y], [x + pw - r, y + bh], [x + r, y + bh]] : [[x + r, y], [x + pw - r, y], [x + pw, y + bh], [x, y + bh]];
       g += `<polygon class="asm-cut" points="${pts.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}"/>`;
-      g += `<text x="${(x + pw / 2).toFixed(1)}" y="${y + bh - 4}" text-anchor="middle">${c.letter}${pw > 60 ? ' ' + fmt1(c.len * 100) : ''}</text>`;
+      g += `<text x="${(x + pw / 2).toFixed(1)}" y="${y + bh - 4}" text-anchor="middle">${c.letter}${pw > 60 ? ' ' + (imperial() ? inchText(c.len / INCH, 16) : fmt1(c.len * 100)) : ''}</text>`;
       x += pw + 1.5; flip = !flip;
     }
     if (W - 1 - x > 2) g += `<rect class="asm-left" x="${x.toFixed(1)}" y="${y}" width="${(W - 1 - x).toFixed(1)}" height="${bh}"/>`;

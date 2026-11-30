@@ -16,6 +16,85 @@ const str = (v, max, d = '') => (typeof v === 'string' ? v.slice(0, max) : d);
 const safeUrl = (u) => (typeof u === 'string' && /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u.slice(0, 300) : null);
 const euro = (v) => v.toLocaleString(undefined, { style: 'currency', currency: 'EUR' });
 
+/* ---------- Units: metric or imperial ----------
+   Kobo keeps every measurement in metres; the units change only what's shown and typed. Metric: cm, m, m², litres. Imperial (US):
+   feet and inches to the half inch (How it's made's cuts to the sixteenth), sq ft and US gallons. What names a product stays as
+   its shop gives it: a board's thickness and a moulding's profile in mm, and the shops' own product forms. Each person picks on
+   their own device (Units…, in the account menu and the studio's ⋯); until they do, their browser's country decides. */
+const UNITS_KEY = 'kobo-units', INCH = 0.0254, FOOT = 0.3048, SQFT = FOOT * FOOT, GALLON = 3.785411784;
+let UNIT_SYS = null;
+/* The country this browser is set to: the first of its languages with a region (es-ES: ES), or else the likeliest for the first
+   one (en: US). '' when it can't tell. */
+function browserRegion() {
+  try {
+    const langs = [...(navigator.languages || []), navigator.language].filter(l => typeof l === 'string' && l);
+    for (const l of langs) { const r = new Intl.Locale(l).region; if (r) return r; }
+    return langs.length ? new Intl.Locale(langs[0]).maximize().region || '' : '';
+  } catch (e) { return ''; }
+}
+const browserZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } };
+/* The units for someone who hasn't picked any. region: the browser's country (ES, US, GB; '' when unknown). zone: its time zone
+   (Europe/Madrid, America/Chicago; '' when unknown). 'metric' or 'imperial'.
+   TODO (yours): which countries start in imperial, and which signal wins when they disagree. Only the US, Liberia and Myanmar
+   measure homes in feet and inches; the UK is the hard one (estate agents give rooms in feet, the shops sell flooring by the m²
+   and paint in litres). The region is what the person set their browser to; the time zone is where the computer is, so a
+   Spaniard with an American English browser in Madrid has region US and zone Europe/Madrid. */
+function countryUnits(region, zone) {
+  return ['US', 'LR', 'MM'].includes(region) ? 'imperial' : 'metric';
+}
+function unitSys() {
+  if (UNIT_SYS) return UNIT_SYS;
+  let u = null; try { u = localStorage.getItem(UNITS_KEY); } catch (e) {}
+  return (UNIT_SYS = u === 'metric' || u === 'imperial' ? u : countryUnits(browserRegion(), browserZone()) === 'imperial' ? 'imperial' : 'metric');
+}
+const unitsPicked = () => { try { return !!localStorage.getItem(UNITS_KEY); } catch (e) { return false; } };
+function pickUnits(u) { if (u !== 'metric' && u !== 'imperial') return; UNIT_SYS = u; try { localStorage.setItem(UNITS_KEY, u); } catch (e) { /* this visit only */ } }
+const imperial = () => unitSys() === 'imperial';
+const unum = (v, d = 1) => v.toLocaleString(undefined, { maximumFractionDigits: d });
+const FRACS = { '1/2': '½', '1/4': '¼', '3/4': '¾', '1/8': '⅛', '3/8': '⅜', '5/8': '⅝', '7/8': '⅞' };
+/* Inches as text, to 1/den of an inch: 35½, ¾, 23 5/16. */
+function inchText(x, den = 2) {
+  const n = Math.round(Math.max(0, x) * den), w = Math.floor(n / den);
+  let f = n - w * den, d = den;
+  while (f && f % 2 === 0) { f /= 2; d /= 2; }
+  if (!f) return String(w);
+  const g = FRACS[`${f}/${d}`];
+  return g ? (w ? w + g : g) : w ? `${w} ${f}/${d}` : `${f}/${d}`;
+}
+/* One length. Metric: 360 cm ('cut', for How it's made: 45.5 cm). Imperial: feet and inches from 2 ft up (11′ 10½″), inches below
+   (18½″); 'in' always in inches (a piece, a window, a moulding: the way shops give their sizes); 'cut' inches to the sixteenth. */
+function uLen(m, style) {
+  if (!imperial()) return style === 'cut' ? `${(m * 100).toFixed(1)} cm` : `${cm(m)} cm`;
+  if (style === 'cut') return `${inchText(m / INCH, 16)}″`;
+  const h = Math.round(m / INCH * 2) / 2;
+  if (style === 'in' || h < 24) return `${inchText(h)}″`;
+  const ft = Math.floor(h / 12), i = h - ft * 12;
+  return i ? `${ft}′ ${inchText(i)}″` : `${ft}′`;
+}
+const uMm = (m) => (imperial() ? `${inchText(m / INCH, 16)}″` : `${Math.round(m * 1000)} mm`);       // a few millimetres: a saw cut
+const uDims = (...ms) => (imperial() ? `${ms.map(m => inchText(m / INCH)).join(' × ')} in` : `${ms.map(cm).join(' × ')} cm`);
+const uFloor = (w, l) => (imperial() ? `${uLen(w)} × ${uLen(l)}` : `${cm(w)} × ${cm(l)} cm`);        // a room's floor
+const uAreaUnit = () => (imperial() ? 'sq ft' : 'm²');
+const uAreaNum = (m2, d = 1) => (imperial() ? unum(m2 / SQFT, Math.max(0, d - 1)) : unum(m2, d));   // a square foot is a tenth of a m²
+const uArea = (m2, d = 1) => `${uAreaNum(m2, d)} ${uAreaUnit()}`;
+const uOrder = (m2, d = 1) => (imperial() ? `${uArea(m2, d)} (${unum(m2, d)} m²)` : uArea(m2, d));    // what to ask a shop that sells by the m² for
+const uAreaPrice = (p) => (p === null || p === undefined || !imperial() ? p : p * SQFT);            // a price per m², per sq ft
+const uRun = (m, d = 1) => (imperial() ? `${unum(m / FOOT, d)} ft` : `${unum(m, d)} m`);            // a length in all, or a strip's
+const uVol = (l, d = 2) => (imperial() ? `${unum(l / GALLON, d)} gal` : `${unum(l, d)} L`);
+const uCover = (c) => (imperial() ? `${unum(c * GALLON / SQFT, 0)} sq ft/gal` : `${unum(c, 1)} m²/L`);
+/* What a length field shows, and what was typed in one back in metres (NaN when it isn't a length). Metric fields are numbers of
+   cm. Imperial ones are text that takes inches, or feet and inches: 141, 141.5, 141 1/2, 141½, 11' 9", 11′ 9½″, 11 ft 9 in, 11'. */
+const lenValue = (m, style) => (imperial() ? uLen(m, style) : cm(m));
+function readLen(v) {
+  const s = String(v ?? '').trim().toLowerCase().replace(/,/g, '.');
+  if (!imperial()) { const n = Number(s); return s && isFinite(n) ? n / 100 : NaN; }
+  const t = s.replace(/[½¼¾⅛⅜⅝⅞]/g, (g) => ' ' + Object.keys(FRACS).find(k => FRACS[k] === g))
+    .replace(/\s*(feet|foot|ft)\.?/g, "'").replace(/\s*(inches|inch|in)\.?/g, '"').replace(/[′’]/g, "'").replace(/[″”]|''/g, '"').trim();
+  const m = /^(?:(\d+(?:\.\d+)?)\s*')?\s*(?:(\d+(?:\.\d+)?)?\s*(?:(\d+)\/(\d+))?\s*"?)?$/.exec(t);
+  if (!m || (m[1] === undefined && m[2] === undefined && m[3] === undefined) || (m[4] !== undefined && !(+m[4] > 0))) return NaN;
+  return ((+m[1] || 0) * 12 + (+m[2] || 0) + (m[3] !== undefined ? m[3] / m[4] : 0)) * INCH;
+}
+
 const PRESETS = [['White', '#f6f5f1'], ['Marfil', '#eee2d3'], ['Sand', '#e2d1b9'], ['Rosa arcilla', '#d9a195'], ['Terracota', '#c8705d'],
   ['Azul grisáceo', '#9aaeb6'], ['Topo rosado', '#b5968d'], ['Sage', '#bac7b1'], ['Butter', '#f2e3b3'], ['Charcoal', '#4a4d4b']];
 const FIN_TYPES = [['paint', 'Paint'], ['pattern', 'Pattern'], ['panel', 'Panelling'], ['image', 'Wallpaper']];

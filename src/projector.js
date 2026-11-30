@@ -68,12 +68,14 @@ function pjGuide() {
     g.ellipse(X(u0 + rx), Y(v1 - ry), rx * ppm, ry * ppv, 0, 0, Math.PI, true); g.closePath();
   };
   g.fillStyle = '#000'; g.fillRect(0, 0, P.px, P.py);
-  // the grid, on the wall only: every 10 cm, stronger every 50 cm, numbered every 50 cm along the floor and up the left end
+  // the grid, on the wall only: every 10 cm, stronger and numbered every 50 cm along the floor and up the left end; in imperial
+  // every 3 inches, stronger and numbered every foot
+  const gs = imperial() ? 3 * INCH : 0.1, gk = imperial() ? 4 : 5, gn = (i) => (imperial() ? `${i / gk}′` : `${i * 10}`);
   g.save(); g.beginPath(); g.rect(X(0), Y(w.h), w.len * ppm, w.h * ppv); g.clip();
-  for (let i = 1; i * 0.1 < w.len - 1e-6; i++) line([[i * 0.1, 0], [i * 0.1, w.h]], i % 5 ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.32)', i % 5 ? 0.001 : 0.0018);
-  for (let i = 1; i * 0.1 < w.h - 1e-6; i++) line([[0, i * 0.1], [w.len, i * 0.1]], i % 5 ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.32)', i % 5 ? 0.001 : 0.0018);
-  for (let i = 5; i * 0.1 < w.len - 0.08; i += 5) text(`${i * 10}`, i * 0.1 + 0.006, 0.09, 0.018, SOFT, 'left', 'bottom');
-  for (let i = 5; i * 0.1 < w.h - 0.05; i += 5) text(`${i * 10}`, 0.012, i * 0.1 + 0.006, 0.018, SOFT, 'left', 'bottom');
+  for (let i = 1; i * gs < w.len - 1e-6; i++) line([[i * gs, 0], [i * gs, w.h]], i % gk ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.32)', i % gk ? 0.001 : 0.0018);
+  for (let i = 1; i * gs < w.h - 1e-6; i++) line([[0, i * gs], [w.len, i * gs]], i % gk ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.32)', i % gk ? 0.001 : 0.0018);
+  for (let i = gk; i * gs < w.len - 0.08; i += gk) text(gn(i), i * gs + 0.006, 0.09, 0.018, SOFT, 'left', 'bottom');
+  for (let i = gk; i * gs < w.h - 0.05; i += gk) text(gn(i), 0.012, i * gs + 0.006, 0.018, SOFT, 'left', 'bottom');
   g.restore();
   // the skirting's top, and the rail or the line where a split wall's two parts meet
   line([[0, 0.07], [w.len, 0.07]], SOFT, 0.0015);
@@ -82,7 +84,7 @@ function pjGuide() {
     const y = Math.min(cfg.split, w.h), f = cfg.rail ? (cfg.railStyle === 'straight' ? (cfg.railM ? cfg.railM.face : 0.045) : 0.03) : 0;
     if (f) { line([[0, y - f / 2], [w.len, y - f / 2]], WHITE, 0.003); line([[0, y + f / 2], [w.len, y + f / 2]], WHITE, 0.003); }
     else line([[0, y], [w.len, y]], WHITE, 0.003, [0.03, 0.015]);
-    text(`${cfg.rail ? 'Rail' : 'Paint line'}, ${cm(y)} cm up`, 0.06, y + f / 2 + 0.012, 0.022, WHITE, 'left', 'bottom');
+    text(`${cfg.rail ? 'Rail' : 'Paint line'}, ${uLen(y)} up`, 0.06, y + f / 2 + 0.012, 0.022, WHITE, 'left', 'bottom');
   }
   // doors and windows: dark, so the projector doesn't shine through them
   for (const o of w.ops) {
@@ -107,8 +109,8 @@ function pjGuide() {
     // its middle, its outside size, and where its outside bottom left corner goes
     const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, arm = Math.min(0.03, fr.w / 4, fr.h / 4), ts = clamp(Math.min(fr.w, fr.h) * 0.07, 0.014, 0.026);
     cross(cu, cv, arm, SOFT, 0.0015);
-    text(`${cm(fr.w + 2 * e)} × ${cm(fr.h + 2 * e)} cm`, cu, cv - arm - ts * 0.4, ts, WHITE, 'center', 'top');
-    text(`${cm(u0 - e)} from the left, ${cm(v0 - e)} up`, cu, cv - arm - ts * 1.8, ts * 0.8, SOFT, 'center', 'top');
+    text(uDims(fr.w + 2 * e, fr.h + 2 * e), cu, cv - arm - ts * 0.4, ts, WHITE, 'center', 'top');
+    text(`${uLen(u0 - e)} from the left, ${uLen(v0 - e)} up`, cu, cv - arm - ts * 1.8, ts * 0.8, SOFT, 'center', 'top');
   }
   // the wall's middle, and its edges
   line([[w.len / 2, 0], [w.len / 2, w.h]], MID, 0.002, [0.04, 0.02]);
@@ -190,14 +192,14 @@ function pjRender() {
 }
 function pjInfo() {
   const { s, at, w } = pj, t = pj.plan.t;
-  const field = (label, key, val, attrs) => `<label class="field"><span>${label}</span><span class="in"><input type="number" inputmode="decimal" data-pjf="${key}" value="${val}" ${attrs}><span class="u">cm</span></span></label>`;
+  const field = (label, key, m, attrs) => `<label class="field"><span>${label}</span><span class="in">${lenIn(`data-pjf="${key}" ${attrs}`, m)}</span></label>`;
   const light = psec('The light on the wall', `${s.measured ? '' : '<p class="pj-p">Measure the light first: until then the picture isn’t true size.</p>'}
-    <div class="fields two">${field('Width', 'pw', cm(s.pw), 'min="20" max="1000" step="1"')}${field('Height', 'ph', cm(s.ph), 'min="20" max="1000" step="1"')}</div>
+    <div class="fields two">${field('Width', 'pw', s.pw, 'min="20" max="1000" step="1"')}${field('Height', 'ph', s.ph, 'min="20" max="1000" step="1"')}</div>
     <button type="button" class="btn" data-pj="measure">Light the wall to measure it</button>
     <p class="note">Stand the projector where it will stay, square to the wall, with its own zoom at 100% and its keystone off. The patch of light is the picture’s true size.</p>`);
   const all = t.u0 <= 0 && t.u1 >= w.len && t.v0 <= 0 && t.v1 >= w.h;
-  const place = psec('Where it falls', `<p class="pj-p">The wall is ${cm(w.len)} × ${cm(w.h)} cm${all ? ': the light covers all of it' : ''}.</p>
-    <div class="fields two">${field('From the left corner', 'pu', cm(at[0]), 'step="1"')}${field('Up from the floor', 'pv', cm(at[1]), 'step="1"')}</div>
+  const place = psec('Where it falls', `<p class="pj-p">The wall is ${uFloor(w.len, w.h)}${all ? ': the light covers all of it' : ''}.</p>
+    <div class="fields two">${field('From the left corner', 'pu', at[0], 'step="1"')}${field('Up from the floor', 'pv', at[1], 'step="1"')}</div>
     ${pjMap()}
     <p class="note">Where the light’s bottom left corner is, facing the wall. To show another part, drag the light on the wall or click where its middle should go, then move the projector to match.</p>`);
   const acts = psec('', `<button type="button" class="btn primary" data-pj="full">Project full screen</button>
@@ -321,10 +323,10 @@ async function pjDownload() {
 $('pj-close').addEventListener('click', closeProjector);
 $('pj-stage').addEventListener('click', (e) => { const b = e.target.closest('[data-pjshow]'); if (b && pj) pjShow(b.dataset.pjshow); });
 $('pj-info').addEventListener('change', (e) => {
-  const f = e.target.closest('[data-pjf]'), key = f && f.dataset.pjf, v = f ? +f.value : NaN;
+  const f = e.target.closest('[data-pjf]'), key = f && f.dataset.pjf, v = f ? readLen(f.value) : NaN;
   if (!pj || !f || f.value === '' || !Number.isFinite(v)) return;
-  if (key === 'pw' || key === 'ph') { if (v > 0) pjSize(key === 'pw' ? { pw: v / 100 } : { ph: v / 100 }, key); return; }
-  pjPlace(key === 'pu' ? v / 100 : pj.at[0], key === 'pv' ? v / 100 : pj.at[1], key);
+  if (key === 'pw' || key === 'ph') { if (v > 0) pjSize(key === 'pw' ? { pw: v } : { ph: v }, key); return; }
+  pjPlace(key === 'pu' ? v : pj.at[0], key === 'pv' ? v : pj.at[1], key);
 });
 $('pj-info').addEventListener('click', (e) => {
   if (!pj) return;
@@ -350,7 +352,7 @@ $('pj-info').addEventListener('pointermove', (e) => {
   d.at = pjClamp(d.u + (e.clientX - d.x) / d.ku, d.v - (e.clientY - d.y) / d.kv, pj.s, pj.w);
   d.el.setAttribute('x', (d.at[0] - pj.box.U0).toFixed(3)); d.el.setAttribute('y', (pj.box.V1 - d.at[1] - pj.s.ph).toFixed(3));
   const fu = $('pj-info').querySelector('[data-pjf="pu"]'), fv = $('pj-info').querySelector('[data-pjf="pv"]');
-  if (fu) fu.value = cm(d.at[0]); if (fv) fv.value = cm(d.at[1]);
+  if (fu) fu.value = lenValue(d.at[0]); if (fv) fv.value = lenValue(d.at[1]);
 });
 const pjDrop = (e) => {
   const d = pj && pj.drag; if (!d || e.pointerId !== d.id) return;

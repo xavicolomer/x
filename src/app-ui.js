@@ -64,8 +64,8 @@ const ICONS = {
 };
 /* A Lucide icon: size in px; stroke 2 as Lucide draws them (thinner for big pictures). Decorative: its label says what it is. */
 const icon = (name, size = 16, stroke = 2) => `<svg class="ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.toolbox}</svg>`;
-const sizeText = (r) => `${cm(r.w)} × ${cm(r.l)} cm`;
-const homeText = (h) => (h.rooms > 1 ? `${h.rooms} rooms · ${Math.round(h.area)} m²` : `${cm(h.w)} × ${cm(h.l)} cm`);
+const sizeText = (r) => uFloor(r.w, r.l);
+const homeText = (h) => (h.rooms > 1 ? `${h.rooms} rooms · ${uArea(h.area, 0)}` : uFloor(h.w, h.l));
 const assetSrc = (id) => blobSrc('/_blob/' + id);
 const ago = (t) => { if (!t) return ''; const s = (Date.now() - t) / 1000; return s < 90 ? 'just now' : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} days ago`; };
 const cleanSummary = (x, owner) => ({ id: str(x.id, 60), owner, name: str(x.name, 60, 'Room'), w: num(x.w, 1, 15, 3), l: num(x.l, 1, 15, 3), h: num(x.h, 2, 5, 2.5),
@@ -91,7 +91,7 @@ function roomSVG(r, s, ox, oy, wrap) {
     const f = it.rot % 2 ? [it.p.d, it.p.w] : [it.p.w, it.p.d];
     out += `<rect x="${ox + (it.x + r.w / 2 - f[0] / 2) * s}" y="${oy + (it.z + r.l / 2 - f[1] / 2) * s}" width="${f[0] * s}" height="${f[1] * s}" rx="1.5" fill="${it.p.kind === 'rug' ? 'none' : 'var(--accent-soft)'}" stroke="var(--accent)" stroke-width="1"${it.p.kind === 'rug' ? ' stroke-dasharray="3 2"' : ''}/>`;
   }
-  return out + (wrap ? `<text x="100" y="${oy + l + 11 > 122 ? 122 : oy + l + 11}" text-anchor="middle" font-size="9" fill="var(--muted)" font-family="Geist Mono, monospace">${cm(r.w)} × ${cm(r.l)}</text></svg>` : '');
+  return out + (wrap ? `<text x="100" y="${oy + l + 11 > 122 ? 122 : oy + l + 11}" text-anchor="middle" font-size="9" fill="var(--muted)" font-family="Geist Mono, monospace">${imperial() ? uFloor(r.w, r.l) : `${cm(r.w)} × ${cm(r.l)}`}</text></svg>` : '');
 }
 
 /* ---------- Router ---------- */
@@ -136,7 +136,7 @@ function renderWho() {
   if (S.cloud) {
     if (!S.uid) { el.innerHTML = '<span>Your homes stay in this browser until you sign in</span><button type="button" class="btn small primary" id="sign-in">Sign in</button>'; return; }
     el.innerHTML = `<button type="button" class="who-btn" id="who-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="who-menu"><img alt="" referrerpolicy="no-referrer" src="${esc(S.me.avatarUrl)}"></button>
-      <div class="menu" id="who-menu" role="menu" aria-labelledby="who-btn" hidden><div class="menu-h"><b></b><small></small></div>${S.isAdmin ? '<button type="button" role="menuitem" id="open-settings">Settings</button><button type="button" role="menuitem" id="open-explore">Explore’s hero and ads</button>' : ''}<button type="button" role="menuitem" id="sign-out">Sign out</button></div>`;
+      <div class="menu" id="who-menu" role="menu" aria-labelledby="who-btn" hidden><div class="menu-h"><b></b><small></small></div>${S.isAdmin ? '<button type="button" role="menuitem" id="open-settings">Settings</button><button type="button" role="menuitem" id="open-explore">Explore’s hero and ads</button>' : ''}<button type="button" role="menuitem" id="open-units">Units…</button><button type="button" role="menuitem" id="sign-out">Sign out</button></div>`;
     const name = S.me.name || 'You', b = el.querySelector('#who-btn'), img = b.querySelector('img');
     b.setAttribute('aria-label', `Your account: ${name}`); b.title = name;
     img.addEventListener('error', () => { if (S.me.initialsUrl) img.src = S.me.initialsUrl; }, { once: true });   // a photo that won't load: the initials
@@ -211,7 +211,7 @@ function cardHtml(x) {
   if (x.type === 'piece') return `<article class="card">${saveBtn('piece', x.owner, x.id)}
     <button type="button" class="pic" data-open-piece="${k}" tabindex="-1" aria-hidden="true"><span class="plan">${icon('hammer', 40, 1.5)}</span>${r.cover ? `<img alt="" loading="lazy" src="${assetSrc(r.cover)}" onerror="this.remove()">` : ''}</button>
     <div class="body"><button type="button" class="t" data-open-piece="${k}"></button>
-      <div class="meta"><span data-by></span><span class="num">${cm(r.w)} × ${cm(r.d)} × ${cm(r.h)} cm</span>${starsLine(x.rating)}</div>
+      <div class="meta"><span data-by></span><span class="num">${uDims(r.w, r.d, r.h)}</span>${starsLine(x.rating)}</div>
       ${r.offers.length ? `<div class="meta">${offerPills(r.offers)}</div>` : ''}
     </div></article>`;
   return `<article class="card">${saveBtn('home', x.owner, x.id)}
@@ -747,13 +747,13 @@ function renderMyRooms() {
   g.innerHTML = list.map(([id, r]) => `<article class="card">
     <button type="button" class="pic" data-edit="${esc(id)}" tabindex="-1" aria-hidden="true">${r.cover ? `<img alt="" src="${assetSrc(r.cover)}" onerror="this.remove()">` : `<span class="plan">${planSVG(r)}</span>`}</button>
     <div class="body"><button type="button" class="t" data-edit="${esc(id)}"></button>
-      <div class="meta"><span class="num">${r.rooms.length > 1 ? `${r.rooms.length} rooms · ${Math.round(homeArea(r))} m²` : `${sizeText(r.rooms[0])} · ${cm(r.rooms[0].h)} high`}</span>${r.published ? '<span class="pill live">In Explore</span>' : '<span class="pill">Draft</span>'}</div>
+      <div class="meta"><span class="num">${homeSize(r)}</span>${r.published ? '<span class="pill live">In Explore</span>' : '<span class="pill">Draft</span>'}</div>
       <div class="meta"><span>${r.rooms.reduce((t, x) => t + x.items.length, 0)} pieces</span>${r.looks ? `<span>${r.looks.length} looks</span>` : ''}<span>Saved ${ago(r.updatedAt)}</span></div>
       <div class="row"><button type="button" class="btn small" data-dup="${esc(id)}">Duplicate</button><button type="button" class="btn small danger" data-del="${esc(id)}">${armedDelete === id ? 'Click again to delete' : 'Delete'}</button></div>
     </div></article>`).join('');
   [...g.querySelectorAll('.card')].forEach((c, i) => { c.querySelector('.t').textContent = list[i][1].name; });
 }
-const homeSize = (r) => (r.rooms.length > 1 ? `${r.rooms.length} rooms · ${Math.round(homeArea(r))} m²` : `${sizeText(r.rooms[0])} · ${cm(r.rooms[0].h)} high`);
+const homeSize = (r) => (r.rooms.length > 1 ? `${r.rooms.length} rooms · ${uArea(homeArea(r), 0)}` : `${sizeText(r.rooms[0])} · ${uLen(r.rooms[0].h)} high`);
 /* Homes other people shared with you (on the web, signed in): open one to change it or to look at it, or leave it. */
 let armedLeave = null, sharedAt = 0;
 function renderShared() {
@@ -790,25 +790,25 @@ function newRoomDialog(after) {
     <label class="field" for="nr-name"><span>Name</span><span class="in"><input id="nr-name" maxlength="60" value="My room" required></span></label>
     <div><div class="sec-h" style="margin-bottom:6px">Start from</div><div class="templates" id="nr-tpl">${Object.entries(TEMPLATES).map(([k, t]) => `<button type="button" class="tpl" data-tpl="${k}" aria-pressed="${k === 'empty'}"><b>${esc(t.name)}</b><span>${esc(t.note)}</span></button>`).join('')}</div></div>
     <div class="fields" id="nr-size">
-      <label class="field" for="nr-w"><span>Width (window wall)</span><span class="in"><input id="nr-w" type="number" inputmode="decimal" min="100" max="1500" step="1" value="350" required><span class="u">cm</span></span></label>
-      <label class="field" for="nr-l"><span>Length (side walls)</span><span class="in"><input id="nr-l" type="number" inputmode="decimal" min="100" max="1500" step="1" value="400" required><span class="u">cm</span></span></label>
-      <label class="field" for="nr-h"><span>Ceiling height</span><span class="in"><input id="nr-h" type="number" inputmode="decimal" min="200" max="500" step="1" value="250" required><span class="u">cm</span></span></label>
+      <label class="field" for="nr-w"><span>Width (window wall)</span><span class="in">${lenIn('id="nr-w" min="100" max="1500" step="1" required', 3.5)}</span></label>
+      <label class="field" for="nr-l"><span>Length (side walls)</span><span class="in">${lenIn('id="nr-l" min="100" max="1500" step="1" required', 4)}</span></label>
+      <label class="field" for="nr-h"><span>Ceiling height</span><span class="in">${lenIn('id="nr-h" min="200" max="500" step="1" required', 2.5)}</span></label>
     </div>
-    <p class="note" id="nr-note">Measure along the floor, wall to wall. You can add more rooms, and windows, doors and radiators, once it’s open.</p>
+    <p class="note" id="nr-note">Measure along the floor, wall to wall. You can add more rooms, and windows, doors and radiators, once it’s open.</p>${imperial() ? `<p class="note">${LEN_HINT}</p>` : ''}
     <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">Create room</button></div></form>`,
   (e) => {
     const b = e.target.closest('[data-tpl]'); if (!b) return;
     tpl = b.dataset.tpl;
     for (const x of box.querySelectorAll('[data-tpl]')) x.setAttribute('aria-pressed', x === b);
     const sz = TEMPLATES[tpl].size;
-    if (sz) { $('nr-w').value = cm(sz[0]); $('nr-l').value = cm(sz[1]); $('nr-h').value = cm(sz[2]); }
+    if (sz) { $('nr-w').value = lenValue(sz[0]); $('nr-l').value = lenValue(sz[1]); $('nr-h').value = lenValue(sz[2]); }
     for (const l of $('nr-size').querySelectorAll('label')) l.hidden = tpl === 'flat' && !l.querySelector('#nr-h');
-    $('nr-note').textContent = tpl === 'flat' ? 'An example flat of about 75 m² with doors between the rooms. Resize rooms, move them in Plan view, add or remove rooms.' : 'Measure along the floor, wall to wall. You can add more rooms, and windows, doors and radiators, once it’s open.';
+    $('nr-note').textContent = tpl === 'flat' ? `An example flat of about ${uArea(75, 0)} with doors between the rooms. Resize rooms, move them in Plan view, add or remove rooms.` : 'Measure along the floor, wall to wall. You can add more rooms, and windows, doors and radiators, once it’s open.';
     if ($('nr-name').value === 'My room' || Object.values(TEMPLATES).some(t => t.name === $('nr-name').value)) $('nr-name').value = tpl === 'empty' ? 'My room' : TEMPLATES[tpl].name;
   },
   () => {
-    const w = +$('nr-w').value / 100, l = +$('nr-l').value / 100, h = +$('nr-h').value / 100;
-    if (!(w >= 1 && l >= 1 && h >= 2)) return;
+    const w = readLen($('nr-w').value), l = readLen($('nr-l').value), h = readLen($('nr-h').value);
+    if (!(w >= 1 && w <= 15 && l >= 1 && l <= 15 && h >= 2 && h <= 5)) { $('nr-note').textContent = `Walls are ${uLen(1)} to ${uLen(15)} long, and ceilings ${uLen(2)} to ${uLen(5)} high.${imperial() ? ' ' + LEN_HINT : ''}`; return; }
     const id = newId('r'), r = makeHome(tpl, $('nr-name').value.trim() || 'My room', w, l, h);
     saveDraft(id, r);
     closeDialog();
@@ -921,15 +921,16 @@ function productPic(p) {
 }
 function productDims(p) {
   if (p.kobo) return `${FLOOR_SURFACES[p.flooring.surface]} · drawn by Kobo`;
-  if (p.mine) return p.mine.mural ? 'Your image, as a mural' : `Your image · repeat ${p.mine.width} cm`;
+  if (p.mine) return p.mine.mural ? 'Your image, as a mural' : `Your image · repeat ${uLen(p.mine.width / 100, 'in')}`;
   if (BOUGHT.has(p.kind)) return p.use || '';
-  return p.kind === 'paint' ? (p.paint ? `${p.paint.tinL.toLocaleString()} L tin · ${p.paint.coverage} m²/L${p.paint.finish ? ' · ' + esc(p.paint.finish) : ''}` : '') : p.kind === 'wallpaper' ? (p.wallpaper ? (p.wallpaper.mural ? 'Mural, made to measure' : `Repeat ${p.wallpaper.width} cm · roll ${p.wallpaper.rollW} cm × ${(p.wallpaper.rollL / 100).toLocaleString()} m`) : '')
+  return p.kind === 'paint' ? (p.paint ? `${uVol(p.paint.tinL)} tin · ${uCover(p.paint.coverage)}${p.paint.finish ? ' · ' + esc(p.paint.finish) : ''}` : '') : p.kind === 'wallpaper' ? (p.wallpaper ? (p.wallpaper.mural ? 'Mural, made to measure' : `Repeat ${uLen(p.wallpaper.width / 100, 'in')} · roll ${uLen(p.wallpaper.rollW / 100, 'in')} × ${uRun(p.wallpaper.rollL / 100, 2)}`) : '')
     : p.kind === 'moulding' ? (p.moulding ? mouldText(p.moulding) : '')
     : p.kind === 'board' ? (p.board ? boardText(p.board) : '')
-    : p.kind === 'flooring' ? (p.flooring ? `${FLOOR_SURFACES[p.flooring.surface]} · ${p.flooring.pack ? `${p.flooring.pack.toLocaleString()} m² a pack` : 'by the m²'}` : '') : `${cm(p.w)} × ${cm(p.d)} × ${cm(p.h)} cm`;
+    : p.kind === 'flooring' ? (p.flooring ? `${FLOOR_SURFACES[p.flooring.surface]} · ${p.flooring.pack ? `${uArea(p.flooring.pack, 2)} a pack` : 'by the m²'}` : '') : uDims(p.w, p.d, p.h);
 }
 function productPrice(p) {
-  return p.price !== null ? `<span class="price">${euro(p.price)}${p.kind === 'wallpaper' ? (p.wallpaper && p.wallpaper.unit === 'm2' ? ' /m²' : ' /roll') : p.kind === 'paint' ? ' /tin' : p.kind === 'moulding' ? ' /strip' : p.kind === 'board' ? ' /sheet' : p.kind === 'flooring' ? (p.flooring && p.flooring.unit === 'pack' ? ' /pack' : ' /m²') : ''}</span>` : p.priceOnSite ? '<span class="note">Price on the shop’s site</span>' : '';
+  const byArea = (p.kind === 'wallpaper' && p.wallpaper && p.wallpaper.unit === 'm2') || (p.kind === 'flooring' && !(p.flooring && p.flooring.unit === 'pack'));
+  return p.price !== null ? `<span class="price">${euro(byArea ? uAreaPrice(p.price) : p.price)}${p.kind === 'wallpaper' ? (byArea ? ' /' + uAreaUnit() : ' /roll') : p.kind === 'paint' ? ' /tin' : p.kind === 'moulding' ? ' /strip' : p.kind === 'board' ? ' /sheet' : p.kind === 'flooring' ? (byArea ? ' /' + uAreaUnit() : ' /pack') : ''}</span>` : p.priceOnSite ? '<span class="note">Price on the shop’s site</span>' : '';
 }
 function productCard(p, actions, i) {
   const pv = canPreview(p) && i !== undefined;
@@ -940,7 +941,7 @@ function productCard(p, actions, i) {
 }
 /* A moulding's size the way shops label it: face × thickness in mm, and the strip's length. */
 const mm = (m) => Math.round(m * 1000);
-const mouldText = (m) => `${MOULD_SHAPES[m.shape]} · ${mm(m.face)} × ${mm(m.depth)} mm · ${m.len.toLocaleString()} m strip`;
+const mouldText = (m) => `${MOULD_SHAPES[m.shape]} · ${mm(m.face)} × ${mm(m.depth)} mm · ${uRun(m.len, 2)} strip`;
 /* A board's sheet the way wood shops label it: material, length × width × thickness in mm, and whether they cut it to size. */
 const boardText = (b) => `${BOARD_MATERIALS[b.material]} · ${mm(b.len)} × ${mm(b.wid)} × ${mm(b.thick)} mm${b.cut ? ' · cut to size' : ''}`;
 const BOARD_COLOURS = { pine: '#e8cf9e', plywood: '#ead8b4', mdf: '#c9a57a', melamine: '#efede7', osb: '#d3b27b', hardboard: '#a8805a' };
@@ -1139,6 +1140,27 @@ $('shop-form').addEventListener('submit', async (e) => {
   try { await saveVendor(v); pendingLogo = null; $('shop-status').textContent = v.curated ? 'Saved. This vendor is in the catalogue.' : 'Saved. Your shop is in the catalogue.'; }
   catch (er) { $('shop-status').textContent = 'Couldn’t save. Check your access and try again.'; }
 });
+/* ---------- Units: metric or imperial, for this device (app-data.js) ---------- */
+function unitsDialog() {
+  const region = browserRegion();
+  let place = region; try { place = region ? new Intl.DisplayNames(['en'], { type: 'region' }).of(region) || region : ''; } catch (e) { /* the code, then */ }
+  const opt = (u, name, about) => `<button type="button" class="tpl" data-units="${u}" aria-pressed="${unitSys() === u}"><b>${name}</b><span>${about}</span></button>`;
+  const note = () => { $('un-note').textContent = `${unitsPicked() ? 'Your choice, on this device.' : `Chosen from your browser’s country${place ? `, ${place}` : ''}.`} Your measurements stay as they are; only how they’re shown and typed changes.`; };
+  const box = openDialog(`<div style="display:flex;flex-direction:column;gap:14px"><div class="dlg-h"><h2 id="dlg-title">Units</h2><button type="button" class="btn small" data-close>Close</button></div>
+    <div class="templates" role="group" aria-label="Units">${opt('metric', 'Metric', 'Centimetres and metres, m², litres')}${opt('imperial', 'Imperial', 'Feet and inches, square feet, US gallons')}</div>
+    <p class="note" id="un-note"></p></div>`, (e) => {
+    const b = e.target.closest('[data-units]'); if (!b) return;
+    pickUnits(b.dataset.units);
+    for (const x of box.querySelectorAll('[data-units]')) x.setAttribute('aria-pressed', x === b);
+    note(); unitsChanged();
+  });
+  note();
+}
+/* Everything on screen again, in the new units. */
+function unitsChanged() {
+  render();
+  if (studio) { renderStudio(); renderProps(); }
+}
 /* ---------- Settings, for Kobo's admins: the affiliate programmes (catalog.js, docs/CATALOG.md) ----------
    One programme per shop website: its tracking reaches every link to that website, whichever vendor's product it is. Homes keep
    plain links and the tracking is added when a link is drawn, so a change here reaches every home at once. Each programme says how
@@ -1510,6 +1532,7 @@ document.addEventListener('click', async (e) => {
   if (t.id === 'who-btn') { whoMenu($('who-menu').hidden); return; }
   if (t.id === 'sign-out') { whoMenu(false); S.cloud.signOut(); return; }
   if (t.id === 'open-settings' || t.hasAttribute('data-settings')) { if ($('who-menu')) whoMenu(false); settingsDialog(); return; }
+  if (t.id === 'open-units') { whoMenu(false); unitsDialog(); return; }
   if (t.id === 'open-explore' || t.dataset.exploreEdit) { if ($('who-menu')) whoMenu(false); exploreDialog(t.dataset.exploreEdit); return; }
   if (t.dataset.edit) { openEditor(t.dataset.edit); return; }
   if (t.dataset.openPub) { const [o, id] = t.dataset.openPub.split('|'); openViewer(o, id); return; }
@@ -1723,16 +1746,16 @@ function renderPeek() {
 }
 function peekInfo() {
   const st = studio, h = st.home, r = st.room;
-  if (tool === 'measure') { const [a, b] = st.measure || []; return ['Measure', !a ? 'Tap a face, then a second one' : !b ? 'Now tap the second face' : `${cm(measureBetween(a, b).d)} cm`]; }
+  if (tool === 'measure') { const [a, b] = st.measure || []; return ['Measure', !a ? 'Tap a face, then a second one' : !b ? 'Now tap the second face' : uLen(measureBetween(a, b).d)]; }
   if (tool === 'paint') {
     const p = paintSums(), n = p.rows.length;
-    return ['Paint', n ? `${n} surface${n === 1 ? '' : 's'} · ${p.tins} tin${p.tins === 1 ? '' : 's'} of ${st.paint.tinL.toLocaleString(undefined, { maximumFractionDigits: 2 })} L` : 'Tap walls or furniture to add them'];
+    return ['Paint', n ? `${n} surface${n === 1 ? '' : 's'} · ${p.tins} tin${p.tins === 1 ? '' : 's'} of ${uVol(st.paint.tinL)}` : 'Tap walls or furniture to add them'];
   }
   const f = selId && findItem(selId);
-  if (f) return [f.it.p.name, `${cm(f.it.p.w)} × ${cm(f.it.p.d)} × ${cm(f.it.p.h)} cm`];
+  if (f) return [f.it.p.name, uDims(f.it.p.w, f.it.p.d, f.it.p.h)];
   if (st.tab === 'list') return [st.mode === 'edit' ? 'Shopping' : r ? 'In this room' : 'In this home', `${euro(shopping(h).total)} in all`];
-  if (st.tab === 'flat' || !r) return ['Rooms', `${h.rooms.length} rooms · ${Math.round(homeArea(h))} m²`];
-  if (!st.node) return ['Room', `${sizeText(r)} · ${cm(r.h)} cm high · ${r.items.length} piece${r.items.length === 1 ? '' : 's'}`];
+  if (st.tab === 'flat' || !r) return ['Rooms', `${h.rooms.length} rooms · ${uArea(homeArea(h), 0)}`];
+  if (!st.node) return ['Room', `${sizeText(r)} · ${uLen(r.h)} high · ${r.items.length} piece${r.items.length === 1 ? '' : 's'}`];
   return [nodeName(st.node), nodeSummary(st.node)];
 }
 /* The ⋯ menu in the top bar: what most people need less often (Download, Take out of Explore). */
@@ -2014,6 +2037,7 @@ function renderStudio() {
     if (h.looks) more.push('<button type="button" role="menuitem" id="st-look-cmp">Compare looks</button>', '<button type="button" role="menuitem" id="st-look-ren">Rename this look…</button>', '<button type="button" role="menuitem" class="danger" id="st-look-del">Delete this look</button>');
   } else if (h.looks) more.push('<button type="button" role="menuitem" id="st-look-cmp">Compare looks</button>');
   if (S.downloads) more.push('<button type="button" role="menuitem" id="st-dl">Download</button>');
+  more.push('<button type="button" role="menuitem" id="st-units">Units…</button>');
   if (st.version) acts.innerHTML = moreMenu(more) + '<button type="button" class="btn small primary" id="st-restore"><span class="lbl-long">Restore this version</span><span class="lbl-short">Restore</span></button>';
   else if (edit && st.share) acts.innerHTML = UNDO_BTNS + moreMenu(more);          // only its owner publishes it
   else if (edit) {
@@ -2066,6 +2090,7 @@ $('st-actions').addEventListener('click', async (e) => {
   if (b.id === 'st-look-new') { lookNameDialog(null); return; }
   if (b.id === 'st-look-ren') { lookNameDialog(st.home.looks.find(l => l.id === st.home.look)); return; }
   if (b.id === 'st-look-cmp') { compareLooks(); return; }
+  if (b.id === 'st-units') { unitsDialog(); return; }
   if (b.id === 'st-look-del') {
     if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Click again to delete it'; return; }
     stMenu(false);
@@ -2346,6 +2371,13 @@ function syncWallMark() {
   showWall({ r, wid: st.wall, z0, z1 });
 }
 const numField = (label, act, val, extra = '', unit = 'cm', attrs = '') => `<label class="field"><span>${label}</span><span class="in"><input type="number" inputmode="decimal" data-act="${act}" ${extra} value="${val}" ${attrs}><span class="u">${unit}</span></span></label>`;
+/* A length's input: a number of cm, or in imperial text in inches or feet and inches (readLen). attrs are its own; min, max and step
+   count only for cm. style as for uLen. */
+const lenIn = (attrs, m, style) => (imperial()
+  ? `<input type="text" inputmode="text" autocomplete="off" spellcheck="false" ${attrs.replace(/\s(min|max|step)="[^"]*"/g, '')} value="${esc(uLen(m, style))}" title="${LEN_HINT}">`
+  : `<input type="number" inputmode="decimal" ${attrs} value="${cm(m)}"><span class="u">cm</span>`);
+const lenField = (label, act, m, extra = '', attrs = '', style) => `<label class="field"><span>${label}</span><span class="in">${lenIn(` data-act="${act}" ${extra} ${attrs}`, m, style)}</span></label>`;
+const LEN_HINT = 'Type it in inches, or in feet and inches: 141, 11′ 9″ or 11 ft 9 in.';
 /* A page of the panel in parts: each with a line above it and its name in ink, so the page reads as sections rather than one long
    column of fields with grey labels. title '': the line alone (a closing row of buttons). An empty body leaves nothing. */
 const psec = (title, body) => (body && body.trim() ? `<section class="psec">${title ? `<h4 class="sec-h">${title}</h4>` : ''}${body}</section>` : '');
@@ -2353,11 +2385,11 @@ let armedRoom = null;
 function flatPane() {
   const h = studio.home;
   return `<label class="field"><span>Home name</span><span class="in"><input data-act="hname" maxlength="60" value="${esc(h.name)}"></span></label>
-    <div class="sec-h">Rooms · ${h.rooms.length} · ${Math.round(homeArea(h))} m²</div>
-    <div class="list">${h.rooms.map(r => `<button type="button" class="lrow" data-act="focus" data-id="${esc(r.id)}"><span class="thumb" style="display:grid;place-items:center;font-size:10px;font-weight:800;color:var(--muted);line-height:1.1;text-align:center">${Math.round(r.w * r.l)}<br>m²</span>
+    <div class="sec-h">Rooms · ${h.rooms.length} · ${uArea(homeArea(h), 0)}</div>
+    <div class="list">${h.rooms.map(r => `<button type="button" class="lrow" data-act="focus" data-id="${esc(r.id)}"><span class="thumb" style="display:grid;place-items:center;font-size:10px;font-weight:800;color:var(--muted);line-height:1.1;text-align:center">${uAreaNum(r.w * r.l, 0)}<br>${uAreaUnit()}</span>
       <span class="tx"><b data-fill="${fills.push(r.name) - 1}"></b><small class="num">${lockMark(r.lockMeasures)}${sizeText(r)} · ${r.items.length} piece${r.items.length === 1 ? '' : 's'}</small></span></button>`).join('')}</div>
     <button type="button" class="btn primary" data-act="addroom">Add a room</button>
-    <p class="note">Tap a room, here or in the 3D view, to work on it on its own. In Plan view, drag rooms to arrange them: they snap together with a 10 cm wall between, and doors cut through both sides.</p>`;
+    <p class="note">Tap a room, here or in the 3D view, to work on it on its own. In Plan view, drag rooms to arrange them: they snap together with a ${uLen(0.1)} wall between, and doors cut through both sides.</p>`;
 }
 /* Where a duplicated room goes in the home's plan. placeBeside(o, r, side) sets r.x and r.z so r sits against
    that side of o with a 10 cm wall between; homeBox(home) and each room's x, z, w, l (centre and size) describe the plan.
@@ -2378,10 +2410,11 @@ function addRoomDialog() {
     <div class="dlg-h"><h2 id="dlg-title">Add a room</h2><button type="button" class="btn small" data-close>Close</button></div>
     <label class="field" for="ar-name"><span>Name</span><span class="in"><input id="ar-name" maxlength="60" value="Bedroom" required></span></label>
     <div class="fields">
-      <label class="field" for="ar-w"><span>Width</span><span class="in"><input id="ar-w" type="number" min="100" max="1500" step="1" value="300" required><span class="u">cm</span></span></label>
-      <label class="field" for="ar-l"><span>Length</span><span class="in"><input id="ar-l" type="number" min="100" max="1500" step="1" value="350" required><span class="u">cm</span></span></label>
-      <label class="field" for="ar-h"><span>Ceiling</span><span class="in"><input id="ar-h" type="number" min="200" max="500" step="1" value="${cm(last.h)}" required><span class="u">cm</span></span></label>
+      <label class="field" for="ar-w"><span>Width</span><span class="in">${lenIn('id="ar-w" min="100" max="1500" step="1" required', 3)}</span></label>
+      <label class="field" for="ar-l"><span>Length</span><span class="in">${lenIn('id="ar-l" min="100" max="1500" step="1" required', 3.5)}</span></label>
+      <label class="field" for="ar-h"><span>Ceiling</span><span class="in">${lenIn('id="ar-h" min="200" max="500" step="1" required', last.h)}</span></label>
     </div>
+    <p class="note" id="ar-note"${imperial() ? '' : ' hidden'}>${imperial() ? LEN_HINT : ''}</p>
     <div class="fields two">
       <label class="field" for="ar-next"><span>Next to</span><span class="in"><select id="ar-next">${h.rooms.map((r, i) => `<option value="${i}" ${r === last ? 'selected' : ''}></option>`).join('')}</select></span></label>
       <label class="field" for="ar-side"><span>On its</span><span class="in"><select id="ar-side"><option value="right">right side</option><option value="left">left side</option><option value="back">back side</option><option value="front">front side</option></select></span></label>
@@ -2389,8 +2422,8 @@ function addRoomDialog() {
     <label class="check" for="ar-door"><input type="checkbox" id="ar-door" checked><span>Put a door between them</span></label>
     <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">Add room</button></div></form>`,
   null, () => {
-    const w = +$('ar-w').value / 100, l = +$('ar-l').value / 100, hh = +$('ar-h').value / 100;
-    if (!(w >= 1 && l >= 1 && hh >= 2)) return;
+    const w = readLen($('ar-w').value), l = readLen($('ar-l').value), hh = readLen($('ar-h').value);
+    if (!(w >= 1 && w <= 15 && l >= 1 && l <= 15 && hh >= 2 && hh <= 5)) { $('ar-note').hidden = false; $('ar-note').textContent = `Walls are ${uLen(1)} to ${uLen(15)} long, and ceilings ${uLen(2)} to ${uLen(5)} high.${imperial() ? ' ' + LEN_HINT : ''}`; return; }
     const o = h.rooms[+$('ar-next').value], side = $('ar-side').value;
     const r = cleanRoom({ name: $('ar-name').value.trim() || 'Room', w, l, h: hh, floor: o.floor, flooring: o.flooring });
     placeBeside(o, r, side);
@@ -2443,7 +2476,7 @@ function framesOn(r, wid, key) {
 const linkCount = (f) => studio.home.rooms.reduce((t, r) => t + r.frames.filter(g => g.link === f.link).length, 0);
 /* "Frame 2": its kind, and its place among the wall's mouldings from the left. */
 const frameName = (f, r = studio.room) => `${FRAME_NAMES[f.style]} ${framesOn(r, f.wall).indexOf(f) + 1}`;
-const frameSub = (f) => { const n = linkCount(f); return `${cm(f.w)} × ${cm(f.h)} cm${n > 1 ? ` · ${n} linked` : ''}`; };
+const frameSub = (f) => { const n = linkCount(f); return `${uDims(f.w, f.h)}${n > 1 ? ` · ${n} linked` : ''}`; };
 const frameNodes = (r, wid, key) => framesOn(r, wid, key).map(f => tnode('frame:' + f.id, { glyph: 'frames' }, frameName(f, r), frameSub(f))).join('');
 /* Its linked copies, in every room of the home, take its kind, size, moulding, colour and inside (their places stay their own). */
 function syncLinked(f) {
@@ -2473,7 +2506,7 @@ function copyFrame(r, f, linked) {
 /* Every finish in a room: its walls' and the insides of its mouldings. */
 const roomFinishes = (r) => [...WALL_IDS.flatMap(wid => [r.walls[wid].lo.f, r.walls[wid].hi.f]), ...r.frames.map(f => f.inner).filter(Boolean)];
 const railText = (cfg) => (RAIL_STYLES.find(([k]) => k === cfg.railStyle) || ['', 'Rail'])[1] + (cfg.railStyle === 'straight' && cfg.railM ? ` · ${cfg.railM.name}` : '');
-const opText = (o) => `${cm(o.w)} × ${cm(o.h)} cm, ${cm(o.off)} cm from the left`;
+const opText = (o) => `${uDims(o.w, o.h)}, ${uLen(o.off)} from the left`;
 /* A wall's finish: once when both parts of a split wall have the same one. */
 function wallText(cfg) {
   if (cfg.layout !== 'split') return finishText(cfg.lo.f);
@@ -2483,7 +2516,7 @@ function wallText(cfg) {
 /* A page's gist, as its line in the tree says it (the sheet's line shows it when the sheet rests low). */
 function nodeSummary(n) {
   const [k, a, b] = n.split(':'), r = studio.room, cfg = r.walls[a];
-  if (k === 'room') return `${sizeText(r)} · ${cm(r.h)} cm high`;
+  if (k === 'room') return `${sizeText(r)} · ${uLen(r.h)} high`;
   if (k === 'floor') return r.flooring ? r.flooring.name : FLOORS[r.floor][0];
   if (k === 'furniture') return r.items.length ? `${r.items.length} piece${r.items.length === 1 ? '' : 's'}` : 'None yet';
   if (k === 'op') { const o = r.openings.find(x => x.id === a); return o ? opText(o) : ''; }
@@ -2514,9 +2547,9 @@ function roomTree() {
   }).join('');
   const items = r.items.map(it => `<button type="button" class="tnode" data-act="sel" data-id="${it.id}" aria-pressed="${selId === it.id}">
       <span class="thumb" style="${it.p.photo ? `background-image:url(${assetSrc(it.p.photo)})` : `background:${it.p.color}`}"></span>
-      <span class="tx"><b data-fill="${fills.push(it.p.name) - 1}"></b><small class="num">${lockMark(it.locked)}${cm(it.p.w)} × ${cm(it.p.d)} × ${cm(it.p.h)} cm</small></span></button>`).join('');
+      <span class="tx"><b data-fill="${fills.push(it.p.name) - 1}"></b><small class="num">${lockMark(it.locked)}${uDims(it.p.w, it.p.d, it.p.h)}</small></span></button>`).join('');
   return `<div class="tree">
-    ${tnode('room', { glyph: 'room' }, r.name, `${sizeText(r)} · ${cm(r.h)} cm high${r.lockMeasures ? ' · measurements locked' : ''}`)}
+    ${tnode('room', { glyph: 'room' }, r.name, `${sizeText(r)} · ${uLen(r.h)} high${r.lockMeasures ? ' · measurements locked' : ''}`)}
     ${tnode('floor', { style: fl ? (fl.src ? `background-image:url(${blobSrc(fl.src)})` : `background:${fl.color}`) : `background-image:url(${floorPic(r.floor)})` }, 'Floor', fl ? fl.name : FLOORS[r.floor][0])}
     ${walls}
     ${tnode('furniture', { glyph: 'furniture' }, 'Furniture', n ? `${n} piece${n === 1 ? '' : 's'}` : 'None yet')}
@@ -2566,7 +2599,7 @@ function goNode(n) { setNode(n); studio.tab = 'room'; renderPane(); $('pane').sc
 function nodePage() {
   const n = studio.node, [k, a, b] = n.split(':'), par = nodeParent(n), r = studio.room;
   const sub = k === 'op' ? `On the ${WALL_NAMES[studio.wall].toLowerCase()}` : k === 'frame' ? `On the ${WALL_NAMES[studio.wall].toLowerCase()}${r.walls[studio.wall].layout === 'split' ? ', ' + PART_NAMES[studio.part].toLowerCase() : ''}`
-    : k === 'wall' ? `${cm(wallLen(a))} cm long` : k === 'rail' ? `Along the ${WALL_NAMES[a].toLowerCase()}, ${cm(Math.min(r.walls[a].split, r.h))} cm up` : '';
+    : k === 'wall' ? `${uLen(wallLen(a))} long` : k === 'rail' ? `Along the ${WALL_NAMES[a].toLowerCase()}, ${uLen(Math.min(r.walls[a].split, r.h))} up` : '';
   const body = k === 'room' ? roomEditor() : k === 'floor' ? floorNote(r) : k === 'furniture' ? furnitureEditor() : k === 'wall' ? wallEditor(a)
     : k === 'part' ? partEditor(a, b) : k === 'frame' ? frameEditor(a) : k === 'rail' ? railEditor(a) : opEditor(a);
   return `<div class="node-top"><button type="button" class="crumb" data-act="nodeback"><span aria-hidden="true">‹</span> <span data-fill="${fills.push(par ? nodeName(par) : r.name) - 1}"></span></button>
@@ -2585,7 +2618,7 @@ function frameHead(id) {
 function roomEditor() {
   const r = studio.room, lk = !!r.lockMeasures, dis = lk ? 'disabled' : '';
   return `<label class="field"><span>Room name</span><span class="in"><input data-act="rname" maxlength="60" value="${esc(r.name)}"></span></label>
-    <div class="fields">${numField('Width', 'dim', cm(r.w), 'data-k="w" min="100" max="1500" step="1"', 'cm', dis)}${numField('Length', 'dim', cm(r.l), 'data-k="l" min="100" max="1500" step="1"', 'cm', dis)}${numField('Ceiling', 'dim', cm(r.h), 'data-k="h" min="200" max="500" step="1"', 'cm', dis)}</div>
+    <div class="fields">${lenField('Width', 'dim', r.w, 'data-k="w" min="100" max="1500" step="1"', dis)}${lenField('Length', 'dim', r.l, 'data-k="l" min="100" max="1500" step="1"', dis)}${lenField('Ceiling', 'dim', r.h, 'data-k="h" min="200" max="500" step="1"', dis)}</div>${imperial() && !dis ? `<p class="note">${LEN_HINT}</p>` : ''}
     <p class="note">Width runs along the back and front walls, length along the left and right walls. “From the left” is measured facing the wall.</p>
     ${lockBox('data-act="rlock"', lk, 'Lock the measurements')}
     <p class="note">${lk ? 'Locked: the room’s size, its place in the plan, and its windows, doors and radiators can’t be dragged or changed. Untick to change them.'
@@ -2597,17 +2630,17 @@ function furnitureEditor() {
   return `<button type="button" class="btn primary" data-act="addfurn">Add furniture</button>
     <div class="list">${r.items.map(it => `<button type="button" class="lrow" data-act="sel" data-id="${it.id}" aria-pressed="${selId === it.id}">
       <span class="thumb" style="${it.p.photo ? `background-image:url(${assetSrc(it.p.photo)})` : `background-color:${it.p.color}`}"></span>
-      <span class="tx"><b data-fill="${fills.push(it.p.name) - 1}"></b><small class="num">${lockMark(it.locked)}${cm(it.p.w)} × ${cm(it.p.d)} × ${cm(it.p.h)} cm</small></span></button>`).join('') || '<p class="note">Nothing yet. Add a sofa, a bed or anything from a shop.</p>'}</div>
+      <span class="tx"><b data-fill="${fills.push(it.p.name) - 1}"></b><small class="num">${lockMark(it.locked)}${uDims(it.p.w, it.p.d, it.p.h)}</small></span></button>`).join('') || '<p class="note">Nothing yet. Add a sofa, a bed or anything from a shop.</p>'}</div>
     ${r.items.length ? '<p class="note">Tap a piece to rotate, copy or remove it, or drag it in the room.</p>' : ''}`;
 }
 function opEditor(id) {
   const o = studio.room.openings.find(x => x.id === id), lk = !!studio.room.lockMeasures, dis = lk ? 'disabled' : '';
   return `<label class="field"><span>Wall</span><span class="in"><select data-act="op" data-id="${o.id}" data-k="wall" ${dis}>${WALL_IDS.map(w => `<option value="${w}" ${w === o.wall ? 'selected' : ''}>${WALL_NAMES[w]}</option>`).join('')}</select></span></label>
     <div class="fields two">
-      ${numField('From the left', 'op', cm(o.off), `data-id="${o.id}" data-k="off" min="0" step="1"`, 'cm', dis)}
-      ${numField('Width', 'op', cm(o.w), `data-id="${o.id}" data-k="w" min="20" step="1"`, 'cm', dis)}
-      ${numField('Height', 'op', cm(o.h), `data-id="${o.id}" data-k="h" min="10" step="1"`, 'cm', dis)}
-      ${o.kind === 'door' ? '' : numField(o.kind === 'window' ? 'Sill height' : 'From the floor', 'op', cm(o.y), `data-id="${o.id}" data-k="y" min="0" step="1"`, 'cm', dis)}
+      ${lenField('From the left', 'op', o.off, `data-id="${o.id}" data-k="off" min="0" step="1"`, dis)}
+      ${lenField('Width', 'op', o.w, `data-id="${o.id}" data-k="w" min="20" step="1"`, dis, 'in')}
+      ${lenField('Height', 'op', o.h, `data-id="${o.id}" data-k="h" min="10" step="1"`, dis, 'in')}
+      ${o.kind === 'door' ? '' : lenField(o.kind === 'window' ? 'Sill height' : 'From the floor', 'op', o.y, `data-id="${o.id}" data-k="y" min="0" step="1"`, dis, 'in')}
     </div>
     ${lk ? `<p class="note"><span class="lk">${icon('lock', 12)}</span>The room’s measurements are locked, so this ${OP_KINDS[o.kind].toLowerCase()} stays where it is.</p><div><button type="button" class="btn small" data-act="runlock">Unlock the measurements</button></div>`
       : `<p class="note">“From the left” is measured facing the wall. You can also drag it in the room, along this wall or onto another: its distances to the wall's ends, the floor and the ceiling show as it moves.</p>
@@ -2670,7 +2703,7 @@ function listPane() {
       <span class="tx"><b data-mname></b><small>${mm(x.m.face)} × ${mm(x.m.depth)} mm · ${x.plan.text}</small></span>
       <span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">${x.plan.cost !== null ? `<span class="price">${euro(x.plan.cost)}</span>` : priceOnSite(x.m.ref, x.m.url) ? '<small class="note">Price at the shop</small>' : ''}${shopLink(x.m.url, x.m.ref, "Shop ↗", " style=\"font-size:12px\"", "")}</span></div>`).join('')}</div>` : ''}
     <div class="total"><span>Total</span><span class="price">${euro(s.total)}</span></div>
-    <p class="note">${s.missing ? `${s.missing} product${s.missing === 1 ? ' has' : 's have'} no price listed. ` : ''}Generic pieces from Kobo basics have no price.${s.onSite ? ` ${s.onSite} product${s.onSite === 1 ? ' shows its' : 's show their'} price only on the shop’s site, so the total leaves ${s.onSite === 1 ? 'it' : 'them'} out.` : ''}${papers ? ' Wallpaper includes 10 cm per strip to trim, rounded up to the pattern repeat.' : ''}</p>
+    <p class="note">${s.missing ? `${s.missing} product${s.missing === 1 ? ' has' : 's have'} no price listed. ` : ''}Generic pieces from Kobo basics have no price.${s.onSite ? ` ${s.onSite} product${s.onSite === 1 ? ' shows its' : 's show their'} price only on the shop’s site, so the total leaves ${s.onSite === 1 ? 'it' : 'them'} out.` : ''}${papers ? ' Wallpaper includes ${uLen(0.1)} per strip to trim, rounded up to the pattern repeat.' : ''}</p>
     ${(() => { const d = disclosureFor([...s.groups.map(g => g.p), ...s.floorRows.map(x => x.fl), ...s.paperRows.map(x => x.img), ...s.paintRows.map(x => x.paint), ...s.mouldRows.map(x => x.m)]); return d ? `<p class="note">${esc(d)}</p>` : ''; })()}`;
 }
 function fillListNames() {
@@ -2705,7 +2738,7 @@ function finishEditor(f, slot) {
   if (f.type === 'paint' || f.type === 'panel') {
     const mixed = !!(f.paint && f.paint.mix), cur = f.paint, link = cur ? shopLink(cur.url, cur.ref, 'See it in the shop ↗') : '';
     body = `${pickField('Paint', 'pickpaint', `data-slot="${slot}"`, cur ? { thumb: `background:${f.color}`, name: cur.name,
-      sub: subLine(cur.shop, mixed ? 'mixed in the shop' : cur.code, priceEach(cur.price, `a ${cur.tinL.toLocaleString()} L tin`)) }
+      sub: subLine(cur.shop, mixed ? 'mixed in the shop' : cur.code, priceEach(cur.price, `a ${uVol(cur.tinL)} tin`)) }
       : { thumb: `background:${f.color}`, name: 'Your own colour', sub: `${f.color} · not from a shop` })}
       ${mixed ? `<label class="field"><span>Colour code</span><span class="in"><input data-act="fcode" data-slot="${slot}" maxlength="40" value="${esc(cur.code)}" placeholder="NCS S 1005-Y20R, RAL 9010, or the tin’s code"></span></label>` : ''}
       ${mixed || link ? `<p class="note">${mixed ? 'Copy the code from the fan deck or the tin; the shop mixes it. Pick below how it looks on screen.' : ''}${link ? (mixed ? ' ' : '') + link : ''}</p>${linkDisclosure(cur.url, cur.ref)}` : ''}
@@ -2719,8 +2752,8 @@ function finishEditor(f, slot) {
   if (f.type === 'image') {
     const cur = f.img;
     body = `${pickField('Wallpaper', 'pickpaper', `data-slot="${slot}"`, cur && { thumb: `background-image:url(${blobSrc(cur.src)})`, name: cur.name,
-      sub: cur.ref ? subLine(cur.shop, priceEach(cur.price, cur.unit === 'm2' ? 'a m²' : 'a roll')) : 'Your image, not from a shop' }, ['None yet', 'Pick a shop’s paper, or upload a photo of a sample'])}
-      ${cur ? `<p class="note">${cur.mural ? 'A mural: one picture stretched to cover this part of the wall.' : `One repeat is ${cur.width} cm wide.`}${shopLink(cur.url, cur.ref, 'See it in the shop ↗', '', ' ')}</p>${linkDisclosure(cur.url, cur.ref)}` : '<p class="note">Pick a paper, or upload a photo of a sample.</p>'}
+      sub: cur.ref ? subLine(cur.shop, priceEach(cur.unit === 'm2' ? uAreaPrice(cur.price) : cur.price, cur.unit === 'm2' ? `a ${uAreaUnit()}` : 'a roll')) : 'Your image, not from a shop' }, ['None yet', 'Pick a shop’s paper, or upload a photo of a sample'])}
+      ${cur ? `<p class="note">${cur.mural ? 'A mural: one picture stretched to cover this part of the wall.' : `One repeat is ${uLen(cur.width / 100, 'in')} wide.`}${shopLink(cur.url, cur.ref, 'See it in the shop ↗', '', ' ')}</p>${linkDisclosure(cur.url, cur.ref)}` : '<p class="note">Pick a paper, or upload a photo of a sample.</p>'}
       ${cur && !cur.mural && !cur.ref ? numField('Repeat width', 'fsize', f.imgW, `data-slot="${slot}" min="5" max="400" step="1"`) : ''}`;
   }
   return `<div class="types" role="group" aria-label="Kind of finish">${tw}</div>${body}`;
@@ -2733,7 +2766,7 @@ function mouldPick(act, cur) {
   return `${pickField('', 'pickmould', `data-v="${act}"`, cur && { html: profileSvg(cur, '#d8c3a0'), name: cur.name + (listed ? '' : ' (no longer listed)'),
     sub: subLine(cur.shop, `${mm(cur.face)} × ${mm(cur.depth)} mm`, priceEach(cur.price, 'a strip')) }, ['Any moulding, not from a shop', inShops(list.length, list.length === 1 ? 'moulding' : 'mouldings')])}
     ${plan ? `<div>${plan.text}</div>${plan.cost !== null ? `<div class="price">${euro(plan.cost)}</div>` : ''}
-    <p class="note">Across the whole home: each frame side and rail stretch cut from ${cur.len.toLocaleString()} m strips, corners mitred, 5 mm lost a cut.${shopLink(cur.url, cur.ref, "Shop ↗", "", " ")}</p>${linkDisclosure(cur.url, cur.ref)}` : ''}`;
+    <p class="note">Across the whole home: each frame side and rail stretch cut from ${uRun(cur.len, 2)} strips, corners mitred, ${uMm(0.005)} lost a cut.${shopLink(cur.url, cur.ref, "Shop ↗", "", " ")}</p>${linkDisclosure(cur.url, cur.ref)}` : ''}`;
 }
 /* What can be added to a wall or a part of it, as buttons under its lines. */
 function addRow(wid, key) {
@@ -2750,7 +2783,7 @@ function wallEditor(wid) {
   return `<div class="pair"><button type="button" class="btn small" data-act="wallzoom">Zoom to this wall</button><button type="button" class="btn small" data-act="wallroom">Whole room</button></div>
     <button type="button" class="btn small" data-act="wallproject">Project this wall</button>
     ${psec('Layout', `<div class="seg wide" role="group" aria-label="Layout"><button type="button" data-act="layout" data-v="whole" aria-pressed="${!split}">One part</button><button type="button" data-act="layout" data-v="split" aria-pressed="${split}">Split in two</button></div>
-      ${split ? numField('Split height', 'split', cm(cfg.split), 'min="20" max="400" step="1"') : ''}`)}
+      ${split ? lenField('Split height', 'split', cfg.split, 'min="20" max="400" step="1"') : ''}`)}
     ${split ? '' : psec('Finish', `${finishEditor(z.f, 'f')}${paperNote(z.f)}${baseNote(z.f, 'f')}${paintNote(z.f)}`)}
     ${psec('On this wall', `${kids ? `<div class="tree">${kids}</div>` : '<p class="note">Nothing yet.</p>'}${addRow(wid)}`)}
     ${psec('', '<button type="button" class="btn" data-act="allwalls">Use this wall on all four walls</button>')}`;
@@ -2774,8 +2807,8 @@ function frameEditor(id) {
   return `<div class="seg wide" role="group" aria-label="Kind">${FRAME_STYLES.map(([k, nm]) => `<button type="button" data-act="kstyle" data-v="${k}" aria-pressed="${f.style === k}">${nm}</button>`).join('')}</div>
     ${f.style === 'mould' ? psec('Moulding', `${mouldPick('fmould', f.moulding)}`) : ''}
     ${soft ? psec('Fabric colour', swatchRow('kcolor', f.mould, '', true)) : tops ? psec('Panel', inside('Plain colour') + (f.inner ? '' : paint)) : psec('Colour', paint)}
-    ${psec('Size and place', `<div class="fields two">${numField('Width', 'kdim', cm(f.w), 'data-k="w" min="5" max="1500" step="1"')}${numField('Height', 'kdim', cm(f.h), 'data-k="h" min="5" max="500" step="1"')}
-      ${numField('From the left', 'kpos', cm(f.u), 'data-k="u" min="0" max="1500" step="1"')}${numField('From the floor', 'kpos', cm(f.v), 'data-k="v" min="0" max="500" step="1"')}</div>
+    ${psec('Size and place', `<div class="fields two">${lenField('Width', 'kdim', f.w, 'data-k="w" min="5" max="1500" step="1"', '', 'in')}${lenField('Height', 'kdim', f.h, 'data-k="h" min="5" max="500" step="1"', '', 'in')}
+      ${lenField('From the left', 'kpos', f.u, 'data-k="u" min="0" max="1500" step="1"')}${lenField('From the floor', 'kpos', f.v, 'data-k="v" min="0" max="500" step="1"')}</div>
       <p class="note">“From the left” is measured facing the wall. You can also drag it in the room, along this wall or onto another.</p>`)}
     ${soft || tops ? '' : psec('Inside', inside('Same as the wall'))}
     ${psec('', `${n > 1 ? `<p class="note">Linked with ${n - 1} other${n === 2 ? '' : 's'}: its kind, moulding, colour, size and inside are theirs too, so a change here changes them all; its place is its own.</p>` : ''}
@@ -2792,7 +2825,7 @@ function railEditor(wid) {
 /* A moulding's or a rail's colour: a paint from the library (Kobo's or a shop's ready-made colours; its tins go on the shopping list),
    the colour it takes with none (auto: { color, name, sub }), or any colour typed in. The hex field is empty for the first two. */
 function trimPaintField(pickAct, hexAct, paint, color, auto) {
-  const cur = paint ? { thumb: `background:${color || paint.color}`, name: paint.name, sub: subLine(paint.shop, paint.code, priceEach(paint.price, `a ${paint.tinL.toLocaleString()} L tin`)) }
+  const cur = paint ? { thumb: `background:${color || paint.color}`, name: paint.name, sub: subLine(paint.shop, paint.code, priceEach(paint.price, `a ${uVol(paint.tinL)} tin`)) }
     : color ? { thumb: `background:${color}`, name: 'Your own colour', sub: `${color} · not from a shop` }
     : { thumb: `background:${auto.color}`, name: auto.name, sub: auto.sub };
   return `${pickField('', pickAct, '', cur)}
@@ -2861,7 +2894,7 @@ function mouldingPlan(rooms, m) {
   }
   const fmt = (v) => v.toLocaleString(undefined, { maximumFractionDigits: 1 });
   return { pieces: pieces.length, metres, strips, cost: m.price !== null ? strips * m.price : null,
-    text: `${strips} strip${strips === 1 ? '' : 's'} of ${fmt(m.len)} m · ${pieces.length} piece${pieces.length === 1 ? '' : 's'}, ${fmt(metres)} m in all` };
+    text: `${strips} strip${strips === 1 ? '' : 's'} of ${uRun(m.len, 2)} · ${pieces.length} piece${pieces.length === 1 ? '' : 's'}, ${uRun(metres)} in all` };
 }
 /* Litres of a shop's paint across the whole home: the area it covers (walls minus windows and doors, the insides of mouldings, and
    the mouldings, painted panels and rails painted with it) × coats ÷ coverage, in whole tins. */
@@ -2884,7 +2917,7 @@ function paintPlan(rooms, paint) {
   const litres = area * paint.coats / paint.coverage, tins = area > 0.01 ? Math.ceil(litres / paint.tinL - 1e-6) : 0;
   const fmt = (v) => v.toLocaleString(undefined, { maximumFractionDigits: 1 });       // a tin's size as the shop labels it: 0.75 L, not 0.8
   return { area, litres, tins, cost: paint.price !== null ? tins * paint.price : null,
-    text: `${tins} tin${tins === 1 ? '' : 's'} of ${paint.tinL.toLocaleString(undefined, { maximumFractionDigits: 2 })} L · ${fmt(litres)} L for ${fmt(area)} m², ${paint.coats} coat${paint.coats === 1 ? '' : 's'}` };
+    text: `${tins} tin${tins === 1 ? '' : 's'} of ${uVol(paint.tinL)} · ${uVol(litres, 1)} for ${uArea(area)}, ${paint.coats} coat${paint.coats === 1 ? '' : 's'}` };
 }
 function paintNote(f) {
   const paint = f && (f.type === 'paint' || f.type === 'panel') && f.paint;
@@ -2909,17 +2942,17 @@ function baseNote(f, slot) {
   const paints = allProducts().filter(p => p.kind === 'paint' && !(p.paint && p.paint.mix)), plan = paintPlan(studio.home.rooms, b), own = b.ref !== 'base:any';
   return `<div class="finish">${box}
     ${pickField('Paint', 'pickbase', `data-slot="${slot}"`, own && { thumb: `background:${b.color || '#e6e3dc'}`, name: b.name,
-      sub: subLine(b.shop, b.code, priceEach(b.price, `a ${b.tinL.toLocaleString()} L tin`)) }, ['Any paint', inShops(paints.length, paints.length === 1 ? 'paint' : 'paints')])}
+      sub: subLine(b.shop, b.code, priceEach(b.price, `a ${uVol(b.tinL)} tin`)) }, ['Any paint', inShops(paints.length, paints.length === 1 ? 'paint' : 'paints')])}
     ${own && b.url ? `<p class="note">${shopLink(b.url, b.ref, 'See it in the shop ↗')}</p>${linkDisclosure(b.url, b.ref)}` : ''}
     ${numField('Coats', 'fbasecoats', b.coats, `data-slot="${slot}" min="1" max="4" step="1"`, '')}
     <div>${plan.text}</div>${plan.cost !== null ? `<div class="price">${euro(plan.cost)}</div>` : ''}
-    <p class="note">Across the whole home, on every wall papered with this base, windows and doors left out. ${own ? 'Coverage and tin size from the shop.' : `Any paint: 10 m² a litre and 4 L tins assumed${paints.length ? '; pick a shop’s paint for its own coverage and price' : ''}.`}</p></div>`;
+    <p class="note">Across the whole home, on every wall papered with this base, windows and doors left out. ${own ? 'Coverage and tin size from the shop.' : `Any paint: ${uCover(10)} and ${uVol(4)} tins assumed${paints.length ? '; pick a shop’s paint for its own coverage and price' : ''}.`}</p></div>`;
 }
 function paperNote(f) {
   const img = f && f.type === 'image' && f.img;
   if (!img) return '';
   const plan = paperPlan(studio.home.rooms, img);
-  return `<div class="finish"><div class="fin-h">How much paper</div><div>${plan.text}</div>${plan.cost !== null ? `<div class="price">${euro(plan.cost)}</div>` : ''}<p class="note">Across the whole home. ${img.ref ? 'Roll size from the shop.' : 'For your own image, rolls of 53 cm × 10.05 m are assumed.'}</p></div>`;
+  return `<div class="finish"><div class="fin-h">How much paper</div><div>${plan.text}</div>${plan.cost !== null ? `<div class="price">${euro(plan.cost)}</div>` : ''}<p class="note">Across the whole home. ${img.ref ? 'Roll size from the shop.' : `For your own image, rolls of ${uLen(0.53, 'in')} × ${uRun(10.05, 2)} are assumed.`}</p></div>`;
 }
 
 /* ---------- Flooring from shops ---------- */
@@ -2938,16 +2971,16 @@ function floorPlan(rooms, fl) {
   const tail = ex.length > 1 ? ' + extra for cuts' : ex[0] ? ` + ${ex[0]}% for cuts` : '';
   if (fl.pack) {
     const packs = area > 0.01 ? Math.ceil(need / fl.pack - 1e-6) : 0;
-    return { area, packs, cost: fl.price !== null ? packs * fl.price : null, text: `${packs} pack${packs === 1 ? '' : 's'} of ${fmt(fl.pack)} m² · ${fmt(area)} m² of floor${tail}` };
+    return { area, packs, cost: fl.price !== null ? packs * fl.price : null, text: `${packs} pack${packs === 1 ? '' : 's'} of ${uArea(fl.pack, 2)} · ${uArea(area, 2)} of floor${tail}` };
   }
   const m2 = Math.ceil(need * 10 - 1e-6) / 10;
-  return { area, m2, cost: fl.price !== null ? m2 * fl.price : null, text: `${fmt(m2)} m² · ${fmt(area)} m² of floor${tail}` };
+  return { area, m2, cost: fl.price !== null ? m2 * fl.price : null, text: `${uOrder(m2, 2)} · ${uArea(area, 2)} of floor${tail}` };
 }
 /* The room's floor: one field that opens the picker (Kobo's floors and the shops'), and for a shop's, what the whole home needs. */
 function floorNote(r) {
   const fl = r.flooring, many = studio.home.rooms.length > 1;
   const pick = pickField('', 'pickfloor', '', fl ? { thumb: fl.src ? `background-image:url(${blobSrc(fl.src)})` : `background:${fl.color}`,
-    name: fl.name, sub: subLine(fl.shop, priceEach(fl.price, fl.pack ? `a pack of ${fl.pack.toLocaleString()} m²` : 'a m²')) }
+    name: fl.name, sub: subLine(fl.shop, priceEach(fl.pack ? fl.price : uAreaPrice(fl.price), fl.pack ? `a pack of ${uArea(fl.pack, 2)}` : `a ${uAreaUnit()}`)) }
     : { thumb: `background-image:url(${floorPic(r.floor)})`, name: FLOORS[r.floor][0], sub: 'Kobo basics · drawn by Kobo, no shop' });
   if (!fl) return pick;
   const plan = floorPlan(studio.home.rooms, fl), link = shopLink(fl.url, fl.ref, 'See it in the shop ↗');
@@ -2999,10 +3032,10 @@ function paperPlan(rooms, img) {
   for (const pc of pieces) { const i = rolls.findIndex(left => left >= pc - 1e-6); if (i >= 0) rolls[i] -= pc; else rolls.push(rl - Math.min(pc, rl)); }
   const fmt = (v) => v.toLocaleString(undefined, { maximumFractionDigits: 1 });
   if (img.mural || img.unit === 'm2') {
-    return { uses, area, cost: img.price !== null ? order * img.price : null, text: `Order ${fmt(order)} m² (made to measure, 5 cm extra on every side)` };
+    return { uses, area, cost: img.price !== null ? order * img.price : null, text: `Order ${uOrder(order)} (made to measure, ${uLen(0.05, 'in')} extra on every side)` };
   }
   return { uses, area, rolls: rolls.length, cost: img.price !== null ? rolls.length * img.price : null,
-    text: `${rolls.length} roll${rolls.length === 1 ? '' : 's'} · ${pieces.length} strip${pieces.length === 1 ? '' : 's'} up to ${Math.round((pieces[0] || 0) * 100)} cm · covers ${fmt(area)} m²` };
+    text: `${rolls.length} roll${rolls.length === 1 ? '' : 's'} · ${pieces.length} strip${pieces.length === 1 ? '' : 's'} up to ${uLen(pieces[0] || 0)} · covers ${uArea(area)}` };
 }
 
 /* ---------- Pane events ---------- */
@@ -3019,7 +3052,7 @@ async function paneEvent(e) {
   if (r && r.lockMeasures && ['dim', 'op', 'opadd', 'opdel', 'rdel'].includes(act)) { rerender(); return; }
   // room
   if (act === 'dim' && type === 'change') {
-    const v = +t.value / 100, k = t.dataset.k, lim = { w: [1, 15], l: [1, 15], h: [2, 5] }[k];
+    const v = readLen(t.value), k = t.dataset.k, lim = { w: [1, 15], l: [1, 15], h: [2, 5] }[k];
     if (!(v >= lim[0] && v <= lim[1])) { rerender(); return; }
     r[k] = v;
     Object.assign(r, cleanRoom(r), { items: r.items });
@@ -3065,7 +3098,7 @@ async function paneEvent(e) {
     const o = r.openings.find(x => x.id === t.dataset.id); if (!o) return;
     const k = t.dataset.k;
     if (k === 'wall') o.wall = t.value;
-    else { const v = +t.value / 100; if (!isFinite(v)) return; o[k] = v; }
+    else { const v = readLen(t.value); if (!isFinite(v)) { rerender(); return; } o[k] = v; }
     const len = o.wall === 'back' || o.wall === 'front' ? r.w : r.l;
     o.w = clamp(o.w, 0.2, len); o.off = clamp(o.off, 0, len - o.w); o.h = clamp(o.h, 0.1, r.h - 0.02); o.y = o.kind === 'door' ? 0 : clamp(o.y, 0, r.h - o.h - 0.02);
     changed(true); rerender(); return;
@@ -3099,7 +3132,7 @@ async function paneEvent(e) {
   if (act === 'wallproject') { openProjector(r, wid); return; }
   if (act === 'wallroom') { setMode('3d'); resetView(true); return; }
   if (act === 'layout') { cfg.layout = t.dataset.v; if (cfg.layout === 'split') studio.part = 'hi'; changed(true); rerender(); return; }
-  if (act === 'split' && type === 'change') { const v = +t.value / 100; if (v >= 0.2 && v <= r.h - 0.1) cfg.split = v; changed(true); rerender(); return; }
+  if (act === 'split' && type === 'change') { const v = readLen(t.value); if (v >= 0.2 && v <= r.h - 0.1) cfg.split = v; changed(true); rerender(); return; }
   if (act === 'railStyle') { cfg.railStyle = t.dataset.v; changed(true); rerender(); return; }
   if (act === 'pickmould') {              // a moulding no longer listed stays until another is picked
     const which = t.dataset.v, fr = curFrame(), was = which === 'fmould' ? fr && fr.moulding : cfg.railM;
@@ -3134,7 +3167,7 @@ async function paneEvent(e) {
   }
   if (fr && act === 'kinner') { fr.inner = t.dataset.v === 'own' ? (fr.inner || defaultFinish({ color: '#d9a195' })) : null; changed(true); rerender(); return; }
   if (fr && (act === 'kdim' || act === 'kpos') && type === 'change') {
-    const v = +t.value / 100, k = t.dataset.k, len = frameLen(r, fr.wall);
+    const v = readLen(t.value), k = t.dataset.k, len = frameLen(r, fr.wall);
     if (!isFinite(v) || (act === 'kdim' && v < 0.05)) { rerender(); return; }
     if (k === 'w') fr.w = Math.min(v, len); else if (k === 'h') fr.h = Math.min(v, r.h); else fr[k] = v;
     fr.u = clamp(fr.u, 0, Math.max(0, len - fr.w)); fr.v = clamp(fr.v, 0, Math.max(0, r.h - fr.h));
@@ -3188,7 +3221,7 @@ async function paneEvent(e) {
   if (act === 'fbase') { f.base = t.checked ? anyBase() : null; changed(true); rerender(); return; }
   if (act === 'pickbase' && f.base) {
     pickMaterial({ kind: 'paint', title: 'Paint under the wallpaper', list: allProducts().filter(p => p.kind === 'paint' && p.paint && !p.paint.mix),
-      cur: f.base.ref !== 'base:any' ? f.base.ref : null, none: ['Any paint', '10 m² a litre and 4 L tins assumed'],
+      cur: f.base.ref !== 'base:any' ? f.base.ref : null, none: ['Any paint', `${uCover(10)} and ${uVol(4)} tins assumed`],
       onPick: (p) => { f.base = p ? cleanPaint({ ref: p.ref, name: p.name, shop: shopName(p), url: p.url, price: p.price, color: p.color, ...p.paint, coats: f.base.coats }) : anyBase(f.base.coats); changed(true); renderPane(); } });
     return;
   }
@@ -3448,7 +3481,7 @@ engineHooks.onToolTap = (t, hit) => {
     studio.measure.push({ point: hit.point, normal: hit.normal, name: faceName(hit) });
     const [a, b] = studio.measure;
     if (!b) drawMeasure([a.point], null, '');
-    else { const m = measureBetween(a, b); drawMeasure([a.point, b.point], [m.from, m.to], `${cm(m.d)} cm`); }
+    else { const m = measureBetween(a, b); drawMeasure([a.point, b.point], [m.from, m.to], uLen(m.d)); }
     renderProps(); return;
   }
   if (t === 'paint') {
@@ -3501,7 +3534,7 @@ function toolPanel(el) {
   if (tool === 'measure') {
     const [a, b] = studio.measure, m = b && measureBetween(a, b);
     el.innerHTML = head('Measure') + (!a ? '<p class="note">Tap a face: a wall, the side of a piece of furniture, the floor. Then tap a second face.</p>'
-      : `${m ? `<div class="measure">${cm(m.d)} cm</div>` : ''}<dl class="kv"><dt>From</dt><dd ${fill(a.name)}></dd>${b ? `<dt>To</dt><dd ${fill(b.name)}></dd>` : ''}</dl>
+      : `${m ? `<div class="measure">${uLen(m.d)}</div>` : ''}<dl class="kv"><dt>From</dt><dd ${fill(a.name)}></dd>${b ? `<dt>To</dt><dd ${fill(b.name)}></dd>` : ''}</dl>
         <p class="note">${!b ? 'Now tap the second face.' : m.along ? 'Both points are on the same face, so this is the straight line between them.' : 'Measured straight out from the first face, so for two faces that look at each other it doesn’t matter where on the second you tap.'}</p>
         ${b ? '<p class="note">Tap again to start a new measurement.</p>' : ''}`);
   } else {
@@ -3511,10 +3544,11 @@ function toolPanel(el) {
     const fmt = (v) => v.toLocaleString(undefined, { maximumFractionDigits: 1 });
     const field = (label, k, v, attrs, unit) => `<label class="field"><span>${label}</span><span class="in"><input type="number" inputmode="decimal" data-tl="${k}" value="${v}" ${attrs}><span class="u">${unit}</span></span></label>`;
     el.innerHTML = head('Paint') + (!rows.length ? '<p class="note">Tap walls or furniture to add them. Tap one again to take it off.</p>'
-      : `<div class="list">${rows.map((x, n) => `<div class="surf"><span class="tx"><b ${fill(x.i.name)}></b><small ${fill(x.i.where)}></small></span><span class="num">${fmt(x.i.area)} m²</span><button type="button" class="btn small" data-tl="off" data-n="${n}" aria-label="Take off">×</button></div>`).join('')}</div>`)
-      + `<div class="fields two">${field('Coats', 'coats', P.coats, 'min="1" max="4" step="1"', '')}${field('Covers', 'coverage', P.coverage, 'min="2" max="25" step="0.5"', 'm²/L')}${field('Tin size', 'tinL', P.tinL, 'min="0.1" max="30" step="0.25"', 'L')}</div>`
-      + (rows.length ? `<div class="total"><span>${tins} tin${tins === 1 ? '' : 's'} of ${P.tinL.toLocaleString(undefined, { maximumFractionDigits: 2 })} L</span><span class="num">${fmt(litres)} L</span></div>
-        <p class="note">${fmt(area)} m² × ${P.coats} coat${P.coats === 1 ? '' : 's'} ÷ ${fmt(P.coverage)} m²/L. Windows and doors left out. The tin says how much it covers: wall paint is often 10–12 m²/L, furniture paint more.</p>` : '');
+      : `<div class="list">${rows.map((x, n) => `<div class="surf"><span class="tx"><b ${fill(x.i.name)}></b><small ${fill(x.i.where)}></small></span><span class="num">${uArea(x.i.area)}</span><button type="button" class="btn small" data-tl="off" data-n="${n}" aria-label="Take off">×</button></div>`).join('')}</div>`)
+      + `<div class="fields two">${field('Coats', 'coats', P.coats, 'min="1" max="4" step="1"', '')}${imperial() ? field('Covers', 'coverage', Math.round(P.coverage * GALLON / SQFT), 'min="80" max="1000" step="5"', 'sq ft/gal') + field('Tin size', 'tinL', +(P.tinL / GALLON).toFixed(2), 'min="0.03" max="8" step="0.05"', 'gal')
+        : field('Covers', 'coverage', P.coverage, 'min="2" max="25" step="0.5"', 'm²/L') + field('Tin size', 'tinL', P.tinL, 'min="0.1" max="30" step="0.25"', 'L')}</div>`
+      + (rows.length ? `<div class="total"><span>${tins} tin${tins === 1 ? '' : 's'} of ${uVol(P.tinL)}</span><span class="num">${uVol(litres, 1)}</span></div>
+        <p class="note">${uArea(area)} × ${P.coats} coat${P.coats === 1 ? '' : 's'} ÷ ${uCover(P.coverage)}. Windows and doors left out. The tin says how much it covers: wall paint is often ${imperial() ? '400 to 500 sq ft/gal' : '10–12 m²/L'}, furniture paint more.</p>` : '');
   }
   for (const n of el.querySelectorAll('[data-tf]')) n.textContent = names[+n.dataset.tf] || '';
 }
@@ -3525,7 +3559,8 @@ function toolEvent(e) {
   if (e.type === 'click' && k === 'off') { P.surfaces.splice(+t.dataset.n, 1); renderProps(); return; }
   if (e.type === 'change' && (k === 'coats' || k === 'coverage' || k === 'tinL')) {
     const lim = { coats: [1, 4, 2], coverage: [2, 25, 10], tinL: [0.1, 30, 4] }[k];
-    P[k] = clamp(+t.value || lim[2], lim[0], lim[1]); if (k === 'coats') P.coats = Math.round(P.coats);
+    const per = imperial() ? { coverage: SQFT / GALLON, tinL: GALLON }[k] || 1 : 1;      // sq ft/gal and gal, back to m²/L and L
+    P[k] = clamp(+t.value * per || lim[2], lim[0], lim[1]); if (k === 'coats') P.coats = Math.round(P.coats);
     setTimeout(() => {                  // after focus has moved on (change fires first): redraw, and keep the cursor where Tab took it
       const a = document.activeElement, nk = a && $('props').contains(a) && a.dataset.tl;
       renderProps();
@@ -3554,10 +3589,10 @@ function drawProps() {
       ${cost || how ? `<div class="head-act">${cost ? `<span class="price">${cost}</span>` : ''}${how ? `<button type="button" class="btn small primary" data-pr="how">${icon('hammer', 15)}See how it’s made</button>` : ''}</div>` : ''}</div>
     ${p.photo ? `<img alt="" src="${assetSrc(p.photo)}" style="border-radius:10px;aspect-ratio:4/3;object-fit:cover;width:100%;background:var(--surface-2)" onerror="this.remove()">` : ''}
     ${p.ref.startsWith('shop:') && (allProducts().find(x => x.ref === p.ref) || {}).curated ? '<p class="note">Copied from the shop’s website by Kobo. Check the link for today’s price.</p>' : ''}
-    <dl class="kv"><dt>Shop</dt><dd id="pr-shop"></dd><dt>Size</dt><dd class="num">${cm(p.w)} × ${cm(p.d)} × ${cm(p.h)} cm</dd></dl>
+    <dl class="kv"><dt>Shop</dt><dd id="pr-shop"></dd><dt>Size</dt><dd class="num">${uDims(p.w, p.d, p.h)}</dd></dl>
     ${shopLink(p.url, p.ref, "See it in the shop ↗", " class=\"btn small\"", "")}${linkDisclosure(p.url, p.ref)}
     ${how && edit && !studio.share && !studio.version && piecesOn() && S.uid ? `<button type="button" class="btn small" data-pr="publish">${it.piece ? 'Update the project' : 'Publish as a project'}</button>` : ''}
-    ${canSize ? `<div class="fields">${numField('Width', 'pw', cm(p.w), 'data-k="w" min="5" max="800"')}${numField('Depth', 'pw', cm(p.d), 'data-k="d" min="5" max="800"')}${numField('Height', 'pw', cm(p.h), 'data-k="h" min="1" max="400"')}</div>
+    ${canSize ? `<div class="fields">${lenField('Width', 'pw', p.w, 'data-k="w" min="5" max="800"', '', 'in')}${lenField('Depth', 'pw', p.d, 'data-k="d" min="5" max="800"', '', 'in')}${lenField('Height', 'pw', p.h, 'data-k="h" min="1" max="400"', '', 'in')}</div>
       <div class="swatches">${PRESETS.map(([n, c]) => `<button type="button" class="dot" data-pr="color" data-v="${c}" title="${n}" aria-label="${n}" aria-pressed="${p.color === c}" style="background:${c}"></button>`).join('')}<label class="in" style="width:44px"><input type="color" data-pr="colorpick" value="${p.color}" aria-label="Any colour" style="height:26px;padding:2px;border:0"></label></div>` : ''}
     ${edit && !locked && p.kind === 'lamp' ? lampLightHtml(it) : ''}
     ${edit ? `${lockBox('data-pr="lock"', locked, 'Lock in place')}${locked ? '<p class="note">Locked: it can’t be dragged, rotated, resized, recoloured or removed. Untick to change it.</p>' : ''}
@@ -3604,7 +3639,7 @@ async function propsEvent(e) {
   }
   if (k === 'colorpick' && e.type === 'input') { it.p.color = t.value; buildItem(it); syncLamps(); changed(false); return; }
   if (t.dataset.act === 'pw' && e.type === 'change') {
-    const v = +t.value / 100; if (!(v >= 0.01 && v <= 8)) { renderProps(); return; }
+    const v = readLen(t.value); if (!(v >= 0.01 && v <= 8)) { renderProps(); return; }
     it.p[t.dataset.k] = v; const c = clampItem(room, it); it.x = c.x; it.z = c.z;
     buildItem(it); syncLamps(); showSelection(); changed(false); renderProps();
   }
