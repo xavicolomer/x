@@ -6,23 +6,82 @@
   const es = document.documentElement.lang === 'es';
   const IMG = es ? '../img/' : 'img/';
 
+  /* ---------- Units ----------
+     The page is written in metric. In a browser set to a country that measures homes in feet and inches, every figure
+     tagged data-u (its value in metres) is shown the way the app shows it, to the same rounding: rooms in feet and inches
+     to the half inch, pieces in inches, cuts to the sixteenth, areas in sq ft. The app keeps a person's own pick under
+     kobo-units, but on app.kobo.design, which this page can't read; so the page uses the app's rule for people who haven't
+     picked. Keep browserRegion and countryUnits in step with src/app-data.js. The HTML, its descriptions and its
+     structured data stay metric; a crawler that runs scripts in a US browser (Google's does) sees the figures in inches. */
+  function browserRegion() {
+    try {
+      const langs = [...(navigator.languages || []), navigator.language].filter(l => typeof l === 'string' && l);
+      for (const l of langs) { const r = new Intl.Locale(l).region; if (r) return r; }
+      return langs.length ? new Intl.Locale(langs[0]).maximize().region || '' : '';
+    } catch (e) { return ''; }
+  }
+  const browserZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } };
+  function countryUnits(region, zone) {                // a copy of the app's: change both together
+    return ['US', 'LR', 'MM'].includes(region) ? 'imperial' : 'metric';
+  }
+  const IMP = countryUnits(browserRegion(), browserZone()) === 'imperial';
+  const INCH = 0.0254, SQFT = 0.3048 * 0.3048;
+  const FRACS = { '1/2': '½', '1/4': '¼', '3/4': '¾', '1/8': '⅛', '3/8': '⅜', '5/8': '⅝', '7/8': '⅞' };
+  const num = (v, d = 1) => v.toLocaleString(es ? 'es' : 'en', { maximumFractionDigits: d, minimumFractionDigits: 0 });
+  const fix1 = (v) => v.toLocaleString(es ? 'es' : 'en', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  function inchText(x, den = 2) {                     // 35½, ¾, 23 5/16
+    const n = Math.round(Math.max(0, x) * den), w = Math.floor(n / den);
+    let f = n - w * den, d = den;
+    while (f && f % 2 === 0) { f /= 2; d /= 2; }
+    if (!f) return String(w);
+    const g = FRACS[`${f}/${d}`];
+    return g ? (w ? w + g : g) : w ? `${w} ${f}/${d}` : `${f}/${d}`;
+  }
+  function feet(m) {                                   // 11′ 9½″ from 2 ft up, 18½″ below
+    const h = Math.round(m / INCH * 2) / 2;
+    if (h < 24) return `${inchText(h)}″`;
+    const ft = Math.floor(h / 12), i = h - ft * 12;
+    return i ? `${ft}′ ${inchText(i)}″` : `${ft}′`;
+  }
+  const cm = (m) => num(Math.round(m * 1000) / 10);
+  const IN = es ? 'pulg.' : 'in', SQ = es ? 'pies²' : 'sq ft';
+  const F = {
+    len: (m) => (IMP ? feet(m) : `${cm(m)} cm`),
+    in: (m) => (IMP ? `${inchText(m / INCH)}″` : `${cm(m)} cm`),
+    floor: (w, l) => (IMP ? `${feet(w)} × ${feet(l)}` : `${cm(w)} × ${cm(l)} cm`),
+    by: (w, l) => (IMP ? `${feet(w)} ${es ? 'por' : 'by'} ${feet(l)}` : `${cm(w)} ${es ? 'por' : 'by'} ${cm(l)} cm`),
+    dims: (...ms) => (IMP ? `${ms.map(m => inchText(m / INCH)).join(' × ')} ${IN}` : `${ms.map(cm).join(' × ')} cm`),
+    cut: (...ms) => (IMP ? `${ms.map(m => inchText(m / INCH, 16)).join(' × ')} ${IN}` : `${ms.map(m => fix1(m * 100)).join(' × ')} cm`),
+    area: (m2) => (IMP ? `${num(m2 / SQFT, 0)} ${SQ}` : `${num(m2)} m²`),
+    order: (m2) => (IMP ? `${num(m2 / SQFT, 0)} ${SQ} (${num(m2)} m²)` : `${num(m2)} m²`),   // a floor is sold by the m²
+  };
+  if (IMP) {
+    document.querySelectorAll('[data-u]').forEach((el) => {
+      const [k, ...v] = el.dataset.u.split(' ');
+      if (F[k]) el.textContent = F[k](...v.map(Number));
+    });
+    const plan = $('plan-t');
+    if (plan) plan.textContent = es
+      ? `El plano del dormitorio: ${F.len(3.6)} de ancho y ${F.len(4.2)} de largo, con una mesita a ${F.in(0.48)} de la pared lateral.`
+      : `The bedroom’s plan: ${F.len(3.6)} wide and ${F.len(4.2)} long, with a bedside table ${F.in(0.48)} from the side wall.`;
+  }
+
   /* ---------- The room: three switches, eight renders ----------
      Each render is the same camera on the same room in Kobo, with or without the bedside tables (n), the sage paint (p)
      and the honey oak floor (f). A switch swaps to the render that has it. */
+  const sizes = { n: F.dims(0.45, 0.4, 0.5), p: F.area(4.3), f: F.area(15.1) };
   const T = es ? {
-    base: 'Un dormitorio en 3D de 360 por 420 cm: una cama doble, un armario y una alfombra',
-    n: ['con dos mesitas de noche de madera', 'Mesitas importadas: 45 × 40 × 50 cm cada una.', 'Mesitas quitadas.'],
-    p: ['con el friso pintado de verde salvia', 'Pintura salvia en el friso: 4,3 m².', 'Friso en blanco otra vez.'],
-    f: ['sobre un suelo de roble miel', 'Suelo de roble miel: 15,1 m².', 'Suelo de roble claro otra vez.'],
-    floor0: 'sobre un suelo de roble claro', see: 'Verlo en tu casa', hide: 'Cerrar la vista',
-    sizes: { n: '45 × 40 × 50 cm', p: '4,3 m²', f: '15,1 m²' },
+    base: `Un dormitorio en 3D de ${F.by(3.6, 4.2)}: una cama doble, un armario y una alfombra`,
+    n: ['con dos mesitas de noche de madera', `Mesitas importadas: ${sizes.n} cada una.`, 'Mesitas quitadas.'],
+    p: ['con el friso pintado de verde salvia', `Pintura salvia en el friso: ${sizes.p}.`, 'Friso en blanco otra vez.'],
+    f: ['sobre un suelo de roble miel', `Suelo de roble miel: ${sizes.f}.`, 'Suelo de roble claro otra vez.'],
+    floor0: 'sobre un suelo de roble claro', see: 'Verlo en tu casa', hide: 'Cerrar la vista', sizes,
   } : {
-    base: 'A bedroom in 3D, 360 by 420 cm: a double bed, a wardrobe and a rug',
-    n: ['with two wooden bedside tables', 'Bedside tables imported: 45 × 40 × 50 cm each.', 'Bedside tables taken out.'],
-    p: ['with sage green panelling behind the bed', 'Sage on the panelling: 4.3 m².', 'Panelling back to white.'],
-    f: ['on a honey oak floor', 'Honey oak floor: 15.1 m².', 'Floor back to pale oak.'],
-    floor0: 'on a pale oak floor', see: 'See it in your home', hide: 'Close the preview',
-    sizes: { n: '45 × 40 × 50 cm', p: '4.3 m²', f: '15.1 m²' },
+    base: `A bedroom in 3D, ${F.by(3.6, 4.2)}: a double bed, a wardrobe and a rug`,
+    n: ['with two wooden bedside tables', `Bedside tables imported: ${sizes.n} each.`, 'Bedside tables taken out.'],
+    p: ['with sage green panelling behind the bed', `Sage on the panelling: ${sizes.p}.`, 'Panelling back to white.'],
+    f: ['on a honey oak floor', `Honey oak floor: ${sizes.f}.`, 'Floor back to pale oak.'],
+    floor0: 'on a pale oak floor', see: 'See it in your home', hide: 'Close the preview', sizes,
   };
   /* Where each thing lands in the picture, in percent of it: left, top, width, height. */
   const WHERE = { n: [17, 28, 36, 21], p: [8, 20, 47, 27], f: [11, 33, 77, 62] };
@@ -59,6 +118,7 @@
     if (byHand) { touched = true; $('live').textContent = T[k][on[k] ? 1 : 2]; }
     show(k);
   }
+  if (IMP) a.alt = alt();
   const switches = [...document.querySelectorAll('.imp')];
   switches.forEach((s) => s.addEventListener('click', () => toggle(s, true)));
 

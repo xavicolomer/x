@@ -225,7 +225,7 @@ shipping raster carrying its provenance
       </div>
       <figcaption class="chip-home">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
-        <span><b>Your bedroom</b><small class="num">360 × 420 cm · kept in your account</small></span>
+        <span><b>Your bedroom</b><small class="num"><span data-u="floor 3.6 4.2">360 × 420 cm</span> · kept in your account</small></span>
       </figcaption>
     </figure>
 
@@ -233,17 +233,17 @@ shipping raster carrying its provenance
       <h2 class="sec-h" id="tray-h">Import into this room</h2>
       <button type="button" class="imp" role="switch" aria-checked="false" data-imp="n">
         <span class="thumb"><img src="img/piece-thumb.webp" width="160" height="160" alt="" loading="lazy"></span>
-        <span class="tx"><b>Bedside tables</b><small>From a carpenter · <span class="num">45 × 40 × 50 cm</span></small></span>
+        <span class="tx"><b>Bedside tables</b><small>From a carpenter · <span class="num" data-u="dims .45 .4 .5">45 × 40 × 50 cm</span></small></span>
         <span class="sw" aria-hidden="true"></span>
       </button>
       <button type="button" class="imp" role="switch" aria-checked="false" data-imp="p">
         <span class="thumb dot" style="--c:#bac7b1"></span>
-        <span class="tx"><b>Sage on the panelling</b><small>From a paint chart · <span class="num">4.3 m²</span></small></span>
+        <span class="tx"><b>Sage on the panelling</b><small>From a paint chart · <span class="num" data-u="area 4.3">4.3 m²</span></small></span>
         <span class="sw" aria-hidden="true"></span>
       </button>
       <button type="button" class="imp" role="switch" aria-checked="false" data-imp="f">
         <span class="thumb"><img src="img/floor-honey.webp" width="96" height="96" alt="" loading="lazy"></span>
-        <span class="tx"><b>Honey oak floor</b><small>From a wood shop · <span class="num">15.1 m²</span></small></span>
+        <span class="tx"><b>Honey oak floor</b><small>From a wood shop · <span class="num" data-u="area 15.1">15.1 m²</span></small></span>
         <span class="sw" aria-hidden="true"></span>
       </button>
       <p class="fine">These are Kobo’s own renders of one room, not drawings of it.</p>
@@ -282,8 +282,8 @@ shipping raster carrying its provenance
             <title id="plan-t">The bedroom’s plan: 360 cm wide and 420 cm long, with a bedside table 48 cm from the side wall.</title>
             <!-- measurements, in ink as on a drawing -->
             <g class="dim">
-              <path d="M60 26h240M60 20v12M300 20v12"/><text x="180" y="18" text-anchor="middle">360 cm</text>
-              <path d="M30 50v280M24 50h12M24 330h12"/><text x="22" y="194" text-anchor="middle" transform="rotate(-90 22 194)">420 cm</text>
+              <path d="M60 26h240M60 20v12M300 20v12"/><text x="180" y="18" text-anchor="middle" data-u="len 3.6">360 cm</text>
+              <path d="M30 50v280M24 50h12M24 330h12"/><text x="22" y="194" text-anchor="middle" transform="rotate(-90 22 194)" data-u="len 4.2">420 cm</text>
             </g>
             <rect class="room" x="60" y="50" width="240" height="280"/>
             <path class="win" d="M60 143v94"/>
@@ -292,7 +292,7 @@ shipping raster carrying its provenance
             <rect class="soft" x="262" y="196" width="38" height="120" rx="2"/>
             <rect class="piece" x="92" y="52" width="30" height="27" rx="2"/>
             <rect class="piece" x="239" y="52" width="30" height="27" rx="2"/>
-            <g class="dim near"><path d="M60 92h32M60 87v10M92 87v10"/><text x="76" y="110" text-anchor="middle">48</text></g>
+            <g class="dim near"><path d="M60 92h32M60 87v10M92 87v10"/><text x="76" y="110" text-anchor="middle" data-u="in .48">48</text></g>
           </svg>
           <figcaption>The plan Kobo draws from your measurements. The two green pieces are the nightstands you imported.</figcaption>
         </figure>
@@ -300,7 +300,7 @@ shipping raster carrying its provenance
           <span class="pic"><img src="img/made-000.webp" width="800" height="800" alt="" loading="lazy"></span>
           <div class="body">
             <b>Bedside table</b>
-            <small class="num">45 × 40 × 50 cm · pine, 18 mm</small>
+            <small class="num"><span data-u="dims .45 .4 .5">45 × 40 × 50 cm</span> · pine, 18 mm</small>
             <span class="pills"><span class="pill">Made · <span class="num clay">420 €</span></span><span class="pill">Kit · <span class="num clay">180 €</span></span></span>
             <small class="eg">Example prices: each maker sets their own.</small>
           </div>
@@ -332,11 +332,11 @@ shipping raster carrying its provenance
         <div class="parts">
           <h4 class="sec-h">Parts</h4>
           <ul>
-            <li><i>A</i><span>Sides</span><span class="num">40.7 × 39.7 cm</span><span class="num q">× 2</span></li>
-            <li><i>B</i><span>Top</span><span class="num">45.0 × 40.0 cm</span><span class="num q">× 1</span></li>
-            <li><i>C</i><span>Bottom</span><span class="num">41.4 × 39.7 cm</span><span class="num q">× 1</span></li>
-            <li><i>E</i><span>Drawer fronts</span><span class="num">41.0 × 19.1 cm</span><span class="num q">× 2</span></li>
-            <li><i>M</i><span>Runners, soft-close</span><span class="num">35 cm</span><span class="num q">× 4</span></li>
+            <li><i>A</i><span>Sides</span><span class="num" data-u="cut .407 .397">40.7 × 39.7 cm</span><span class="num q">× 2</span></li>
+            <li><i>B</i><span>Top</span><span class="num" data-u="cut .45 .4">45.0 × 40.0 cm</span><span class="num q">× 1</span></li>
+            <li><i>C</i><span>Bottom</span><span class="num" data-u="cut .414 .397">41.4 × 39.7 cm</span><span class="num q">× 1</span></li>
+            <li><i>E</i><span>Drawer fronts</span><span class="num" data-u="cut .41 .191">41.0 × 19.1 cm</span><span class="num q">× 2</span></li>
+            <li><i>M</i><span>Runners, soft-close</span><span class="num" data-u="in .35">35 cm</span><span class="num q">× 4</span></li>
           </ul>
           <p class="fine">11 kinds of part in all, with the screws, the glue and the tools.</p>
         </div>
@@ -401,7 +401,7 @@ shipping raster carrying its provenance
               <img src="img/room-n1p1f0.webp" width="1060" height="1030" alt="" loading="lazy" decoding="async">
               <img class="over" src="img/room-n1p1f1.webp" width="1060" height="1030" alt="The customer’s own bedroom with the honey oak floor laid in it." loading="lazy" decoding="async">
             </div>
-            <p class="fine"><b>Their bedroom, your floor.</b> It needs <span class="num">15.1 m²</span>.</p>
+            <p class="fine"><b>Their bedroom, your floor.</b> It needs <span class="num" data-u="order 15.1">15.1 m²</span>.</p>
           </div>
         </div>
       </div>
