@@ -6,11 +6,45 @@ const SECTIONS = [
   ['explore', 'Explore', () => true], ['rooms', 'My homes', () => true], ['saved', 'Saved', () => !!(S.cloud && S.cloud.lists)],
   ['catalogue', 'Catalogue', () => true], ['makers', 'Makers', () => !!(S.cloud && S.cloud.makers)], ['shop', 'For shops', () => true],
 ];
+/* On a phone the sections don't all fit, so their row scrolls sideways. A fade and a chevron at each end that has more beyond it
+   show that it does ("s" at the start, "e" at the end, "" when everything fits): the fade alone shows nothing when the row happens
+   to end between two sections. The chevron scrolls the row too; it's for a pointer, so keys and readers skip it (they move
+   through the tabs themselves). */
+const TAB_FADE = 24;
+const tabScroller = (ref) => ref.current && ref.current.querySelector('.MuiTabs-scroller');
+function useTabFade(key) {
+  const ref = useRef(null), [fade, setFade] = useState('');
+  useEffect(() => {
+    const el = tabScroller(ref);
+    if (!el) return undefined;
+    const check = () => {
+      const more = el.scrollWidth - el.clientWidth;
+      setFade((el.scrollLeft > 2 ? 's' : '') + (el.scrollLeft < more - 2 ? 'e' : ''));
+    };
+    check();
+    el.addEventListener('scroll', check, { passive: true });
+    const ro = new ResizeObserver(check); ro.observe(el); if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => { el.removeEventListener('scroll', check); ro.disconnect(); };
+  }, [key]);
+  return [ref, fade];
+}
+const tabFadeMask = (f) => (f ? `linear-gradient(to right, ${f.includes('s') ? 'transparent' : '#000'} 0, #000 ${TAB_FADE}px, #000 calc(100% - ${TAB_FADE}px), ${f.includes('e') ? 'transparent' : '#000'} 100%)` : 'none');
+function TabMore({ tabs, end }) {
+  const nudge = () => { const el = tabScroller(tabs); if (el) el.scrollBy({ left: (end ? 1 : -1) * (el.clientWidth - 2 * TAB_FADE), behavior: 'smooth' }); };
+  return (
+    <ButtonBase aria-hidden="true" tabIndex={-1} onClick={nudge} data-ga={end ? 'tabs-more' : 'tabs-back'}
+      sx={{ position: 'absolute', top: 0, bottom: 0, [end ? 'right' : 'left']: 0, width: TAB_FADE + 4, color: 'text.secondary',
+        justifyContent: end ? 'flex-end' : 'flex-start', background: `linear-gradient(to ${end ? 'left' : 'right'}, ${K.bg} 16px, transparent)` }}>
+      {end ? <ChevronRightIcon size={16} /> : <ChevronLeftIcon size={16} />}
+    </ButtonBase>
+  );
+}
 function AppHeader({ route }) {
   useKobo();
   const phone = useMediaQuery('(max-width:760px)');
   const shown = SECTIONS.filter(([, , on]) => on());
   const current = shown.some(([k]) => k === route.page) ? route.page : false;
+  const tabsKey = shown.map(([k]) => k).join(), [tabsRef, fade] = useTabFade(tabsKey);
   return (
     <AppBar position="sticky" data-area="header">
       <Toolbar sx={{ gap: { xs: 2, sm: 4 }, minHeight: { xs: 56, sm: 64 }, px: { xs: 3, sm: 6 } }}>
@@ -18,9 +52,14 @@ function AppHeader({ route }) {
           <KoboMark size={28} color="#2c6b58" />
           {!phone && <Typography sx={{ fontWeight: 800, fontSize: 22, letterSpacing: '-.02em' }}>Kobo</Typography>}
         </Link>
-        <Tabs key={shown.map(([k]) => k).join()} value={current} variant="scrollable" scrollButtons={false} aria-label="Sections" sx={{ flex: 1, minWidth: 0 }}>
-          {shown.map(([k, name]) => <Tab key={k} value={k} label={name} href={`#${k}`} component="a" data-nav={k} />)}
-        </Tabs>
+        <Box sx={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex' }}>
+          <Tabs key={tabsKey} ref={tabsRef} value={current} variant="scrollable" scrollButtons={false} aria-label="Sections"
+            sx={{ flex: 1, minWidth: 0, '& .MuiTabs-scroller': { maskImage: tabFadeMask(fade), WebkitMaskImage: tabFadeMask(fade) }, '& .MuiTab-root': { px: { xs: 2, sm: 3 } } }}>
+            {shown.map(([k, name]) => <Tab key={k} value={k} label={name} href={`#${k}`} component="a" data-nav={k} />)}
+          </Tabs>
+          {fade.includes('s') && <TabMore tabs={tabsRef} />}
+          {fade.includes('e') && <TabMore tabs={tabsRef} end />}
+        </Box>
         {S.cloud && S.cloud.feedback && (phone
           ? <IconButton aria-label="Send feedback" data-ga="feedback" onClick={() => feedbackDialog()}><MessageSquareTextIcon size={20} /></IconButton>
           : <Button variant="outlined" size="small" startIcon={<MessageSquareTextIcon size={16} />} data-ga="feedback" onClick={() => feedbackDialog()}>Feedback</Button>)}

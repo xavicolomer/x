@@ -59,7 +59,7 @@ Constraints: pay-per-use AWS only; the repository is public (no personal names, 
 
 ## Brand Commitments
 
-The name Kobo, the scan-frame house logo, and the design system in DESIGN.md: white, Geist, one green accent, the rooms as the colour. The landing page speaks English first, with Spanish under `/es/`. Its one action is to open the app and try it.
+The name Kobo, its logo (the house with walls, in green), and the design system in DESIGN.md: white, Geist, one green accent, the rooms as the colour. The landing page speaks English first, with Spanish under `/es/`. Its one action is to open the app and try it.
 
 ## Evidence on Hand
 

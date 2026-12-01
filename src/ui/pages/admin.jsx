@@ -156,7 +156,7 @@ function AdminCheckDialog({ x, close }) {
               slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
               <MenuItem value="">Decide…</MenuItem>
               <MenuItem value="approved">List it</MenuItem>
-              {Object.entries(MAKER_REASON_TEXT).map(([k, n]) => <MenuItem key={k} value={`r:${k}`}>{`Not yet: ${n}`}</MenuItem>)}
+              {Object.entries(MAKER_REASON_TEXT).map(([k, n]) => <MenuItem key={k} value={`r:${k}`} sx={{ whiteSpace: 'normal' }}>{`Not yet: ${n}`}</MenuItem>)}
             </TextField>
           ))}
         </Stack>

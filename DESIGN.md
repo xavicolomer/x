@@ -53,17 +53,27 @@ Every project's card names who made it with an author chip: a 22 px round avatar
 
 ## Scrollbars
 
-As quiet as macOS's, everywhere (the page, panels, dialogs, lists): no track and no arrows, a thin rounded thumb in ink at 14% at rest, 26% while the pointer is over what scrolls, 42% on the thumb. A row of chips that scrolls sideways on a phone shows none at all.
+As quiet as macOS's, everywhere (the page, panels, dialogs, lists): no track and no arrows, a thin rounded thumb in ink at 14% at rest, 26% while the pointer is over what scrolls, 42% on the thumb. A row of chips that scrolls sideways on a phone shows none at all. The header's sections, which don't all fit on a phone, show none either: a 24 px fade and a small chevron at each end that has more beyond it say the row scrolls (the fade alone shows nothing when the row ends between two sections). A tap on the chevron scrolls the row; keys and screen readers skip it, as they move through the sections themselves.
 
 ## Logo
 
-A house inside a scan frame, drawn in Lucide's line style: four rounded corner marks (Lucide's `scan`) around a small house. It reads as "your home, measured to the centimetre". Strokes are 2 on a 24-unit grid, with round caps and joins, in `--accent`, next to the word "Kobo". The same mark, in `#2c6b58`, is the browser-tab icon.
+The house with walls: a square with a K cut out of it, the K lying on its side. The cut under the top bar is the K's stem and the two cuts sloping down from it are its arm and leg, so what's left beneath them is a house with walls, its peak touching the stem. It reads as a house at every size; turned a quarter to the left, the cuts read as a K. On a 48-unit grid the square runs from 6 to 42, the bar, the three cuts and the walls are 6 units each, and the roof is at 45°. It replaced the scan-frame house on 2026-12-01.
+
+One colour, filled: never two, and no tints, shading or gradients. It's `--accent` on white before the word "Kobo" (Geist 800, in ink), and white on `--accent` as the app icon, a square with rounded corners. The icon is also the browser-tab icon (`landing/favicon.svg`, and the app's), since the green mark alone fades on a dark tab strip. On a green button that carries it (the shops' widget, See it in your home) it's white, and Kobo's own author picture is `--accent` on `--accent-soft`. Where only black and white will do, it's ink on white or white on ink. The rooms' sage and oak are too pale to draw it in.
 
 ```svg
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/>
-  <path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
-  <path d="M7 11.5 12 7.5l5 4V17H7z"/>
+<svg viewBox="0 0 48 48" fill="currentColor">
+  <path d="M6 6H42V12H6Z"/><path d="M6 18H15.51L6 27.51Z"/>
+  <path d="M32.49 18H42V27.51Z"/><path d="M6 42V36L24 18 42 36V42Z"/>
+</svg>
+```
+
+The icon has 12-unit corners on its 48, and the mark inside it is drawn smaller, with 5-unit bands, so it keeps a margin:
+
+```svg
+<svg viewBox="0 0 48 48">
+  <rect width="48" height="48" rx="12" fill="#2c6b58"/>
+  <path fill="#fff" d="M9 9H39V14H9ZM9 19H16.93L9 26.93ZM31.07 19H39V26.93ZM9 39V34L24 19 39 34V39Z"/>
 </svg>
 ```
 
@@ -126,7 +136,8 @@ Geist for everything, Geist Mono for numbers that must line up (sizes, prices, s
   - **Room:** 28 px around the content (20 px on phones), 20 px between its parts, 6 px between a label and its field.
   - **Title:** 21 px at 600, at the top left. Nothing else goes in the header except the × below.
   - **Text:** 15 px; notes 13.5 px; labels 13.5 px in grey; fields 16 px (below 16 px, phones zoom in when you start typing); a text box at least four lines high; chips 14 px.
-  - **Buttons:** together at the bottom right, in one row, the main one (the one filled button) last and **Cancel just to its left**. Other actions sit at the left end of that row (Take my profile off Kobo, Hide from Makers), set apart, a danger one in the error colour.
-  - **A dialog that works as you go** (Units, Privacy and cookies, Feedback people sent) or whose main button sits partway down (Share) has no Cancel: an × at the top right closes it.
+  - **Buttons:** together at the bottom right, in one row, the main one (the one filled button) last and **Cancel just to its left**. Other actions sit at the left end of that row (Take my profile off Kobo, Hide from Makers), set apart, a danger one in the error colour. A label never breaks inside a button: on a phone those other actions get a row of their own above, and a row that still doesn't fit wraps.
+  - **A dialog that works as you go** (Units, Privacy and cookies, Feedback people sent) or whose main button sits partway down (Share) has no Cancel: an × at the top right closes it. So does a form with two buttons of its own, Save and Send (Your maker's profile), so both fit a phone.
+  - **Errors in a form** show in the error colour beside the field they're about, all at once, and sending scrolls to the first; the line at the bottom only says something is marked.
   - **Pickers** (Add furniture, the material pickers) keep Done at the top right, where it stays while the choices scroll.
 - **Dialogs on phones** (760 px and narrower): picker dialogs fill the screen with square corners and two columns of cards; their title, search and filters stay at the top while the cards scroll, and the filter chips scroll sideways in one line. Other dialogs stay centred cards.

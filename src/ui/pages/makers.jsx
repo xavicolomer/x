@@ -287,6 +287,19 @@ async function makerSmallerPhoto(file, max = 1600) {
   } catch (e) { throw { code: 'unsupported_type' }; }
 }
 
+/* What stops a profile being sent for a check, field by field: the server's own checks (cleanMaker, infra/lambda/api.mjs), asked
+   here first so each one shows beside its field instead of one at a time at the bottom. */
+function makerMissing({ name, city, services, links, photos }) {
+  const m = {};
+  if (!name.trim()) m.name = 'Give your workshop or business a name';
+  if (!city.trim()) m.city = 'Say which town or city you work from';
+  if (!services.size) m.services = 'Pick at least one service';
+  if (!links.length) m.links = 'Add a link to your website, or to a page that shows your work';
+  if (!photos.length) m.photos = 'Add a photo of something you made';
+  return m;
+}
+const makerLinksOf = (links) => links.map(u => u.trim()).filter(Boolean).map(u => (/^https?:\/\//i.test(u) ? u : 'https://' + u).replace(/^http:/i, 'https:'));
+
 function MakerApplyDialog({ r, close }) {
   const me = r.maker || {}, svc = me.svc && typeof me.svc === 'object' ? me.svc : {}, status = me.status;
   const d = useMemo(() => makerClean(me.doc, true), [me.doc]);
@@ -294,7 +307,13 @@ function MakerApplyDialog({ r, close }) {
   const [name, setName] = useState(d.name), [city, setCity] = useState(d.city), [ships, setShips] = useState(d.ships), [about, setAbout] = useState(d.about);
   const [links, setLinks] = useState(() => [0, 1, 2].map(i => d.links[i] || ''));
   const [picked, setPicked] = useState(() => new Set(d.services)), [photos, setPhotos] = useState(() => [...d.photos]);
-  const [msg, setMsg] = useState(''), [busy, setBusy] = useState(false), [armed, setArmed] = useState(false);
+  const [msg, setMsg] = useState(''), [msgErr, setMsgErr] = useState(false), [photoMsg, setPhotoMsg] = useState(null);
+  const [tried, setTried] = useState(false), [busy, setBusy] = useState(false), [armed, setArmed] = useState(false);
+  const say = (text, error = false) => { setMsg(text); setMsgErr(error); };
+  const box = useRef({});                                   // the fields, to scroll to the first one that's missing
+  const missing = makerMissing({ name, city, services: picked, links: makerLinksOf(links), photos });
+  const miss = tried ? missing : {};                        // marked once you've tried to send it, and gone as each is filled in
+  const missNote = Object.keys(miss).length ? 'Not sent yet: fill in what’s marked in red above.' : '';
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 4000); return () => clearTimeout(t); }, [armed]);
   const statusText = status === 'pending' ? (me.pub ? 'Listed. Your changes wait for an admin’s check; until then the Makers page shows your profile as it was checked.' : 'Waiting for an admin’s check. We’ll email you when it’s done.')
     : status === 'listed' ? `On the Makers page since ${makerShortDate(me.checkedAt)}. What you send now is checked before it shows.`
@@ -306,35 +325,38 @@ function MakerApplyDialog({ r, close }) {
   const copy = async () => { try { await navigator.clipboard.writeText(code); toast('Copied your code.'); } catch (er) { toast(`Your code: ${code}`); } };
   const addPhotos = async (e) => {
     const files = [...e.target.files].slice(0, 6 - photos.length); e.target.value = '';
-    if (!files.length) { setMsg('That’s 6 photos already. Remove one first.'); return; }
+    if (!files.length) { setPhotoMsg({ text: 'That’s 6 photos already. Remove one first.', error: true }); return; }
     let now = photos;
     for (const [i, file] of files.entries()) {
-      setMsg(`Uploading photo ${i + 1} of ${files.length}…`);
+      setPhotoMsg({ text: `Uploading photo ${i + 1} of ${files.length}…` });
       try { now = [...now, (await uploadFile(await makerSmallerPhoto(file), 'image/jpeg')).id]; setPhotos(now); }
-      catch (er) { setMsg(uploadError(er)); return; }
+      catch (er) { setPhotoMsg({ text: uploadError(er), error: true }); return; }
     }
-    setMsg('Photos uploaded. Save or send to keep them.');
+    setPhotoMsg({ text: 'Photos uploaded. Save or send to keep them.' });
   };
+  const showField = (k) => { const el = box.current[k]; if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (el.tagName === 'INPUT') el.focus({ preventScroll: true }); } };
   const send = async (submit) => {
-    const doc = { name: name.trim(), city: city.trim(), ships, about: about.trim(), photos: [...photos], services: [...picked],
-      links: links.map(u => u.trim()).filter(Boolean).map(u => (/^https?:\/\//i.test(u) ? u : 'https://' + u).replace(/^http:/i, 'https:')) };
-    if (doc.links.some(u => !safeUrl(u))) { setMsg('Check your links: each one is a web address, like https://instagram.com/yourname.'); return; }
-    setBusy(true); setMsg(submit ? 'Sending…' : 'Saving…');
+    const doc = { name: name.trim(), city: city.trim(), ships, about: about.trim(), photos: [...photos], services: [...picked], links: makerLinksOf(links) };
+    if (doc.links.some(u => !safeUrl(u))) { say('Check your links: each one is a web address, like https://instagram.com/yourname.', true); showField('links'); return; }
+    const gaps = Object.keys(missing);
+    if (submit && gaps.length) { setTried(true); say(''); showField(gaps[0]); return; }
+    setBusy(true); say(submit ? 'Sending…' : 'Saving…');
     try {
       await S.cloud.makers.save(doc, submit);
       if (submit) { close(); toast('Sent. An admin will check it and email you.'); makerReset(); }
-      else { setMsg('Saved. Send it for checking when it’s ready.'); makerList = null; makerRev++; adminQueue = null; adminRev++; }
-    } catch (er) { setMsg(makerErr(er, 'Couldn’t save it just now. Try again in a moment.')); }
+      else { say('Saved. Send it for checking when it’s ready.'); makerList = null; makerRev++; adminQueue = null; adminRev++; }
+    } catch (er) { say(makerErr(er, 'Couldn’t save it just now. Try again in a moment.'), true); }
     setBusy(false);
   };
   const remove = async () => {
     if (!armed) { setArmed(true); return; }
     setBusy(true);
     try { await S.cloud.makers.remove(); close(); toast('Your profile is off Kobo.'); makerReset(); }
-    catch (er) { setBusy(false); setMsg('Couldn’t take it off just now. Try again in a moment.'); }
+    catch (er) { setBusy(false); say('Couldn’t take it off just now. Try again in a moment.', true); }
   };
+  const photoLine = miss.photos && !(photoMsg && photoMsg.error) ? { text: miss.photos, error: true } : photoMsg;
   return (
-    <KoboDialog title="Your maker’s profile" onClose={close} width={620} cancel="Close"
+    <KoboDialog title="Your maker’s profile" onClose={close} width={620} cancel={null}
       actions={me.doc ? <Button color="error" onClick={remove} disabled={busy} data-ga="mk-delete">{armed ? 'Click again: it can’t be undone' : 'Take my profile off Kobo'}</Button> : null}
       primary={<>
         <Button variant="outlined" onClick={() => send(false)} disabled={busy} data-ga="mk-save">Save</Button>
@@ -357,11 +379,13 @@ function MakerApplyDialog({ r, close }) {
         </Stack>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>Put it on one of your links before you send this: on your website, or in your Instagram or Etsy bio. It’s how we know the links are yours. You can take it off once you’re listed.</Typography>
       </Paper>
-      <TextField label="Workshop or business name" value={name} onChange={(e) => setName(e.target.value)} slotProps={{ htmlInput: { maxLength: 60, autoComplete: 'organization' } }} />
-      <TextField label="Town or city you work from" placeholder="Girona" value={city} onChange={(e) => setCity(e.target.value)} slotProps={{ htmlInput: { maxLength: 60, autoComplete: 'address-level2' } }} />
+      <TextField label="Workshop or business name" value={name} onChange={(e) => setName(e.target.value)} error={!!miss.name} helperText={miss.name}
+        inputRef={(e) => { box.current.name = e; }} slotProps={{ htmlInput: { maxLength: 60, autoComplete: 'organization' } }} />
+      <TextField label="Town or city you work from" placeholder="Girona" value={city} onChange={(e) => setCity(e.target.value)} error={!!miss.city} helperText={miss.city}
+        inputRef={(e) => { box.current.city = e; }} slotProps={{ htmlInput: { maxLength: 60, autoComplete: 'address-level2' } }} />
       <FormControlLabel control={<Switch checked={ships} onChange={(e) => setShips(e.target.checked)} />} label="I send my work across Spain" sx={{ mx: 0, gap: 2 }} />
       <TextField label="About your work" placeholder="What you make, what with, how long a job usually takes" multiline minRows={4} value={about} onChange={(e) => setAbout(e.target.value)} slotProps={{ htmlInput: { maxLength: 600 }, inputLabel: { shrink: true } }} />
-      <Box>
+      <Box ref={(e) => { box.current.services = e; }}>
         <Typography variant="h3">What you offer</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>Pick from Kobo’s list. Is something missing? Tell us with Feedback, at the top of the page.</Typography>
         <Stack spacing={3}>
@@ -385,6 +409,7 @@ function MakerApplyDialog({ r, close }) {
             ) : null;
           })}
         </Stack>
+        {miss.services && <Typography variant="body2" color="error" sx={{ mt: 2 }}>{miss.services}</Typography>}
       </Box>
       <Box>
         <Typography variant="h3">Links to your work</Typography>
@@ -392,18 +417,19 @@ function MakerApplyDialog({ r, close }) {
         <Stack spacing={3}>
           {links.map((u, i) => (
             <TextField key={i} type="url" label={`Link ${i + 1}${i ? ' (optional)' : ''}`} placeholder="https://" value={u}
+              error={!i && !!miss.links} helperText={i ? undefined : miss.links} inputRef={i ? undefined : (e) => { box.current.links = e; }}
               onChange={(e) => setLinks(l => l.map((x, j) => (j === i ? e.target.value : x)))} slotProps={{ htmlInput: { maxLength: 300, inputMode: 'url' }, inputLabel: { shrink: true } }} />
           ))}
         </Stack>
       </Box>
-      <Box>
+      <Box ref={(e) => { box.current.photos = e; }}>
         <Typography variant="h3" sx={{ mb: 3 }}>Photos of things you made</Typography>
         {photos.length > 0 && (
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(120px, 100%), 1fr))', gap: 3, mb: 3 }}>
             {photos.map((id, i) => (
               <Stack key={id} spacing={1}>
                 <Box component="img" alt={`Your photo ${i + 1}`} src={assetSrc(id)} sx={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: 2, border: 1, borderColor: 'divider' }} />
-                <Button size="small" variant="outlined" onClick={() => setPhotos(p => p.filter((_, j) => j !== i))} aria-label={`Remove photo ${i + 1}`} data-ga="mk-unphoto">Remove</Button>
+                <Button size="small" variant="outlined" onClick={() => { setPhotos(p => p.filter((_, j) => j !== i)); setPhotoMsg(null); }} aria-label={`Remove photo ${i + 1}`} data-ga="mk-unphoto">Remove</Button>
               </Stack>
             ))}
           </Box>
@@ -414,9 +440,10 @@ function MakerApplyDialog({ r, close }) {
           </Button>
           <Typography variant="body2" color="text.secondary" sx={{ flex: 1, minWidth: 200 }}>Up to 6, of your own work. Kobo makes them smaller and removes their location before they go up.</Typography>
         </Stack>
+        <Typography variant="body2" role="status" color={photoLine && photoLine.error ? 'error' : 'text.primary'} sx={{ mt: photoLine ? 2 : 0 }}>{photoLine ? photoLine.text : ''}</Typography>
       </Box>
       <Typography variant="body2" color="text.secondary">The answer goes to your account’s email, which is never shown. The Makers page shows your name, town, words, links and photos once they’re checked.</Typography>
-      <Typography variant="body2" role="status" sx={{ minHeight: 20 }}>{msg}</Typography>
+      <Typography variant="body2" role="status" color={missNote || msgErr ? 'error' : 'text.primary'} sx={{ minHeight: 20 }}>{missNote || msg}</Typography>
     </KoboDialog>
   );
 }

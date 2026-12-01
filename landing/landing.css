@@ -82,7 +82,7 @@ h1 { font-weight: 800; letter-spacing: -.035em; line-height: 1.02; font-size: cl
 .chip-home b { font-size: 14px; font-weight: 700; }
 .chip-home small { font-size: 12px; color: var(--muted); }
 
-/* The scan frame: the logo's four corner marks close round what was just imported, with its size in ink.
+/* The scan frame: four corner marks, like the app's Fit button, close round what was just imported, with its size in ink.
    Only the corners fade. The size label is either fully shown or hidden (visibility, never half-transparent), so a
    contrast check run mid-animation never finds faded text; between imports the whole frame is hidden, not just clear. */
 .scan { position: absolute; left: var(--x, 10%); top: var(--y, 10%); width: var(--w, 30%); height: var(--h, 30%); pointer-events: none; visibility: hidden; }

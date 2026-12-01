@@ -2,11 +2,12 @@
    Shared parts of every screen. Text from storage (names, notes) goes in as React text, which escapes it: never through
    dangerouslySetInnerHTML.
    ===================================================================== */
-/* Kobo's mark: corner brackets round a little house (the logo, DESIGN.md). */
-function KoboMark({ size = 28, color = 'currentColor', stroke = 2 }) {
+/* Kobo's mark, the house with walls: a square with a K cut out of it, the K lying on its side, so the cuts leave a house under
+   the bar (the logo, DESIGN.md). One colour, filled: green on white, white on green. */
+function KoboMark({ size = 28, color = 'currentColor' }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3 7V5a2 2 0 0 1 2-2h2" /><path d="M17 3h2a2 2 0 0 1 2 2v2" /><path d="M21 17v2a2 2 0 0 1-2 2h-2" /><path d="M7 21H5a2 2 0 0 1-2-2v-2" /><path d="M7 11.5 12 7.5l5 4V17H7z" />
+    <svg width={size} height={size} viewBox="0 0 48 48" fill={color} aria-hidden="true">
+      <path d="M6 6H42V12H6ZM6 18H15.51L6 27.51ZM32.49 18H42V27.51ZM6 42V36L24 18 42 36V42Z" />
     </svg>
   );
 }

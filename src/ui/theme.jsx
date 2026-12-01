@@ -75,9 +75,10 @@ const koboTheme = createTheme({
     MuiTooltip: { defaultProps: { arrow: false }, styleOverrides: { tooltip: { backgroundColor: K.fg, fontSize: 12.5, fontWeight: 600, borderRadius: 8 } } },
     // Dialogs (DESIGN.md, Dialogs): room around everything, a calm title, the buttons together at the bottom right
     MuiDialog: { defaultProps: { scroll: 'paper' }, styleOverrides: { paper: { borderRadius: 14, boxShadow: K.elev, margin: 16, width: 'calc(100% - 32px)' } } },
-    MuiDialogTitle: { styleOverrides: { root: { fontSize: 21, fontWeight: 600, letterSpacing: '-.01em', padding: '24px 28px 8px' } } },
-    MuiDialogContent: { styleOverrides: { root: { padding: '8px 28px 16px' } } },
-    MuiDialogActions: { styleOverrides: { root: { padding: '12px 28px 24px', gap: 8, '& > :not(style) ~ :not(style)': { marginLeft: 0 } } } },
+    // 28 px of room at the sides, 20 px on phones (760 px and narrower, as everywhere in Kobo)
+    MuiDialogTitle: { styleOverrides: { root: { fontSize: 21, fontWeight: 600, letterSpacing: '-.01em', padding: '24px 28px 8px', '@media (max-width:760px)': { paddingInline: 20 } } } },
+    MuiDialogContent: { styleOverrides: { root: { padding: '8px 28px 16px', '@media (max-width:760px)': { paddingInline: 20 } } } },
+    MuiDialogActions: { styleOverrides: { root: { padding: '12px 28px 24px', gap: 8, '& > :not(style) ~ :not(style)': { marginLeft: 0 }, '@media (max-width:760px)': { paddingInline: 20 } } } },
     MuiTextField: { defaultProps: { variant: 'outlined', fullWidth: true } },
     MuiOutlinedInput: { styleOverrides: { root: { borderRadius: 10, backgroundColor: K.surface2, fontSize: 16 }, notchedOutline: { borderColor: K.line } } },
     MuiInputLabel: { styleOverrides: { root: { fontSize: 15 } } },

@@ -59,7 +59,7 @@ function authorOf(x) {
 function AuthorAvatar({ owner, house, name, size = 24 }) {
   return (
     <Avatar aria-hidden="true" sx={{ width: size, height: size, fontSize: size * 0.42, fontWeight: 800, color: 'text.primary', bgcolor: house ? 'primary.light' : avatarTint(owner) }}>
-      {house ? <KoboMark size={size * 0.7} color={K.accent} stroke={2.2} /> : initialsOf(name || '')}
+      {house ? <KoboMark size={size * 0.7} color={K.accent} /> : initialsOf(name || '')}
     </Avatar>
   );
 }
