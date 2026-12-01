@@ -99,7 +99,7 @@ function awsRuntime(cfg) {
         for (const h of r.homes || []) {
           if (h.ownerName) names.set(h.owner, h.ownerName);
           if (!by.has(h.owner)) by.set(h.owner, { rooms: [] });
-          by.get(h.owner).rooms.push({ ...(h.summary || {}), id: h.id, rating: h.rating || null });     // the server's total, never the owner's
+          by.get(h.owner).rooms.push({ ...(h.summary || {}), id: h.id, rating: h.rating || null, saves: h.saves || 0 });     // the server's total, never the owner's
         }
         cache.homes = by;
       } else if (kind === 'shops') {

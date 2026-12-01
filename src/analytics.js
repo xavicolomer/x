@@ -71,6 +71,7 @@ function pagePath(hash = location.hash) {
   if (/^list=/.test(h)) return '/shared-list';
   if (/^saved\//.test(h)) return '/saved/list';
   if (/^maker=/.test(h)) return '/maker';                 // a maker's id is their account's: never sent
+  if (/^by=/.test(h)) return h === 'by=kobo' ? '/by/kobo' : '/by';       // an author's page: the same
   return '/' + (/^[a-z]{1,20}$/.test(h) ? h : 'explore');
 }
 /* Every later event (Kobo's and gtag.js's own) takes this address and title, not the address bar's. */

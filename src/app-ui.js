@@ -102,7 +102,7 @@ const assetSrc = (id) => blobSrc('/_blob/' + id);
 const ago = (t) => { if (!t) return ''; const s = (Date.now() - t) / 1000; return s < 90 ? 'just now' : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} days ago`; };
 const cleanSummary = (x, owner) => ({ id: str(x.id, 60), owner, name: str(x.name, 60, 'Room'), w: num(x.w, 1, 15, 3), l: num(x.l, 1, 15, 3), h: num(x.h, 2, 5, 2.5),
   cover: ASSET.test(x.cover || '') ? x.cover : null, items: num(x.items, 0, 9999, 0), rooms: num(x.rooms, 1, 99, 1), area: num(x.area, 0, 10000, num(x.w, 1, 15, 3) * num(x.l, 1, 15, 3)), shops: Array.isArray(x.shops) ? x.shops.slice(0, 6).map(s => str(s, 60)) : [],
-  total: num(x.total, 0, 1e8, 0), updatedAt: num(x.updatedAt, 0, 1e14, 0), rating: cleanRating(x.rating) });
+  total: num(x.total, 0, 1e8, 0), updatedAt: num(x.updatedAt, 0, 1e14, 0), rating: cleanRating(x.rating), saves: saveCount(x.saves) });
 
 /* A small floor plan for cards without a picture: every room, its openings and furniture. */
 function planSVG(h) {
@@ -127,7 +127,7 @@ function roomSVG(r, s, ox, oy, wrap) {
 }
 
 /* ---------- Router ---------- */
-const VIEWS = ['explore', 'rooms', 'saved', 'catalogue', 'shop', 'makers', 'admin'];       // makers and admin: makers.js
+const VIEWS = ['explore', 'rooms', 'saved', 'catalogue', 'shop', 'makers', 'admin', 'by'];       // makers and admin: makers.js; by: an author's page
 let view = 'explore';
 /* Guides have their own addresses: a published piece's page (#piece=owner/id) and How it's made for a catalogue product
    (#make=shop/product, basic/id for Kobo's own), opened over Explore. guideFrom: where closing one goes back to. */
@@ -139,8 +139,10 @@ function route() {
   if (asmState && asmState.kit.route && asmState.kit.route !== h) closeAssembly(true);      // Back, or another link: that guide closes
   pendingMake = mm ? [mm[1], mm[2]] : null;
   const lm = /^saved\/([\w-]{1,60})$/.exec(h), sm = /^list=([\w-]{20,100})$/.exec(h), km = /^maker=([\w-]{1,60})$/.exec(h);
-  view = VIEWS.includes(h) ? h : join ? 'rooms' : lm || sm ? 'saved' : km ? 'makers' : 'explore';     // an invite's link: My homes, then the invite
+  const bm = /^by=([\w-]{1,80})$/.exec(h);
+  view = VIEWS.includes(h) && h !== 'by' ? h : join ? 'rooms' : lm || sm ? 'saved' : km ? 'makers' : bm ? 'by' : 'explore';     // an invite's link: My homes, then the invite
   makerOpen = km ? km[1] : null;                                                   // a maker's page (makers.js)
+  byOwner = bm ? bm[1] : null;                                                     // an author's page: their account, or kobo
   openListId = lm ? lm[1] : null; armedList = null;                              // one of your lists, or one shared by its link
   if (!sm) sharedList = null;
   else if (!S.connected) sharedList = { token: sm[1], state: 'wait' };
@@ -168,6 +170,7 @@ function render() {
   else if (view === 'shop') renderShop();
   else if (view === 'makers') renderMakers();
   else if (view === 'admin') renderAdmin();
+  else if (view === 'by') renderBy();
 }
 /* The profile menu: your name opens it; a click anywhere else or Escape closes it. */
 function whoMenu(open) {
@@ -244,6 +247,58 @@ function withAds(list) {
 }
 const starsText = (rt) => (rt.sum / rt.count).toFixed(1);
 const starsLine = (rt) => (ratingsOn() && rt.count ? `<span class="stars" role="img" aria-label="Rated ${starsText(rt)} out of 5 by ${rt.count} ${rt.count === 1 ? 'person' : 'people'}">${icon('star', 13)}${starsText(rt)} <small>(${rt.count})</small></span>` : '');
+/* How many people saved it in a list (on the web, where lists are), beside its stars. */
+const savesLine = (n) => (listsOn() && n ? `<span class="saves" role="img" aria-label="Saved by ${n} ${n === 1 ? 'person' : 'people'}">${icon('bookmark', 13)}${n}</span>` : '');
+/* Who made a project, as a link to their page (#by=<owner>, or #by=kobo for Kobo's own): a round avatar, Kobo's mark or their
+   initials on a colour of their own, and their name. Names go in afterwards, as text (fillBy). */
+const KOBO_MARK = '<svg viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 11.5 12 7.5l5 4V17H7z"/></svg>';
+const AVATAR_TINTS = ['#dfe8e2', '#efe0d6', '#e3e0ee', '#efe6cc', '#dbe6ee', '#eedadf', '#e4e9d6'];
+const avatarTint = (id) => AVATAR_TINTS[[...String(id)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % AVATAR_TINTS.length];
+const initialsOf = (name) => String(name || '?').trim().split(/\s+/).map(w => [...w][0] || '').join('').slice(0, 2).toUpperCase() || '?';
+function byChip(x, big = false) {
+  const house = x.type === 'piece' && !!x.r.house, to = house ? 'kobo' : x.owner;
+  return `<a class="owner" href="#by=${esc(to)}" data-by-owner="${esc(x.owner)}"${house ? ' data-house' : ''}><span class="av${big ? ' big' : ''}" aria-hidden="true" style="background:${house ? 'var(--accent-soft)' : avatarTint(x.owner)}">${house ? KOBO_MARK : ''}</span><span class="nm"></span></a>`;
+}
+/* The names and initials in the author chips under root: a piece carries its author's name; a home's comes from the people the
+   lists name (profilesFor). Yours says You. */
+async function fillBy(root, list) {
+  const chips = [...root.querySelectorAll('[data-by-owner]')], need = [];
+  chips.forEach((c, i) => {
+    const x = list ? list[i] : null, house = c.hasAttribute('data-house');
+    const name = house ? 'Kobo' : x && x.type === 'piece' ? x.r.ownerName : null;
+    if (name !== null) setChip(c, name, house); else need.push(c);
+  });
+  if (!need.length) return;
+  const ps = await profilesFor([...new Set(need.map(c => c.dataset.byOwner))]);
+  for (const c of need) { const p = ps[c.dataset.byOwner] || {}; setChip(c, p.isMe ? 'You' : p.name || 'Someone', false); }
+}
+/* An author's page (#by=<owner>, from any author chip): their avatar and name, how many projects, their stars all together and how
+   many times their projects were saved, then the projects, newest first. #by=kobo is Kobo's own (pieces published as Kobo), which
+   nobody has built yet, and says so; a person's page leaves those out, as Explore shows them by Kobo. */
+let byOwner = null;
+function renderBy() {
+  const el = $('by-body'); if (!el) return;
+  if (piecesOn()) loadPieces();
+  if (!S.ready.homes || (piecesOn() && !S.ready.pieces)) { el.innerHTML = '<p class="note">Loading…</p>'; return; }
+  const kobo = byOwner === 'kobo';
+  const mine = exploreList().filter(x => (kobo ? x.type === 'piece' && x.r.house : x.owner === byOwner && !(x.type === 'piece' && x.r.house))).sort((a, b) => b.at - a.at);
+  const rated = mine.filter(x => x.rating && x.rating.count), votes = rated.reduce((t, x) => t + x.rating.count, 0), stars = rated.reduce((t, x) => t + x.rating.sum, 0);
+  const saves = mine.reduce((t, x) => t + (x.r.saves || 0), 0), n = mine.length;
+  const facts = [`${n} project${n === 1 ? '' : 's'}`, ratingsOn() && votes ? `★ ${(stars / votes).toFixed(1)} from ${votes} rating${votes === 1 ? '' : 's'}` : '', listsOn() && saves ? `saved ${saves} time${saves === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
+  const first = mine[0] || { type: kobo ? 'piece' : 'home', owner: byOwner, r: { house: kobo } };
+  el.innerHTML = `<p style="margin:0 0 14px"><a href="#explore">← Explore</a></p>
+    <div class="by-head">${byChip(first, true)}<div><h1 id="by-name"></h1><p class="meta">${facts}</p>
+      ${kobo ? '<p class="note">Kobo’s own designs. Nobody has built them yet: each comes with its parts, its cut plan and what it costs to make.</p>' : ''}</div></div>
+    <div class="grid" id="by-grid">${mine.map(cardHtml).join('') || '<div class="empty" style="grid-column:1/-1"><b>Nothing published</b><span>They may have taken their projects out of Explore.</span></div>'}</div>`;
+  const self = el.querySelector('.by-head .owner'); self.removeAttribute('href'); self.setAttribute('aria-hidden', 'true');   // the avatar, not a link to here
+  fillCards($('by-grid'), mine);
+  fillBy(el.querySelector('.by-head'), [first]).then(() => { const nm = el.querySelector('.by-head .nm'); if ($('by-name') && nm) $('by-name').textContent = nm.textContent; });
+}
+function setChip(c, name, house) {
+  c.querySelector('.nm').textContent = c.dataset.byOwner === S.uid && !house ? 'You' : name || 'Someone';
+  if (!house) c.querySelector('.av').textContent = initialsOf(name);
+  c.setAttribute('aria-label', `By ${name || 'someone'}: see their projects`);
+}
 /* A card of the gallery or the hero: a home or a room, a piece, or an ad. Words go in afterwards, as text (fillCards). */
 function cardHtml(x) {
   if (x.type === 'ad') {
@@ -257,14 +312,15 @@ function cardHtml(x) {
   if (x.type === 'piece') return `<article class="card">${saveBtn('piece', x.owner, x.id)}
     <button type="button" class="pic" data-open-piece="${k}" tabindex="-1" aria-hidden="true"><span class="plan">${icon('hammer', 40, 1.5)}</span>${r.cover ? `<img alt="" loading="lazy" src="${assetSrc(r.cover)}" onerror="this.remove()">` : ''}</button>
     <div class="body"><button type="button" class="t" data-open-piece="${k}"></button>
-      <div class="meta"><span data-by></span><span class="num">${uDims(r.w, r.d, r.h)}</span>${starsLine(x.rating)}</div>
+      <div class="meta">${byChip(x)}<span class="num">${uDims(r.w, r.d, r.h)}</span></div>
+      ${starsLine(x.rating) || savesLine(r.saves) ? `<div class="meta">${starsLine(x.rating)}${savesLine(r.saves)}</div>` : ''}
       ${r.offers.length ? `<div class="meta">${offerPills(r.offers)}</div>` : ''}
     </div></article>`;
   return `<article class="card">${saveBtn('home', x.owner, x.id)}
     <button type="button" class="pic" data-open-pub="${k}" tabindex="-1" aria-hidden="true"><span class="plan">${planSVG(r)}</span>${r.cover ? `<img alt="" loading="lazy" src="${assetSrc(r.cover)}" onerror="this.remove()">` : ''}</button>
     <div class="body">
       <button type="button" class="t" data-open-pub="${k}"></button>
-      <div class="meta"><span class="owner" data-owner="${esc(x.owner)}"><img alt="" hidden><span></span></span><span class="num">${homeText(r)}</span>${starsLine(x.rating)}</div>
+      <div class="meta">${byChip(x)}<span class="num">${homeText(r)}</span>${starsLine(x.rating)}${savesLine(r.saves)}</div>
       <div class="meta"><span>${r.items} piece${r.items === 1 ? '' : 's'}</span>${r.total ? `<span class="price">${euro(r.total)}</span>` : ''}${r.shops.length ? `<span class="shops"></span>` : ''}</div>
     </div></article>`;
 }
@@ -277,10 +333,11 @@ function fillCards(root, list) {
       return;
     }
     c.querySelector('.t').textContent = x.r.name;
-    if (x.type === 'piece') { c.querySelector('[data-by]').textContent = `By ${x.r.ownerName || 'someone'}`; return; }
+    if (x.type === 'piece') return;
     const sh = c.querySelector('.shops'); if (sh) sh.textContent = 'From ' + x.r.shops.join(', ');
   });
-  fillOwners(root);
+  const cards = list.filter(x => x.type !== 'ad');                 // one author chip each, in the cards' order
+  fillBy(root, cards);
 }
 function emptyExplore() {
   if (exploreKind === 'furniture') return '<div class="empty" style="grid-column:1/-1"><b>No furniture yet</b><span>The pieces Kobo can make (a bedside table, a chest of drawers, a bookcase) are published from the studio: select one, then Publish as a project.</span></div>';
@@ -338,7 +395,7 @@ async function loadPieces(force) {
   piecesAt = Date.now();
   try { S.pieces = (await S.cloud.pieces.list()).map(cleanPieceSummary).filter(Boolean); } catch (e) { /* keep the list there is */ }
   S.ready.pieces = true;
-  if (view === 'explore' || view === 'saved') render();
+  if (view === 'explore' || view === 'saved' || view === 'by') render();
   refreshRateBoxes();                    // a piece's page opened from its link before the list came
 }
 /* How a card says what its maker sells.
@@ -2694,7 +2751,7 @@ function roomTree() {
     const cfg = r.walls[wid], split = cfg.layout === 'split', kids = wallKids(r, wid);
     return tnode('wall:' + wid, finishPic(cfg[split ? 'hi' : 'lo'].f), WALL_NAMES[wid], wallText(cfg)) + (kids ? `<div class="tgroup">${kids}</div>` : '');
   }).join('');
-  const items = r.items.map(it => `<button type="button" class="tnode" data-act="sel" data-id="${it.id}" aria-pressed="${selId === it.id}">
+  const items = r.items.map(it => `<button type="button" class="tnode" data-act="sel" data-id="${esc(it.id)}" aria-pressed="${selId === it.id}">
       <span class="thumb" style="${it.p.photo ? `background-image:url(${assetSrc(it.p.photo)})` : `background:${it.p.color}`}"></span>
       <span class="tx"><b data-fill="${fills.push(it.p.name) - 1}"></b><small class="num">${lockMark(it.locked)}${uDims(it.p.w, it.p.d, it.p.h)}</small></span></button>`).join('');
   return `<div class="tree">
@@ -2777,23 +2834,23 @@ function roomEditor() {
 function furnitureEditor() {
   const r = studio.room;
   return `<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-act="addfurn">Add furniture</button><button type="button" class="btn" data-act="addspace">Find what fits a space</button></div>
-    <div class="list">${r.items.map(it => `<button type="button" class="lrow" data-act="sel" data-id="${it.id}" aria-pressed="${selId === it.id}">
+    <div class="list">${r.items.map(it => `<button type="button" class="lrow" data-act="sel" data-id="${esc(it.id)}" aria-pressed="${selId === it.id}">
       <span class="thumb" style="${it.p.photo ? `background-image:url(${assetSrc(it.p.photo)})` : `background-color:${it.p.color}`}"></span>
       <span class="tx"><b data-fill="${fills.push(it.p.name) - 1}"></b><small class="num">${lockMark(it.locked)}${uDims(it.p.w, it.p.d, it.p.h)}</small></span></button>`).join('') || '<p class="note">Nothing yet. Add a sofa, a bed or anything from a shop.</p>'}</div>
     ${r.items.length ? '<p class="note">Tap a piece to rotate, copy or remove it, or drag it in the room.</p>' : ''}`;
 }
 function opEditor(id) {
   const o = studio.room.openings.find(x => x.id === id), lk = !!studio.room.lockMeasures, dis = lk ? 'disabled' : '';
-  return `<label class="field"><span>Wall</span><span class="in"><select data-act="op" data-id="${o.id}" data-k="wall" ${dis}>${WALL_IDS.map(w => `<option value="${w}" ${w === o.wall ? 'selected' : ''}>${WALL_NAMES[w]}</option>`).join('')}</select></span></label>
+  return `<label class="field"><span>Wall</span><span class="in"><select data-act="op" data-id="${esc(o.id)}" data-k="wall" ${dis}>${WALL_IDS.map(w => `<option value="${w}" ${w === o.wall ? 'selected' : ''}>${WALL_NAMES[w]}</option>`).join('')}</select></span></label>
     <div class="fields two">
-      ${lenField('From the left', 'op', o.off, `data-id="${o.id}" data-k="off" min="0" step="1"`, dis)}
-      ${lenField('Width', 'op', o.w, `data-id="${o.id}" data-k="w" min="20" step="1"`, dis, 'in')}
-      ${lenField('Height', 'op', o.h, `data-id="${o.id}" data-k="h" min="10" step="1"`, dis, 'in')}
-      ${o.kind === 'door' ? '' : lenField(o.kind === 'window' ? 'Sill height' : 'From the floor', 'op', o.y, `data-id="${o.id}" data-k="y" min="0" step="1"`, dis, 'in')}
+      ${lenField('From the left', 'op', o.off, `data-id="${esc(o.id)}" data-k="off" min="0" step="1"`, dis)}
+      ${lenField('Width', 'op', o.w, `data-id="${esc(o.id)}" data-k="w" min="20" step="1"`, dis, 'in')}
+      ${lenField('Height', 'op', o.h, `data-id="${esc(o.id)}" data-k="h" min="10" step="1"`, dis, 'in')}
+      ${o.kind === 'door' ? '' : lenField(o.kind === 'window' ? 'Sill height' : 'From the floor', 'op', o.y, `data-id="${esc(o.id)}" data-k="y" min="0" step="1"`, dis, 'in')}
     </div>
     ${lk ? `<p class="note"><span class="lk">${icon('lock', 12)}</span>The room’s measurements are locked, so this ${OP_KINDS[o.kind].toLowerCase()} stays where it is.</p><div><button type="button" class="btn small" data-act="runlock">Unlock the measurements</button></div>`
       : `<p class="note">“From the left” is measured facing the wall. You can also drag it in the room, along this wall or onto another: its distances to the wall's ends, the floor and the ceiling show as it moves.</p>
-    <div><button type="button" class="btn small danger" data-act="opdel" data-id="${o.id}">Remove this ${OP_KINDS[o.kind].toLowerCase()}</button></div>`}`;
+    <div><button type="button" class="btn small danger" data-act="opdel" data-id="${esc(o.id)}">Remove this ${OP_KINDS[o.kind].toLowerCase()}</button></div>`}`;
 }
 
 /* Shopping list: furniture grouped by product, flooring packs from the rooms, wallpaper rolls, paint tins and moulding strips from the walls. */
@@ -2853,7 +2910,7 @@ function listPane() {
       <span class="tx"><b data-mname></b><small>${mm(x.m.face)} × ${mm(x.m.depth)} mm · ${x.plan.text}</small></span>
       <span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">${x.plan.cost !== null ? `<span class="price">${euro(x.plan.cost)}</span>` : priceOnSite(x.m.ref, x.m.url) ? '<small class="note">Price at the shop</small>' : ''}${shopLink(x.m.url, x.m.ref, "Shop ↗", " style=\"font-size:12px\"", "")}</span></div>`).join('')}</div>` : ''}
     <div class="total"><span>Total</span><span class="price">${euro(s.total)}</span></div>
-    <p class="note">${s.missing ? `${s.missing} product${s.missing === 1 ? ' has' : 's have'} no price listed. ` : ''}Generic pieces from Kobo basics have no price.${s.onSite ? ` ${s.onSite} product${s.onSite === 1 ? ' shows its' : 's show their'} price only on the shop’s site, so the total leaves ${s.onSite === 1 ? 'it' : 'them'} out.` : ''}${papers ? ' Wallpaper includes ${uLen(0.1)} per strip to trim, rounded up to the pattern repeat.' : ''}</p>
+    <p class="note">${s.missing ? `${s.missing} product${s.missing === 1 ? ' has' : 's have'} no price listed. ` : ''}Generic pieces from Kobo basics have no price.${s.onSite ? ` ${s.onSite} product${s.onSite === 1 ? ' shows its' : 's show their'} price only on the shop’s site, so the total leaves ${s.onSite === 1 ? 'it' : 'them'} out.` : ''}${papers ? ` Wallpaper includes ${uLen(0.1)} per strip to trim, rounded up to the pattern repeat.` : ''}</p>
     ${(() => { const d = disclosureFor([...s.groups.map(g => g.p), ...s.floorRows.map(x => x.fl), ...s.paperRows.map(x => x.img), ...s.paintRows.map(x => x.paint), ...s.mouldRows.map(x => x.m)]); return d ? `<p class="note">${esc(d)}</p>` : ''; })()}`;
 }
 function fillListNames() {

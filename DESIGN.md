@@ -45,6 +45,10 @@ One or the other, never both:
 
 A notice (`.banner`: "Sign in to keep your homes…", a maker's status, "Changed since its last check") is clay: `--clay-soft` behind, a hairline of clay around it, and its words in the same clay made deep (`--clay-ink`, #8a4430, 6:1 on its background), at 14px and medium weight, after Lucide's info icon in the same colour. 14 px above and below, 18 px at the sides, the icon in a 48 px margin of its own.
 
+## Authors
+
+Every project's card names who made it with an author chip: a 22 px round avatar and their name, the whole chip a link to their page. The avatar is their initials in ink on a pale tint picked from their account (the same tint everywhere they appear), or Kobo's mark on `--accent-soft` for Kobo's own; never a photo of a person. Beside it, the stars (★ 4.6 (12)) and how many people saved it (a bookmark and the number), each only once there is one. Their page has the avatar at 72 px, their name as the heading, a line of facts (5 projects · ★ 4.6 from 12 ratings · saved 31 times) and their projects as Explore's cards, newest first.
+
 ## Scrollbars
 
 As quiet as macOS's, everywhere (the page, panels, dialogs, lists): no track and no arrows, a thin rounded thumb in ink at 14% at rest, 26% while the pointer is over what scrolls, 42% on the thumb. A row of chips that scrolls sideways on a phone shows none at all.
