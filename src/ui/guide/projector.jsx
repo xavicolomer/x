@@ -8,10 +8,12 @@
    that part of the wall over the whole screen makes it true size, whatever the projector and however far back it stands. When
    the light is smaller than the wall, it's dragged on the wall's map to the part to see, and the projector moved to match.
    In full screen the keys move, size and turn the picture for the last few millimetres.
+   GuideHost (assembly.jsx) draws PjView while `pj` is set; the drawing of the pictures is plain canvas, as it always was.
    ===================================================================== */
 const PJ_KEY = 'kobo-projector-v2';
 const PJ_PIXELS = 1920, PJ_KEEP = 40, PJ_ON_WALL = 0.1;   // the picture's long side in pixels; walls whose light's place is kept; metres of light kept on the wall
-let pj = null, pjOpener = null, pjKeysTimer = 0;
+let pj = null, pjBump = () => {}, pjKeysTimer = 0;
+const pjEls = { view: null, stage: null, fc: null, root: null };      // the canvases and the view's root, set by PjView
 
 /* The light's size (metres), whether it was measured, and where it fell on each wall it lit (by room and wall), on this device. */
 function pjSettings() {
@@ -133,27 +135,19 @@ function pjImage(what = pj.show) {
   return pj.result || (pj.result = pjMask(renderWallParts(pj.r, pj.wid, [P.t], P.px, P.py)[0], pj.w, P.t));
 }
 
-/* ---------- The view ---------- */
+/* ---------- Opening, closing and changing ---------- */
 function openProjector(r, wid) {
   if (!r || !WALL_IDS.includes(wid)) return;
-  pjOpener = document.activeElement;
   const w = wallPlan(r, wid), s = pjSettings(), key = `${r.id}:${wid}`, was = s.at[key];
   const at = was ? pjClamp(was[0], was[1], s, w) : pjClamp(Math.round((w.len - s.pw) * 50) / 100, Math.round((w.h - s.ph) * 50) / 100, s, w);   // new here: in the middle
-  pj = { r, wid, w, s, key, at, plan: pjPlan(s, at), show: 'guide', guide: null, result: null, align: { dx: 0, dy: 0, s: 1, r: 0 }, full: false, measure: false, drag: null, box: null, noClick: false };
-  $('pj-sub').textContent = `${WALL_NAMES[wid]} · ${r.name}`;
-  $('pj').hidden = false;
-  pauseRoom(true);
-  pjRender();
-  $('pj-close').focus();
+  pj = { r, wid, w, s, key, at, plan: pjPlan(s, at), show: 'guide', guide: null, result: null, align: { dx: 0, dy: 0, s: 1, r: 0 }, full: false, measure: false, keysOff: true };
+  render();
 }
 function closeProjector() {
   if (!pj) return;
-  if (pj.full) pjFull(false);
-  $('pj').hidden = true;
+  clearTimeout(pjKeysTimer);
   pj = null;
-  pauseRoom(false);
-  if (pjOpener && pjOpener.isConnected) pjOpener.focus();
-  pjOpener = null;
+  render();
 }
 function pjSave() {
   delete pj.s.at[pj.key]; pj.s.at[pj.key] = pj.at.slice();          // the wall lit last goes last, so the oldest drop off first
@@ -161,67 +155,35 @@ function pjSave() {
   for (const k of ks.slice(0, Math.max(0, ks.length - PJ_KEEP))) delete pj.s.at[k];
   pjKeep(pj.s);
 }
-function pjRefresh(refocus) {
+function pjRefresh() {
   pj.plan = pjPlan(pj.s, pj.at); pj.guide = null; pj.result = null;
-  pjRender();
-  if (refocus) $('pj-info').querySelector(`[data-pjf="${refocus}"]`)?.focus();
+  pjBump();
 }
 /* The light measured again: a new size, so the fine lining up starts over. Its bottom left corner stays where it was. */
-function pjSize(ch, refocus) {
+function pjSize(ch) {
   pj.s.pw = clamp(ch.pw ?? pj.s.pw, 0.2, 10); pj.s.ph = clamp(ch.ph ?? pj.s.ph, 0.2, 10); pj.s.measured = true;
   pj.at = pjClamp(pj.at[0], pj.at[1], pj.s, pj.w);
   pj.align = { dx: 0, dy: 0, s: 1, r: 0 };
-  pjSave(); pjRefresh(refocus);
+  pjSave(); pjRefresh();
 }
 /* The light moved on the wall: the projector moves with it, still as far back and as square, so only the nudges start over. */
-function pjPlace(u, v, refocus) {
+function pjPlace(u, v) {
   const [su, sv] = pjSnap(u, v, pj.s, pj.w);
   pj.at = pjClamp(su, sv, pj.s, pj.w);
   pj.align.dx = 0; pj.align.dy = 0;
-  pjSave(); pjRefresh(refocus);
+  pjSave(); pjRefresh();
 }
 function pjShow(which) {
   pj.show = which === 'result' ? 'result' : 'guide';
-  pjRender();
-  if (pj.full) { pjDrawFull(); pjKeysShow(); }
+  pjBump();
+  if (pj.full) pjKeysShow();
 }
-function pjRender() {
-  $('pj-info').innerHTML = pjInfo();
-  for (const b of $('pj-stage').querySelectorAll('[data-pjshow]')) b.setAttribute('aria-pressed', String(b.dataset.pjshow === pj.show));
-  pjDrawView();
-}
-function pjInfo() {
-  const { s, at, w } = pj, t = pj.plan.t;
-  const field = (label, key, m, attrs) => `<label class="field"><span>${label}</span><span class="in">${lenIn(`data-pjf="${key}" ${attrs}`, m)}</span></label>`;
-  const light = psec('The light on the wall', `${s.measured ? '' : '<p class="pj-p">Measure the light first: until then the picture isn’t true size.</p>'}
-    <div class="fields two">${field('Width', 'pw', s.pw, 'min="20" max="1000" step="1"')}${field('Height', 'ph', s.ph, 'min="20" max="1000" step="1"')}</div>
-    <button type="button" class="btn" data-pj="measure">Light the wall to measure it</button>
-    <p class="note">Stand the projector where it will stay, square to the wall, with its own zoom at 100% and its keystone off. The patch of light is the picture’s true size.</p>`);
-  const all = t.u0 <= 0 && t.u1 >= w.len && t.v0 <= 0 && t.v1 >= w.h;
-  const place = psec('Where it falls', `<p class="pj-p">The wall is ${uFloor(w.len, w.h)}${all ? ': the light covers all of it' : ''}.</p>
-    <div class="fields two">${field('From the left corner', 'pu', at[0], 'step="1"')}${field('Up from the floor', 'pv', at[1], 'step="1"')}</div>
-    ${pjMap()}
-    <p class="note">Where the light’s bottom left corner is, facing the wall. To show another part, drag the light on the wall or click where its middle should go, then move the projector to match.</p>`);
-  const acts = psec('', `<button type="button" class="btn primary" data-pj="full">Project full screen</button>
-    <p class="note">Move this window to the projector’s screen first, or mirror your screen to it. Show the guide and line it up with the wall’s corners, doors and windows: the arrow keys move it, + and − size it, [ and ] turn it.</p>
-    <button type="button" class="btn" data-pj="dl">Download</button>`);
-  return light + place + acts;
-}
-/* The wall, its doors, windows and frames, and the light on it, which can be dragged. */
-function pjMap() {
-  const { w, plan: { t } } = pj, pad = Math.max(w.len, w.h) * 0.04;
-  const U0 = Math.min(0, t.u0) - pad, U1 = Math.max(w.len, t.u1) + pad, V0 = Math.min(0, t.v0) - pad, V1 = Math.max(w.h, t.v1) + pad;
-  pj.box = { U0, V1 };
-  const f = (x) => x.toFixed(3), r = (u0, u1, v0, v1, a) => `<rect x="${f(u0 - U0)}" y="${f(V1 - v1)}" width="${f(u1 - u0)}" height="${f(v1 - v0)}" ${a}/>`;
-  return `<svg class="pj-map" viewBox="0 0 ${f(U1 - U0)} ${f(V1 - V0)}" role="img" aria-label="The wall, and the light on it">
-    ${r(0, w.len, 0, w.h, 'class="pj-wall"')}${w.ops.map(o => r(o.u0, o.u1, o.v0, o.v1, 'class="pj-op"')).join('')}
-    ${w.frames.map(fr => r(fr.u, fr.u + fr.w, fr.v, fr.v + fr.h, 'class="pj-fr"')).join('')}
-    ${r(t.u0, t.u1, t.v0, t.v1, 'class="pj-tile on" data-pjpatch')}
-  </svg>`;
-}
+
+/* ---------- The picture on the stage ---------- */
 /* The picture, fitted to the stage with room for the buttons over it. */
 function pjDrawView() {
-  const cv = $('pj-view'), st = $('pj-stage'), dpr = Math.min(2, window.devicePixelRatio || 1), W = st.clientWidth, H = st.clientHeight;
+  const cv = pjEls.view, st = pjEls.stage; if (!pj || !cv || !st) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1), W = st.clientWidth, H = st.clientHeight;
   if (!W || !H) return;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   const g = cv.getContext('2d');
@@ -237,24 +199,24 @@ function pjDrawView() {
 
 /* ---------- Full screen, for the projector ---------- */
 function pjFull(on, measure) {
-  const el = $('pj-full');
   if (on) {
     pj.measure = !!measure;
     if (!pj.measure && !pjImage()) return;
-    pj.full = true; el.hidden = false;
-    pjDrawFull(); pjKeysShow();
-    if (el.requestFullscreen) el.requestFullscreen().then(() => pjDrawFull(), () => {});   // refused (in a frame, say): it still fills the window
+    pj.full = true; pj.keysOff = false;
+    pjBump(); pjKeysShow();
     return;
   }
   const back = pj.measure ? 'measure' : 'full';
-  pj.full = false; pj.measure = false; el.hidden = true;
+  pj.full = false; pj.measure = false;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  $('pj-info').querySelector(`[data-pj="${back}"]`)?.focus();
+  pjBump();
+  requestAnimationFrame(() => { const b = pjEls.root && pjEls.root.querySelector(`[data-pj="${back}"]`); if (b) b.focus(); });
 }
 /* The whole screen is the light measured on the wall, so the picture fills it: stretched a hair if the light's shape was measured
    a little off, which is what puts every centimetre in its place. */
 function pjDrawFull() {
-  const cv = $('pj-fc'), dpr = window.devicePixelRatio || 1, W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
+  const cv = pjEls.fc; if (!pj || !cv) return;
+  const dpr = window.devicePixelRatio || 1, W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
   if (!W || !H) return;
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
   const g = cv.getContext('2d');
@@ -280,15 +242,13 @@ function pjDrawMeasure(g, W, H) {
   ['Measure this light with a tape: its width and its height,', 'and where its bottom left corner is: from the wall’s left corner,', 'and up from the floor. Esc goes back.']
     .forEach((s, i) => g.fillText(s, W / 2, H / 2 + arm * 1.6 + i * fs * 1.35));
 }
+/* The keys, shown for a few seconds over the picture (never over the light being measured). */
 function pjKeysShow() {
-  const el = $('pj-keys');
   clearTimeout(pjKeysTimer);
-  if (pj.measure) { el.setAttribute('data-off', ''); return; }     // nothing over the light while it's measured
-  el.innerHTML = `<b>${pj.show === 'guide' ? 'Guide' : 'Result'}</b><br>
-    Arrow keys move it (with Shift, faster) · + and − size it · [ and ] turn it · 0 puts it back<br>
-    G guide or result · H these keys · Esc leaves`;
-  el.removeAttribute('data-off');
-  pjKeysTimer = setTimeout(() => el.setAttribute('data-off', ''), 6000);
+  if (!pj) return;
+  pj.keysOff = pj.measure;
+  pjBump();
+  if (!pj.measure) pjKeysTimer = setTimeout(() => { if (pj) { pj.keysOff = true; pjBump(); } }, 6000);
 }
 function pjFullKey(e) {
   const k = e.key;
@@ -320,60 +280,165 @@ async function pjDownload() {
   } catch (er) { toast('The pictures couldn’t be downloaded.'); }
 }
 
-$('pj-close').addEventListener('click', closeProjector);
-$('pj-stage').addEventListener('click', (e) => { const b = e.target.closest('[data-pjshow]'); if (b && pj) pjShow(b.dataset.pjshow); });
-$('pj-info').addEventListener('change', (e) => {
-  const f = e.target.closest('[data-pjf]'), key = f && f.dataset.pjf, v = f ? readLen(f.value) : NaN;
-  if (!pj || !f || f.value === '' || !Number.isFinite(v)) return;
-  if (key === 'pw' || key === 'ph') { if (v > 0) pjSize(key === 'pw' ? { pw: v } : { ph: v }, key); return; }
-  pjPlace(key === 'pu' ? v : pj.at[0], key === 'pv' ? v : pj.at[1], key);
-});
-$('pj-info').addEventListener('click', (e) => {
-  if (!pj) return;
-  const b = e.target.closest('[data-pj]');
-  if (b) { const a = b.dataset.pj; if (a === 'full') pjFull(true); else if (a === 'measure') pjFull(true, true); else if (a === 'dl') pjDownload(); return; }
-  const map = e.target.closest('.pj-map');                // a click on the wall: the light's middle goes there
-  if (!map || pj.noClick || e.target.closest('[data-pjpatch]') || !pj.box) return;
-  const m = map.getScreenCTM(); if (!m) return;
-  const u = (e.clientX - m.e) / m.a + pj.box.U0, v = pj.box.V1 - (e.clientY - m.f) / m.d;
-  pjPlace(u - pj.s.pw / 2, v - pj.s.ph / 2);
-});
-/* Dragging the light: it follows the pointer, and the pictures are made again where it's let go. */
-$('pj-info').addEventListener('pointerdown', (e) => {
-  const p = e.target.closest('[data-pjpatch]');
-  if (!pj || !p || !e.isPrimary || e.button > 0) return;
-  const m = p.ownerSVGElement && p.ownerSVGElement.getScreenCTM(); if (!m || !m.a) return;
-  e.preventDefault(); p.setPointerCapture(e.pointerId);
-  pj.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, u: pj.at[0], v: pj.at[1], ku: m.a, kv: m.d, el: p, at: null };
-});
-$('pj-info').addEventListener('pointermove', (e) => {
-  const d = pj && pj.drag; if (!d || e.pointerId !== d.id) return;
-  if (!d.at && Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) < 4) return;   // a press, not yet a drag
-  d.at = pjClamp(d.u + (e.clientX - d.x) / d.ku, d.v - (e.clientY - d.y) / d.kv, pj.s, pj.w);
-  d.el.setAttribute('x', (d.at[0] - pj.box.U0).toFixed(3)); d.el.setAttribute('y', (pj.box.V1 - d.at[1] - pj.s.ph).toFixed(3));
-  const fu = $('pj-info').querySelector('[data-pjf="pu"]'), fv = $('pj-info').querySelector('[data-pjf="pv"]');
-  if (fu) fu.value = lenValue(d.at[0]); if (fv) fv.value = lenValue(d.at[1]);
-});
-const pjDrop = (e) => {
-  const d = pj && pj.drag; if (!d || e.pointerId !== d.id) return;
-  pj.drag = null;
-  if (!d.at) return;
-  pj.noClick = true; setTimeout(() => { if (pj) pj.noClick = false; }, 0);   // the click that ends a drag isn't one on the wall
-  pjPlace(d.at[0], d.at[1]);
-};
-$('pj-info').addEventListener('pointerup', pjDrop);
-$('pj-info').addEventListener('pointercancel', pjDrop);
-$('pj-full').addEventListener('click', () => { if (pj) pjKeysShow(); });
-document.addEventListener('fullscreenchange', () => { if (pj && pj.full && !document.fullscreenElement && document.fullscreenEnabled) pjFull(false); else if (pj && pj.full) pjDrawFull(); });
-window.addEventListener('resize', () => { if (pj && pj.full) pjDrawFull(); });
-new ResizeObserver(() => { if (pj && !$('pj').hidden) pjDrawView(); }).observe($('pj-stage'));
-/* While it's open, the keys are its own: in full screen they line the picture up; otherwise Escape closes it and G changes
-   what's shown (not while typing in a field). The studio's shortcuts wait. */
-window.addEventListener('keydown', (e) => {
-  if (!pj || $('pj').hidden || !$('dlg').hidden) return;
-  e.stopPropagation();
-  if (pj.full) { if (pjFullKey(e)) e.preventDefault(); return; }
-  if (e.key === 'Escape') { e.preventDefault(); closeProjector(); return; }
-  if (e.target.closest && e.target.closest('input, select, textarea')) return;
-  if (e.key === 'g' || e.key === 'G') pjShow(pj.show === 'guide' ? 'result' : 'guide');
-}, true);
+/* ---------- The screens ---------- */
+/* A length typed in the panel: taken when it's left or Enter is pressed (the pictures are made again then, not on every key). */
+function PjLen({ label, value, onCommit, ga, min, max }) {
+  const shown = lenValue(value), [v, setV] = useState(shown);
+  useEffect(() => { setV(shown); }, [shown]);
+  const commit = () => { const m = readLen(v); if (v !== '' && Number.isFinite(m)) onCommit(m); else setV(shown); };
+  return (
+    <TextField label={label} value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } }}
+      title={imperial() ? catLenHint : undefined}
+      slotProps={{ htmlInput: imperial() ? { inputMode: 'text', autoComplete: 'off', spellCheck: false, 'data-pjf': ga } : { inputMode: 'decimal', type: 'number', min, max, step: 1, 'data-pjf': ga },
+        input: imperial() ? undefined : { endAdornment: <InputAdornment position="end">cm</InputAdornment> } }} />
+  );
+}
+const PjSec = ({ title, children }) => <Stack spacing={3}>{title && <Typography variant="subtitle2" component="h3" sx={{ color: 'text.secondary' }}>{title}</Typography>}{children}</Stack>;
+const PjNote = ({ children }) => <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0 }}>{children}</Typography>;
+/* The panel: the light on the wall, where it falls (with the wall's map, where the light is dragged), and the actions. */
+function PjInfo() {
+  const { s, at, w } = pj, t = pj.plan.t;
+  const [dragAt, setDragAt] = useState(null), drag = useRef(null), noClick = useRef(false);
+  const here = dragAt || at, all = t.u0 <= 0 && t.u1 >= w.len && t.v0 <= 0 && t.v1 >= w.h;
+  // the map: the wall, its doors, windows and frames, and the light on it, which can be dragged
+  const pad = Math.max(w.len, w.h) * 0.04;
+  const U0 = Math.min(0, t.u0) - pad, U1 = Math.max(w.len, t.u1) + pad, V0 = Math.min(0, t.v0) - pad, V1 = Math.max(w.h, t.v1) + pad;
+  const box = (u0, u1, v0, v1) => ({ x: u0 - U0, y: V1 - v1, width: u1 - u0, height: v1 - v0 });
+  const down = (e) => {
+    if (!e.isPrimary || e.button > 0) return;
+    const m = e.currentTarget.ownerSVGElement && e.currentTarget.ownerSVGElement.getScreenCTM(); if (!m || !m.a) return;
+    e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, u: at[0], v: at[1], ku: m.a, kv: m.d, at: null };
+  };
+  const move = (e) => {
+    const d = drag.current; if (!d || e.pointerId !== d.id) return;
+    if (!d.at && Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) < 4) return;   // a press, not yet a drag
+    d.at = pjClamp(d.u + (e.clientX - d.x) / d.ku, d.v - (e.clientY - d.y) / d.kv, s, w);
+    setDragAt(d.at);
+  };
+  const drop = (e) => {
+    const d = drag.current; if (!d || e.pointerId !== d.id) return;
+    drag.current = null; setDragAt(null);
+    if (!d.at) return;
+    noClick.current = true; setTimeout(() => { noClick.current = false; }, 0);   // the click that ends a drag isn't one on the wall
+    pjPlace(d.at[0], d.at[1]);
+  };
+  const onMap = (e) => {                                  // a click on the wall: the light's middle goes there
+    if (noClick.current || e.target.hasAttribute('data-pjpatch')) return;
+    const m = e.currentTarget.getScreenCTM(); if (!m) return;
+    pjPlace((e.clientX - m.e) / m.a + U0 - s.pw / 2, V1 - (e.clientY - m.f) / m.d - s.ph / 2);
+  };
+  return (
+    <>
+      <PjSec title="The light on the wall">
+        {!s.measured && <Typography variant="body2">Measure the light first: until then the picture isn’t true size.</Typography>}
+        <Stack direction="row" spacing={3}>
+          <PjLen label="Width" value={s.pw} ga="pw" min={20} max={1000} onCommit={(m) => { if (m > 0) pjSize({ pw: m }); }} />
+          <PjLen label="Height" value={s.ph} ga="ph" min={20} max={1000} onCommit={(m) => { if (m > 0) pjSize({ ph: m }); }} />
+        </Stack>
+        <Box><Button variant="outlined" data-pj="measure" onClick={() => pjFull(true, true)}>Light the wall to measure it</Button></Box>
+        <PjNote>Stand the projector where it will stay, square to the wall, with its own zoom at 100% and its keystone off. The patch of light is the picture’s true size.</PjNote>
+      </PjSec>
+      <PjSec title="Where it falls">
+        <Typography variant="body2">The wall is <Num>{uFloor(w.len, w.h)}</Num>{all ? ': the light covers all of it' : ''}.</Typography>
+        <Stack direction="row" spacing={3}>
+          <PjLen label="From the left corner" value={here[0]} ga="pu" onCommit={(m) => pjPlace(m, at[1])} />
+          <PjLen label="Up from the floor" value={here[1]} ga="pv" onCommit={(m) => pjPlace(at[0], m)} />
+        </Stack>
+        <svg viewBox={`0 0 ${(U1 - U0).toFixed(3)} ${(V1 - V0).toFixed(3)}`} role="img" aria-label="The wall, and the light on it" onClick={onMap} style={{ width: '100%', height: 'auto', display: 'block', cursor: 'pointer' }}>
+          <rect {...box(0, w.len, 0, w.h)} fill={K.surface2} stroke={K.fg} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+          {w.ops.map((o, i) => <rect key={'o' + i} {...box(o.u0, o.u1, o.v0, o.v1)} fill={K.bg} stroke={K.muted} strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
+          {w.frames.map((fr, i) => <rect key={'f' + i} {...box(fr.u, fr.u + fr.w, fr.v, fr.v + fr.h)} fill="none" stroke={K.muted} strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
+          <rect {...box(here[0], here[0] + s.pw, here[1], here[1] + s.ph)} data-pjpatch="" fill={K.accent} fillOpacity=".2" stroke={K.accent} strokeWidth="2" vectorEffect="non-scaling-stroke"
+            style={{ cursor: dragAt ? 'grabbing' : 'grab', touchAction: 'none' }} onPointerDown={down} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} />
+        </svg>
+        <PjNote>Where the light’s bottom left corner is, facing the wall. To show another part, drag the light on the wall or click where its middle should go, then move the projector to match.</PjNote>
+      </PjSec>
+      <PjSec>
+        <Box><Button variant="contained" data-pj="full" onClick={() => pjFull(true)}>Project full screen</Button></Box>
+        <PjNote>Move this window to the projector’s screen first, or mirror your screen to it. Show the guide and line it up with the wall’s corners, doors and windows: the arrow keys move it, + and − size it, [ and ] turn it.</PjNote>
+        <Box><Button variant="outlined" data-pj="dl" startIcon={<DownloadIcon size={16} />} onClick={pjDownload}>Download</Button></Box>
+      </PjSec>
+    </>
+  );
+}
+/* The modal draws its content a moment after it mounts, so everything that needs the stage is in PjBody, which mounts with it. */
+function PjView() {
+  const phone = useMediaQuery('(max-width:760px)');
+  const onKey = (e) => {                            // while it's open the keys are its own: the studio's shortcuts wait
+    e.stopPropagation();
+    if (!pj || pj.full) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeProjector(); return; }
+    if (e.target.closest && e.target.closest('input, select, textarea')) return;
+    if (e.key === 'g' || e.key === 'G') pjShow(pj.show === 'guide' ? 'result' : 'guide');
+  };
+  return (
+    <Modal open hideBackdrop disableEscapeKeyDown sx={{ zIndex: 1260 }}>
+      <Box role="dialog" aria-modal="true" aria-labelledby="pj-title" tabIndex={-1} data-area="guide" onKeyDown={onKey}
+        sx={{ position: 'fixed', inset: 0, bgcolor: 'background.default', outline: 'none', display: 'grid', gridTemplateColumns: phone ? '1fr' : 'minmax(0, 1fr) 380px',
+          gridTemplateRows: phone ? 'auto minmax(300px, 54%) minmax(0, 1fr)' : 'auto minmax(0, 1fr)' }}>
+        <PjBody phone={phone} />
+      </Box>
+    </Modal>
+  );
+}
+function PjBody({ phone }) {
+  const [, bump] = useReducer(n => n + 1, 0);
+  const stage = useRef(null), view = useRef(null), full = useRef(null), fc = useRef(null), closeBtn = useRef(null);
+  pjBump = bump;
+  useLayoutEffect(() => { if (stage.current) Object.assign(pjEls, { view: view.current, stage: stage.current, fc: fc.current, root: stage.current.parentElement }); });
+  // while it's open the room stops drawing; the full screen's keys are its own, and leaving the browser's full screen leaves it
+  useEffect(() => {
+    pauseRoom(true);
+    const was = gaScreenNow; gaScreenNow = 'guide';
+    closeBtn.current && closeBtn.current.focus();
+    const ro = new ResizeObserver(() => pjDrawView()); ro.observe(stage.current);
+    const keys = (e) => { if (!pj || !pj.full) return; e.stopPropagation(); if (pjFullKey(e)) e.preventDefault(); };
+    const fsc = () => { if (pj && pj.full && !document.fullscreenElement && document.fullscreenEnabled) pjFull(false); else if (pj && pj.full) pjDrawFull(); };
+    const size = () => { if (pj && pj.full) pjDrawFull(); };
+    window.addEventListener('keydown', keys, true); document.addEventListener('fullscreenchange', fsc); window.addEventListener('resize', size);
+    return () => {
+      ro.disconnect(); window.removeEventListener('keydown', keys, true); document.removeEventListener('fullscreenchange', fsc); window.removeEventListener('resize', size);
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      clearTimeout(pjKeysTimer); pauseRoom(false); gaScreenNow = was; pjEls.view = pjEls.stage = pjEls.fc = pjEls.root = null;
+    };
+  }, []);
+  const isFull = !!(pj && pj.full);
+  useEffect(() => { if (isFull && full.current && full.current.requestFullscreen) full.current.requestFullscreen().then(() => pjDrawFull(), () => {}); }, [isFull]);   // refused (in a frame, say): it still fills the window
+  useEffect(() => { pjDrawView(); if (pj && pj.full) pjDrawFull(); });
+  if (!pj) return null;
+  return (
+    <>
+        <Box sx={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: '44px minmax(0, 1fr) 44px', alignItems: 'center', gap: 2, px: 3, py: 2, minHeight: 56, borderBottom: 1, borderColor: 'divider' }}>
+          <IconButton ref={closeBtn} onClick={closeProjector} aria-label="Close" data-ga="pj-close"><XIcon size={20} /></IconButton>
+          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', minWidth: 0 }}>
+            <Typography id="pj-title" component="b" variant="subtitle1" sx={{ fontSize: 16, fontWeight: 800 }}>Project this wall</Typography>
+            <Typography component="small" variant="caption" color="text.secondary" noWrap sx={{ maxWidth: '100%' }}>{WALL_NAMES[pj.wid]} · {pj.r.name}</Typography>
+          </Box>
+          <span aria-hidden="true" />
+        </Box>
+        <Box ref={stage} sx={{ position: 'relative', minHeight: 0, overflow: 'hidden', bgcolor: '#000', '& canvas': { display: 'block', width: '100%', height: '100%' } }}>
+          <canvas ref={view} aria-hidden="true" />
+          <ToggleButtonGroup exclusive size="small" value={pj.show} aria-label="Show" onChange={(e, v) => { if (v) pjShow(v); }}
+            sx={{ position: 'absolute', top: 12, right: 12, bgcolor: 'background.paper', borderRadius: 999 }}>
+            <ToggleButton value="guide" data-pjshow="guide">Guide</ToggleButton>
+            <ToggleButton value="result" data-pjshow="result">Result</ToggleButton>
+          </ToggleButtonGroup>
+        </Box>
+        <Box sx={{ overflow: 'auto', borderLeft: phone ? 0 : 1, borderTop: phone ? 1 : 0, borderColor: 'divider', p: 4, display: 'flex', flexDirection: 'column', gap: 5 }}>
+          <PjInfo />
+        </Box>
+        <Box ref={full} onClick={() => { if (pj) pjKeysShow(); }} sx={{ position: 'fixed', inset: 0, zIndex: 5, bgcolor: '#000', cursor: 'none', display: isFull ? 'block' : 'none', '& canvas': { display: 'block', width: '100%', height: '100%' } }}>
+          <canvas ref={fc} aria-hidden="true" />
+          <Box role="status" data-off={pj.keysOff ? '' : undefined} sx={{ position: 'absolute', left: 16, bottom: 16, maxWidth: 'min(620px, calc(100% - 32px))', color: '#ddd', bgcolor: 'rgba(0, 0, 0, .78)', border: '1px solid #333',
+            borderRadius: 2, px: 3, py: 2, fontSize: 13, lineHeight: 1.6, transition: 'opacity .3s', '&[data-off]': { opacity: 0 }, '& b': { color: '#fff' } }}>
+            {isFull && !pj.measure && <>
+              <b>{pj.show === 'guide' ? 'Guide' : 'Result'}</b><br />
+              Arrow keys move it (with Shift, faster) · + and − size it · [ and ] turn it · 0 puts it back<br />
+              G guide or result · H these keys · Esc leaves
+            </>}
+          </Box>
+        </Box>
+    </>
+  );
+}

@@ -9,7 +9,8 @@ import { makeHandler, ROUTES as API_ROUTES } from '../lambda/api.mjs';
 import { FakeDb } from './fake-db.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const WEB = join(here, '..', '..', 'dist', 'web');
+// KOBO_DIST serves a build made with the same KOBO_DIST (build.mjs); KOBO_DATA keeps its homes in another file than dev/.data.json.
+const WEB = join(here, '..', '..', process.env.KOBO_DIST || 'dist', 'web');
 const ROUTES = API_ROUTES.map(([method, path]) => `${method} ${path}`);
 
 export function devApp({ dataFile = join(here, '.data.json'), blobDir = dataFile ? join(here, '.blobs') : null } = {}) {
@@ -80,7 +81,9 @@ export function devApp({ dataFile = join(here, '.data.json'), blobDir = dataFile
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // 8080 unless PORT says otherwise; if that port is taken by something else, try the next ones
-  const first = Number(process.env.PORT || 8080), handler = devApp();
+  const first = Number(process.env.PORT || 8080);
+  const data = process.env.KOBO_DATA ? join(here, process.env.KOBO_DATA) : undefined;
+  const handler = devApp(data ? { dataFile: data, blobDir: data + '.blobs' } : {});
   const listen = (port) => {
     const server = createServer(handler);
     server.once('error', (e) => {

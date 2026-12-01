@@ -41,7 +41,7 @@ Kobo's affiliate tracking is kept apart from the catalogue, in **Settings** (adm
 - `disclosure`: the wording shown with those links (a network may require its own, as Amazon does).
 - `priceOnSite`: the shop's rules keep prices on its own site (Amazon allows prices only from its own API). Products linking there show no price, say so, and stay out of shopping totals. A vendor can also say it of itself (`priceOnSite` on the vendor: Kobo Paint, Bruguer and Titanlux do, as none of them has prices to show).
 
-Rooms keep plain links. The tracking is added when a link is drawn (`buyLink` in `src/catalog.js`, `shopLink` in `src/app-ui.js`), so changing an ID in Settings reaches every room already made. Tracked links are marked `rel="sponsored"`, and the disclosure is shown wherever one is on screen: under the Catalogue, Add furniture and the Shopping list, and under a single link in a piece's panel or a wall's paint, paper or moulding.
+Rooms keep plain links. The tracking is added when a link is drawn (`buyLink` in `src/catalog.js`, `CatShopLink` in `src/ui/pages/catalogue.jsx`), so changing an ID in Settings reaches every room already made. Tracked links are marked `rel="sponsored"`, and the disclosure is shown wherever one is on screen: under the Catalogue, Add furniture and the Shopping list, and under a single link in a piece's panel or a wall's paint, paper or moulding.
 
 Before Settings, a vendor carried its own tracking (`affiliate: { mode, template | param, value, disclosure }` in its document). That still works for links to a website no programme covers; where a programme covers it, the programme wins. The vendor form no longer edits it.
 
@@ -66,7 +66,7 @@ A brand's whole colour chart would be thousands of products, too many to send as
 - `link`: where each colour's link goes, a pattern with `{id}`, `{code}`, `{slug}` (the name as a page address: "Rojo Inglés" is `rojo-ingles`) and `{q}` (the name as search words).
 - `colours`: rows of `[id, name, code, hex]`, and a tin size (L) fifth when that colour comes in another (Acrylic's white in 4 L).
 
-A colour's product is `shop:<vendor>:<range id>-<colour id>` (`shop:bruguer:mix-1659923`, `shop:titanlux:tp-18`). Saving the vendor writes its ranges back, not the products. At most 30 ranges and 4,000 colours a vendor. The paint pickers and the Catalogue sort paints into colour families from their colours (`paintFamily` in `src/app-ui.js`), so every brand's chart filters the same way, and draw them 48 at a time.
+A colour's product is `shop:<vendor>:<range id>-<colour id>` (`shop:bruguer:mix-1659923`, `shop:titanlux:tp-18`). Saving the vendor writes its ranges back, not the products. At most 30 ranges and 4,000 colours a vendor. The paint pickers and the Catalogue sort paints into colour families from their colours (`paintFamily` in `src/fits.js`), so every brand's chart filters the same way, and draw them 48 at a time.
 
 ## Flooring
 

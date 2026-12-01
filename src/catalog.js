@@ -271,3 +271,12 @@ async function saveAffiliates(list) {
   await S.db.doc('settings/affiliates').set(JSON.parse(JSON.stringify(doc)));
   S.affiliates = doc; catalogueChanged();
 }
+
+/* ---------- Products in words: who sells one, and a moulding's or a board's size as shops label it (screens and How it's made) ---------- */
+/* Who sells a product, with its line when it has one ("Bruguer Dux enamel, gloss"): on cards, and what a paint's copy keeps as its shop. */
+const shopName = (p) => (p.line ? `${p.shop} ${p.line}` : p.shop || '');
+/* A moulding's size the way shops label it: face × thickness in mm, and the strip's length. */
+const mm = (m) => Math.round(m * 1000);
+const mouldText = (m) => `${MOULD_SHAPES[m.shape]} · ${mm(m.face)} × ${mm(m.depth)} mm · ${uRun(m.len, 2)} strip`;
+/* A board's sheet the way wood shops label it: material, length × width × thickness in mm, and whether they cut it to size. */
+const boardText = (b) => `${BOARD_MATERIALS[b.material]} · ${mm(b.len)} × ${mm(b.wid)} × ${mm(b.thick)} mm${b.cut ? ' · cut to size' : ''}`;

@@ -1,0 +1,573 @@
+/* =====================================================================
+   How it's made: an assembly booklet in 3D for what Kobo can take apart (kits.js says what a kit holds).
+   - GuideHost (shell.jsx draws it over the page, always) opens the guide the address names: #piece=owner/id (a published piece) or
+     #make=shop/product (a catalogue product), and the guides opened from the studio, which have no address (openAssembly).
+   - The 3D has its own renderer, scene, camera and controls, made once and drawn on demand, never in a loop; the studio's room stops
+     drawing while a guide is open (pauseRoom). The canvas lives in the stage; the steps, the slider and the panel are React.
+   - Closing a guide at its own address goes back to where the person was (guideFrom); one opened from the studio closes back to it.
+   ===================================================================== */
+const ASM_MAT = {
+  face: new THREE.MeshLambertMaterial({ color: 0xf6f4ef }),
+  whole: new THREE.MeshLambertMaterial({ color: 0xc9c7c1 }),          // a finished piece used whole: grey, double-click for its guide
+  wall: new THREE.MeshBasicMaterial({ color: 0xeceae4 }),
+  edge: new THREE.LineBasicMaterial({ color: 0x141414 }),
+  faint: new THREE.LineBasicMaterial({ color: 0x141414, transparent: true, opacity: 0.28 }),
+  dash: new THREE.LineDashedMaterial({ color: 0x141414, dashSize: 0.02, gapSize: 0.014 }),
+};
+let asmNow = null, asmN = 0, asm = null, asmState = null, asmAnim = 0;
+/* The page the guide was opened from: where closing goes back to, and the page drawn under it (PageFor, shell.jsx). */
+let guideFrom = 'explore';
+function guideTrack() { const h = location.hash.replace(/^#/, ''); if (!parseRoute(h).guide) guideFrom = h || 'explore'; }
+guideTrack();
+window.addEventListener('hashchange', guideTrack);
+
+/* ---------- The 3D ---------- */
+/* The view's own renderer, scene, camera and controls, made the first time it opens; each time it opens its canvas is put in the stage. */
+function asmKit() {
+  if (asm) return asm;
+  const r = new THREE.WebGLRenderer({ antialias: true });
+  r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  r.setClearColor(0xffffff, 1);
+  const s = new THREE.Scene(), sun = new THREE.DirectionalLight(0xffffff, 1.1);
+  sun.position.set(1, 2, 3);
+  s.add(new THREE.HemisphereLight(0xffffff, 0xdcd8cf, 2.1), sun);
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100), ctl = new OrbitControls(cam, r.domElement);
+  ctl.enableDamping = false;
+  ctl.addEventListener('change', asmDraw);
+  r.domElement.addEventListener('dblclick', asmDouble);
+  const root = new THREE.Group(), dashes = new THREE.LineSegments(new THREE.BufferGeometry(), ASM_MAT.dash);
+  s.add(root, dashes);
+  asm = { r, s, cam, ctl, root, dashes, el: null, ctrl: null, pad: 0 };
+  return asm;
+}
+function asmResize() {
+  const A = asm; if (!A || !A.el || !A.ctrl) return;
+  const w = A.el.clientWidth, h = A.el.clientHeight; if (!w || !h) return;
+  // the steps and the slider float over the bottom (two rows on a phone): the camera centres on the space above them
+  const box = A.el.getBoundingClientRect(), ctl = A.ctrl.getBoundingClientRect();
+  A.pad = Math.max(0, Math.min(h * 0.5, box.bottom - ctl.top + 8));
+  A.r.setSize(w, h); A.cam.aspect = w / (h + A.pad); A.cam.setViewOffset(w, h + A.pad, 0, A.pad, w, h); A.cam.updateProjectionMatrix();
+  asmDraw();
+}
+/* Which pieces show, and how: every piece apart on the slider ("All", and the step that cuts them); in a step, those fixed in an
+   earlier one in place (and faint), its own apart, the later ones not yet. Something made several times (the drawers) is shown
+   being made once: its repeats wait for the next step. */
+function asmHow(pc, st) {
+  const s = st.step, step = s && st.kit.steps[s - 1];
+  if (!s || step.all) return 'apart';
+  if (pc.step === s) return pc.rep ? 'hidden' : 'apart';
+  return pc.step < s ? 'fixed' : 'hidden';
+}
+/* Which way a piece goes apart: its own move, or in All, where a fixing rides with its panel (a dowel in the panel it's tapped into). */
+const asmApartBy = (pc, st) => (!st.step && pc.all ? pc.all : pc.move);
+function asmDraw() {
+  const A = asm, st = asmState; if (!A || !st || !A.el) return;
+  const dash = [], W = A.el.clientWidth, H = A.el.clientHeight;
+  for (const pc of st.pieces) {
+    const how = pc.how = asmHow(pc, st), e = how === 'apart' ? st.e : 0, mv = asmApartBy(pc, st);
+    pc.obj.visible = how !== 'hidden';
+    pc.obj.position.copy(pc.base).addScaledVector(mv, e);
+    pc.lines.material = how === 'fixed' ? ASM_MAT.faint : ASM_MAT.edge;
+    pc.at.copy(pc.home).addScaledVector(mv, e);
+    const from = !st.step && pc.from ? pc.home.clone().addScaledVector(pc.from, e) : pc.home.clone();      // in All, from its panel's hole
+    if (how === 'apart' && e > 0.03 && pc.move.lengthSq() > 1e-6 && from.distanceToSquared(pc.at) > 1e-6) dash.push(from, pc.at.clone());
+  }
+  A.dashes.geometry.dispose();
+  A.dashes.geometry = new THREE.BufferGeometry().setFromPoints(dash);
+  A.dashes.computeLineDistances();
+  A.r.render(A.s, A.cam);
+  // one letter for each kind of piece, as a booklet does (the parts list gives how many): on the one nearest the eye, and only on
+  // pieces coming apart, since those fixed in an earlier step had theirs then
+  const v = new THREE.Vector3(), near = new Map();
+  st.pieces.forEach((pc, i) => {
+    const tag = st.tags[i]; if (!tag) return;
+    v.copy(pc.at).project(A.cam);
+    tag.hidden = true;
+    if (pc.how !== 'apart' || v.z > 1) return;
+    const best = near.get(pc.letter);
+    if (!best || v.z < best.z) near.set(pc.letter, { tag, z: v.z, x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H });
+  });
+  // letters that would cover each other (a drawer's front and the panel on it) move apart, the later one stepping aside
+  const shown = [...near.values()], R = 27;
+  shown.forEach((p, i) => {
+    for (let round = 0; round < 3; round++) {
+      let moved = false;
+      for (const q of shown.slice(0, i)) {
+        let dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy);
+        if (d >= R) continue;
+        if (d < 0.5) { dx = 0; dy = 1; d = 1; }
+        p.x = q.x + dx / d * R; p.y = q.y + dy / d * R; moved = true;
+      }
+      if (!moved) break;
+    }
+    p.tag.style.left = p.x + 'px'; p.tag.style.top = p.y + 'px'; p.tag.hidden = false;
+  });
+}
+/* Glide the pieces apart (e: 0 together, 1 apart). */
+function asmTo(e) {
+  const st = asmState, from = st.e, t0 = performance.now();
+  st.target = e;                                     // where it's heading: what a board or runner chosen meanwhile keeps
+  cancelAnimationFrame(asmAnim);
+  const tick = (now) => {
+    if (asmState !== st) return;
+    const k = Math.min(1, (now - t0) / 320);
+    st.e = from + (e - from) * (1 - Math.pow(1 - k, 3)); st.setX(Math.round(st.e * 100));
+    asmDraw();
+    if (k < 1) asmAnim = requestAnimationFrame(tick);
+  };
+  asmAnim = requestAnimationFrame(tick);
+}
+/* Look at all of it, apart: from the kit's side, as close as the whole fits in the space above the steps and the slider. */
+function asmFit() {
+  const A = asm, st = asmState, box = new THREE.Box3();
+  for (const pc of st.pieces) { pc.obj.visible = true; pc.obj.position.copy(pc.base).add(pc.all || pc.move); }
+  A.root.updateMatrixWorld(true); box.setFromObject(A.root);
+  const c = box.getCenter(new THREE.Vector3()), size = Math.max(0.05, box.getSize(new THREE.Vector3()).length()), dir = st.kit.view.clone().normalize();
+  // the space above the controls, in the canvas's -1..1 from bottom to top: centred at mid, half tall
+  const mid = (A.pad || 0) / (A.el.clientHeight || 1), half = 1 - mid;
+  // each piece's own corners (and the wall's): the box around the whole is mostly empty once it's apart
+  const corners = [];
+  for (const o of A.root.children) {
+    const b = new THREE.Box3().setFromObject(o);
+    if (!b.isEmpty()) for (let i = 0; i < 8; i++) corners.push(new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z));
+  }
+  let dist = size * 2;
+  for (let round = 0; round < 4; round++) {          // closer until the corners just fit (a few rounds: perspective isn't linear)
+    A.cam.position.copy(c).addScaledVector(dir, dist); A.cam.lookAt(c); A.cam.updateMatrixWorld();
+    let m = 0;
+    for (const k of corners) { const p = k.clone().project(A.cam); m = Math.max(m, Math.abs(p.x), Math.abs(p.y - mid) / half); }
+    dist = Math.max(size * 0.6, dist * m / 0.88);
+  }
+  A.cam.position.copy(c).addScaledVector(dir, dist);
+  A.cam.near = dist / 100; A.cam.far = dist * 10; A.cam.updateProjectionMatrix();
+  A.ctl.target.copy(c); A.ctl.update();
+}
+/* Go to a step (0 is All): the pieces glide to e, or, by default, apart (in All, at least partly, or as far as the kit asks). */
+function asmGoStep(s, e) {
+  const st = asmState; if (!st) return;
+  st.step = s; st.setStep(s);
+  asmTo(e ?? (s ? 1 : Math.max(st.e, st.kit.apart || 0.6)));
+}
+/* Build the scene for a kit in the shared renderer. Returns the state the drawing works from. */
+function asmBuild(kit, tags, setStep, setX) {
+  const A = asm;
+  disposeTree(A.root); A.root.clear();
+  const size = kit.wall ? Math.max(kit.wall.w, kit.wall.h) : Math.max(...kit.pieces.map(pc => pc.move.length()), 0.3);
+  ASM_MAT.dash.dashSize = size * 0.025; ASM_MAT.dash.gapSize = size * 0.018;
+  if (kit.wall) {                                    // the wall, and the frame's outline pencilled on it
+    const { w, h } = kit.wall, wall = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.5, h + 0.5), ASM_MAT.wall);
+    wall.position.z = -0.001; A.root.add(wall);
+    const ol = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([x, y]) => new THREE.Vector3(x, y, 0.0005))),
+      new THREE.LineDashedMaterial({ color: 0x6a6a66, dashSize: 0.02, gapSize: 0.012 }));
+    ol.material.userData.own = true; ol.computeLineDistances(); A.root.add(ol);
+  }
+  const pieces = kit.pieces.map(pc => {
+    const geo = pc.geo(), obj = new THREE.Group(), lines = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), ASM_MAT.edge);
+    obj.add(new THREE.Mesh(geo, pc.whole ? ASM_MAT.whole : ASM_MAT.face), lines);
+    const base = new THREE.Vector3(), quat = new THREE.Quaternion(), scale = new THREE.Vector3();
+    pc.mat.decompose(base, quat, scale); obj.quaternion.copy(quat);
+    geo.computeBoundingBox();
+    const home = geo.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(pc.mat);
+    A.root.add(obj);
+    return { ...pc, obj, lines, base, home, at: home.clone() };
+  });
+  return { kit, step: 0, e: 0, pieces, tags, setStep, setX };
+}
+/* Double-click a whole piece (a KALLAX in a project made from one): its own guide. */
+function asmDouble(e) {
+  const A = asm, st = asmState; if (!A || !st) return;
+  const b = A.r.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1), A.cam);
+  const objs = st.pieces.filter(pc => pc.whole && pc.obj.visible).map(pc => pc.obj), hit = ray.intersectObjects(objs, true)[0];
+  const pc = hit && st.pieces.find(x => x.whole && x.obj === hit.object.parent);
+  if (pc) asmWhole(pc.whole);
+}
+/* A whole piece's guide: at its own address when this guide has one (Back comes back), otherwise opened over this one (from a room's
+   piece), which closing it brings back. */
+function asmWhole(w) {
+  const st = asmState;
+  if (st && st.kit.route) { location.hash = '#' + w.route; return; }
+  const p = allProducts().find(x => x.ref === w.ref), kit = p && canTakeApart(p) ? pieceKit(JSON.parse(JSON.stringify(p))) : null;
+  if (!kit) { toast('Kobo can’t show how that one is made.'); return; }
+  kit.back = st ? st.kit : null; openAssembly(kit);
+}
+
+/* ---------- Opening and closing ---------- */
+/* Open the view on a kit; the room stops drawing until it closes. keep: the same thing made again (another board chosen), so the
+   step, the slider, the camera and the panel's scroll stay where they were. */
+function openAssembly(kit, keep = false) {
+  if (!kit) return;
+  asmNow = { kit, keep: !!keep && !!asmNow, n: ++asmN };
+  render();
+}
+/* Close the view: back to the guide it was opened over (a whole piece's, from a project's), or out of it. A guide at its own address
+   (kit.route: a published piece, a catalogue product's) goes back to where the person was before; fromRoute: the address already
+   changed (Back, another link), so it's left as it is. */
+function closeAssembly(fromRoute = false) {
+  const kit = asmNow && asmNow.kit; if (!kit) return;
+  if (kit.back && !fromRoute) { openAssembly(kit.back); return; }
+  asmNow = null; render();
+  if (kit.route && !fromRoute) location.hash = '#' + guideFrom;
+}
+/* A guide that can't open: say why and take the address back to where it came from (replacing it, so Back isn't trapped). */
+function guideLeave(msg) {
+  toast(msg);
+  history.replaceState(null, '', location.pathname + '#' + guideFrom);
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
+}
+/* A published piece's page: How it's made for it, read-only, with its maker's words and links on top. */
+async function guideLoadPiece(g) {
+  if (!piecesOn()) { guideLeave('Furniture projects open in Kobo on the web.'); return null; }
+  loadPieces();
+  let r = null;
+  try { r = await S.cloud.pieces.open(g.owner, g.id); } catch (e) { r = null; }
+  const pc = r && r.doc ? cleanPiece(r.doc) : null;
+  if (!pc || !canTakeApart(pc.p)) { guideLeave(r ? 'This piece can’t be shown here.' : 'This piece isn’t in Explore any more.'); return null; }
+  const kit = pieceKit(pc.p), by = str(r.ownerName, 60) || 'someone', route = `piece=${g.owner}/${g.id}`;
+  kit.title = pc.name; kit.sub = `By ${by}`;
+  kit.route = route;
+  kit.piece = { owner: g.owner, id: g.id, pc, by, url: `${location.origin}${location.pathname}#${route}` };
+  return kit;
+}
+/* How it's made for a product in the catalogue, at its own address: Place in a room, its shop, its link, and the projects published
+   as made with it (what a project made from a whole one, like a KALLAX on legs, opens on double-clicking its grey block). */
+function guideLoadMake(g) {
+  const route = `make=${g.shop}/${g.product}`, ref = g.shop === 'basic' ? 'basic:' + g.product : `shop:${g.shop}:${g.product}`, p = allProducts().find(x => x.ref === ref);
+  const kit = p && canTakeApart(p) ? pieceKit(JSON.parse(JSON.stringify(p))) : null;
+  if (!kit) { guideLeave('Kobo can’t show how that one is made.'); return null; }
+  const made = piecesOn() ? (S.pieces || []).filter(x => x.uses.some(u => u.ref === ref)) : [];
+  kit.route = route;
+  kit.piece = { pc: { p, name: p.name }, url: `${location.origin}${location.pathname}#${route}`, made };
+  return kit;
+}
+/* Draws the guides over the page: the one the address names, one opened from the studio, and Project this wall. */
+function GuideHost({ route }) {
+  const connected = useKobo() >= 0 && S.connected;
+  const g = route.guide;
+  useEffect(() => {
+    if (!g) { if (asmNow && asmNow.kit.route) closeAssembly(true); return undefined; }
+    if (!connected) return undefined;
+    if (asmNow && asmNow.kit.route === (g.kind === 'piece' ? `piece=${g.owner}/${g.id}` : `make=${g.shop}/${g.product}`)) return undefined;     // already open
+    let dead = false;
+    Promise.resolve(g.kind === 'piece' ? guideLoadPiece(g) : guideLoadMake(g)).then(kit => { if (!dead && kit) openAssembly(kit); });
+    return () => { dead = true; };
+  }, [route, connected]);
+  return <>{asmNow && <AsmView now={asmNow} />}{pj && <PjView />}</>;
+}
+
+/* ---------- The view ---------- */
+const AsmH = ({ children, id }) => <Typography variant="subtitle2" component="h3" id={id} sx={{ color: 'text.secondary', mt: 3 }}>{children}</Typography>;
+const AsmNote = ({ children, sx }) => <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, overflowWrap: 'anywhere', ...sx }}>{children}</Typography>;
+const AsmList = ({ children }) => <Box sx={{ display: 'flex', flexDirection: 'column' }}>{children}</Box>;
+/* The letter of a kind of piece, as the booklet draws it: a circle. */
+function AsmTag({ children, sx, ...rest }) {
+  return <Box component="span" sx={{ display: 'inline-grid', placeItems: 'center', flex: 'none', width: 24, height: 24, borderRadius: '50%', bgcolor: 'background.paper', border: `1.5px solid ${K.fg}`,
+    color: 'text.primary', fontWeight: 800, fontSize: 12, lineHeight: 1, '&[hidden]': { display: 'none' }, ...sx }} {...rest}>{children}</Box>;
+}
+const AsmIcon = ({ name, size = 20 }) => { const Ic = CAT_TOOL_ICONS[name] || ToolboxIcon; return <Box component="span" sx={{ flex: 'none', display: 'grid', placeItems: 'center', width: 24, color: 'text.secondary' }}><Ic size={size} aria-hidden="true" /></Box>; };
+/* A row of a list: something at the start, a name with a small line under it, something at the end. */
+function AsmRow({ lead, title, small, end }) {
+  return (
+    <Stack direction="row" spacing={2.5} sx={{ alignItems: 'center', minHeight: 40, py: 1, borderBottom: 1, borderColor: 'divider', '&:last-of-type': { borderBottom: 0 } }}>
+      {lead}
+      <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+        <Typography component="b" variant="body2" sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{title}</Typography>
+        {small && <Typography component="small" variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{small}</Typography>}
+      </Box>
+      {end}
+    </Stack>
+  );
+}
+/* A link out to a shop, with Kobo's affiliate tracking when its website has one (buyLink, catalog.js): marked sponsored then. */
+function AsmBuy({ url, shopRef, label = 'Shop ↗' }) {
+  if (!url) return null;
+  const { href, sponsored } = buyLink(url, shopRef), to = safeUrl(href);
+  if (!to) return null;
+  return <Link href={to} target="_blank" rel={sponsored ? 'sponsored noopener' : 'noopener'} data-ga="shop-link" sx={{ flex: 'none', fontSize: 12.5, fontWeight: 700, py: 2.5, pl: 2 }}>{label}</Link>;
+}
+/* The kits draw their cut plans as SVG text (kits.js): numbers and their own letters only, never anything from storage. */
+function AsmSvgHtml({ html }) {
+  return <Box dangerouslySetInnerHTML={{ __html: html }} sx={{ '& svg': { width: '100%', height: 'auto', display: 'block', mb: 2 }, '& svg text': { font: `700 9px ${K.font}`, fill: K.fg },
+    '& .asm-cut': { fill: '#f3eee4', stroke: K.fg, strokeWidth: 1 }, '& .asm-left': { fill: K.surface2, stroke: K.line, strokeWidth: 1 } }} />;
+}
+/* The boards of a cabinet, each chosen from the catalogue's boards (wood shops' when they list them, Kobo's basic ones meanwhile). */
+function asmBoardDialog(kit, which) {
+  showDialog(({ close }) => {
+    const list = boardList(which), cur = (kit.boards[which] || {}).ref;
+    return (
+      <KoboDialog title={`Board for the ${kit.boards.labels[which].toLowerCase()}`} onClose={close} width={520} area="asm-board">
+        <List disablePadding sx={{ border: 1, borderColor: 'divider', borderRadius: 2.5, overflow: 'hidden' }}>
+          {list.map((b, i) => (
+            <ListItemButton key={b.ref} divider={i < list.length - 1} selected={b.ref === cur} data-ga="asm-board-pick"
+              onClick={() => { close(); if (asmNow && asmNow.kit === kit) { kit.choose({ [which]: b.ref }); openAssembly(kit.source(), true); } }}>
+              <Box sx={{ width: 56, height: 40, flex: 'none', mr: 3, display: 'grid', placeItems: 'center', bgcolor: 'grey.100', borderRadius: 1.5 }}><BoardSvg b={b.board} /></Box>
+              <ListItemText primary={b.name} secondary={[shopName(b), boardText(b.board), b.price !== null && b.price !== undefined ? `${euro(b.price)} a sheet` : ''].filter(Boolean).join(' · ')}
+                slotProps={{ primary: { sx: { fontWeight: 600 } } }} />
+              {b.ref === cur && <CheckIcon size={18} aria-hidden="true" />}
+            </ListItemButton>
+          ))}
+        </List>
+      </KoboDialog>
+    );
+  });
+}
+function AsmBoardField({ kit, which, label }) {
+  const b = kit.boards[which], sub = b ? [shopName(b), boardText(b.board), b.price !== null && b.price !== undefined ? `${euro(b.price)} a sheet` : ''].filter(Boolean).join(' · ') : '';
+  const body = (
+    <>
+      <Box sx={{ width: 56, height: 40, flex: 'none', display: 'grid', placeItems: 'center', bgcolor: 'grey.100', borderRadius: 1.5 }}>{b && <BoardSvg b={b.board} />}</Box>
+      <Box sx={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
+        <Typography variant="body2" sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{b ? b.name : 'None'}</Typography>
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, overflowWrap: 'anywhere' }}>{sub}</Typography>
+      </Box>
+    </>
+  );
+  return (
+    <Box>
+      <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, mb: 1, fontWeight: 700 }}>{label}</Typography>
+      {kit.choose
+        ? <ButtonBase onClick={() => asmBoardDialog(kit, which)} data-board={which} aria-haspopup="dialog" sx={{ width: '100%', display: 'flex', gap: 3, alignItems: 'center', p: 2, border: 1, borderColor: 'divider', borderRadius: 2.5, '&:hover': { bgcolor: 'grey.100' } }}>
+          {body}<ChevronRightIcon size={18} aria-hidden="true" />
+        </ButtonBase>
+        : <Box sx={{ display: 'flex', gap: 3, alignItems: 'center', p: 2, border: 1, borderColor: 'divider', borderRadius: 2.5 }}>{body}</Box>}
+    </Box>
+  );
+}
+/* What a guide's page says above its parts: a published piece's notes, stars and offers, a product's shop. */
+function AsmTop({ kit }) {
+  if (kit.Top) return <kit.Top kit={kit} />;
+  const P = kit.piece;
+  if (!P) return null;
+  return P.owner ? <AsmPieceTop kit={kit} P={P} /> : <AsmMakeTop P={P} />;
+}
+function asmCopyLink(url) {
+  navigator.clipboard.writeText(url).then(() => toast('Link copied. On your own site it can be a “See it in your room” button.'), () => toast(url));
+}
+function AsmPieceTop({ P }) {
+  const { pc, owner, id, by } = P, [armed, setArmed] = useState(false), [busy, setBusy] = useState(false);
+  useEffect(() => { if (!armed) return undefined; const t = setTimeout(() => setArmed(false), 4000); return () => clearTimeout(t); }, [armed]);
+  const off = async () => {
+    if (!armed) { setArmed(true); return; }
+    setBusy(true);
+    try { await S.cloud.pieces.remove(owner, id); closeAssembly(); toast('Taken out of Explore.'); loadPieces(true); }
+    catch (er) { setBusy(false); setArmed(false); toast('Couldn’t take it out just now. Try again.'); }
+  };
+  return (
+    <Stack spacing={3} sx={{ pb: 4, mb: 1, borderBottom: 1, borderColor: 'divider' }}>
+      {pc.notes && <Typography variant="body2" sx={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{pc.notes}</Typography>}
+      <RateBox type="piece" owner={owner} id={id} />
+      {pc.offers.length > 0 && (
+        <>
+          <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 2 }}>
+            {pc.offers.map((o, i) => <Button key={i} component="a" variant="outlined" size="small" href={o.url} target="_blank" rel="noopener nofollow ugc" data-ga="piece-offer" endIcon={<ExternalLinkIcon size={14} />}>
+              {OFFER_TYPES[o.type] + (o.price !== null ? ' · ' + money(o.price, o.currency) : '')}</Button>)}
+          </Stack>
+          <AsmNote>Sold by {by}, on their own site. Kobo takes no part in the sale.</AsmNote>
+        </>
+      )}
+      <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 2 }}>
+        <Button variant="contained" data-pc="place" onClick={() => { closeAssembly(); placeDialog(pc.p); }}>Place in a room</Button>
+        <Button variant="outlined" data-pc="link" onClick={() => asmCopyLink(P.url)}>Copy its link</Button>
+        <SaveButton kind="piece" owner={owner} id={id} word />
+      </Stack>
+      {(S.isAdmin || owner === S.uid) && (
+        <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 2 }}>
+          {S.isAdmin && <Button size="small" variant="outlined" data-pc="feature" onClick={() => featureDialog({ kind: 'piece', owner, id, name: pc.name })}>Feature on Explore…</Button>}
+          <Button size="small" variant="outlined" color="error" data-pc="off" disabled={busy} onClick={off}>{armed ? 'Click again to take it out' : 'Take out of Explore'}</Button>
+        </Stack>
+      )}
+    </Stack>
+  );
+}
+function AsmMakeTop({ P }) {
+  const p = P.pc.p, made = P.made || [], shop = p.url ? catDisclosure([p]) : '';
+  return (
+    <Stack spacing={3} sx={{ pb: 4, mb: 1, borderBottom: 1, borderColor: 'divider' }}>
+      <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>
+        <Button variant="contained" data-pc="place" onClick={() => { closeAssembly(); placeDialog(p); }}>Place in a room</Button>
+        <Button variant="outlined" data-pc="link" onClick={() => asmCopyLink(P.url)}>Copy its link</Button>
+        <CatShopLink p={p} label="See it in the shop ↗" />
+      </Stack>
+      {shop && <AsmNote>{shop}</AsmNote>}
+      {made.length > 0 && (
+        <>
+          <AsmH>Made with it</AsmH>
+          <AsmList>
+            {made.filter(x => /^[\w-]+$/.test(x.owner) && /^[\w-]+$/.test(x.id)).map(x => (
+              <Link key={x.owner + '/' + x.id} href={`#piece=${x.owner}/${x.id}`} underline="none" color="inherit" data-ga="made-with">
+                <AsmRow title={x.name} small={'By ' + (x.ownerName || 'someone')} end={<ChevronRightIcon size={16} aria-hidden="true" />} />
+              </Link>
+            ))}
+          </AsmList>
+        </>
+      )}
+    </Stack>
+  );
+}
+/* The panel at the right: the top, what the step says, the parts, how they're cut, the fixings and tools, and what it costs. */
+function AsmInfo({ kit, step }) {
+  const st = kit.stock, boxed = st.kind === 'box', many = boxed && st.boxes.length > 1, strips = st.kind === 'strips', n = kit.steps.length;
+  const total = kit.cost.reduce((t, c) => t + c.amount, 0);
+  const disc = catDisclosure([{ url: amazonSearch('x'), ref: WORKSHOP_REF }, ...kit.cost.map(c => ({ url: c.url, ref: c.ref }))]);
+  const wholeBy = (letter) => { const pc = asmState && asmState.pieces.find(x => x.whole && x.letter === letter); if (pc) asmWhole(pc.whole); };
+  return (
+    <>
+      <AsmTop kit={kit} />
+      <Paper variant="outlined" sx={{ p: 3, display: 'flex', flexDirection: 'column', gap: 1 }} aria-live="polite">
+        <Typography component="b" variant="body2" sx={{ fontWeight: 700, color: 'primary.main' }}>{step ? `Step ${step} of ${n}` : 'All the parts'}</Typography>
+        <Typography variant="body1" sx={{ m: 0, overflowWrap: 'anywhere' }}>{step ? kit.steps[step - 1].text : 'Take it apart with the slider, or go through it step by step.'}</Typography>
+      </Paper>
+      <AsmH>Parts</AsmH>
+      {kit.alike && <AsmNote>{kit.alike}</AsmNote>}
+      <AsmList>
+        {kit.parts.map(p => (
+          <AsmRow key={p.letter} lead={<AsmTag>{p.letter}</AsmTag>} title={p.name} small={[p.size, p.each, p.note].filter(Boolean).join(' · ')}
+            end={<>{p.go && <Link component="button" type="button" data-whole={p.letter} onClick={() => wholeBy(p.letter)} sx={{ fontSize: 12.5, fontWeight: 700 }}>Its guide</Link>}<Num sx={{ flex: 'none' }}>× {p.count}</Num></>} />
+        ))}
+      </AsmList>
+      {kit.boards && (
+        <>
+          <AsmH>Boards</AsmH>
+          <AsmBoardField kit={kit} which="main" label={kit.boards.labels.main} />
+          <AsmBoardField kit={kit} which="back" label={kit.boards.labels.back} />
+          {!boardList('main').some(b => b.ref.startsWith('shop:')) && <AsmNote>No wood shop lists its boards in Kobo yet: these are Kobo’s basic ones, with no price. Shops can list theirs under For shops.</AsmNote>}
+        </>
+      )}
+      {kit.runners && (
+        <>
+          <AsmH id="asm-run-h">Runners</AsmH>
+          <Stack direction="row" role="group" aria-labelledby="asm-run-h" sx={{ flexWrap: 'wrap', gap: 2 }}>
+            {Object.entries(RUNNERS).map(([key, r]) => (
+              <Chip key={key} label={r.chip} clickable={!!kit.choose} aria-pressed={key === kit.runners} data-runner={key}
+                color={key === kit.runners ? 'primary' : 'default'} variant={key === kit.runners ? 'filled' : 'outlined'}
+                onClick={() => { if (key !== kit.runners && asmNow && asmNow.kit === kit) { kit.choose({ runners: key }); openAssembly(kit.source(), true); } }} />
+            ))}
+          </Stack>
+          <AsmNote>{RUNNERS[kit.runners].about} Sizes vary between brands: check the runners’ sheet before cutting.</AsmNote>
+        </>
+      )}
+      <AsmH>{strips ? 'Cut from strips' : boxed ? (many ? 'In the boxes' : 'In the box') : 'Cut from boards'}</AsmH>
+      {strips && (
+        <>
+          <Stack direction="row" spacing={2} sx={{ alignItems: 'center', fontSize: 13 }}>
+            <Box sx={{ width: 44, height: 30, display: 'grid', placeItems: 'center', border: 1, borderColor: 'divider', borderRadius: 1.5, bgcolor: 'grey.100', flex: 'none' }}><ProfileSvg m={st.prof} color="#e7e1d6" /></Box>
+            <Typography component="b" variant="body2" sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{st.name}</Typography>
+          </Stack>
+          <AsmSvgHtml html={stripsSvg(st)} />
+        </>
+      )}
+      {boxed && st.boxes.map((b, i) => (
+        <AsmList key={i}>
+          <AsmRow title={b.name} small={`IKEA article ${b.art}`} end={safeUrl(b.booklet) && <Link href={safeUrl(b.booklet)} target="_blank" rel="noopener" data-ga="booklet" sx={{ flex: 'none', fontSize: 12.5, fontWeight: 700 }}>Booklet ↗</Link>} />
+          {b.items.map(([ic, name, count, part, L], j) => (
+            <AsmRow key={j} lead={L && kit.pieces.some(pc => pc.letter === L) ? <AsmTag>{L}</AsmTag> : <AsmIcon name={ic} />} title={name} small={`IKEA part ${part}`} end={<Num sx={{ flex: 'none' }}>× {count}</Num>} />
+          ))}
+        </AsmList>
+      ))}
+      {!strips && !boxed && (
+        <>
+          <AsmSvgHtml html={sheetsSvg(st.list, st.main.len, st.main.wid, 'Board')} />
+          <AsmSvgHtml html={sheetsSvg(st.thin, st.back.len, st.back.wid, 'Back board')} />
+        </>
+      )}
+      <AsmNote>{st.text}</AsmNote>
+      <AsmH>{boxed ? (many ? 'Not in the boxes' : 'Not in the box') : 'Fixings and supplies'}</AsmH>
+      <AsmList>
+        {kit.supplies.map(([s, amount], i) => <AsmRow key={i} lead={<AsmIcon name={s[2]} />} title={s[0]} small={amount} end={<AsmBuy url={amazonSearch(s[1])} shopRef={WORKSHOP_REF} label="Amazon ↗" />} />)}
+      </AsmList>
+      <AsmH>Tools</AsmH>
+      <AsmList>
+        {kit.tools.map((tl, i) => <AsmRow key={i} lead={<AsmIcon name={tl[2]} />} title={tl[0]} end={<AsmBuy url={amazonSearch(tl[1])} shopRef={WORKSHOP_REF} label="Amazon ↗" />} />)}
+      </AsmList>
+      <AsmH>Cost</AsmH>
+      {kit.cost.length ? (
+        <AsmList>
+          {kit.cost.map((c, i) => <AsmRow key={i} title={c.text} end={<><Num sx={{ flex: 'none', fontWeight: 600 }}>{euro(c.amount)}</Num><AsmBuy url={c.url} shopRef={c.ref} /></>} />)}
+          <Stack direction="row" sx={{ justifyContent: 'space-between', pt: 2, fontWeight: 700 }}><span>Total</span><Num>{euro(total)}</Num></Stack>
+        </AsmList>
+      ) : <AsmNote>Nothing here has a price in Kobo yet.</AsmNote>}
+      <AsmNote>{kit.unpriced.length ? `Not counted: ${kit.unpriced.join('; ')}. ` : ''}Tools aren’t counted.</AsmNote>
+      {disc && <AsmNote>{disc}</AsmNote>}
+    </>
+  );
+}
+/* The modal draws its content a moment after it mounts, so everything that needs the stage is in AsmBody, which mounts with it. */
+function AsmView({ now }) {
+  const phone = useMediaQuery('(max-width:760px)');
+  const stopKeys = (e) => { if (e.key === 'Escape') { e.preventDefault(); closeAssembly(); } e.stopPropagation(); };    // while it's open the keys are its own: the studio's wait
+  return (
+    <Modal open hideBackdrop disableEscapeKeyDown sx={{ zIndex: 1260 }}>
+      <Box role="dialog" aria-modal="true" aria-labelledby="asm-title" tabIndex={-1} data-area="guide" onKeyDown={stopKeys}
+        sx={{ position: 'fixed', inset: 0, bgcolor: 'background.default', outline: 'none', display: 'grid', gridTemplateColumns: phone ? '1fr' : 'minmax(0, 1fr) 380px',
+          gridTemplateRows: phone ? 'auto minmax(300px, 54%) minmax(0, 1fr)' : 'auto minmax(0, 1fr)' }}>
+        <AsmBody now={now} phone={phone} />
+      </Box>
+    </Modal>
+  );
+}
+function AsmBody({ now, phone }) {
+  useKobo();
+  const kit = now.kit;
+  const stage = useRef(null), ctrl = useRef(null), labels = useRef(null), info = useRef(null), closeBtn = useRef(null);
+  const [step, setStep] = useState(0), [x, setX] = useState(0);
+  // the canvas goes in the stage while the view is open; the room stops drawing meanwhile
+  useLayoutEffect(() => {
+    const A = asmKit(); A.el = stage.current; A.ctrl = ctrl.current; A.el.prepend(A.r.domElement);
+    const ro = new ResizeObserver(asmResize); ro.observe(A.el);
+    pauseRoom(true);
+    const was = gaScreenNow; gaScreenNow = 'guide';
+    closeBtn.current && closeBtn.current.focus();
+    return () => {
+      ro.disconnect(); cancelAnimationFrame(asmAnim);
+      disposeTree(A.root); A.root.clear(); asmState = null; A.el = A.ctrl = null;
+      pauseRoom(false); gaScreenNow = was;
+    };
+  }, []);
+  // the scene for this kit (made again when the same thing is made with another board or runner: the step, slider and scroll stay)
+  useLayoutEffect(() => {
+    const was = now.keep && asmState ? { step: asmState.step, e: asmState.target ?? asmState.e, scroll: info.current.scrollTop } : null;
+    cancelAnimationFrame(asmAnim);
+    asmState = asmBuild(kit, [...labels.current.children], setStep, setX);
+    setStep(0); setX(0);
+    asmResize();
+    if (was) { asmState.e = was.e; setX(Math.round(was.e * 100)); asmGoStep(Math.min(was.step, kit.steps.length), was.e); info.current.scrollTop = was.scroll; return; }
+    info.current.scrollTop = 0; asmFit(); asmGoStep(0);
+  }, [now.n]);
+  return (
+    <>
+      <Box sx={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: '44px minmax(0, 1fr) 44px', alignItems: 'center', gap: 2, px: 3, py: 2, minHeight: 56, borderBottom: 1, borderColor: 'divider' }}>
+        <IconButton ref={closeBtn} onClick={() => closeAssembly()} aria-label="Close" data-ga="asm-close"><XIcon size={20} /></IconButton>
+        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', minWidth: 0 }}>
+          <Stack direction="row" spacing={2} sx={{ alignItems: 'center', justifyContent: 'center', maxWidth: '100%', minWidth: 0 }}>
+            <Typography id="asm-title" component="b" variant="subtitle1" noWrap sx={{ fontSize: 16, fontWeight: 800 }}>{kit.title}</Typography>
+            {kit.copies > 0 && <Chip size="small" color="primary" variant="outlined" label={`× ${kit.copies}`} title={`Made ${kit.copies} times: this frame and its linked copies`} />}
+          </Stack>
+          <Typography component="small" variant="caption" color="text.secondary" noWrap sx={{ maxWidth: '100%' }}>{kit.sub}</Typography>
+        </Box>
+        <Box sx={{ display: 'grid', placeItems: 'center' }}>
+          {S.cloud && S.cloud.feedback && <IconButton onClick={() => feedbackDialog()} aria-label="Send feedback" data-ga="asm-fb"><MessageSquareTextIcon size={20} /></IconButton>}
+        </Box>
+      </Box>
+      <Box ref={stage} sx={{ position: 'relative', minHeight: 0, overflow: 'hidden', '& canvas': { display: 'block', touchAction: 'none', outline: 'none' } }}>
+        <Box ref={labels} aria-hidden="true" sx={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+          {kit.pieces.map((pc, i) => <AsmTag key={i} hidden sx={{ position: 'absolute', transform: 'translate(-50%, -50%)' }}>{pc.letter}</AsmTag>)}
+        </Box>
+        <Stack ref={ctrl} direction="row" sx={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', flexWrap: 'wrap', gap: 2, justifyContent: 'center', alignItems: 'center', pointerEvents: 'none', '& > *': { pointerEvents: 'auto' } }}>
+          <ToggleButtonGroup exclusive size="small" value={step} aria-label="Step" onChange={(e, v) => { if (v !== null) asmGoStep(v); }} sx={{ bgcolor: 'background.paper' }}>
+            <ToggleButton value={0} data-step="0" sx={{ minWidth: 36, minHeight: 36 }}>All</ToggleButton>
+            {kit.steps.map((_, i) => <ToggleButton key={i} value={i + 1} data-step={i + 1} aria-label={`Step ${i + 1}`} sx={{ minWidth: 36, minHeight: 36 }}>{i + 1}</ToggleButton>)}
+          </ToggleButtonGroup>
+          <Stack direction="row" spacing={3} sx={{ alignItems: 'center', px: 4, minHeight: 44, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 999, fontSize: 12, fontWeight: 700, color: 'text.secondary' }}>
+            <span>Together</span>
+            <Slider size="small" value={x} min={0} max={100} aria-label="How far apart" data-ga="asm-x" sx={{ width: phone ? 110 : 150 }}
+              onChange={(e, v) => { if (!asmState) return; cancelAnimationFrame(asmAnim); asmState.e = asmState.target = v / 100; setX(v); asmDraw(); }} />
+            <span>Apart</span>
+          </Stack>
+        </Stack>
+      </Box>
+      <Box ref={info} sx={{ overflow: 'auto', borderLeft: phone ? 0 : 1, borderTop: phone ? 1 : 0, borderColor: 'divider', p: 4, display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <AsmInfo kit={kit} step={step} />
+      </Box>
+    </>
+  );
+}

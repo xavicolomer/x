@@ -11,6 +11,12 @@
     "test:e2e": "node tests/e2e-offline.cjs && node tests/e2e-aws.mjs"
   },
   "dependencies": {
+    "@emotion/react": "11.14.0",
+    "@emotion/styled": "11.14.1",
+    "@mui/material": "7.3.11",
+    "lucide-react": "1.25.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "three": "0.170.0"
   },
   "devDependencies": {

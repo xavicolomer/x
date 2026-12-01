@@ -58,7 +58,9 @@ function gaStop() {
   for (const n of names) for (const d of domains) document.cookie = `${n}=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/${d ? '; Domain=' + d : ''}`;
 }
 function setConsent(v) { consentWrite(v); consentBar(false); if (v === 'granted') gaLoad(); else gaStop(); }
-function consentBar(show) { const b = $('consent'); if (b) b.hidden = !show; }
+/* The consent bar is the UI's (ConsentBar, src/ui): it shows while consentAsk is true. */
+let consentAsk = false;
+function consentBar(show) { consentAsk = !!show; render(); }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-consent]'); if (b) setConsent(b.dataset.consent === 'granted' ? 'granted' : 'denied'); });
 
 /* The page as analytics sees it: its kind, and only ids that are public anyway (a published piece's, a catalogue product's). */
@@ -71,6 +73,7 @@ function pagePath(hash = location.hash) {
   if (/^list=/.test(h)) return '/shared-list';
   if (/^saved\//.test(h)) return '/saved/list';
   if (/^maker=/.test(h)) return '/maker';                 // a maker's id is their account's: never sent
+  if (/^by=/.test(h)) return h === 'by=kobo' ? '/by/kobo' : '/by';       // an author's page: the same
   return '/' + (/^[a-z]{1,20}$/.test(h) ? h : 'explore');
 }
 /* Every later event (Kobo's and gtag.js's own) takes this address and title, not the address bar's. */
@@ -109,12 +112,11 @@ function gaControl(el) {
   if (href.startsWith('#')) return 'link:' + pagePath(href).split('/')[1];
   return (el.getAttribute('role') || el.tagName).toLowerCase();
 }
-function gaArea(el) {
-  const at = (sel) => !!el.closest(sel);
-  return at('#consent') ? 'consent' : at('#dlg') ? 'dialog' : at('.menu') ? 'menu' : at('#asm') ? 'guide' : at('#props') ? 'piece-panel'
-    : at('#studio') ? 'studio' : at('header.top') ? 'header' : ((el.closest('[id^="view-"]') || {}).id || 'page').replace(/^view-/, '');
-}
-function gaScreen() { return !$('asm').hidden ? 'guide' : typeof studio !== 'undefined' && studio ? 'studio' : pagePath().split('/')[1]; }
+/* Where a click was: the nearest data-area the UI's layout puts on its parts (header, dialog, menu, guide, piece-panel, studio,
+   consent, or the page's kind); and which screen is up: gaScreenNow, 'studio' or 'guide' while one covers the page (the UI sets it). */
+function gaArea(el) { const a = el.closest('[data-area]'); return a ? a.dataset.area : 'page'; }
+let gaScreenNow = '';
+function gaScreen() { return gaScreenNow || pagePath().split('/')[1]; }
 document.addEventListener('click', (e) => {
   if (!analyticsOn()) return;
   const el = e.target.closest('button, a[href], [role="button"], [role="menuitem"], [role="tab"], input[type="checkbox"], input[type="radio"], select, summary');

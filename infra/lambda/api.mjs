@@ -17,6 +17,9 @@
      USER#<sub>      LIST#<id>               a list of projects someone saved              doc, token (while shared), updatedAt
      LISTLINK#<token>  LINK                  a list's share link: whoever has it reads the list   owner, id, ownerName, createdAt
      FEEDBACK        FB#<id>                 what someone told Kobo from the app; only admins read it   at, kind, text, where, owner and ownerName (signed in), done
+     USER#<sub>      SAVED#<kind>#<owner>#<id>  that someone has a published home or piece in one of their lists   kind, owner, id, at
+     SAVES#<kind>#<owner>#<id>  TOTAL        how many people saved it; GSI1 = SAVES#<kind> / owner#id   count, ver
+     USER#<sub>      SAVESYNC                when their lists were first counted (lists saved before saves were)
      MAKER#<id>      MAKER                   a maker (id: their account): their version (doc), the checked copy (pub); GSI1 = MAKERS / id while listed
                                              doc, pub, svc (each service's last decision), code, email, account, queued, hidden, checks, note, rev
      MAKER#<id>      REPORT#<sub>            someone's report of a listed maker, kept until an admin has looked   kind, text, by, byName, at
@@ -284,6 +287,44 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
     catch (e) { console.error('email not sent:', subject.split(':')[0], e && (e.name || e.message)); }
   };
   const tellAdmins = (subject, lines) => send(adminEmail, subject, [...lines, '', `Check it in Kobo’s Admin: ${link('admin')}`]);
+
+  /* ----- saves: how many people have a project in one of their lists ----- A person counts once, however many of their lists hold it,
+     and never for their own. Each list change syncs that person's marks (SAVED#) with what their lists hold now, so the count follows
+     whatever the lists say, and lists saved before saves were counted are counted the first time their owner's lists are read. */
+  const savedKey = (sub, kind, owner, id) => ({ PK: `USER#${sub}`, SK: `SAVED#${kind}#${owner}#${id}` });
+  const saveTotalKey = (kind, owner, id) => ({ PK: `SAVES#${kind}#${owner}#${id}`, SK: 'TOTAL' });
+  const bumpSave = async (sub, p, on) => {        // the mark and the total change together, conditional on both as they were read
+    const mk = savedKey(sub, p.kind, p.owner, p.id), tk = saveTotalKey(p.kind, p.owner, p.id);
+    for (let tries = 0; tries < 4; tries++) {
+      const tot = await get(tk), count = Math.max(0, (tot ? tot.count || 0 : 0) + (on ? 1 : -1));
+      try {
+        await db.send(new TransactWriteCommand({ TransactItems: [
+          on ? { Put: { TableName: table, Item: { ...mk, kind: p.kind, owner: p.owner, id: p.id, at: now() }, ConditionExpression: 'attribute_not_exists(PK)' } }
+            : { Delete: { TableName: table, Key: mk, ConditionExpression: 'attribute_exists(PK)' } },
+          { Put: { TableName: table, Item: { ...tk, GSI1PK: `SAVES#${p.kind}`, GSI1SK: `${p.owner}#${p.id}`, kind: p.kind, owner: p.owner, id: p.id, count, ver: (tot ? tot.ver || 0 : 0) + 1 },
+            ...(tot ? { ConditionExpression: '#v = :v', ExpressionAttributeNames: { '#v': 'ver' }, ExpressionAttributeValues: { ':v': tot.ver || 0 } } : { ConditionExpression: 'attribute_not_exists(PK)' }) } }] }));
+        return;
+      } catch (e) {
+        if (!refused(e)) throw e;
+        if (!!(await get(mk)) === on) return;      // done meanwhile (the same person, on another device): nothing left to do
+      }
+    }
+  };
+  const syncSaves = async (sub) => {
+    const want = new Map();
+    for (const l of await under(`USER#${sub}`, 'LIST#', MAX_LISTS)) {
+      const d = parse(l.doc);
+      for (const it of d && Array.isArray(d.items) ? d.items : []) {
+        if (it && Object.hasOwn(KINDS, it.kind) && OWNER.test(it.owner || '') && ID.test(it.id || '') && it.owner !== sub) want.set(`${it.kind}#${it.owner}#${it.id}`, { kind: it.kind, owner: it.owner, id: it.id });
+      }
+    }
+    const have = new Map((await under(`USER#${sub}`, 'SAVED#', 5000)).map(m => [`${m.kind}#${m.owner}#${m.id}`, m]));
+    for (const [k, p] of want) if (!have.has(k)) await bumpSave(sub, p, true);
+    for (const [k, m] of have) if (!want.has(k)) await bumpSave(sub, m, false);
+  };
+  /* Every save count of one kind, by owner#id, joined to the lists of homes and pieces like the ratings. */
+  const saveTotals = async (kind) => new Map((await queryAll({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :p', ExpressionAttributeValues: { ':p': `SAVES#${kind}` } }, 5000))
+    .map(t => [`${t.owner}#${t.id}`, t.count || 0]));
   const nameList = (ids, names) => ids.map(s => names.get(s) || s).join(', ');
 
   return async (ev) => {
@@ -299,16 +340,16 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
       switch (route) {
         // ----- public reads -----
         case 'GET /api/homes': {
-          const [items, t] = await Promise.all([queryAll({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :p', ExpressionAttributeValues: { ':p': 'PUBLISHED' }, ScanIndexForward: false }), totals('home')]);
-          return json(200, { homes: items.map(i => ({ owner: i.owner, id: i.id, ownerName: i.ownerName, summary: i.summary, rating: t.get(`${i.owner}#${i.id}`) || null })) });
+          const [items, t, sv] = await Promise.all([queryAll({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :p', ExpressionAttributeValues: { ':p': 'PUBLISHED' }, ScanIndexForward: false }), totals('home'), saveTotals('home')]);
+          return json(200, { homes: items.map(i => ({ owner: i.owner, id: i.id, ownerName: i.ownerName, summary: i.summary, rating: t.get(`${i.owner}#${i.id}`) || null, saves: sv.get(`${i.owner}#${i.id}`) || 0 })) });
         }
         case 'GET /api/homes/{owner}/{id}': {
           const r = await db.send(new GetCommand({ TableName: table, Key: { PK: `USER#${p.owner}`, SK: `HOME#${p.id}` } }));
           return r.Item ? json(200, { doc: r.Item.doc, ownerName: r.Item.ownerName }) : fail(404, 'Not published');
         }
         case 'GET /api/pieces': {
-          const [items, t] = await Promise.all([queryAll({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :p', ExpressionAttributeValues: { ':p': 'PIECES' }, ScanIndexForward: false }), totals('piece')]);
-          return json(200, { pieces: items.map(i => ({ owner: i.owner, id: i.id, ownerName: i.ownerName, house: !!i.house, summary: i.summary, updatedAt: i.updatedAt, rating: t.get(`${i.owner}#${i.id}`) || null })) });
+          const [items, t, sv] = await Promise.all([queryAll({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :p', ExpressionAttributeValues: { ':p': 'PIECES' }, ScanIndexForward: false }), totals('piece'), saveTotals('piece')]);
+          return json(200, { pieces: items.map(i => ({ owner: i.owner, id: i.id, ownerName: i.ownerName, house: !!i.house, summary: i.summary, updatedAt: i.updatedAt, rating: t.get(`${i.owner}#${i.id}`) || null, saves: sv.get(`${i.owner}#${i.id}`) || 0 })) });
         }
         case 'GET /api/pieces/{owner}/{id}': {
           const it = await get({ PK: `USER#${p.owner}`, SK: `PIECE#${p.id}` });
@@ -404,6 +445,7 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
         }
         // ----- your lists, and sharing one with a link -----
         case 'GET /api/me/lists': {
+          if (!(await get({ PK: `USER#${u.sub}`, SK: 'SAVESYNC' }))) { await syncSaves(u.sub); await put({ PK: `USER#${u.sub}`, SK: 'SAVESYNC', at: now() }); }   // lists from before saves were counted
           const items = await under(`USER#${u.sub}`, 'LIST#', MAX_LISTS);
           return json(200, { lists: items.map(i => ({ id: i.id, doc: i.doc, token: i.token || null, updatedAt: i.updatedAt })) });
         }
@@ -417,12 +459,14 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
             : { ConditionExpression: 'attribute_not_exists(#t)', ExpressionAttributeNames: { '#t': 'token' } };
           try { await put({ ...key, id: p.id, doc, ...(prev && prev.token ? { token: prev.token } : {}), updatedAt: now() }, cond); }
           catch (e) { if (refused(e)) return fail(409, 'The list changed meanwhile. Try again.'); throw e; }
+          await syncSaves(u.sub);
           return json(200, { ok: true, token: (prev && prev.token) || null });
         }
         case 'DELETE /api/me/lists/{id}': {
           const it = await get(listKey(u.sub, p.id));
           if (it && it.token) await del(linkKey(it.token));
           await del(listKey(u.sub, p.id));
+          await syncSaves(u.sub);
           return json(200, { ok: true });
         }
         case 'POST /api/me/lists/{id}/link': {

@@ -42,11 +42,12 @@ The same `kobo.html` works in all three places. Opened from disk it keeps everyt
 
 | Path | What it is |
 | --- | --- |
-| `src/index.html` | Page shell and styles |
+| `src/index.html` | Page shell: the 3D stage, fonts and the few styles that aren't components |
 | `src/engine.js` | 3D engine: rooms, walls, doors through shared walls, furniture models, cameras |
 | `src/finish.js` | Wall finishes: paint, patterns, panelling, wallpaper, rails, mouldings |
 | `src/app-data.js` | Data model (homes → rooms → walls, openings, items), templates, catalogue, storage calls |
-| `src/app-ui.js` | Screens: Explore, My homes, Catalogue, For shops, the 3D studio, paint and wallpaper amounts |
+| `src/plans.js`, `src/kits.js`, `src/fits.js`, `src/social.js` | What a home needs bought, How it's made's kits, what fits a space, Explore, ratings, lists and sharing |
+| `src/ui/` | Screens, in React + MUI: the theme, the pages, the studio, the dialogs and the guides (CLAUDE.md, "How it fits together") |
 | `src/runtime-local.js` | Offline storage (IndexedDB), used when the file is opened from disk |
 | `src/runtime-aws.js` | AWS storage and Cognito sign-in, used when the site has a `config.json` |
 | `infra/` | AWS CDK stack, the API Lambda, a local dev server and API tests |
@@ -55,7 +56,7 @@ The same `kobo.html` works in all three places. Opened from disk it keeps everyt
 | `tools/fetch_ikea.py` | Refreshes the IKEA data from ikea.com/es: `python3 tools/fetch_ikea.py src/data/ikea-es.json`, then `npm run build` |
 | `tools/fetch_fonts.py` | Downloads the fonts again |
 
-The source files share one scope: the build joins them in the order above and bundles three.js with esbuild.
+The source files share one scope: the build joins the logic and then the screens (`LOGIC` and `UI` in build.mjs) and bundles three.js, React and MUI with esbuild.
 
 ## Limits
 

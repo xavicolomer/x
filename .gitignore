@@ -4,3 +4,8 @@ cdk.out/
 __pycache__/
 infra/cdk-outputs.json
 infra/cdk.context.json
+# side builds and dev data (KOBO_DIST, KOBO_DATA)
+dist-*/
+infra/dev/.data*.json
+infra/dev/*.blobs/
+infra/dev/.blobs/

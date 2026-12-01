@@ -274,18 +274,21 @@ const BASICS = [
 ].map(([id, kind, name, w, d, h, color]) => ({ id, ref: 'basic:' + id, kind, name, w, d, h, color, price: null, url: null, shop: 'Kobo basics', shopId: '', photo: null, model: null, editable: true }));
 
 /* ---------- Rooms ---------- */
+/* Ids that go into the page as attributes: letters, digits, _ and - only, so a home from a file or someone else can't carry markup in
+   one (anything else gets a new id). */
+const ITEM_ID = /^[\w-]{1,40}$/, PART_ID = /^[\w-]{1,60}$/, OWNER_ID = /^[\w-]{1,80}$/;
 const OP_KINDS = { window: 'Window', door: 'Door', radiator: 'Radiator' };
 function cleanRoom(src) {
   src = src && typeof src === 'object' ? src : {};
   const r = { id: /^[\w-]{1,40}$/.test(src.id || '') ? src.id : newId('room'), x: num(src.x, -80, 80, 0), z: num(src.z, -80, 80, 0), name: str(src.name, 60, 'Untitled room'), notes: str(src.notes, 600), w: num(src.w, 1, 15, 3.5), l: num(src.l, 1, 15, 4), h: num(src.h, 2, 5, 2.5),
     floor: FLOORS[src.floor] ? src.floor : 'oak', flooring: cleanFlooring(src.flooring), evening: !!src.evening, ...(src.lockMeasures ? { lockMeasures: true } : {}), openings: [], walls: {}, items: [],
     updatedAt: num(src.updatedAt, 0, 1e14, 0), published: !!src.published, cover: ASSET.test(src.cover || '') ? src.cover : null,
-    from: src.from && typeof src.from === 'object' ? { owner: str(src.from.owner, 80), id: str(src.from.id, 60), name: str(src.from.name, 60) } : null };
+    from: src.from && typeof src.from === 'object' && OWNER_ID.test(src.from.owner || '') && PART_ID.test(src.from.id || '') ? { owner: src.from.owner, id: src.from.id, name: str(src.from.name, 60) } : null };
   for (const o of Array.isArray(src.openings) ? src.openings.slice(0, 30) : []) {
     if (!o || !OP_KINDS[o.kind] || !WALL_IDS.includes(o.wall)) continue;
     const len = o.wall === 'back' || o.wall === 'front' ? r.w : r.l;
     const w = num(o.w, 0.2, len, 0.9), h = num(o.h, 0.1, r.h, o.kind === 'door' ? 2.03 : 1.2);
-    r.openings.push({ id: str(o.id, 40) || newId('o'), kind: o.kind, wall: o.wall, off: Math.min(num(o.off, 0, len, 0.3), Math.max(0, len - w)), w, h,
+    r.openings.push({ id: ITEM_ID.test(o.id || '') ? o.id : newId('o'), kind: o.kind, wall: o.wall, off: Math.min(num(o.off, 0, len, 0.3), Math.max(0, len - w)), w, h,
       y: o.kind === 'door' ? 0 : Math.min(num(o.y, 0, r.h, 0.9), Math.max(0, r.h - h)) });
   }
   for (const wid of WALL_IDS) r.walls[wid] = cleanWall(src.walls && src.walls[wid]);
@@ -295,7 +298,7 @@ function cleanRoom(src) {
     if (!it || typeof it !== 'object') continue;
     const p = cleanProduct(it.p);
     if (MATERIALS[p.kind]) continue;
-    r.items.push({ id: str(it.id, 40) || newId('i'), x: num(it.x, -10, 10, 0), z: num(it.z, -10, 10, 0), rot: [0, 1, 2, 3].includes(it.rot) ? it.rot : 0, p, ...(it.locked ? { locked: true } : {}),
+    r.items.push({ id: ITEM_ID.test(it.id || '') ? it.id : newId('i'), x: num(it.x, -10, 10, 0), z: num(it.z, -10, 10, 0), rot: [0, 1, 2, 3].includes(it.rot) ? it.rot : 0, p, ...(it.locked ? { locked: true } : {}),
       ...(typeof it.piece === 'string' && /^[\w-]{1,60}$/.test(it.piece) ? { piece: it.piece } : {}),        // the project it was published as
       ...(p.kind === 'lamp' ? cleanLight(it.light) : {}) });
   }
@@ -390,7 +393,7 @@ function cleanHome(src) {
   linkFrames(rooms);
   return { v: 2, name: str(src.name, 60, rooms[0].name), rooms, ...cleanLooks(src, rooms), evening: !!src.evening, recent: cleanRecent(src.recent), updatedAt: num(src.updatedAt, 0, 1e14, 0), published: !!src.published,
     cover: ASSET.test(src.cover || '') ? src.cover : null, ...(src.coverPicked && ASSET.test(src.cover || '') ? { coverPicked: true } : {}),   // its owner chose this view: publishing keeps it
-    from: src.from && typeof src.from === 'object' ? { owner: str(src.from.owner, 80), id: str(src.from.id, 60), name: str(src.from.name, 60) } : null };
+    from: src.from && typeof src.from === 'object' && OWNER_ID.test(src.from.owner || '') && PART_ID.test(src.from.id || '') ? { owner: src.from.owner, id: src.from.id, name: str(src.from.name, 60) } : null };
 }
 /* ---------- Looks: the same home decorated in different ways ----------
    Every look shares the home's rooms as they're measured: size, place, height, name, windows, doors and radiators. Each has its
@@ -662,11 +665,14 @@ function cleanPieceSummary(x) {
   const s = x.summary && typeof x.summary === 'object' ? x.summary : {};
   return { owner: x.owner, id: x.id, ownerName: str(x.ownerName, 60), name: str(s.name, 60, 'Piece'), cover: ASSET.test(s.cover || '') ? s.cover : null,
     w: num(s.w, 0.05, 5, 0.6), d: num(s.d, 0.05, 5, 0.4), h: num(s.h, 0.05, 5, 0.8), rating: cleanRating(x.rating), updatedAt: num(x.updatedAt, 0, 1e14, 0),
+    house: x.house === true, saves: saveCount(x.saves),       // Kobo's own; how many people saved it (the server's counts, like ratings)
     // the products it's made from (a whole KALLAX), by their catalogue refs: a product's guide lists what's made with it
     uses: (Array.isArray(s.uses) ? s.uses.slice(0, 8) : []).filter(u => u && typeof u.ref === 'string' && /^(shop|basic):[\w:-]{1,130}$/.test(u.ref)).map(u => ({ ref: u.ref, whole: u.whole === true })),
     offers: (Array.isArray(s.offers) ? s.offers.slice(0, 20) : []).filter((o, i, a) => o && hasKey(OFFER_TYPES, o.type) && a.findIndex(x => x && x.type === o.type) === i).slice(0, 2)
       .map(o => ({ type: o.type, price: num(o.price, 0, 1e6, null), currency: hasKey(CURRENCIES, o.currency) ? o.currency : 'EUR' })) };
 }
+/* How many people saved a project, as the server counts them. */
+const saveCount = (n) => (Number.isInteger(n) && n > 0 && n <= 1e7 ? n : 0);
 /* A project's ratings added up, as the server lists them: how many people, and their stars together. */
 const cleanRating = (r) => {
   const count = r && typeof r === 'object' && Number.isInteger(r.count) && r.count > 0 && r.count <= 1e6 ? r.count : 0;

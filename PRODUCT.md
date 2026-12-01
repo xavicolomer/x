@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-The app is plain HTML, CSS and JavaScript concatenated by `build.mjs` (see CLAUDE.md). The landing page is delegated: a static page in `landing/`, no framework, no build step beyond copying, because it must stay cheap to host and easy to keep beside the app.
+The app is plain JavaScript for its logic and React + MUI for its screens, joined into one bundle by `build.mjs` (see CLAUDE.md); it still ships as one HTML file that runs offline. The landing page is delegated: a static page in `landing/`, no framework, no build step beyond copying, because it must stay cheap to host and easy to keep beside the app.
 
 ## Users
 
