@@ -33,7 +33,9 @@ export class KoboStack extends Stack {
   constructor(scope, id, props) {
     super(scope, id, props);
     const ctx = (k, d) => this.node.tryGetContext(k) ?? d;
-    // PoC default: `cdk destroy` removes everything, data included. Pass -c keepData=true to keep the table and uploads.
+    // PoC default: `cdk destroy` removes everything, data included. keepData=true (set in cdk.json for the live app) keeps the
+    // table, the user pool and the uploads, guards the table and the pool against deletion, and backs them up: the table's
+    // point-in-time recovery (any second of the last 35 days, billed per GB) and old versions of uploads for 30 days.
     const keep = String(ctx('keepData', 'false')) === 'true';
     const removal = keep ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY;
 
@@ -44,6 +46,8 @@ export class KoboStack extends Stack {
       billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,      // no provisioned capacity: pay per read and write
       timeToLiveAttribute: 'expiresAt',                         // invites and old versions delete themselves, free of charge
       removalPolicy: removal,
+      deletionProtection: keep,
+      pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: keep },
     });
     table.addGlobalSecondaryIndex({
       indexName: 'GSI1',
@@ -58,7 +62,8 @@ export class KoboStack extends Stack {
       ...bucketProps,
       // the browser posts files straight here with a short-lived signed policy from the API
       cors: [{ allowedMethods: [s3.HttpMethods.POST], allowedOrigins: ['*'], allowedHeaders: ['*'], maxAge: 3000 }],
-      lifecycleRules: [{ abortIncompleteMultipartUploadAfter: Duration.days(1) }],
+      versioned: keep,                                          // a replaced or deleted file can be got back for 30 days
+      lifecycleRules: [{ abortIncompleteMultipartUploadAfter: Duration.days(1), ...(keep ? { noncurrentVersionExpiration: Duration.days(30) } : {}) }],
     });
 
     // ----- API: one small ARM Lambda behind an HTTP API (the cheaper API Gateway type) -----
@@ -120,6 +125,7 @@ export class KoboStack extends Stack {
       standardAttributes: { fullname: { required: false, mutable: true } },
       accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
       removalPolicy: removal,
+      deletionProtection: keep,
     });
     const domain = pool.addDomain('Login', { cognitoDomain: { domainPrefix: ctx('authDomainPrefix', `kobo-${this.account}`) } });
     const devOrigins = String(ctx('devOrigins', '')).split(',').filter(Boolean);       // e.g. -c devOrigins=http://localhost:8080

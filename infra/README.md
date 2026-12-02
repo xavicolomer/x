@@ -5,9 +5,9 @@ A proof-of-concept setup where everything is paid per use. Nothing runs, or bill
 | Piece | Service | Why it stays cheap |
 | --- | --- | --- |
 | The app | S3 + CloudFront (cheapest price class: Europe and North America) | One 2 MB page, cached at the edge for a day; a deploy clears it. Browsers check it on every load and download it again only after a deploy, so a reload always brings the new version. What it fetches only when used (`assets/`, e.g. the 0.5 MB PDF maker) goes up first by its own deployment (`DeployAssets`), named by content, cached a year, old ones kept. CloudFront has a permanent free allowance. |
-| Data | DynamoDB, one table, on-demand | Pay per read and write, no capacity reserved. Point-in-time backups are off. Invites and old versions carry a time to live (`expiresAt`), so DynamoDB deletes them itself, at no charge. |
+| Data | DynamoDB, one table, on-demand | Pay per read and write, no capacity reserved. With `keepData` (set for the live app) point-in-time recovery is on: any second of the last 35 days can be restored, billed per GB stored (about $0.20 a GB a month, cents for Kobo). Invites and old versions carry a time to live (`expiresAt`), so DynamoDB deletes them itself, at no charge. |
 | API | HTTP API (the cheaper API Gateway type) + one Lambda on ARM, 256 MB | Pay per request. Throttled to 10 requests a second (bursts of 20) so a bug or a bot can't run up a bill. |
-| Pictures and 3D models | S3, uploaded straight from the browser, served through CloudFront at `/_blob/` | At most 10 MB per file. |
+| Pictures and 3D models | S3, uploaded straight from the browser, served through CloudFront at `/_blob/` | At most 10 MB per file. With `keepData` the bucket keeps a replaced or deleted file for 30 days, then drops it. |
 | Sign-in | Cognito, Lite plan, its hosted sign-in page | Free allowance of monthly users. |
 | Logs | CloudWatch | Kept for one week. |
 | IKEA catalogue | Bundled in the Lambda | Stores nothing, needs no seeding. |
@@ -46,7 +46,7 @@ Options, passed as `-c name=value`:
 | --- | --- | --- |
 | `budgetEmail` | none | Sends a budget alert to this address |
 | `budgetUsd` | `5` | Monthly amount for the budget alert |
-| `keepData` | `false` | `true` keeps the table, user pool and uploads when the stack is destroyed |
+| `keepData` | `false`; `cdk.json` sets `true` | `true` keeps the table, user pool and uploads when the stack is destroyed or a resource is replaced, turns on deletion protection for the table and the user pool, point-in-time recovery for the table, and 30 days of old versions for uploads. Leave it `false` only for a throwaway copy |
 | `rateLimit`, `burstLimit` | `10`, `20` | API requests per second |
 | `authDomainPrefix` | `kobo-<account id>`; `cdk.json` sets `kobo-design` | Prefix of the Cognito sign-in page address (must be unique worldwide) |
 | `devOrigins` | none | Extra addresses allowed to sign in, e.g. `http://localhost:8080` |
@@ -115,7 +115,7 @@ Two DNS records in the zone are not the stack's and must stay: the `google-site-
 npx cdk destroy --all
 ```
 
-This deletes everything, homes and uploads included, unless you deployed with `-c keepData=true`.
+With `keepData` false this deletes everything, homes and uploads included. With `keepData` true (the live app, set in `cdk.json`) the table, the user pool and the uploads bucket stay behind and the rest goes; the table and the pool also refuse to be deleted until their deletion protection is turned off by hand.
 
 ## Develop without AWS
 

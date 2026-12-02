@@ -8,6 +8,7 @@
     "authDomainPrefix": "kobo-design",
     "googleSignIn": true,
     "gaId": "G-3GDL2QQJV3",
-    "email": "hello@kobo.design"
+    "email": "hello@kobo.design",
+    "keepData": true
   }
 }

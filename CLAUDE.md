@@ -2,6 +2,8 @@
 
 A 3D home planner: draw rooms or a whole flat from measurements, decorate walls (paint, patterns, panelling, wallpaper, rails, mouldings), furnish with generic pieces, IKEA España products or shops' own products, and work out the shopping list, wallpaper rolls and paint tins. Proofs of concept: keep costs and complexity low.
 
+What's live and what isn't built is in PRODUCT.md; what's left to do, in order, is in BACKLOG.md (delete an item's line in the commit that finishes it).
+
 ## Commands
 
 ```bash
