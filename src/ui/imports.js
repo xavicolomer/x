@@ -23,14 +23,22 @@ import {
   InfoIcon, LampIcon, LayersIcon, LayoutGridIcon, LinkIcon, ListIcon, LockIcon, LockOpenIcon, LogOutIcon, MailIcon, MapPinIcon,
   MaximizeIcon, MegaphoneIcon, MenuIcon, MessageSquareTextIcon, Minimize2Icon, MinusIcon, MoonIcon, MoreHorizontalIcon, MoveIcon,
   PackageIcon, PaintbrushIcon, PaletteIcon, PencilIcon, PlusIcon, ProjectorIcon, Redo2Icon, Rotate3dIcon, RotateCcwIcon, RotateCwIcon,
-  RulerIcon, SaveIcon, ScanIcon, ScissorsIcon, SearchIcon, SendIcon, SettingsIcon, Share2Icon, ShieldCheckIcon, ShoppingCartIcon,
+  RulerIcon, SaveIcon, ScissorsIcon, SearchIcon, SendIcon, SettingsIcon, Share2Icon, ShieldCheckIcon, ShoppingCartIcon,
   SlidersHorizontalIcon, SofaIcon, SquareDashedIcon, StarIcon, StoreIcon, SunIcon, TagIcon, ThumbsUpIcon, ToolboxIcon, TrashIcon,
   TriangleAlertIcon, Undo2Icon, UploadIcon, UserIcon, UserPlusIcon, UsersIcon, WrenchIcon, XIcon,
 } from 'lucide-react';
+// The phone's menu of sections (shell.jsx: NAV_ICONS); its other sections' icons are in the list above.
+import { BookOpenIcon, CompassIcon } from 'lucide-react';
 // The Catalogue's: its groups and the icons of tools, fixings and supplies (kits.js names them).
 import {
   BoltIcon, CircleDotIcon, CylinderIcon, DrillIcon, DropletIcon, EraserIcon, Flower2Icon, LampFloorIcon, PaintRollerIcon, PinIcon,
   RulerDimensionLineIcon, SliceIcon, StickyNoteIcon, SyringeIcon, TestTubeIcon, TriangleRightIcon, WallpaperIcon,
 } from 'lucide-react';
-// The studio's Room tab: a radiator's line in the tree, and a moulding taken out of its link.
-import { HeaterIcon, UnlinkIcon } from 'lucide-react';
+// The studio: its Paint tool, and in the Room tab a radiator's and a rail's lines in the tree, a moulding taken out of its link, a
+// wall's view buttons, and the icons of its pages' sections and choices (a wall's layout, the kinds of finish, the kinds of moulding).
+// One icon, one meaning: before reusing one here, check it doesn't already stand for something else in the studio.
+import {
+  Columns4Icon, HeaterIcon, LayoutTemplateIcon, PaintBucketIcon, PanelBottomIcon, RectangleHorizontalIcon, RepeatIcon, Rows2Icon,
+  SeparatorHorizontalIcon, ShapesIcon, SplineIcon, SquareIcon, SquareSquareIcon, SquircleIcon, SwatchBookIcon, UnlinkIcon, ZoomInIcon,
+  ZoomOutIcon,
+} from 'lucide-react';

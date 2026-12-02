@@ -6,7 +6,7 @@ const SECTIONS = [
   ['explore', 'Explore', () => true], ['rooms', 'My homes', () => true], ['saved', 'Saved', () => !!(S.cloud && S.cloud.lists)],
   ['catalogue', 'Catalogue', () => true], ['makers', 'Makers', () => !!(S.cloud && S.cloud.makers)], ['shop', 'For shops', () => true],
 ];
-/* On a phone the sections don't all fit, so their row scrolls sideways. A fade and a chevron at each end that has more beyond it
+/* In a narrow window (wider than a phone, whose sections are a menu: NavDrawer) the sections may not all fit, so their row scrolls sideways. A fade and a chevron at each end that has more beyond it
    show that it does ("s" at the start, "e" at the end, "" when everything fits): the fade alone shows nothing when the row happens
    to end between two sections. The chevron scrolls the row too; it's for a pointer, so keys and readers skip it (they move
    through the tabs themselves). */
@@ -39,32 +39,66 @@ function TabMore({ tabs, end }) {
     </ButtonBase>
   );
 }
+/* On a phone the sections are a menu: the button at the start of the header opens them in a drawer from the left, each with its
+   icon (one meaning each: the bookmark is what you saved, the hammer stays How it's made, so Makers have the wrench). */
+const NAV_ICONS = { explore: CompassIcon, rooms: HouseIcon, saved: BookmarkIcon, catalogue: BookOpenIcon, makers: WrenchIcon, shop: StoreIcon };
+function NavDrawer({ open, onClose, shown, current }) {
+  return (
+    <Drawer anchor="left" open={open} onClose={onClose} slotProps={{ paper: { id: 'nav-drawer', 'data-area': 'nav', sx: { width: 'min(300px, 85vw)' } } }}>
+      <Stack direction="row" sx={{ alignItems: 'center', gap: 2, pl: 4, pr: 2, minHeight: 57, borderBottom: 1, borderColor: 'divider' }}>
+        <KoboMark size={28} color={K.accent} />
+        <Typography sx={{ flex: 1, fontWeight: 800, fontSize: 22, letterSpacing: '-.02em' }}>Kobo</Typography>
+        <IconButton aria-label="Close the menu" onClick={onClose} data-ga="nav-close"><XIcon size={20} /></IconButton>
+      </Stack>
+      <List component="nav" aria-label="Sections" sx={{ p: 2 }}>
+        {shown.map(([k, name]) => {
+          const Ic = NAV_ICONS[k] || CompassIcon, on = k === current;
+          return (
+            <ListItemButton key={k} component="a" href={`#${k}`} selected={on} aria-current={on ? 'page' : undefined} data-nav={k} onClick={onClose}
+              sx={{ borderRadius: 1, minHeight: 48, gap: 4, mb: 1, color: on ? 'primary.main' : 'text.primary' }}>
+              <Ic size={20} aria-hidden="true" />
+              <ListItemText primary={name} slotProps={{ primary: { sx: { fontWeight: on ? 800 : 600 } } }} />
+            </ListItemButton>
+          );
+        })}
+      </List>
+    </Drawer>
+  );
+}
 function AppHeader({ route }) {
   useKobo();
-  const phone = useMediaQuery('(max-width:760px)');
+  const phone = useMediaQuery('(max-width:760px)'), [menu, setMenu] = useState(false);
   const shown = SECTIONS.filter(([, , on]) => on());
   const current = shown.some(([k]) => k === route.page) ? route.page : false;
-  const tabsKey = shown.map(([k]) => k).join(), [tabsRef, fade] = useTabFade(tabsKey);
+  const tabsKey = shown.map(([k]) => k).join() + (phone ? ':phone' : ''), [tabsRef, fade] = useTabFade(tabsKey);
+  const here = current && shown.find(([k]) => k === current)[1];
   return (
     <AppBar position="sticky" data-area="header">
       <Toolbar sx={{ gap: { xs: 2, sm: 4 }, minHeight: { xs: 56, sm: 64 }, px: { xs: 3, sm: 6 } }}>
+        {phone && <IconButton edge="start" aria-label="Menu" aria-expanded={menu} aria-controls="nav-drawer" onClick={() => setMenu(true)} data-ga="nav-menu"><MenuIcon size={22} /></IconButton>}
         <Link href="#explore" aria-label="Kobo home" underline="none" sx={{ display: 'flex', alignItems: 'center', gap: 2, color: 'text.primary', flexShrink: 0 }}>
-          <KoboMark size={28} color="#2c6b58" />
+          <KoboMark size={28} color={K.accent} />
           {!phone && <Typography sx={{ fontWeight: 800, fontSize: 22, letterSpacing: '-.02em' }}>Kobo</Typography>}
         </Link>
-        <Box sx={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex' }}>
-          <Tabs key={tabsKey} ref={tabsRef} value={current} variant="scrollable" scrollButtons={false} aria-label="Sections"
-            sx={{ flex: 1, minWidth: 0, '& .MuiTabs-scroller': { maskImage: tabFadeMask(fade), WebkitMaskImage: tabFadeMask(fade) }, '& .MuiTab-root': { px: { xs: 2, sm: 3 } } }}>
-            {shown.map(([k, name]) => <Tab key={k} value={k} label={name} href={`#${k}`} component="a" data-nav={k} />)}
-          </Tabs>
-          {fade.includes('s') && <TabMore tabs={tabsRef} />}
-          {fade.includes('e') && <TabMore tabs={tabsRef} end />}
-        </Box>
+        {phone ? (
+          // where you are, since the sections are in the menu
+          <Typography component="span" noWrap sx={{ flex: 1, minWidth: 0, fontWeight: 800, fontSize: 18 }}>{here || ''}</Typography>
+        ) : (
+          <Box sx={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex' }}>
+            <Tabs key={tabsKey} ref={tabsRef} value={current} variant="scrollable" scrollButtons={false} aria-label="Sections"
+              sx={{ flex: 1, minWidth: 0, '& .MuiTabs-scroller': { maskImage: tabFadeMask(fade), WebkitMaskImage: tabFadeMask(fade) }, '& .MuiTab-root': { px: { xs: 2, sm: 3 } } }}>
+              {shown.map(([k, name]) => <Tab key={k} value={k} label={name} href={`#${k}`} component="a" data-nav={k} />)}
+            </Tabs>
+            {fade.includes('s') && <TabMore tabs={tabsRef} />}
+            {fade.includes('e') && <TabMore tabs={tabsRef} end />}
+          </Box>
+        )}
         {S.cloud && S.cloud.feedback && (phone
           ? <IconButton aria-label="Send feedback" data-ga="feedback" onClick={() => feedbackDialog()}><MessageSquareTextIcon size={20} /></IconButton>
           : <Button variant="outlined" size="small" startIcon={<MessageSquareTextIcon size={16} />} data-ga="feedback" onClick={() => feedbackDialog()}>Feedback</Button>)}
         <Account />
       </Toolbar>
+      {phone && <NavDrawer open={menu} onClose={() => setMenu(false)} shown={shown} current={current} />}
     </AppBar>
   );
 }

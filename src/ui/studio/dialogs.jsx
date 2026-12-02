@@ -17,7 +17,7 @@ function SdLookName({ home: h, look: l, close }) {
     const n = name.trim().slice(0, 40); if (!n) return;
     close();
     if (!studio || studio.home !== h) return;
-    if (fresh) { if (addLook(h, n)) { lookChanged(); toast(`You’re in ${n}, a copy to change. The menu beside the name switches looks.`); } }
+    if (fresh) { if (addLook(h, n)) { lookChanged(); toast(`You’re in ${n}, a copy to change. ${studioPhone() ? 'Switch looks from ⋯.' : 'Switch looks from the Look menu at the top left.'}`); } }
     else { l.name = n; changed(); render(); }
   };
   return (

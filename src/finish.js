@@ -199,6 +199,8 @@ function autoColumns(len, blocks, v0, v1, panelW, count, opt = {}) {
 }
 /* A tap inside a frame (where the wall shows through) picks the frame: an unseen surface across it. */
 const pickMat = new THREE.MeshBasicMaterial({ visible: false });
+/* Where strips of wallpaper meet: lines one pixel wide at any distance, shared by every wall (never disposed with a room). */
+const seamMat = new THREE.LineBasicMaterial({ color: 0x2b241c, transparent: true, opacity: 0.45 });
 /* A wall's finishes (and its rail), and the room's mouldings on it (frames: room.frames on this wall). */
 function finishGroup(cfg, len, hMax, ops, blocks, frames = []) {
   const g = new THREE.Group();
@@ -227,7 +229,20 @@ function finishGroup(cfg, len, hMax, ops, blocks, frames = []) {
     m.receiveShadow = true;
     parent.add(m);
   };
-  const zone = (v0, v1, f) => { for (const [u0, u1, a, b] of faceRects(len, v0, v1, ops)) rect(u0, u1, a, b, f, 0.0015, g, { u0: 0, u1: len, v0, v1 }); };
+  // the home's Show the seams: on a papered part, a line a roll's width apart from the wall's left end (facing it), broken around
+  // windows and doors, and under a moulding's inside. Taps go through them to the wall (a line's own pick reaches a metre).
+  const seams = (v0, v1, f) => {
+    if (!HOME || !HOME.seams || f.type !== 'image' || !f.img) return;
+    const step = f.img.rollW / 100, rects = faceRects(len, v0, v1, ops), pts = [];
+    for (let u = step; u < len - 0.02; u += step) for (const [a, b, c, d] of rects) if (u > a + 0.002 && u < b - 0.002) pts.push(u, c, 0.0025, u, d, 0.0025);
+    if (!pts.length) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    const lines = new THREE.LineSegments(geo, seamMat);
+    lines.raycast = () => {};
+    g.add(lines);
+  };
+  const zone = (v0, v1, f) => { for (const [u0, u1, a, b] of faceRects(len, v0, v1, ops)) rect(u0, u1, a, b, f, 0.0015, g, { u0: 0, u1: len, v0, v1 }); seams(v0, v1, f); };
   // a flat shape in wall coordinates, finished like the wall (wallpaper and patterns line up with the rest)
   const shapeFill = (shape, f, z, parent, zb) => {
     const { mat, tw, th, mural } = matFor(f);

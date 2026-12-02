@@ -391,7 +391,7 @@ function cleanHome(src) {
   const ids = new Set();
   for (const r of rooms) { if (ids.has(r.id)) r.id = newId('room'); ids.add(r.id); delete r.evening; delete r.published; delete r.cover; delete r.updatedAt; delete r.from; delete r.notes; }
   linkFrames(rooms);
-  return { v: 2, name: str(src.name, 60, rooms[0].name), rooms, ...cleanLooks(src, rooms), evening: !!src.evening, recent: cleanRecent(src.recent), updatedAt: num(src.updatedAt, 0, 1e14, 0), published: !!src.published,
+  return { v: 2, name: str(src.name, 60, rooms[0].name), rooms, ...cleanLooks(src, rooms), evening: !!src.evening, seams: !!src.seams, recent: cleanRecent(src.recent), updatedAt: num(src.updatedAt, 0, 1e14, 0), published: !!src.published,
     cover: ASSET.test(src.cover || '') ? src.cover : null, ...(src.coverPicked && ASSET.test(src.cover || '') ? { coverPicked: true } : {}),   // its owner chose this view: publishing keeps it
     from: src.from && typeof src.from === 'object' && OWNER_ID.test(src.from.owner || '') && PART_ID.test(src.from.id || '') ? { owner: src.from.owner, id: src.from.id, name: str(src.from.name, 60) } : null };
 }

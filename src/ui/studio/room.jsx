@@ -140,12 +140,69 @@ function RoomBox({ title, children }) {
 const RoomPrice = ({ v }) => <Num sx={{ color: 'secondary.main', fontWeight: 700 }}>{euro(v)}</Num>;
 /* One or more buttons side by side, wrapping. */
 const RoomButtons = ({ children }) => <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>{children}</Box>;
-const RoomDanger = { color: 'error.main' };
-/* A choice among a few, as chips that stay in view (UI_CONTROLS.md, inputs). */
-function RoomChoice({ label, value, options, onChange, ga }) {
+/* Icons Lucide doesn't have, drawn its way (24 × 24, a 2 px round stroke): an arch, and the four shapes of a rail. */
+const roomLineIcon = (d) => function LineIcon({ size = 24, style }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={style}><path d={d} /></svg>;
+};
+const ArchShapeIcon = roomLineIcon('M6 21V10a6 6 0 0 1 12 0v11M4 21h16');
+const RAIL_ICONS = { straight: roomLineIcon('M3 10h18M3 14h18'), scallop: roomLineIcon('M3 16v-3a3 3 0 0 1 6 0a3 3 0 0 1 6 0a3 3 0 0 1 6 0v3z'),
+  'scallop-down': roomLineIcon('M3 8v3a3 3 0 0 0 6 0a3 3 0 0 0 6 0a3 3 0 0 0 6 0V8z'), wave: roomLineIcon('M2 12q2.5-4 5 0t5 0t5 0t5 0') };
+/* One icon, one meaning, across the studio: an icon here is never also a tool, a section or another choice (the sofa is furniture,
+   the square a moulding, the paint roller a paint finish, the grid the plan view). */
+const FRAME_ICONS = { mould: SquareIcon, arch: ArchShapeIcon, soft: SquircleIcon, tops: PaintbrushIcon };
+const FIN_ICONS = { paint: PaintRollerIcon, pattern: ShapesIcon, panel: Columns4Icon, image: WallpaperIcon };
+const roomWithIcons = (list, icons) => list.map(([k, n]) => [k, n, icons[k]]);
+/* A choice among a few, as a row of icons named by their tooltips (UI_CONTROLS.md, inputs). A phone has no hover, so the chosen
+   one's name stays beside the label. options: [key, name, Icon]. */
+function RoomIconChoice({ label, value, options, onChange, ga }) {
+  const cur = options.find(o => o[0] === value);
   return (
-    <Box role="group" aria-label={label} sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
-      {options.map(([k, n]) => <Chip key={k} label={n} clickable onClick={() => onChange(k)} color={value === k ? 'primary' : 'default'} variant={value === k ? 'filled' : 'outlined'} aria-pressed={value === k} data-ga={ga} />)}
+    <Stack spacing={2}>
+      <Typography variant="body2" color="text.secondary">{label}: <Box component="span" sx={{ color: 'text.primary', fontWeight: 700 }}>{cur ? cur[1] : ''}</Box></Typography>
+      <Box role="group" aria-label={label} sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
+        {options.map(([k, n, Ic]) => {
+          const on = k === value;
+          return (
+            <Tooltip key={k} title={n}>
+              <ButtonBase aria-label={n} aria-pressed={on} onClick={() => { if (!on) onChange(k); }} data-ga={ga}
+                sx={{ width: 46, height: 44, borderRadius: '10px', border: 1, borderColor: on ? 'primary.main' : 'divider', boxShadow: on ? `inset 0 0 0 1px ${K.accent}` : 'none',
+                  bgcolor: on ? 'primary.light' : 'background.paper', color: on ? 'primary.main' : 'text.primary', '&:hover': { bgcolor: on ? 'primary.light' : K.surface2 } }}>
+                <Ic size={20} />
+              </ButtonBase>
+            </Tooltip>
+          );
+        })}
+      </Box>
+    </Stack>
+  );
+}
+/* What an "add" button adds, with a small plus at its corner. */
+const RoomAddIcon = ({ Ic }) => (
+  <Box component="span" sx={{ position: 'relative', display: 'inline-flex' }}>
+    <Ic size={18} />
+    <Box component="span" sx={{ position: 'absolute', right: -6, bottom: -5, width: 12, height: 12, borderRadius: '50%', bgcolor: 'background.paper', display: 'grid', placeItems: 'center' }}>
+      <PlusIcon size={10} strokeWidth={3} />
+    </Box>
+  </Box>
+);
+/* Several actions side by side, as icons named by their tooltips and aria-labels. lead: a text button before them (the page's
+   main one), set apart by a line; tail: one that draws itself (a remove that asks twice). acts: [label, Icon, onClick, ga, danger,
+   add], falsy ones left out; add puts a plus on the icon of what it adds. */
+function RoomActs({ acts = [], lead, tail }) {
+  const list = acts.filter(Boolean);
+  if (!list.length && !lead && !tail) return null;
+  return (
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+      {lead}
+      {lead && (list.length > 0 || tail) && <Divider orientation="vertical" flexItem sx={{ my: 2, mx: 1 }} />}
+      {list.map(([label, Ic, onClick, ga, danger, add]) => (
+        <Tooltip key={label} title={label}>
+          <IconButton aria-label={label} onClick={onClick} data-ga={ga} sx={{ width: 44, height: 44, color: danger ? 'error.main' : 'text.primary' }}>
+            {add ? <RoomAddIcon Ic={Ic} /> : <Ic size={18} />}
+          </IconButton>
+        </Tooltip>
+      ))}
+      {tail}
     </Box>
   );
 }
@@ -236,7 +293,7 @@ function roomWallKidsList(r, wid) {
     out.push(<RoomNodeRow key={'p' + key} node={`part:${wid}:${key}`} pic={roomFinishPic(cfg[key].f)} name={ROOM_PART_NAMES[key]} sub={roomFinishText(cfg[key].f)} />);
     const f = frames(key); if (f.length) out.push(<RoomGroup key={'g' + key}>{f}</RoomGroup>);
   } else out.push(...frames());
-  if (split && cfg.rail) out.push(<RoomNodeRow key="rail" node={'rail:' + wid} pic={{ icon: MinusIcon }} name="Rail" sub={roomRailText(cfg)} />);
+  if (split && cfg.rail) out.push(<RoomNodeRow key="rail" node={'rail:' + wid} pic={{ icon: SeparatorHorizontalIcon }} name="Rail" sub={roomRailText(cfg)} />);
   return out;
 }
 /* A piece of furniture as a line: its picture, name and size; it selects it (its panel is props.jsx's). */
@@ -278,28 +335,59 @@ function RoomTree() {
     </Stack>
   );
 }
-/* A page: a way back, its name, its editor. */
+/* A line's page, drawn by its editor through RoomPage. */
 function RoomNodePage({ n }) {
-  const [k, a, b] = n.split(':'), r = studio.room, par = roomParent(n);
-  const sub = k === 'op' ? `On the ${WALL_NAMES[studio.wall].toLowerCase()}`
-    : k === 'frame' ? `On the ${WALL_NAMES[studio.wall].toLowerCase()}${r.walls[studio.wall].layout === 'split' ? ', ' + ROOM_PART_NAMES[studio.part].toLowerCase() : ''}`
-    : k === 'wall' ? `${uLen(wallLen(a))} long` : k === 'rail' ? `Along the ${WALL_NAMES[a].toLowerCase()}, ${uLen(Math.min(r.walls[a].split, r.h))} up` : '';
-  const body = k === 'room' ? <RoomEditor /> : k === 'floor' ? <RoomFloor /> : k === 'furniture' ? <RoomFurniture /> : k === 'wall' ? <WallEditor wid={a} />
+  const [k, a, b] = n.split(':');
+  return k === 'room' ? <RoomEditor /> : k === 'floor' ? <RoomFloor /> : k === 'furniture' ? <RoomFurniture /> : k === 'wall' ? <WallEditor wid={a} />
     : k === 'part' ? <WallPartEditor wid={a} part={b} /> : k === 'frame' ? <WallFrameEditor id={a} /> : k === 'rail' ? <WallRailEditor wid={a} /> : k === 'op' ? <RoomOpEditor id={a} /> : null;
+}
+/* A page of the Room tab: a way back, its name (aside at its right: a moulding's cost), a line about where it is, a note, its
+   actions (RoomActs), then its sections. With more than one, a rail of them runs down the left (navigation, UI_CONTROLS.md) and
+   only the one picked shows; each kind of page remembers its own while the studio is open (studio.sec), so going from one frame
+   to the next keeps the section. sections: [key, label, Icon, body, title (the label when left out)], falsy ones left out. */
+function RoomPage({ kind, aside, note, lead, acts, tail, sections }) {
+  const st = studio, n = st.node, [k, a] = n.split(':'), r = st.room, par = roomParent(n);
+  const sub = k === 'op' ? `On the ${WALL_NAMES[st.wall].toLowerCase()}`
+    : k === 'frame' ? `On the ${WALL_NAMES[st.wall].toLowerCase()}${r.walls[st.wall].layout === 'split' ? ', ' + ROOM_PART_NAMES[st.part].toLowerCase() : ''}`
+    : k === 'wall' ? `${uLen(wallLen(a))} long` : k === 'rail' ? `Along the ${WALL_NAMES[a].toLowerCase()}, ${uLen(Math.min(r.walls[a].split, r.h))} up` : '';
+  const list = sections.filter(Boolean), sec = st.sec || (st.sec = {}), cur = list.find(s => s[0] === sec[kind]) || list[0];
   return (
-    <Stack spacing={4}>
-      <Stack spacing={1}>
+    <Box sx={{ m: -5, flex: 1, display: 'flex', flexDirection: 'column' }}>
+      <Stack spacing={1} sx={{ p: 5, pb: 4 }}>
         <Button size="small" startIcon={<ChevronLeftIcon size={16} />} onClick={() => roomGo(par)} data-ga="nodeback" sx={{ alignSelf: 'flex-start', ml: -2, color: 'text.secondary' }}>
           {par ? nodeName(par) : r.name}
         </Button>
-        <Stack direction="row" spacing={3} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+        <Stack direction="row" spacing={3} sx={{ alignItems: 'flex-start', justifyContent: 'space-between' }}>
           <Typography variant="h3" component="h2" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>{nodeName(n)}</Typography>
-          {k === 'frame' && <WallFrameHead id={a} />}
+          {aside}
         </Stack>
         {sub && <RoomNote>{sub}</RoomNote>}
+        {note && <RoomNote>{note}</RoomNote>}
+        <Box sx={{ pt: 1, '&:empty': { display: 'none' } }}><RoomActs acts={acts} lead={lead} tail={tail} /></Box>
       </Stack>
-      {body}
-    </Stack>
+      {list.length > 1 ? (
+        <Box sx={{ flex: 1, display: 'flex', borderTop: 1, borderColor: 'divider' }}>
+          <Box sx={{ width: 68, flexShrink: 0, borderRight: 1, borderColor: 'divider' }}>
+            <Stack component="nav" aria-label="Parts of this page" spacing={1} sx={{ position: 'sticky', top: 0, py: 3, alignItems: 'center' }}>
+              {list.map(([key, label, Ic]) => {
+                const on = key === cur[0];
+                return (
+                  <ButtonBase key={key} onClick={() => { sec[kind] = key; render(); }} aria-current={on ? 'true' : undefined} data-ga={'sec-' + key}
+                    sx={{ flexDirection: 'column', gap: 0.75, width: 64, py: 1, borderRadius: '10px', color: on ? 'primary.main' : 'text.secondary', fontSize: 11, fontWeight: on ? 700 : 600, lineHeight: 1.2, textAlign: 'center' }}>
+                    <Box component="span" sx={{ width: 44, height: 28, borderRadius: 999, display: 'grid', placeItems: 'center', bgcolor: on ? 'primary.light' : 'transparent' }}><Ic size={19} /></Box>
+                    {label}
+                  </ButtonBase>
+                );
+              })}
+            </Stack>
+          </Box>
+          <Stack spacing={3} sx={{ flex: 1, minWidth: 0, p: 4, pb: 5 }}>
+            <Typography variant="subtitle2" component="h3" color="text.secondary">{cur[4] || cur[1]}</Typography>
+            {cur[3]}
+          </Stack>
+        </Box>
+      ) : cur ? <Stack spacing={3} sx={{ flex: 1, px: 5, pt: 4, pb: 5, borderTop: 1, borderColor: 'divider' }}>{cur[3]}</Stack> : null}
+    </Box>
   );
 }
 
@@ -335,7 +423,7 @@ function roomDuplicate() {
   changed(true); resetView(); focusRoom(copy.id);
   toast(`${copy.name} added. Drag it in Plan view to move it.`);
 }
-/* Asks twice: the first press arms it for a few seconds. */
+/* Asks twice: the first press arms it for a few seconds, and then says so in words (a phone has no tooltip to read). */
 function RoomRemoveButton() {
   const [armed, setArmed] = useState(false);
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 4000); return () => clearTimeout(t); }, [armed]);
@@ -344,9 +432,22 @@ function RoomRemoveButton() {
     const r = studio.room;
     studio.home.rooms = studio.home.rooms.filter(x => x !== r); studio.room = null; changed(true); focusRoom(null); toast(`${r.name} removed.`);
   };
-  return <Button size="small" color="error" startIcon={<TrashIcon size={16} />} onClick={remove} data-ga="rdel">{armed ? 'Click again to remove this room' : 'Remove this room'}</Button>;
+  if (armed) return <Button size="small" variant="outlined" color="error" startIcon={<TrashIcon size={16} />} onClick={remove} data-ga="rdel">Click again to remove</Button>;
+  return (
+    <Tooltip title="Remove this room">
+      <IconButton aria-label="Remove this room" onClick={remove} data-ga="rdel" sx={{ width: 44, height: 44, color: 'error.main' }}><TrashIcon size={18} /></IconButton>
+    </Tooltip>
+  );
 }
 function RoomEditor() {
+  const r = studio.room, lk = !!r.lockMeasures;
+  return (
+    <RoomPage kind="room" tail={studio.home.rooms.length > 1 && !lk ? <RoomRemoveButton /> : null}
+      acts={[['Add another room', HouseIcon, addRoomDialog, 'addroom', false, true], ['Duplicate this room', CopyPlusIcon, roomDuplicate, 'rdup']]}
+      sections={[['size', 'Name and size', RulerDimensionLineIcon, <RoomSize key="size" />]]} />
+  );
+}
+function RoomSize() {
   const r = studio.room, lk = !!r.lockMeasures;
   return (
     <>
@@ -366,13 +467,6 @@ function RoomEditor() {
         <RoomNote>{lk ? 'Locked: the room’s size, its place in the plan, and its windows, doors and radiators can’t be dragged or changed. Untick to change them.'
           : 'Once they match the real room, lock them, so nothing measured gets dragged or changed by accident: the room’s size, its place in the plan, and its windows, doors and radiators.'}</RoomNote>
       </RoomSec>
-      <RoomSec title="This home">
-        <RoomButtons>
-          <Button variant="outlined" size="small" startIcon={<PlusIcon size={16} />} onClick={addRoomDialog} data-ga="addroom">Add another room</Button>
-          <Button variant="outlined" size="small" startIcon={<CopyIcon size={16} />} onClick={roomDuplicate} data-ga="rdup">Duplicate this room</Button>
-          {studio.home.rooms.length > 1 && !lk && <RoomRemoveButton />}
-        </RoomButtons>
-      </RoomSec>
     </>
   );
 }
@@ -390,7 +484,7 @@ function RoomFloor() {
     sub: pickSub(fl.shop, pickEach(fl.pack ? fl.price : uAreaPrice(fl.price), fl.pack ? `a pack of ${uArea(fl.pack, 2)}` : `a ${uAreaUnit()}`)) }
     : { thumb: pickImg(pickFloorPic(r.floor)), name: FLOORS[r.floor][0], sub: 'Kobo basics · drawn by Kobo, no shop' };
   const plan = fl && floorPlan(rooms, fl);
-  return (
+  return <RoomPage kind="floor" sections={[['floor', 'Floor', PanelBottomIcon, (
     <>
       <PickField onClick={roomPickFloor} cur={cur} ga="pickfloor" />
       {fl && (
@@ -405,13 +499,13 @@ function RoomFloor() {
         </RoomBox>
       )}
     </>
-  );
+  )]]} />;
 }
 
 /* ---------- The furniture ---------- */
 function RoomFurniture() {
   const r = studio.room;
-  return (
+  return <RoomPage kind="furniture" sections={[['furniture', 'Furniture', SofaIcon, (
     <>
       <RoomButtons>
         <Button variant="contained" startIcon={<PlusIcon size={18} />} onClick={() => pickFurnitureDialog()} data-ga="addfurn">Add furniture</Button>
@@ -424,7 +518,7 @@ function RoomFurniture() {
         </>
       ) : <RoomNote>Nothing yet. Add a sofa, a bed or anything from a shop.</RoomNote>}
     </>
-  );
+  )]]} />;
 }
 
 /* ---------- Windows, doors and radiators ---------- */
@@ -452,7 +546,9 @@ function RoomOpEditor({ id }) {
   const r = studio.room, o = r.openings.find(x => x.id === id), lk = !!r.lockMeasures;
   if (!o) return null;
   const len = frameLen(r, o.wall), name = OP_KINDS[o.kind].toLowerCase();
-  return (
+  const unlock = () => { delete r.lockMeasures; changed(false); toast('The measurements are unlocked.'); };
+  return <RoomPage kind="op" acts={[lk ? ['Unlock the measurements', LockOpenIcon, unlock, 'runlock'] : [`Remove this ${name}`, TrashIcon, () => roomDelOp(o), 'opdel', true]]}
+    sections={[['op', OP_KINDS[o.kind], ROOM_OP_ICONS[o.kind], (
     <>
       <TextField select label="Wall" value={o.wall} disabled={lk} onChange={(e) => roomSetOp(o, 'wall', e.target.value)} slotProps={{ htmlInput: { 'data-ga': 'op' } }}>
         {WALL_IDS.map(w => <MenuItem key={w} value={w}>{WALL_NAMES[w]}</MenuItem>)}
@@ -464,17 +560,8 @@ function RoomOpEditor({ id }) {
         {o.kind !== 'door' && <RoomLen disabled={lk} label={o.kind === 'window' ? 'Sill height' : 'From the floor'} value={o.y} min={0} max={Math.max(0, r.h - o.h - 0.02)} style="in" onChange={(v) => roomSetOp(o, 'y', v)} ga="op" />}
       </RoomPair>
       {imperial() && !lk && <RoomNote>{LEN_TIP}</RoomNote>}
-      {lk ? (
-        <>
-          <RoomNote><LockIcon size={12} style={{ marginRight: 4, verticalAlign: -1 }} aria-hidden="true" />The room’s measurements are locked, so this {name} stays where it is.</RoomNote>
-          <Box><Button variant="outlined" size="small" startIcon={<LockOpenIcon size={16} />} onClick={() => { delete r.lockMeasures; changed(false); toast('The measurements are unlocked.'); }} data-ga="runlock">Unlock the measurements</Button></Box>
-        </>
-      ) : (
-        <>
-          <RoomNote>“From the left” is measured facing the wall. You can also drag it in the room, along this wall or onto another: its distances to the wall's ends, the floor and the ceiling show as it moves.</RoomNote>
-          <Box><Button size="small" color="error" startIcon={<TrashIcon size={16} />} onClick={() => roomDelOp(o)} data-ga="opdel">Remove this {name}</Button></Box>
-        </>
-      )}
+      {lk ? <RoomNote><LockIcon size={12} style={{ marginRight: 4, verticalAlign: -1 }} aria-hidden="true" />The room’s measurements are locked, so this {name} stays where it is. Unlock them at the top to change it.</RoomNote>
+        : <RoomNote>“From the left” is measured facing the wall. You can also drag it in the room, along this wall or onto another: its distances to the wall's ends, the floor and the ceiling show as it moves.</RoomNote>}
     </>
-  );
+  )]]} />;
 }

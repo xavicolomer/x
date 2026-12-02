@@ -120,8 +120,21 @@ function wallPickBase(f) {
 function WallCmField({ label, f, field, min, max }) {
   return <RoomLen label={label} value={f[field] / 100} min={min / 100} max={max / 100} onChange={(m) => { f[field] = Math.round(m * 1000) / 10; changed(true); }} ga="fsize" />;
 }
-/* A finish: its kind, then what that kind needs, and what the whole home needs of it. */
-function WallFinish({ f }) {
+/* Where the strips of paper meet, drawn on every papered wall of the home (HOME.seams, finish.js). It's kept with the home like the
+   evening light, and isn't an edit to undo. */
+function WallSeams({ img }) {
+  const h = studio.home;
+  return (
+    <>
+      <FormControlLabel label="Show the seams" sx={{ ml: 0 }}
+        control={<Switch checked={!!h.seams} onChange={(e) => { h.seams = e.target.checked; changed(true); }} slotProps={{ input: { 'data-ga': 'seams' } }} />} />
+      <RoomNote>Where the strips meet: every {uLen(img.rollW / 100, 'in')}, the roll’s width, from the left corner of each wall, on every papered wall of this home.</RoomNote>
+    </>
+  );
+}
+/* A finish: its kind, then what that kind needs, and what the whole home needs of it. wall: a wall's or a part's finish, which
+   has the seams switch (the inside of a moulding has none). */
+function WallFinish({ f, wall }) {
   let body = null;
   if (f.type === 'paint' || f.type === 'panel') {
     const mixed = !!(f.paint && f.paint.mix), cur = f.paint;
@@ -179,8 +192,9 @@ function WallFinish({ f }) {
   }
   return (
     <Stack spacing={3}>
-      <RoomChoice label="Kind of finish" value={f.type} options={FIN_TYPES} onChange={(t) => wallSetType(f, t)} ga="ftype" />
+      <RoomIconChoice label="Finish" value={f.type} options={roomWithIcons(FIN_TYPES, FIN_ICONS)} onChange={(t) => wallSetType(f, t)} ga="ftype" />
       {body}
+      {wall && f.type === 'image' && f.img && <WallSeams img={f.img} />}
       <WallPaperNote f={f} />
       <WallBaseNote f={f} />
       <WallPaintNote f={f} />
@@ -288,21 +302,21 @@ function WallTrimPaint({ paint, color, auto, onPick, onHex, allowEmpty, ga }) {
 }
 
 /* ---------- A wall ---------- */
-/* What can be added to a wall or a part of it, as buttons under its lines. */
+/* What can be added to a wall or a part of it, as icons under its lines (each with a plus), and taking its mouldings off. */
 function WallAddRow({ wid, part }) {
   const r = studio.room, cfg = r.walls[wid], split = cfg.layout === 'split', lk = !!r.lockMeasures;
-  const btn = (key, label, onClick, ga, danger) => <Button key={key} variant="outlined" size="small" startIcon={danger ? <TrashIcon size={16} /> : <PlusIcon size={16} />} onClick={onClick} data-ga={ga} sx={danger ? RoomDanger : undefined}>{label}</Button>;
-  const here = [];
-  if (!part && !lk) for (const [k, n] of Object.entries(OP_KINDS)) here.push(btn(k, 'Add ' + n.toLowerCase(), () => roomAddOp(k, wid), 'opadd'));
+  const acts = [];
+  if (!part && !lk) for (const [k, n] of Object.entries(OP_KINDS)) acts.push([`Add a ${n.toLowerCase()}`, ROOM_OP_ICONS[k], () => roomAddOp(k, wid), 'opadd', false, true]);
   if (part || !split) {
     const key = part || 'lo';
-    here.push(roomFramesOn(r, wid, part).length ? btn('fdel', 'Remove the mouldings', () => wallFramesDel(wid, key), 'framesdel', true) : btn('fadd', 'Add mouldings or panels', () => wallFramesAdd(wid, key), 'framesadd'));
+    acts.push(roomFramesOn(r, wid, part).length ? ['Remove the mouldings', TrashIcon, () => wallFramesDel(wid, key), 'framesdel', true]
+      : ['Add mouldings or panels', FrameIcon, () => wallFramesAdd(wid, key), 'framesadd', false, true]);
   }
-  if (!part && split && !cfg.rail) here.push(btn('radd', 'Add a rail', () => wallRailSet(wid, true), 'railadd'));
+  if (!part && split && !cfg.rail) acts.push(['Add a rail', SeparatorHorizontalIcon, () => wallRailSet(wid, true), 'railadd', false, true]);
   return (
     <>
       {!part && lk && <RoomNote><LockIcon size={12} style={{ marginRight: 4, verticalAlign: -1 }} aria-hidden="true" />The room’s measurements are locked, so no windows, doors or radiators can be added.</RoomNote>}
-      {here.length > 0 && <RoomButtons>{here}</RoomButtons>}
+      <RoomActs acts={acts} />
     </>
   );
 }
@@ -339,56 +353,62 @@ function wallToAll(wid) {
 function WallEditor({ wid }) {
   const r = studio.room, cfg = r.walls[wid], split = cfg.layout === 'split', kids = roomWallKidsList(r, wid);
   return (
-    <>
-      <RoomButtons>
-        <Button variant="outlined" size="small" startIcon={<ScanIcon size={16} />} onClick={() => flyTo(wid)} data-ga="wallzoom">Zoom to this wall</Button>
-        <Button variant="outlined" size="small" startIcon={<HouseIcon size={16} />} onClick={() => { setMode('3d'); resetView(true); }} data-ga="wallroom">Whole room</Button>
-        <Button variant="outlined" size="small" startIcon={<ProjectorIcon size={16} />} onClick={() => openProjector(r, wid)} data-ga="wallproject">Project this wall</Button>
-      </RoomButtons>
-      <RoomSec title="Layout">
-        <RoomChoice label="Layout" value={split ? 'split' : 'whole'} options={[['whole', 'One part'], ['split', 'Split in two']]} ga="layout"
-          onChange={(v) => { cfg.layout = v; if (v === 'split') studio.part = 'hi'; changed(true); }} />
-        {split && <RoomLen label="Split height" value={cfg.split} min={0.2} max={r.h - 0.1} onChange={(v) => { cfg.split = v; changed(true); }} ga="split" />}
-      </RoomSec>
-      {!split && <RoomSec title="Finish"><WallFinish f={cfg.lo.f} /></RoomSec>}
-      <RoomSec title="On this wall">
-        {kids.length ? <List disablePadding sx={{ mx: -4 }}>{kids}</List> : <RoomNote>Nothing yet.</RoomNote>}
-        <WallAddRow wid={wid} />
-      </RoomSec>
-      <RoomSec><Box><Button variant="outlined" onClick={() => wallToAll(wid)} data-ga="allwalls">Use this wall on all four walls</Button></Box></RoomSec>
-    </>
+    <RoomPage kind="wall" acts={[
+      ['Zoom to this wall', ZoomInIcon, () => flyTo(wid), 'wallzoom'],
+      ['Whole room', ZoomOutIcon, () => { setMode('3d'); resetView(true); }, 'wallroom'],
+      ['Project this wall', ProjectorIcon, () => openProjector(r, wid), 'wallproject'],
+      ['Use this wall on all four walls', RepeatIcon, () => wallToAll(wid), 'allwalls']]}
+    sections={[
+      ['layout', 'Layout', LayoutTemplateIcon, (
+        <>
+          <RoomIconChoice label="Layout" value={split ? 'split' : 'whole'} options={[['whole', 'One part', RectangleHorizontalIcon], ['split', 'Split in two', Rows2Icon]]} ga="layout"
+            onChange={(v) => { cfg.layout = v; if (v === 'split') studio.part = 'hi'; changed(true); }} />
+          {split && <RoomLen label="Split height" value={cfg.split} min={0.2} max={r.h - 0.1} onChange={(v) => { cfg.split = v; changed(true); }} ga="split" />}
+          {split && <RoomNote>Each part has its own finish: open it under On this wall.</RoomNote>}
+        </>
+      )],
+      !split && ['finish', 'Finish', LayersIcon, <WallFinish f={cfg.lo.f} wall />],
+      ['on', 'On this wall', ListIcon, (
+        <>
+          {kids.length ? <List disablePadding sx={{ mx: -4 }}>{kids}</List> : <RoomNote>Nothing yet.</RoomNote>}
+          <WallAddRow wid={wid} />
+        </>
+      )],
+    ]} />
   );
 }
 /* One part of a split wall: its finish and its mouldings. */
 function WallPartEditor({ wid, part }) {
   const r = studio.room, z = r.walls[wid][part], fr = roomFramesOn(r, wid, part).map(f => <RoomNodeRow key={f.id} node={'frame:' + f.id} pic={{ icon: FrameIcon }} name={roomFrameName(f, r)} sub={roomFrameSub(f)} />);
   return (
-    <>
-      <RoomSec title="Finish"><WallFinish f={z.f} /></RoomSec>
-      <RoomSec title="On this part">
-        {fr.length > 0 && <List disablePadding sx={{ mx: -4 }}>{fr}</List>}
-        <WallAddRow wid={wid} part={part} />
-      </RoomSec>
-    </>
+    <RoomPage kind="part" sections={[
+      ['finish', 'Finish', LayersIcon, <WallFinish f={z.f} wall />],
+      ['on', 'On this part', ListIcon, (
+        <>
+          {fr.length > 0 ? <List disablePadding sx={{ mx: -4 }}>{fr}</List> : <RoomNote>Nothing yet.</RoomNote>}
+          <WallAddRow wid={wid} part={part} />
+        </>
+      )],
+    ]} />
   );
 }
 
 /* ---------- A moulding ---------- */
-/* At the top right of a frame's or an arch's page: what its strips cost (for it and its linked copies, cut as How it's made cuts them,
-   when the shop's moulding has a price), and for a frame See how it's made (there's no kit for an arch yet). Painted and padded
-   panels aren't made from strips, so they have neither. */
-function WallFrameHead({ id }) {
-  const f = studio.room.frames.find(x => x.id === id);
-  if (!f || (f.style !== 'mould' && f.style !== 'arch')) return null;
+/* At the top right of a frame's or an arch's page: what its strips cost, for it and its linked copies, cut as How it's made cuts
+   them, when the shop's moulding has a price. Painted and padded panels aren't made from strips. */
+function WallFrameCost({ f }) {
+  if (f.style !== 'mould' && f.style !== 'arch') return null;
   const n = roomLinkCount(f), total = frameStripCost(f, n);
+  if (!(total > 0)) return null;
   return (
-    <Stack spacing={1} sx={{ alignItems: 'flex-end', flexShrink: 0 }}>
-      {total > 0 && <RoomPrice v={total} />}
-      {total > 0 && n > 1 && <Typography variant="caption" color="text.secondary">{n === 2 ? 'for both' : `for all ${n}`}</Typography>}
-      {f.style === 'mould' && <Button variant="outlined" size="small" startIcon={<HammerIcon size={15} />} onClick={() => openAssembly(frameKit(f, n, roomFrameName(f)))} data-ga="khow">See how it’s made</Button>}
+    <Stack spacing={0.5} sx={{ alignItems: 'flex-end', flexShrink: 0, pt: 1 }}>
+      <RoomPrice v={total} />
+      {n > 1 && <Typography variant="caption" color="text.secondary">{n === 2 ? 'for both' : `for all ${n}`}</Typography>}
     </Stack>
   );
 }
+const WALL_FRAME_NOTES = { mould: 'Strips of moulding, mitred at the corners.', arch: 'Strips of moulding around a round top.', soft: 'Padded panels, covered in fabric.',
+  tops: 'Painted panels with a round top.' };
 /* Its size and place: kept inside the wall and the room; its linked copies follow (changed syncs them). */
 function wallSetFrame(f, k, v) {
   const r = roomCtx(), len = frameLen(r, f.wall);
@@ -408,56 +428,62 @@ function wallPickFrameColour(f) {
     none: ['Same as the wall', 'It takes the colour of the wall around it; not on the shopping list'],
     onPick: (p) => { f.paint = p ? shopPaint(p) : null; f.mould = f.paint && f.paint.color; if (!f.mould) f.paint = f.mould = null; changed(true); } });
 }
-/* One moulding: its kind, then its parts: the shop's moulding, its colour, its size and place (its own), what's inside it, and copies.
-   All but its place it shares with the copies linked to it. A padded panel is fabric, so its colour is any colour rather than a paint;
-   a painted panel is its own inside, so its paint sits with the choice between a plain colour and a finish of its own. */
+/* One moulding, in sections: its kind, the shop's moulding, its colour, its size and place (its own), and what's inside it; copying
+   and removing it are at the top. All but its place it shares with the copies linked to it. A padded panel is fabric, so its colour
+   is any colour rather than a paint; a painted panel is its own inside, so its paint sits with the switch for a finish of its own. */
 function WallFrameEditor({ id }) {
   const f = curFrame(); if (!f || f.id !== id) return null;
   const r = studio.room, n = roomLinkCount(f), soft = f.style === 'soft', tops = f.style === 'tops', part = r.walls[f.wall][roomPartOf(r, f)];
-  const inside = (same) => (
+  const inside = (off) => (
     <>
-      <RoomChoice label={tops ? 'Panel' : 'Inside'} value={f.inner ? 'own' : 'same'} options={[['same', same], ['own', 'Its own finish']]} ga="kinner"
-        onChange={(v) => { f.inner = v === 'own' ? (f.inner || defaultFinish({ color: '#d9a195' })) : null; changed(true); }} />
-      {f.inner && <WallFinish f={f.inner} />}
+      <FormControlLabel label="Its own finish" sx={{ ml: 0 }}
+        control={<Switch checked={!!f.inner} onChange={(e) => { f.inner = e.target.checked ? defaultFinish({ color: '#d9a195' }) : null; changed(true); }} slotProps={{ input: { 'data-ga': 'kinner' } }} />} />
+      {f.inner ? <WallFinish f={f.inner} /> : off && <RoomNote>{off}</RoomNote>}
     </>
   );
   const colour = (
     <WallTrimPaint paint={f.paint} color={f.mould} ga="pickkpaint" allowEmpty onPick={() => wallPickFrameColour(f)} onHex={(h) => { f.mould = h || null; f.paint = null; changed(true); }}
       auto={{ color: frameColor({ ...f, mould: null }, part), name: 'Same as the wall', sub: tops ? 'A shade darker than the wall around it' : 'The colour of the wall around it' }} />
   );
-  const len = frameLen(r, f.wall);
+  const len = frameLen(r, f.wall), strips = f.style === 'mould' || f.style === 'arch';
+  const how = f.style === 'mould' && <Button variant="outlined" size="small" startIcon={<HammerIcon size={15} />} onClick={() => openAssembly(frameKit(f, n, roomFrameName(f)))} data-ga="khow">See how it’s made</Button>;
   return (
-    <>
-      <RoomChoice label="Kind" value={f.style} options={FRAME_STYLES} ga="kstyle" onChange={(k) => { f.style = k; changed(true); }} />
-      {(f.style === 'mould' || f.style === 'arch') && (
-        <RoomSec title="Moulding">
-          <WallMouldPick which="fmould" cur={f.moulding} />
-          {f.style === 'arch' && <RoomNote>The round top is counted as one piece, its length along the curve. A stiff moulding won’t bend that far: use a flexible one of the same profile, or make the top from short pieces.</RoomNote>}
-        </RoomSec>
-      )}
-      {soft ? <RoomSec title="Fabric colour"><WallSwatches current={f.mould} auto ga="kcolor" onSet={(h) => { f.mould = h || null; f.paint = null; changed(true); }} /></RoomSec>
-        : tops ? <RoomSec title="Panel">{inside('Plain colour')}{!f.inner && colour}</RoomSec> : <RoomSec title="Colour">{colour}</RoomSec>}
-      <RoomSec title="Size and place">
-        <RoomPair>
-          <RoomLen label="Width" value={f.w} min={0.05} max={15} style="in" onChange={(v) => wallSetFrame(f, 'w', v)} ga="kdim" />
-          <RoomLen label="Height" value={f.h} min={0.05} max={5} style="in" onChange={(v) => wallSetFrame(f, 'h', v)} ga="kdim" />
-          <RoomLen label="From the left" value={f.u} min={0} max={Math.max(len, 0)} onChange={(v) => wallSetFrame(f, 'u', v)} ga="kpos" />
-          <RoomLen label="From the floor" value={f.v} min={0} max={r.h} onChange={(v) => wallSetFrame(f, 'v', v)} ga="kpos" />
-        </RoomPair>
-        <RoomNote>“From the left” is measured facing the wall. You can also drag it in the room, along this wall or onto another.</RoomNote>
-      </RoomSec>
-      {!soft && !tops && <RoomSec title="Inside">{inside('Same as the wall')}</RoomSec>}
-      <RoomSec>
-        {n > 1 && <RoomNote>Linked with {n - 1} other{n === 2 ? '' : 's'}: its kind, moulding, colour, size and inside are theirs too, so a change here changes them all; its place is its own.</RoomNote>}
-        <RoomButtons>
-          <Button variant="outlined" size="small" startIcon={<CopyIcon size={16} />} onClick={() => wallCopyFrame(f, false)} data-ga="kdup">Duplicate</Button>
-          <Button variant="outlined" size="small" startIcon={<LinkIcon size={16} />} onClick={() => wallCopyFrame(f, true)} data-ga="klink">Linked copy</Button>
-          {n > 1 && <Button variant="outlined" size="small" startIcon={<UnlinkIcon size={16} />} onClick={() => { f.link = newId('k'); changed(false); toast('Unlinked: this one changes on its own now.'); }} data-ga="kunlink">Unlink</Button>}
-          <Button size="small" color="error" startIcon={<TrashIcon size={16} />} data-ga="kdel"
-            onClick={() => { const back = roomParent(studio.node); r.frames = r.frames.filter(x => x !== f); roomGo(back); changed(true); }}>Remove</Button>
-        </RoomButtons>
-      </RoomSec>
-    </>
+    <RoomPage kind="frame" aside={<WallFrameCost f={f} />} lead={how}
+      note={n > 1 && `Linked with ${n - 1} other${n === 2 ? '' : 's'}: its kind, moulding, colour, size and inside are theirs too, so a change here changes them all; its place is its own.`}
+      acts={[
+        ['Duplicate', CopyPlusIcon, () => wallCopyFrame(f, false), 'kdup'],
+        ['Linked copy', LinkIcon, () => wallCopyFrame(f, true), 'klink'],
+        n > 1 && ['Unlink', UnlinkIcon, () => { f.link = newId('k'); changed(false); toast('Unlinked: this one changes on its own now.'); }, 'kunlink'],
+        ['Remove', TrashIcon, () => { const back = roomParent(studio.node); r.frames = r.frames.filter(x => x !== f); roomGo(back); changed(true); }, 'kdel', true]]}
+      sections={[
+        ['kind', 'Kind', FrameIcon, (
+          <>
+            <RoomIconChoice label="Kind" value={f.style} options={roomWithIcons(FRAME_STYLES, FRAME_ICONS)} ga="kstyle" onChange={(k) => { f.style = k; changed(true); }} />
+            <RoomNote>{WALL_FRAME_NOTES[f.style]}</RoomNote>
+          </>
+        )],
+        strips && ['moulding', 'Moulding', SwatchBookIcon, (
+          <>
+            <WallMouldPick which="fmould" cur={f.moulding} />
+            {f.style === 'arch' && <RoomNote>The round top is counted as one piece, its length along the curve. A stiff moulding won’t bend that far: use a flexible one of the same profile, or make the top from short pieces.</RoomNote>}
+          </>
+        )],
+        soft ? ['colour', 'Fabric', PaletteIcon, <WallSwatches current={f.mould} auto ga="kcolor" onSet={(h) => { f.mould = h || null; f.paint = null; changed(true); }} />, 'Fabric colour']
+          : tops ? ['colour', 'Panel', PaletteIcon, <>{inside(null)}{!f.inner && colour}</>]
+            : ['colour', 'Colour', PaletteIcon, colour],
+        ['size', 'Size', MoveIcon, (
+          <>
+            <RoomPair>
+              <RoomLen label="Width" value={f.w} min={0.05} max={15} style="in" onChange={(v) => wallSetFrame(f, 'w', v)} ga="kdim" />
+              <RoomLen label="Height" value={f.h} min={0.05} max={5} style="in" onChange={(v) => wallSetFrame(f, 'h', v)} ga="kdim" />
+              <RoomLen label="From the left" value={f.u} min={0} max={Math.max(len, 0)} onChange={(v) => wallSetFrame(f, 'u', v)} ga="kpos" />
+              <RoomLen label="From the floor" value={f.v} min={0} max={r.h} onChange={(v) => wallSetFrame(f, 'v', v)} ga="kpos" />
+            </RoomPair>
+            <RoomNote>“From the left” is measured facing the wall. You can also drag it in the room, along this wall or onto another.</RoomNote>
+          </>
+        ), 'Size and place'],
+        strips && ['inside', 'Inside', SquareSquareIcon, inside('Off, the wall shows inside it.')],
+      ]} />
   );
 }
 
@@ -466,17 +492,17 @@ function WallFrameEditor({ id }) {
 function WallRailEditor({ wid }) {
   const cfg = studio.room.walls[wid];
   return (
-    <>
-      <RoomChoice label="Rail shape" value={cfg.railStyle} options={RAIL_STYLES} ga="railStyle" onChange={(k) => { cfg.railStyle = k; changed(true); }} />
-      {cfg.railStyle === 'straight' && <RoomSec title="Moulding"><WallMouldPick which="railmould" cur={cfg.railM} /></RoomSec>}
-      <RoomSec title="Colour">
-        <WallTrimPaint paint={cfg.trimPaint} color={cfg.trim} ga="picktrim" auto={{ color: '#fbfbf9', name: 'Like the skirting board', sub: 'White · not from a shop' }}
-          onHex={(h) => { cfg.trim = h || null; cfg.trimPaint = null; changed(true); }}
-          onPick={() => pickMaterial({ kind: 'paint', title: 'Paint for the rail', list: readyPaints(), cur: cfg.trimPaint ? cfg.trimPaint.ref : cfg.trim ? 'own' : null,
-            none: ['Like the skirting board', 'White, as Kobo draws the skirting; not on the shopping list'],
-            onPick: (p) => { cfg.trimPaint = p ? shopPaint(p) : null; cfg.trim = cfg.trimPaint && cfg.trimPaint.color; if (!cfg.trim) cfg.trimPaint = cfg.trim = null; changed(true); } })} />
-      </RoomSec>
-      <RoomSec><Box><Button size="small" color="error" startIcon={<TrashIcon size={16} />} onClick={() => wallRailSet(wid, false)} data-ga="raildel">Remove the rail</Button></Box></RoomSec>
-    </>
+    <RoomPage kind="rail" acts={[['Remove the rail', TrashIcon, () => wallRailSet(wid, false), 'raildel', true]]}
+      sections={[
+        ['shape', 'Shape', SplineIcon, <RoomIconChoice label="Shape" value={cfg.railStyle} options={roomWithIcons(RAIL_STYLES, RAIL_ICONS)} ga="railStyle" onChange={(k) => { cfg.railStyle = k; changed(true); }} />],
+        cfg.railStyle === 'straight' && ['moulding', 'Moulding', SwatchBookIcon, <WallMouldPick which="railmould" cur={cfg.railM} />],
+        ['colour', 'Colour', PaletteIcon, (
+          <WallTrimPaint paint={cfg.trimPaint} color={cfg.trim} ga="picktrim" auto={{ color: '#fbfbf9', name: 'Like the skirting board', sub: 'White · not from a shop' }}
+            onHex={(h) => { cfg.trim = h || null; cfg.trimPaint = null; changed(true); }}
+            onPick={() => pickMaterial({ kind: 'paint', title: 'Paint for the rail', list: readyPaints(), cur: cfg.trimPaint ? cfg.trimPaint.ref : cfg.trim ? 'own' : null,
+              none: ['Like the skirting board', 'White, as Kobo draws the skirting; not on the shopping list'],
+              onPick: (p) => { cfg.trimPaint = p ? shopPaint(p) : null; cfg.trim = cfg.trimPaint && cfg.trimPaint.color; if (!cfg.trim) cfg.trimPaint = cfg.trim = null; changed(true); } })} />
+        )],
+      ]} />
   );
 }

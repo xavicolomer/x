@@ -615,21 +615,33 @@ async function shopDownload(kit, on) {
     track('shop_pdf');
   } catch (e) { toast('Couldn’t make the PDF just now. Try again.'); }
 }
-/* The modal draws its content a moment after it mounts, so everything that needs the stage is in AsmBody, which mounts with it. */
-function AsmView({ now }) {
-  const phone = useMediaQuery('(max-width:760px)');
-  const stopKeys = (e) => { if (e.key === 'Escape') { e.preventDefault(); closeAssembly(); } e.stopPropagation(); };    // while it's open the keys are its own: the studio's wait
-  return (
-    <Modal open hideBackdrop disableEscapeKeyDown sx={{ zIndex: 1260 }}>
-      <Box role="dialog" aria-modal="true" aria-labelledby="asm-title" tabIndex={-1} data-area="guide" onKeyDown={stopKeys}
-        sx={{ position: 'fixed', inset: 0, bgcolor: 'background.default', outline: 'none', display: 'grid', gridTemplateColumns: phone ? '1fr' : 'minmax(0, 1fr) 380px',
-          gridTemplateRows: phone ? 'auto minmax(300px, 54%) minmax(0, 1fr)' : 'auto minmax(0, 1fr)' }}>
-        <AsmBody now={now} phone={phone} />
-      </Box>
-    </Modal>
-  );
+/* How far down the app's header reaches (shell.jsx: sticky at the top of the window), so a guide can start under it. */
+function useHeaderBottom(on) {
+  const [y, setY] = useState(0);
+  useLayoutEffect(() => {
+    const el = on && document.querySelector('[data-area="header"]'); if (!el) return undefined;
+    const set = () => setY(Math.max(0, Math.round(el.getBoundingClientRect().bottom)));
+    const ro = new ResizeObserver(set); ro.observe(el); set();
+    return () => ro.disconnect();
+  }, [on]);
+  return y;
 }
-function AsmBody({ now, phone }) {
+/* A guide at its own address (#piece=, #make=) is a page: it sits under the app's header, which stays (the logo, the sections, Feedback,
+   the account), and under the header's layer, so its menus open over it. One opened from the studio covers the window as a dialog, over
+   the studio. The modal draws its content a moment after it mounts, so everything that needs the stage is in AsmBody, which mounts with it. */
+function AsmView({ now }) {
+  const phone = useMediaQuery('(max-width:760px)'), page = !!now.kit.route, top = useHeaderBottom(page);
+  const stopKeys = (e) => { if (e.key === 'Escape') { e.preventDefault(); closeAssembly(); } e.stopPropagation(); };    // while it's open the keys are its own: the studio's wait
+  const view = (
+    <Box role={page ? 'region' : 'dialog'} aria-modal={page ? undefined : 'true'} aria-labelledby="asm-title" tabIndex={-1} data-area="guide" onKeyDown={stopKeys}
+      sx={{ position: 'fixed', inset: 0, ...(page && { top, zIndex: 1050 }), bgcolor: 'background.default', outline: 'none', display: 'grid', gridTemplateColumns: phone ? '1fr' : 'minmax(0, 1fr) 380px',
+        gridTemplateRows: phone ? 'auto minmax(300px, 54%) minmax(0, 1fr)' : 'auto minmax(0, 1fr)' }}>
+      <AsmBody now={now} phone={phone} page={page} />
+    </Box>
+  );
+  return page ? view : <Modal open hideBackdrop disableEscapeKeyDown sx={{ zIndex: 1260 }}>{view}</Modal>;
+}
+function AsmBody({ now, phone, page }) {
   useKobo();
   const kit = now.kit;
   const stage = useRef(null), ctrl = useRef(null), labels = useRef(null), info = useRef(null), closeBtn = useRef(null), tabsRef = useRef(null);
@@ -677,7 +689,8 @@ function AsmBody({ now, phone }) {
           <Typography component="small" variant="caption" color="text.secondary" noWrap sx={{ maxWidth: '100%' }}>{kit.sub}</Typography>
         </Box>
         <Box sx={{ display: 'grid', placeItems: 'center' }}>
-          {S.cloud && S.cloud.feedback && <IconButton onClick={() => feedbackDialog()} aria-label="Send feedback" data-ga="asm-fb"><MessageSquareTextIcon size={20} /></IconButton>}
+          {/* under the app's header, its Feedback is right there */}
+          {!page && S.cloud && S.cloud.feedback && <IconButton onClick={() => feedbackDialog()} aria-label="Send feedback" data-ga="asm-fb"><MessageSquareTextIcon size={20} /></IconButton>}
         </Box>
       </Box>
       <Box ref={stage} sx={{ position: 'relative', minHeight: 0, overflow: 'hidden', '& canvas': { display: 'block', touchAction: 'none', outline: 'none' } }}>

@@ -403,8 +403,12 @@ function Studio() {
     </Box>
   );
 }
-/* The top bar: back, the name (a menu of the home's rooms when it has several) with what's saved or whose it is under it, the looks,
-   and at the right the actions: undo and redo while you edit, ⋯, and the one main action (Publish, Copy to my homes, Restore). */
+/* The top bar: back and the looks at the left, the name (a menu of the home's rooms when it has several) with what's saved or whose
+   it is under it in the middle of the window, its text centred, and at the right the actions: undo and redo while you edit, ⋯, and
+   the one main action (Publish, Copy to my homes, Restore).
+   Three columns: the two outer ones share what's left equally, so the name stays centred until one side needs more room, then gives
+   way to the other side and shortens with an ellipsis. On a phone the buttons leave no room for it beside them, so the name takes a
+   second row of its own, centred on the window (the round buttons at the right start below it: StudioView). */
 function StudioBar() {
   const st = studio, h = st.home, r = st.room, edit = st.mode === 'edit', phone = useMediaQuery('(max-width:760px)');
   const stale = st.share ? !!st.conflict : conflicted.has(st.id);
@@ -412,8 +416,9 @@ function StudioBar() {
     : edit ? `${st.share ? `${st.share.ownerName}’s · ` : ''}${st.saveText || (stale ? 'Not saved: it changed somewhere else' : S.local ? 'Saved in this browser' : 'Saved')}`
       : st.share ? `${st.share.ownerName}’s · you can look` : null;
   const chip = { display: 'flex', alignItems: 'center', borderRadius: 999, boxShadow: K.elev, bgcolor: 'background.paper', minWidth: 0 };
-  const nameSelect = (value, onChange, options, label, title, line) => (
-    <Box sx={{ ...chip, position: 'relative', px: 4, py: 1, minHeight: 44, flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', maxWidth: { xs: 180, sm: 320 } }}>
+  const nameSelect = (value, onChange, options, label, title, line, centred) => (
+    <Box sx={{ ...chip, position: 'relative', px: 4, py: 1, minHeight: 44, flexDirection: 'column', alignItems: centred ? 'center' : 'flex-start', justifyContent: 'center', textAlign: centred ? 'center' : 'left',
+      maxWidth: phone ? 'min(280px, 100%)' : 'min(320px, 100%)', ...(centred && { gridColumn: phone ? '1 / -1' : 2, gridRow: phone ? 2 : 1, justifySelf: 'center' }) }}>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0, maxWidth: '100%' }}>
         <Typography sx={{ fontWeight: 700, fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</Typography>
         {options && <ChevronDownIcon size={16} style={{ flexShrink: 0 }} />}
@@ -430,14 +435,16 @@ function StudioBar() {
   const line = sub ? <Typography variant="caption" color="text.secondary" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>{sub}</Typography>
     : !edit && !st.share && !st.version ? <Box sx={{ fontSize: 12, '& a': { fontSize: 12 } }}><StudioOwner /></Box> : null;
   return (
-    <Stack ref={(el) => { studioEls.bar = el; }} direction="row" spacing={2} sx={{ position: 'absolute', top: 12, left: 12, right: 12, alignItems: 'center', pointerEvents: 'none', '& > *': { pointerEvents: 'auto' } }}>
-      <RoundButton label="Back" onClick={closeStudio} tipSide="bottom" ga="st-back"><ArrowLeftIcon size={20} /></RoundButton>
-      {nameSelect(r ? r.id : '', (v) => focusRoom(v || null), h.rooms.length > 1 ? [['', 'Whole home'], ...h.rooms.map(x => [x.id, x.name])] : null, 'Room to show', r ? r.name : h.name, line)}
-      {h.looks && !phone && nameSelect(h.look, (v) => useLook(v), h.looks.map(l => [l.id, l.name]), 'Look to show', (h.looks.find(l => l.id === h.look) || h.looks[0]).name,
-        <Typography variant="caption" color="text.secondary">Look</Typography>)}
-      <Box sx={{ flex: 1, pointerEvents: 'none' }} />
-      <StudioActions />
-    </Stack>
+    <Box ref={(el) => { studioEls.bar = el; }} sx={{ position: 'absolute', top: 12, left: 12, right: 12, display: 'grid', alignItems: 'center', columnGap: 2, rowGap: 2,
+      gridTemplateColumns: '1fr minmax(0, auto) 1fr', pointerEvents: 'none', '& > *': { pointerEvents: 'auto' } }}>
+      <Stack direction="row" spacing={2} sx={{ gridColumn: 1, justifySelf: 'start', alignItems: 'center', maxWidth: '100%' }}>
+        <RoundButton label="Back" onClick={closeStudio} tipSide="bottom" ga="st-back"><ArrowLeftIcon size={20} /></RoundButton>
+        {h.looks && !phone && nameSelect(h.look, (v) => useLook(v), h.looks.map(l => [l.id, l.name]), 'Look to show', (h.looks.find(l => l.id === h.look) || h.looks[0]).name,
+          <Typography variant="caption" color="text.secondary">Look</Typography>)}
+      </Stack>
+      {nameSelect(r ? r.id : '', (v) => focusRoom(v || null), h.rooms.length > 1 ? [['', 'Whole home'], ...h.rooms.map(x => [x.id, x.name])] : null, 'Room to show', r ? r.name : h.name, line, true)}
+      <Box sx={{ gridColumn: 3, justifySelf: 'end' }}><StudioActions /></Box>
+    </Box>
   );
 }
 /* Whose published home it is: their chip, linking to their page. */
@@ -557,16 +564,17 @@ function deleteLook() {
 }
 /* Over the room, at the right: Plan view (3D when it's off), the evening light and the tools; Fit at the bottom right. */
 function StudioView() {
-  const st = studio, named = studioNamed;
+  const st = studio, named = studioNamed, phone = useMediaQuery('(max-width:760px)');
   return (
     <>
-      <Stack spacing={2} sx={{ position: 'absolute', right: 12, top: 76, alignItems: 'flex-end' }}>
+      {/* Below the top bar, which ends at about 61 on a computer and, with the name on a row of its own, at about 113 on a phone */}
+      <Stack spacing={2} sx={{ position: 'absolute', right: 12, top: phone ? 128 : 76, alignItems: 'flex-end' }}>
         <RoundButton label="Plan view" pressed={mode === 'plan'} onClick={() => setMode(mode === 'plan' ? '3d' : 'plan')} named={named} ga="v-plan"><Grid2x2Icon size={20} /></RoundButton>
         <RoundButton label="Evening light" pressed={!!st.home.evening} onClick={() => { st.home.evening = !st.home.evening; syncLamps(); changed(false); render(); }} named={named} ga="t-eve">
           <MoonIcon size={20} fill={st.home.evening ? 'currentColor' : 'none'} /></RoundButton>
         <Stack spacing={2} role="group" aria-label="Tools" sx={{ alignItems: 'flex-end' }}>
           <RoundButton label="Measure" pressed={tool === 'measure'} onClick={() => useTool(tool === 'measure' ? 'select' : 'measure')} named={named} ga="measure"><RulerIcon size={20} /></RoundButton>
-          <RoundButton label="Paint" pressed={tool === 'paint'} onClick={() => useTool(tool === 'paint' ? 'select' : 'paint')} named={named} ga="paint"><PaintRollerIcon size={20} /></RoundButton>
+          <RoundButton label="Paint" pressed={tool === 'paint'} onClick={() => useTool(tool === 'paint' ? 'select' : 'paint')} named={named} ga="paint"><PaintBucketIcon size={20} /></RoundButton>
         </Stack>
       </Stack>
       <Box sx={{ position: 'absolute', right: 12, bottom: { xs: 'calc(var(--sheet-h, 96px) + 12px)', sm: 12 } }}>

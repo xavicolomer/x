@@ -87,7 +87,7 @@ function PickField({ label, onClick, cur, empty, ga }) {
     <Stack spacing={1}>
       {label && <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary' }}>{label}</Typography>}
       <ButtonBase onClick={onClick} aria-haspopup="dialog" data-ga={ga}
-        sx={{ display: 'flex', width: '100%', justifyContent: 'flex-start', gap: 3, p: 2, textAlign: 'left', border: 1, borderColor: 'divider', borderRadius: 2.5, bgcolor: 'background.paper', '&:hover': { bgcolor: 'grey.100' } }}>
+        sx={{ display: 'flex', width: '100%', justifyContent: 'flex-start', gap: 3, p: 2, textAlign: 'left', border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper', '&:hover': { bgcolor: 'grey.100' } }}>
         <Box aria-hidden="true" sx={{ width: 44, height: 44, borderRadius: '6px', flexShrink: 0, border: 1, borderColor: 'divider', display: 'grid', placeItems: 'center', overflow: 'hidden', bgcolor: 'grey.100', ...thumb }}>{cur && cur.node}</Box>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography noWrap sx={{ fontWeight: 700 }}>{cur ? cur.name : empty && empty[0]}</Typography>
