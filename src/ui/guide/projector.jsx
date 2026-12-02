@@ -97,7 +97,7 @@ function pjGuide() {
   for (const o of w.rads) { rect(o.u0, o.u1, o.v0, o.v1, SOFT, 0.002, [0.02, 0.012]); text('Radiator', (o.u0 + o.u1) / 2, (o.v0 + o.v1) / 2, 0.022, SOFT); }
   // the frames: a moulding's two edges and its mitres (finishGroup: the frame's rectangle is the moulding's centre line)
   for (const fr of w.frames) {
-    const mw = fr.style === 'mould' && fr.moulding ? fr.moulding.face : 0.035, moulded = fr.style === 'mould' || fr.style === 'arch', e = moulded ? mw / 2 : 0;
+    const mw = frameMould(fr) ? fr.moulding.face : 0.035, moulded = fr.style === 'mould' || fr.style === 'arch', e = moulded ? mw / 2 : 0;
     const u0 = fr.u, u1 = fr.u + fr.w, v0 = fr.v, v1 = fr.v + fr.h, ry = Math.min(fr.w / 2, fr.h * 0.45);
     if (fr.style === 'mould') {
       rect(u0 - e, u1 + e, v0 - e, v1 + e, WHITE, 0.003); rect(u0 + e, u1 - e, v0 + e, v1 - e, WHITE, 0.003);

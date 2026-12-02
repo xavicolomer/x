@@ -242,7 +242,7 @@ function WallBaseNote({ f }) {
 /* A shop's moulding for the panel frames or the rail, and how many strips of it the whole home needs. which: 'fmould' | 'railmould'. */
 function wallPickMould(which) {
   const r = studio.room, cfg = r.walls[studio.wall], fr = curFrame(), was = which === 'fmould' ? fr && fr.moulding : cfg.railM;     // a moulding no longer listed stays until another is picked
-  pickMaterial({ kind: 'moulding', title: which === 'fmould' ? 'Moulding for the frame' : 'Rail moulding', cur: was && was.ref,
+  pickMaterial({ kind: 'moulding', title: which === 'fmould' ? (fr && fr.style === 'arch' ? 'Moulding for the arch' : 'Moulding for the frame') : 'Rail moulding', cur: was && was.ref,
     none: ['Any moulding, not from a shop', 'Kobo draws a plain one and leaves it out of the shopping list'],
     onPick: (p) => {
       const m = p ? cleanMoulding({ ref: p.ref, name: p.name, shop: p.shop, url: p.url, price: p.price, ...p.moulding }) : null;
@@ -263,7 +263,7 @@ function WallMouldPick({ which, cur }) {
         <RoomBox>
           <Typography>{plan.text}</Typography>
           {plan.cost !== null && <RoomPrice v={plan.cost} />}
-          <RoomNote>Across the whole home: each frame side and rail stretch cut from {uRun(cur.len, 2)} strips, corners mitred, {uMm(0.005)} lost a cut.{cur.url ? ' ' : ''}<RoomShopLink url={cur.url} itemRef={cur.ref} label="Shop ↗" /></RoomNote>
+          <RoomNote>Across the whole home: each side of a frame or an arch, and each rail stretch, cut from {uRun(cur.len, 2)} strips, corners mitred, {uMm(0.005)} lost a cut.{cur.url ? ' ' : ''}<RoomShopLink url={cur.url} itemRef={cur.ref} label="Shop ↗" /></RoomNote>
           <RoomDisclosure url={cur.url} itemRef={cur.ref} />
         </RoomBox>
       )}
@@ -374,17 +374,18 @@ function WallPartEditor({ wid, part }) {
 }
 
 /* ---------- A moulding ---------- */
-/* At the top right of a frame moulding's page: what its strips cost (for it and its linked copies, as How it's made counts them,
-   when the shop's moulding has a price) and See how it's made. Other kinds of moulding aren't made from strips, so they have neither. */
+/* At the top right of a frame's or an arch's page: what its strips cost (for it and its linked copies, cut as How it's made cuts them,
+   when the shop's moulding has a price), and for a frame See how it's made (there's no kit for an arch yet). Painted and padded
+   panels aren't made from strips, so they have neither. */
 function WallFrameHead({ id }) {
   const f = studio.room.frames.find(x => x.id === id);
-  if (!f || f.style !== 'mould') return null;
-  const n = roomLinkCount(f), total = frameKit(f, n, roomFrameName(f)).cost.reduce((t, c) => t + c.amount, 0);
+  if (!f || (f.style !== 'mould' && f.style !== 'arch')) return null;
+  const n = roomLinkCount(f), total = frameStripCost(f, n);
   return (
     <Stack spacing={1} sx={{ alignItems: 'flex-end', flexShrink: 0 }}>
       {total > 0 && <RoomPrice v={total} />}
       {total > 0 && n > 1 && <Typography variant="caption" color="text.secondary">{n === 2 ? 'for both' : `for all ${n}`}</Typography>}
-      <Button variant="outlined" size="small" startIcon={<HammerIcon size={15} />} onClick={() => openAssembly(frameKit(f, n, roomFrameName(f)))} data-ga="khow">See how it’s made</Button>
+      {f.style === 'mould' && <Button variant="outlined" size="small" startIcon={<HammerIcon size={15} />} onClick={() => openAssembly(frameKit(f, n, roomFrameName(f)))} data-ga="khow">See how it’s made</Button>}
     </Stack>
   );
 }
@@ -428,7 +429,12 @@ function WallFrameEditor({ id }) {
   return (
     <>
       <RoomChoice label="Kind" value={f.style} options={FRAME_STYLES} ga="kstyle" onChange={(k) => { f.style = k; changed(true); }} />
-      {f.style === 'mould' && <RoomSec title="Moulding"><WallMouldPick which="fmould" cur={f.moulding} /></RoomSec>}
+      {(f.style === 'mould' || f.style === 'arch') && (
+        <RoomSec title="Moulding">
+          <WallMouldPick which="fmould" cur={f.moulding} />
+          {f.style === 'arch' && <RoomNote>The round top is counted as one piece, its length along the curve. A stiff moulding won’t bend that far: use a flexible one of the same profile, or make the top from short pieces.</RoomNote>}
+        </RoomSec>
+      )}
       {soft ? <RoomSec title="Fabric colour"><WallSwatches current={f.mould} auto ga="kcolor" onSet={(h) => { f.mould = h || null; f.paint = null; changed(true); }} /></RoomSec>
         : tops ? <RoomSec title="Panel">{inside('Plain colour')}{!f.inner && colour}</RoomSec> : <RoomSec title="Colour">{colour}</RoomSec>}
       <RoomSec title="Size and place">

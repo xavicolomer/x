@@ -270,7 +270,7 @@ function finishGroup(cfg, len, hMax, ops, blocks, frames = []) {
     const mould = std(col, style === 'soft' ? 0.95 : 0.5);
     mould.userData.own = true;
     const plain = defaultFinish({ color: col });
-    const shopM = style === 'mould' && fr.moulding, mw = shopM ? shopM.face : 0.035, md = shopM ? shopM.depth : 0.016;   // a shop's moulding at its own size
+    const shopM = (style === 'mould' || style === 'arch') && fr.moulding, mw = shopM ? shopM.face : 0.035, md = shopM ? shopM.depth : 0.016;   // a shop's moulding at its own size
     const pg = new THREE.Group();
     pg.userData.frameId = fr.id; pg.userData.roomId = R.id;
     g.add(pg);
@@ -287,7 +287,7 @@ function finishGroup(cfg, len, hMax, ops, blocks, frames = []) {
       if (fr.inner) shapeFill(archShape(u0, u1, v0, v1, ry), fr.inner, 0.003, pg, zb);
       const outer = archShape(u0 - mw / 2, u1 + mw / 2, v0 - mw / 2, v1 + mw / 2, ry + mw / 2);
       outer.holes.push(archShape(u0 + mw / 2, u1 - mw / 2, v0 + mw / 2, v1 - mw / 2, Math.max(0.01, ry - mw / 2)));
-      solid(outer, mould, 0.016, 0.001, pg); continue;
+      solid(outer, mould, md, 0.001, pg); continue;
     }
     if (fr.inner) rect(u0, u1, v0, v1, fr.inner, 0.003, pg, zb);
     put(pg, box(fr.w + mw, mw, md, mould), (u0 + u1) / 2, v1, zz);

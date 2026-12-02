@@ -48,7 +48,7 @@ function pickUsedRefs(h, kind) {
       if (split && cfg.rail && kind === 'moulding' && cfg.railStyle === 'straight' && cfg.railM) out.push(cfg.railM.ref);
     }
     for (const fr of r.frames) {
-      if (kind === 'moulding' && fr.style === 'mould' && fr.moulding) out.push(fr.moulding.ref);
+      if (kind === 'moulding' && frameMould(fr)) out.push(fr.moulding.ref);
       if (kind === 'paint' && fr.style !== 'soft' && fr.paint) out.push(fr.paint.ref);
       if (fr.style !== 'soft' && fr.inner) finish(fr.inner);
     }

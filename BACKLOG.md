@@ -67,11 +67,17 @@ Roughly in the order the product needs them:
 
 Still open from the 21 November handoff:
 
+- Wall names follow the plan (back, left, right, front; `src/ui/studio/props.jsx`), not the view, so after turning the camera
+  the wall facing you can be called "the right wall". Either name it from the view as well ("the right wall, facing you") or
+  mark the wall in 3D while its page is open.
 - L-shaped rooms and angled walls (rooms are rectangles placed side by side).
 - Moving furniture from one room to another (today: remove it and add it again).
 - Doors drawn open with their swing, and a check that furniture clears them. "What fits" already keeps a door's swing clear
   (`src/fits.js`).
 - Dragging single moulding panels (today: set the number of panels).
+- How it's made for an arch. Arches take a shop's moulding and go on the shopping list (2 December 2026), but only Frames have
+  See how it's made (`frameKit`, `src/kits.js`); an arch's would show its bottom and sides mitred, and its top bent from a
+  flexible moulding or made of short pieces.
 - A photo-quality render (the first single-room planner had a path-traced Photo mode).
 - Search for a bigger catalogue: searching in the browser is fine for hundreds of products; avoid OpenSearch Serverless, which
   has a fixed monthly cost.

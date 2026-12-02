@@ -46,7 +46,7 @@ function shopping(home) {
   }
   const paintRows = [...paints.values()].map(paint => ({ paint, plan: paintPlan(rooms, paint) })).filter(x => x.plan.tins);
   const moulds = new Map();
-  for (const r of rooms) { for (const wid of WALL_IDS) if (r.walls[wid].railM) moulds.set(r.walls[wid].railM.ref, r.walls[wid].railM); for (const f of r.frames) if (f.style === 'mould' && f.moulding) moulds.set(f.moulding.ref, f.moulding); }
+  for (const r of rooms) { for (const wid of WALL_IDS) if (r.walls[wid].railM) moulds.set(r.walls[wid].railM.ref, r.walls[wid].railM); for (const f of r.frames) { const fm = frameMould(f); if (fm) moulds.set(fm.ref, fm); } }
   const mouldRows = [...moulds.values()].map(m => ({ m, plan: mouldingPlan(rooms, m) })).filter(x => x.plan.strips);
   const floors = new Map();
   for (const r of rooms) if (r.flooring && !floors.has(r.flooring.ref)) floors.set(r.flooring.ref, r.flooring);     // the first room names the line
@@ -71,13 +71,34 @@ function wallPartArea(r, wid, z0, z1) {
   }
   return area;
 }
-/* Every piece of one moulding the home needs, in metres: four mitred sides per panel frame (outer length) and the rail
-   between the windows and doors it meets, the way the 3D draws them. */
+/* A moulding's shop moulding: frames and arches are made from one; painted and padded panels aren't. */
+function frameMould(f) { return (f.style === 'mould' || f.style === 'arch') && f.moulding ? f.moulding : null; }
+/* The rise of an arch's round top, and half an ellipse's perimeter (Ramanujan's approximation), as the 3D draws it (archShape, finish.js). */
+const archRise = (f) => Math.min(f.w / 2, f.h * 0.45);
+const halfEllipse = (a, b) => Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b))) / 2;
+/* One moulding's pieces of shop moulding m, each along its outer (long) side, the way the 3D draws them. A frame: four sides, mitred
+   at the corners. An arch: its bottom and two sides, mitred where they meet, and its round top as one piece bent to the curve. */
+function framePieces(f, m) {
+  if (f.style !== 'arch') return [f.w + m.face, f.w + m.face, f.h + m.face, f.h + m.face];
+  const ry = archRise(f), e = m.face / 2;
+  return [f.w + m.face, f.h - ry + e, f.h - ry + e, halfEllipse(f.w / 2 + e, ry + e)];
+}
+/* What a moulding and its linked copies (n in all) cost in strips of their shop's moulding, cut as How it's made cuts them (stripPlan,
+   kits.js); null with no moulding from a shop, or one with no price. */
+function frameStripCost(f, n = 1) {
+  const m = frameMould(f);
+  if (!m || m.price === null) return null;
+  const cuts = [];
+  for (let i = 0; i < n; i++) for (const len of framePieces(f, m)) cuts.push({ letter: '', len });
+  return stripPlan(cuts, m.len).length * m.price;
+}
+/* Every piece of one moulding the home needs, in metres: the frames' and arches' pieces (framePieces) and the rail between the
+   windows and doors it meets, the way the 3D draws them. */
 function mouldingPieces(rooms, m) {
   const pieces = [];
   for (const r of rooms) for (const wid of WALL_IDS) {
     const cfg = r.walls[wid];
-    for (const f of r.frames) if (f.wall === wid && f.style === 'mould' && f.moulding && f.moulding.ref === m.ref) pieces.push(f.w + m.face, f.w + m.face, f.h + m.face, f.h + m.face);
+    for (const f of r.frames) { const fm = frameMould(f); if (f.wall === wid && fm && fm.ref === m.ref) pieces.push(...framePieces(f, m)); }
     if (cfg.railStyle === 'straight' && cfg.railM && cfg.railM.ref === m.ref) pieces.push(...railRuns(r, wid));
   }
   return pieces;
@@ -97,10 +118,10 @@ function railRuns(r, wid) {
    draws it (a shop's moulding at its own; any other 35 × 16 mm); on a painted panel, its face. Padded panels are fabric. */
 function framePaintArea(f) {
   if (f.style === 'soft') return 0;
-  const ry = Math.min(f.w / 2, f.h * 0.45), rx = f.w / 2;        // the round top of an arch or a painted panel, as the 3D draws it
+  const ry = archRise(f), rx = f.w / 2;        // the round top of an arch or a painted panel, as the 3D draws it
   if (f.style === 'tops') return f.inner ? 0 : f.w * (f.h - ry) + Math.PI * rx * ry / 2;
-  const m = f.style === 'mould' && f.moulding, face = m ? m.face : 0.035, depth = m ? m.depth : 0.016, girth = face + 2 * depth;
-  if (f.style === 'arch') return (2 * (f.h - ry) + f.w + Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry))) / 2) * girth;
+  const m = frameMould(f), face = m ? m.face : 0.035, depth = m ? m.depth : 0.016, girth = face + 2 * depth;
+  if (f.style === 'arch') return (2 * (f.h - ry) + f.w + halfEllipse(rx, ry)) * girth;
   return 2 * (f.w + f.h + 2 * face) * girth;
 }
 /* What a paint covers on a rail, in m²: its lengths × its front and edges (a shop's moulding at its own size, a plain one 45 × 22 mm;
