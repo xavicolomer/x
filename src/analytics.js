@@ -76,11 +76,19 @@ function pagePath(hash = location.hash) {
   if (/^by=/.test(h)) return h === 'by=kobo' ? '/by/kobo' : '/by';       // an author's page: the same
   return '/' + (/^[a-z]{1,20}$/.test(h) ? h : 'explore');
 }
+/* A visit's campaign tags, kept on the address GA4 is given so it credits the visit to them: the shop list's QR code opens
+   ?utm_source=shop-list&utm_medium=print (pdf/shop-pdf.js, shopSheet). Only these three, and only plain words. */
+function gaCampaign() {
+  const q = new URLSearchParams(location.search), out = new URLSearchParams();
+  for (const k of ['utm_source', 'utm_medium', 'utm_campaign']) { const v = q.get(k); if (v && /^[a-z0-9_-]{1,40}$/i.test(v)) out.set(k, v); }
+  const s = out.toString();
+  return s ? '?' + s : '';
+}
 /* Every later event (Kobo's and gtag.js's own) takes this address and title, not the address bar's. */
-function gaSetPage(path) { if (gtagFn) gtagFn('set', { page_location: location.origin + path, page_title: 'Kobo ' + path }); }
+function gaSetPage(path) { if (gtagFn) gtagFn('set', { page_location: location.origin + path + gaCampaign(), page_title: 'Kobo ' + path }); }
 function trackPage(path = pagePath()) {
   if (!analyticsOn()) return;
-  gaSetPage(path); gtagFn('event', 'page_view', { page_location: location.origin + path, page_title: 'Kobo ' + path });
+  gaSetPage(path); gtagFn('event', 'page_view', { page_location: location.origin + path + gaCampaign(), page_title: 'Kobo ' + path });
 }
 // before gtag.js's own history listener (added when it loads): a Back or Forward sets the page first
 window.addEventListener('popstate', () => gaSetPage(pagePath()));

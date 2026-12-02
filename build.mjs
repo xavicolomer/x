@@ -1,10 +1,11 @@
 // Builds three pages from src/:
 //   dist/kobo.html         the offline app: one self-contained file (three.js, React, MUI, fonts and the catalogues inside, no network)
-//   dist/web/index.html    the same file, deployed to AWS by infra/ (with a config.json it uses the API and Cognito)
+//   dist/web/index.html    the same app, deployed to AWS by infra/ (with a config.json it uses the API and Cognito). What it uses only
+//                          now and then (the shop list's PDF maker) is split out into dist/web/assets/, fetched the first time it's used
 //   dist/kobo-claude.html  the same app for claude.ai artifacts (the page content only; fonts from Google Fonts)
 // Usage: npm run build
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -54,23 +55,43 @@ ${body}${bodyEnd}
 </html>
 `;
 
-// One bundle for all three: three.js, React and MUI inside, JSX compiled, React's production build.
-const out = await build({ stdin: { contents: source, resolveDir: SRC, loader: 'jsx', sourcefile: 'kobo.jsx' }, bundle: true, format: 'esm', minify: true,
-  write: false, target: 'es2020', legalComments: 'eof', jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' }, logLevel: 'warning' });
+// three.js, React and MUI inside, JSX compiled, React's production build. Fonts imported by code (the PDF's) come in as base64 text.
+// jsPDF loads html2canvas, DOMPurify and canvg only for HTML and SVG pages, which Kobo never asks it for: they stay out.
+const options = { bundle: true, format: 'esm', minify: true, write: false, target: 'es2020', legalComments: 'eof', jsx: 'automatic',
+  define: { 'process.env.NODE_ENV': '"production"' }, loader: { '.ttf': 'base64' }, external: ['html2canvas', 'dompurify', 'canvg'], logLevel: 'warning' };
+// One file for the offline app and claude.ai: what the code imports only when it's needed (import()) is folded into it.
+const out = await build({ ...options, stdin: { contents: source, resolveDir: SRC, loader: 'jsx', sourcefile: 'kobo.jsx' } });
 const bundle = safe(out.outputFiles[0].text);
+// The web's: the same code, with each import() split into a file of its own under assets/, named by its content so browsers can
+// keep it for good. The rest stays in the page. (Code splitting needs a real entry point, so the joined source is given as one.)
+const entry = { name: 'kobo-entry', setup(b) {
+  b.onResolve({ filter: /^kobo-app$/ }, () => ({ path: 'kobo-app', namespace: 'kobo' }));
+  b.onLoad({ filter: /.*/, namespace: 'kobo' }, () => ({ contents: source, loader: 'jsx', resolveDir: SRC }));
+} };
+const web = await build({ ...options, entryPoints: ['kobo-app'], plugins: [entry], splitting: true, outdir: join(DIST, 'web'), entryNames: '[name]', chunkNames: 'assets/[name]-[hash]' });
 
 // 1. Offline: the fonts inlined as data URIs, nothing from the internet.
 let fonts = read('fonts/fonts.css');
 for (const f of readdirSync(join(SRC, 'fonts')).filter(f => f.endsWith('.woff2'))) fonts = fonts.split(`url(${f})`).join(`url(data:font/woff2;base64,${readFileSync(join(SRC, 'fonts', f)).toString('base64')})`);
 const offlineHead = head.replace(/<link [^>]*fonts\.(googleapis|gstatic)\.com[^>]*>\n?/g, '').replace('<meta name="claude:viewport-fit-sides" content="cover">\n', '') + `<style>\n${fonts}</style>`;
 writeFileSync(join(DIST, 'kobo.html'), shell(offlineHead, `<script type="module">\n${bundle}</script>`));
-// The same file is the website for AWS: served with a config.json, it uses the API instead of this browser's storage.
-mkdirSync(join(DIST, 'web'), { recursive: true });
-writeFileSync(join(DIST, 'web', 'index.html'), readFileSync(join(DIST, 'kobo.html')));
+// The website for AWS: served with a config.json, it uses the API instead of this browser's storage. The page holds the entry, as
+// the offline file does; its import() calls fetch ./assets/…, which resolve against the page's own address. Old assets are cleared
+// here, but stay on S3 (infra: DeployAssets keeps them), so a tab still running an older page can still fetch its own.
+const ASSETS = join(DIST, 'web', 'assets');
+rmSync(ASSETS, { recursive: true, force: true });
+mkdirSync(ASSETS, { recursive: true });
+let webEntry = '';
+for (const f of web.outputFiles) {
+  const rel = f.path.slice(join(DIST, 'web').length + 1).replace(/\\/g, '/');
+  if (rel === 'kobo-app.js') webEntry = safe(f.text); else writeFileSync(join(DIST, 'web', rel), f.contents);
+}
+writeFileSync(join(DIST, 'web', 'index.html'), shell(offlineHead, `<script type="module">\n${webEntry}</script>`));
 // its privacy page, served beside it: the consent bar, the feedback dialog and Google's sign-in screen link to it
 writeFileSync(join(DIST, 'web', 'privacy.html'), read('privacy.html'));
 
 // 2. claude.ai artifact: the page content only (the platform adds the document shell), the same bundle.
 writeFileSync(join(DIST, 'kobo-claude.html'), head + body + `<script type="module">\n${bundle}</script>\n`);
 const kb = (f) => Math.round(readFileSync(join(DIST, f)).length / 1024);
-console.log(`dist/kobo.html ${kb('kobo.html')} KB · dist/kobo-claude.html ${kb('kobo-claude.html')} KB`);
+console.log(`dist/kobo.html ${kb('kobo.html')} KB · dist/kobo-claude.html ${kb('kobo-claude.html')} KB · dist/web/index.html ${kb('web/index.html')} KB`
+  + readdirSync(ASSETS).map(f => ` + ${f} ${kb('web/assets/' + f)} KB`).join(''));

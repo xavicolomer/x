@@ -195,15 +195,30 @@ export class KoboStack extends Stack {
     }
 
     // ----- the app itself, plus the config it reads to find the API and sign-in -----
-    new s3deploy.BucketDeployment(this, 'DeploySite', {
+    // Browsers ask again every time they load it (max-age=0, must-revalidate) and get a short "not modified" while it hasn't changed,
+    // so a reload after a deploy always brings the new version. Without a header they could keep using an old copy for a while.
+    // CloudFront keeps its own copy for a day (s-maxage), as before, and a deploy clears it.
+    // The parts of the app it fetches only when they're used (build.mjs: assets/, e.g. the shop list's PDF maker) are uploaded first,
+    // by a deployment of their own: their names change with their content, so browsers keep them a year, and old ones are never
+    // deleted (no prune), so a tab still running an older page can still fetch the ones it knows.
+    const webDir = join(here, '..', '..', 'dist', 'web');
+    const assets = new s3deploy.BucketDeployment(this, 'DeployAssets', {
+      destinationBucket: site, destinationKeyPrefix: 'assets', prune: false,
+      sources: [s3deploy.Source.asset(join(webDir, 'assets'))],
+      cacheControl: [s3deploy.CacheControl.fromString('public, max-age=31536000, immutable')],
+    });
+    const siteDeploy = new s3deploy.BucketDeployment(this, 'DeploySite', {
+      cacheControl: [s3deploy.CacheControl.fromString('public, max-age=0, must-revalidate, s-maxage=86400')],
       destinationBucket: site,
-      sources: [s3deploy.Source.asset(join(here, '..', '..', 'dist', 'web')),
+      exclude: ['assets/*'],                                 // the other deployment's: never deleted from here
+      sources: [s3deploy.Source.asset(webDir, { exclude: ['assets', 'assets/**'] }),
         s3deploy.Source.jsonData('config.json', { apiBase: '/api', region: this.region, userPoolId: pool.userPoolId, clientId: client.userPoolClientId, authDomain: domain.baseUrl(),
           // Google Analytics 4's measurement id (gaId in cdk.json): the app asks before loading it, and without one it never does
           ...(/^G-[A-Z0-9]{4,16}$/.test(String(ctx('gaId', ''))) ? { gaId: String(ctx('gaId', '')) } : {}),
           ...(email ? { contact: email } : {}) })],              // Kobo's address, where the app says to write
       distribution: dist, distributionPaths: ['/*'],
     });
+    siteDeploy.node.addDependency(assets);                   // the new page only once the files it fetches are there
 
     // ----- optional: an email when spending passes a small monthly amount (budgets themselves are free) -----
     const budgetEmail = ctx('budgetEmail', '');

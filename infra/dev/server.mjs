@@ -74,6 +74,9 @@ export function devApp({ dataFile = join(here, '.data.json'), blobDir = dataFile
     }
     if (path.startsWith('/_blob/')) { const b = blobs.get(path.slice(7)); return b ? send(200, b.data, b.type) : send(404, ''); }
     if (path === '/config.json') return send(200, JSON.stringify({ apiBase: '/api', dev: true }));
+    // the parts the page fetches only when they're used (build.mjs: dist/web/assets): plain names only, nothing else from the folder
+    const asset = /^\/assets\/([\w-]+\.js)$/.exec(path);
+    if (asset) { try { return send(200, await readFile(join(WEB, 'assets', asset[1])), 'text/javascript; charset=utf-8'); } catch (e) { return send(404, ''); } }
     try { return send(200, await readFile(join(WEB, 'index.html')), 'text/html; charset=utf-8'); }
     catch (e) { return send(500, 'Run npm run build in the project folder first.', 'text/plain'); }
   };

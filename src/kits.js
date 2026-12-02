@@ -104,6 +104,7 @@ function frameKit(f, n = 1, title = 'Frame') {
   const name = m ? m.name : 'Any moulding, 35 × 16 mm', two = n > 1 ? `two a frame, ${2 * n} in all` : 'two';
   return {
     title, copies: n > 1 ? n : 0,                       // shown beside the title, centred at the top: "Frame 1 × 3"
+    dims: `${cm1(lw)} × ${cm1(lh)}`,
     sub: n > 1 ? `Made with its ${plural(n - 1, 'linked copy', 'linked copies')}: the parts, strips and cost are for all ${n}` : 'A frame of moulding',
     // said where the numbers are: one piece per side, and with linked copies, why there are more
     alike: n > 1 ? `One piece of moulding per side: 4 for each frame. ${title} and its ${plural(n - 1, 'linked copy', 'linked copies')} are made alike, so the parts, strips and cost here are for all ${n} frames.` : '',
@@ -254,7 +255,7 @@ function cabinetKit(p, choose = null) {
     [SUPPLIES.filler, 'a small tub'], [SUPPLIES.sand, 'a sheet or two'], [SUPPLIES.finish, `enough for about ${uArea(area * 2)}`],
   ];
   return {
-    title: p.name, sub: `${uDims(w, d, h)}, made from ${mm(t)} mm boards`,
+    title: p.name, sub: `${uDims(w, d, h)}, made from ${mm(t)} mm boards`, dims: uDims(w, d, h),
     source: () => cabinetKit(p, choose), choose, runners: drawers ? Object.keys(RUNNERS).find(key => RUNNERS[key] === run) : null,
     boards: { main, back, labels: !drawers ? { main: 'Box and shelves', back: 'Back' } : run.under ? { main: 'Box and drawers', back: 'Back' } : { main: 'Box and drawers', back: 'Back and drawer bottoms' } },
     view: new THREE.Vector3(1.1, 0.75, 1.6),           // a three-quarter view from the front right, above it
@@ -333,7 +334,7 @@ function kallaxKit(p) {
 function kallaxKitBase(p, boxNames, text) {
   const boxes = boxNames.map(b => { const [name, art, booklet] = KALLAX_BOOKLETS[b]; return { name, art, booklet, items: KALLAX_FIXINGS[b] }; });
   return {
-    title: p.name, sub: `${uDims(p.w, p.d, p.h)}, from IKEA’s booklets`,
+    title: p.name, sub: `${uDims(p.w, p.d, p.h)}, from IKEA’s booklets`, dims: uDims(p.w, p.d, p.h),
     view: new THREE.Vector3(1.1, 0.75, 1.6),           // a three-quarter view from the front right, above it
     apart: 1,                                          // All opens fully apart: only then does nothing cover anything else
     stock: { kind: 'box', boxes, text },
@@ -451,6 +452,38 @@ function kallaxOnFrameKit(p, kx) {
   return { ...kallaxKitBase(p, ['unit', 'frame'], 'Everything above comes in IKEA’s two boxes, with their booklets; the KALLAX’s own fixings are in its guide. Both boxes have a set of fixings for the wall: you need one.'),
     alike: 'The KALLAX is made as its own guide shows, so here it’s one grey piece: only what the underframe adds comes apart. The steel is as the underframe’s booklet draws it.',
     pieces, parts: list(), steps, uses: [{ ref: KALLAX_UNIT.ref, whole: true }] };
+}
+
+/* ---------- What to buy ---------- */
+/* How it's made's Shopping tab and its PDF: each thing to buy as a line. Its id stays the same for the same kit, so the lines someone
+   takes off are remembered; group is the heading it goes under, icon a Lucide name (CAT_TOOL_ICONS) for fixings and tools, small its
+   measures or how many, price what a shop asks for all of it (null when Kobo has no price), url and ref its shop's link. A line of
+   boards or strips also says which cut plan is cut from it (cuts: 'main', 'back' or 'strips'), for the PDF's cut list. */
+function shopLines(kit) {
+  const st = kit.stock, lines = [], priced = (b) => !!b && b.price !== null && b.price !== undefined;
+  if (st.kind === 'sheets') {
+    for (const [which, list, size] of [['main', st.list, st.main], ['back', st.thin, st.back]]) {
+      if (!list.length) continue;
+      const b = kit.boards && kit.boards[which];
+      lines.push({ id: 'board:' + which, group: 'Boards', title: b ? b.name : which === 'main' ? 'Board' : 'Back board',
+        small: `${plural(list.length, 'sheet')} · ${b ? boardText(b.board) : `${mm(size.len)} × ${mm(size.wid)} mm`}`,
+        price: priced(b) ? list.length * b.price : null, url: b ? b.url : null, ref: b ? b.ref : null, cuts: which });
+    }
+  }
+  if (st.kind === 'strips') {
+    const c = kit.cost[0];
+    lines.push({ id: 'strips', group: 'Moulding', title: st.name, small: `${plural(st.list.length, 'strip')} of ${uRun(st.len)}`,
+      price: c ? c.amount : null, url: c ? c.url : null, ref: c ? c.ref : null, cuts: 'strips' });
+  }
+  if (st.kind === 'box') {
+    const c = kit.cost[0];
+    lines.push({ id: 'item', group: 'Furniture', title: c ? c.text : kit.title, small: st.boxes.map(b => `${b.name}, IKEA article ${b.art}`).join(' + '),
+      price: c ? c.amount : null, url: c ? c.url : null, ref: c ? c.ref : null });
+  }
+  const fixings = st.kind === 'box' ? (st.boxes.length > 1 ? 'Not in the boxes' : 'Not in the box') : 'Fixings and supplies';
+  for (const [s, amount] of kit.supplies) lines.push({ id: 'fix:' + s[0], group: fixings, icon: s[2], title: s[0], small: amount, price: null, url: amazonSearch(s[1]), ref: WORKSHOP_REF, amazon: true });
+  for (const tl of kit.tools) lines.push({ id: 'tool:' + tl[0], group: 'Tools', icon: tl[2], title: tl[0], small: '', price: null, url: amazonSearch(tl[1]), ref: WORKSHOP_REF, amazon: true });
+  return lines;
 }
 
 /* ---------- Cut plans ---------- */

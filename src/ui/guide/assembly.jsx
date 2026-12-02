@@ -265,12 +265,13 @@ function AsmTag({ children, sx, ...rest }) {
     color: 'text.primary', fontWeight: 800, fontSize: 12, lineHeight: 1, '&[hidden]': { display: 'none' }, ...sx }} {...rest}>{children}</Box>;
 }
 const AsmIcon = ({ name, size = 20 }) => { const Ic = CAT_TOOL_ICONS[name] || ToolboxIcon; return <Box component="span" sx={{ flex: 'none', display: 'grid', placeItems: 'center', width: 24, color: 'text.secondary' }}><Ic size={size} aria-hidden="true" /></Box>; };
-/* A row of a list: something at the start, a name with a small line under it, something at the end. */
-function AsmRow({ lead, title, small, end }) {
+/* A row of a list: something at the start, a name with a small line under it, something at the end. labelFor: the id of the box at
+   its start, which a tap on its name ticks too; dim: faded (taken off a list). */
+function AsmRow({ lead, title, small, end, labelFor, dim }) {
   return (
     <Stack direction="row" spacing={2.5} sx={{ alignItems: 'center', minHeight: 40, py: 1, borderBottom: 1, borderColor: 'divider', '&:last-of-type': { borderBottom: 0 } }}>
       {lead}
-      <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+      <Box component={labelFor ? 'label' : 'div'} htmlFor={labelFor} sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', opacity: dim ? 0.5 : 1, cursor: labelFor ? 'pointer' : 'auto' }}>
         <Typography component="b" variant="body2" sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{title}</Typography>
         {small && <Typography component="small" variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{small}</Typography>}
       </Box>
@@ -333,17 +334,46 @@ function AsmBoardField({ kit, which, label }) {
     </Box>
   );
 }
-/* What a guide's page says above its parts: a published piece's notes, stars and offers, a product's shop. */
-function AsmTop({ kit }) {
-  if (kit.Top) return <kit.Top kit={kit} />;
-  const P = kit.piece;
-  if (!P) return null;
-  return P.owner ? <AsmPieceTop kit={kit} P={P} /> : <AsmMakeTop P={P} />;
-}
 function asmCopyLink(url) {
   navigator.clipboard.writeText(url).then(() => toast('Link copied. On your own site it can be a “See it in your room” button.'), () => toast(url));
 }
-function AsmPieceTop({ P }) {
+/* The top of the panel, which stays while the tabs below it scroll (on a phone it scrolls with them, to leave room for the 3D): who
+   made it, its stars and saves, its size and how many parts, and what to do with it. A guide opened from the studio has only its
+   facts: its piece is already in the room. */
+function AsmSummary({ kit }) {
+  useKobo();
+  // the piece as Explore's cards have it (exploreList, social.js), so its chip names Kobo for Kobo's own and its stars are its total
+  const P = kit.piece, r = P && P.owner ? (S.pieces || []).find(q => q.owner === P.owner && q.id === P.id) : null;
+  const x = r ? { type: 'piece', owner: r.owner, id: r.id, rating: r.rating, saves: r.saves, r } : null;
+  const parts = kit.parts.reduce((t, p) => t + p.count, 0), price = kit.bought ? kit.cost.reduce((t, c) => t + c.amount, 0) : 0;
+  const facts = [kit.dims, plural(parts, 'part'), price > 0 ? euro(price) : ''].filter(Boolean).join(' · ');
+  return (
+    <Stack spacing={3} sx={{ p: 4, pb: 3 }}>
+      {x && (
+        <Stack direction="row" sx={{ alignItems: 'center', flexWrap: 'wrap', columnGap: 3, rowGap: 1 }}>
+          <AuthorChip x={x} /><Stars rating={x.rating} /><Saves n={x.saves} />
+        </Stack>
+      )}
+      {facts && <Typography variant="body2" color="text.secondary" sx={{ m: 0 }}>{facts}</Typography>}
+      {P && (
+        <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>
+          <Button variant="contained" data-pc="place" onClick={() => { closeAssembly(); placeDialog(P.pc.p); }}>Place in a room</Button>
+          {P.owner && <SaveButton kind="piece" owner={P.owner} id={P.id} word />}
+          <Button variant="outlined" data-pc="link" onClick={() => asmCopyLink(P.url)}>Copy its link</Button>
+          {!P.owner && <CatShopLink p={P.pc.p} label="See it in the shop ↗" />}
+        </Stack>
+      )}
+    </Stack>
+  );
+}
+/* Whether a guide has an About tab: a published piece always (its maker's words and its stars); a catalogue product when its shop
+   or the projects made with it have something to say. */
+const asmAboutOn = (kit) => { const P = kit.piece; return !!P && (!!P.owner || !!(P.made && P.made.length) || !!(P.pc.p.url && catDisclosure([P.pc.p]))); };
+function AsmAbout({ kit }) {
+  const P = kit.piece;
+  return P.owner ? <AsmPieceAbout P={P} /> : <AsmMakeAbout P={P} />;
+}
+function AsmPieceAbout({ P }) {
   const { pc, owner, id, by } = P, [armed, setArmed] = useState(false), [busy, setBusy] = useState(false);
   useEffect(() => { if (!armed) return undefined; const t = setTimeout(() => setArmed(false), 4000); return () => clearTimeout(t); }, [armed]);
   const off = async () => {
@@ -353,7 +383,7 @@ function AsmPieceTop({ P }) {
     catch (er) { setBusy(false); setArmed(false); toast('Couldn’t take it out just now. Try again.'); }
   };
   return (
-    <Stack spacing={3} sx={{ pb: 4, mb: 1, borderBottom: 1, borderColor: 'divider' }}>
+    <>
       {pc.notes && <Typography variant="body2" sx={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{pc.notes}</Typography>}
       <RateBox type="piece" owner={owner} id={id} />
       {pc.offers.length > 0 && (
@@ -365,29 +395,19 @@ function AsmPieceTop({ P }) {
           <AsmNote>Sold by {by}, on their own site. Kobo takes no part in the sale.</AsmNote>
         </>
       )}
-      <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 2 }}>
-        <Button variant="contained" data-pc="place" onClick={() => { closeAssembly(); placeDialog(pc.p); }}>Place in a room</Button>
-        <Button variant="outlined" data-pc="link" onClick={() => asmCopyLink(P.url)}>Copy its link</Button>
-        <SaveButton kind="piece" owner={owner} id={id} word />
-      </Stack>
       {(S.isAdmin || owner === S.uid) && (
-        <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 2 }}>
+        <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 2, pt: 3, borderTop: 1, borderColor: 'divider' }}>
           {S.isAdmin && <Button size="small" variant="outlined" data-pc="feature" onClick={() => featureDialog({ kind: 'piece', owner, id, name: pc.name })}>Feature on Explore…</Button>}
           <Button size="small" variant="outlined" color="error" data-pc="off" disabled={busy} onClick={off}>{armed ? 'Click again to take it out' : 'Take out of Explore'}</Button>
         </Stack>
       )}
-    </Stack>
+    </>
   );
 }
-function AsmMakeTop({ P }) {
+function AsmMakeAbout({ P }) {
   const p = P.pc.p, made = P.made || [], shop = p.url ? catDisclosure([p]) : '';
   return (
-    <Stack spacing={3} sx={{ pb: 4, mb: 1, borderBottom: 1, borderColor: 'divider' }}>
-      <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>
-        <Button variant="contained" data-pc="place" onClick={() => { closeAssembly(); placeDialog(p); }}>Place in a room</Button>
-        <Button variant="outlined" data-pc="link" onClick={() => asmCopyLink(P.url)}>Copy its link</Button>
-        <CatShopLink p={p} label="See it in the shop ↗" />
-      </Stack>
+    <>
       {shop && <AsmNote>{shop}</AsmNote>}
       {made.length > 0 && (
         <>
@@ -401,22 +421,16 @@ function AsmMakeTop({ P }) {
           </AsmList>
         </>
       )}
-    </Stack>
+    </>
   );
 }
-/* The panel at the right: the top, what the step says, the parts, how they're cut, the fixings and tools, and what it costs. */
-function AsmInfo({ kit, step }) {
-  const st = kit.stock, boxed = st.kind === 'box', many = boxed && st.boxes.length > 1, strips = st.kind === 'strips', n = kit.steps.length;
-  const total = kit.cost.reduce((t, c) => t + c.amount, 0);
-  const disc = catDisclosure([{ url: amazonSearch('x'), ref: WORKSHOP_REF }, ...kit.cost.map(c => ({ url: c.url, ref: c.ref }))]);
+/* The Parts tab: the parts, the boards or runners chosen for them, and how they're cut from boards or strips (or what's in IKEA's
+   boxes). */
+function AsmParts({ kit }) {
+  const st = kit.stock, boxed = st.kind === 'box', many = boxed && st.boxes.length > 1, strips = st.kind === 'strips';
   const wholeBy = (letter) => { const pc = asmState && asmState.pieces.find(x => x.whole && x.letter === letter); if (pc) asmWhole(pc.whole); };
   return (
     <>
-      <AsmTop kit={kit} />
-      <Paper variant="outlined" sx={{ p: 3, display: 'flex', flexDirection: 'column', gap: 1 }} aria-live="polite">
-        <Typography component="b" variant="body2" sx={{ fontWeight: 700, color: 'primary.main' }}>{step ? `Step ${step} of ${n}` : 'All the parts'}</Typography>
-        <Typography variant="body1" sx={{ m: 0, overflowWrap: 'anywhere' }}>{step ? kit.steps[step - 1].text : 'Take it apart with the slider, or go through it step by step.'}</Typography>
-      </Paper>
       <AsmH>Parts</AsmH>
       {kit.alike && <AsmNote>{kit.alike}</AsmNote>}
       <AsmList>
@@ -471,25 +485,135 @@ function AsmInfo({ kit, step }) {
         </>
       )}
       <AsmNote>{st.text}</AsmNote>
-      <AsmH>{boxed ? (many ? 'Not in the boxes' : 'Not in the box') : 'Fixings and supplies'}</AsmH>
-      <AsmList>
-        {kit.supplies.map(([s, amount], i) => <AsmRow key={i} lead={<AsmIcon name={s[2]} />} title={s[0]} small={amount} end={<AsmBuy url={amazonSearch(s[1])} shopRef={WORKSHOP_REF} label="Amazon ↗" />} />)}
-      </AsmList>
-      <AsmH>Tools</AsmH>
-      <AsmList>
-        {kit.tools.map((tl, i) => <AsmRow key={i} lead={<AsmIcon name={tl[2]} />} title={tl[0]} end={<AsmBuy url={amazonSearch(tl[1])} shopRef={WORKSHOP_REF} label="Amazon ↗" />} />)}
-      </AsmList>
-      <AsmH>Cost</AsmH>
-      {kit.cost.length ? (
-        <AsmList>
-          {kit.cost.map((c, i) => <AsmRow key={i} title={c.text} end={<><Num sx={{ flex: 'none', fontWeight: 600 }}>{euro(c.amount)}</Num><AsmBuy url={c.url} shopRef={c.ref} /></>} />)}
-          <Stack direction="row" sx={{ justifyContent: 'space-between', pt: 2, fontWeight: 700 }}><span>Total</span><Num>{euro(total)}</Num></Stack>
-        </AsmList>
-      ) : <AsmNote>Nothing here has a price in Kobo yet.</AsmNote>}
-      <AsmNote>{kit.unpriced.length ? `Not counted: ${kit.unpriced.join('; ')}. ` : ''}Tools aren’t counted.</AsmNote>
+    </>
+  );
+}
+
+/* ---------- The Shopping tab ---------- */
+/* What someone took off a kit's list is remembered on this device (localStorage kobo-shop-off: each kit's key and the ids of its
+   lines taken off, for the 40 kits seen last), so the next visit, and the PDF, leave them off too. */
+const SHOP_OFF = 'kobo-shop-off';
+const shopKey = (kit) => (kit.route ? kit.route : 'kit:' + kit.title);
+function shopOffRead(kit, lines) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SHOP_OFF) || '{}')[shopKey(kit)];
+    if (Array.isArray(saved)) return new Set(saved.filter(id => typeof id === 'string'));
+  } catch (e) { /* no storage here: start from the first visit's list */ }
+  return new Set(lines.filter(shopStartsOff).map(l => l.id));
+}
+function shopOffSave(kit, off) {
+  try {
+    const all = JSON.parse(localStorage.getItem(SHOP_OFF) || '{}'), key = shopKey(kit);
+    delete all[key]; all[key] = [...off];                       // to the end: the most recent last
+    const keys = Object.keys(all);
+    for (const k of keys.slice(0, Math.max(0, keys.length - 40))) delete all[k];
+    localStorage.setItem(SHOP_OFF, JSON.stringify(all));
+  } catch (e) { /* no storage here: it lasts while the guide is open */ }
+}
+/* Which lines start off the list the first time someone opens a kit's Shopping tab; after that, what they tick is remembered.
+   line: a line from shopLines (kits.js): its group ('Boards', 'Moulding', 'Furniture', 'Fixings and supplies', 'Not in the box',
+   'Tools'), id ('board:main', 'fix:Wood glue', 'tool:Tape measure'…), title, small, price.
+   TODO (yours): every line starts ticked for now. Should tools start off (most people own a tape measure and a pencil, but
+   someone making their first piece owns none of it)? Or only the everyday ones? */
+function shopStartsOff(line) {
+  return false;
+}
+/* The tab: each thing to buy with a box, ticked unless taken off; its measures or how many, its price when a shop gives one, a link
+   to buy it; the total of what's ticked, and the PDF of it to take to the shop. */
+function AsmShopping({ kit }) {
+  const lines = useMemo(() => shopLines(kit), [kit]), key = shopKey(kit);
+  const [off, setOff] = useState(() => shopOffRead(kit, lines)), [busy, setBusy] = useState(false);
+  useEffect(() => { setOff(shopOffRead(kit, lines)); }, [key]);
+  const flip = (id) => { const next = new Set(off); if (next.has(id)) next.delete(id); else next.add(id); setOff(next); shopOffSave(kit, next); };
+  const on = lines.filter(l => !off.has(l.id)), priced = on.filter(l => l.price !== null), unpriced = on.length - priced.length;
+  const total = priced.reduce((t, l) => t + l.price, 0), groups = [];
+  for (const l of lines) { const g = groups.find(x => x.name === l.group); if (g) g.lines.push(l); else groups.push({ name: l.group, lines: [l] }); }
+  const disc = catDisclosure(lines.filter(l => l.url).map(l => ({ url: l.url, ref: l.ref })));
+  const download = async () => { setBusy(true); try { await shopDownload(kit, on); } finally { setBusy(false); } };
+  return (
+    <>
+      <AsmNote>Untick what you already have: the total and the PDF leave it out.</AsmNote>
+      {groups.map(g => (
+        <Box key={g.name}>
+          <AsmH>{g.name}</AsmH>
+          <AsmList>
+            {g.lines.map(l => {
+              const id = 'asm-shop-' + lines.indexOf(l);
+              return (
+                <AsmRow key={l.id} labelFor={id} dim={off.has(l.id)} title={l.title} small={l.small}
+                  lead={<Checkbox id={id} checked={!off.has(l.id)} onChange={() => flip(l.id)} data-ga="shop-tick" sx={{ p: 1, ml: -1.5 }} />}
+                  end={<>{l.price !== null && <Num sx={{ flex: 'none', fontWeight: 600 }}>{euro(l.price)}</Num>}<AsmBuy url={l.url} shopRef={l.ref} label={l.amazon ? 'Amazon ↗' : 'Shop ↗'} /></>} />
+              );
+            })}
+          </AsmList>
+        </Box>
+      ))}
+      <Box aria-live="polite" sx={{ pt: 3, borderTop: 1, borderColor: 'divider', display: 'flex', flexDirection: 'column', gap: 1 }}>
+        {priced.length > 0 && (
+          <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', fontWeight: 700 }}>
+            <span>{unpriced ? 'Total, where Kobo has a price' : 'Total'}</span><Num>{euro(total)}</Num>
+          </Stack>
+        )}
+        <AsmNote>{`${on.length} of ${lines.length} ticked.`}{unpriced ? ` Kobo has no price for ${plural(unpriced, 'of them', 'of them')}: ${unpriced === 1 ? 'its shop shows it' : 'their shops and Amazon show them'}.` : ''}</AsmNote>
+      </Box>
+      <Box>
+        <Button variant="outlined" startIcon={<DownloadIcon size={16} />} disabled={busy || !on.length} onClick={download} data-ga="shop-pdf">
+          {busy ? 'Making the PDF…' : 'Download the list as a PDF'}
+        </Button>
+      </Box>
       {disc && <AsmNote>{disc}</AsmNote>}
     </>
   );
+}
+/* The PDF of what's ticked (pdf/shop-pdf.js), given everything as plain text: the lines, and the cut list of each board or moulding
+   ticked, with its plans. Lengths are written in the person's units, and the paper is US Letter for imperial, A4 otherwise. */
+function shopSheet(kit, on) {
+  const P = kit.piece, st = kit.stock, priced = on.filter(l => l.price !== null), unpriced = on.length - priced.length, groups = [];
+  for (const l of on) {
+    const to = l.url ? safeUrl(buyLink(l.url, l.ref).href) : '';
+    const row = { title: l.title, small: l.small, price: l.price !== null ? euro(l.price) : '', link: to || '', linkText: l.amazon ? 'Amazon' : 'Shop' };
+    const g = groups.find(x => x.name === l.group); if (g) g.lines.push(row); else groups.push({ name: l.group, lines: [row] });
+  }
+  const rowsOf = (letters) => kit.parts.filter(p => letters.has(p.letter)).map(p => ({ letter: p.letter, name: p.name, size: p.size, count: p.count }));
+  const cuts = [];
+  for (const l of on) {
+    if (l.cuts === 'main' || l.cuts === 'back') {
+      const list = l.cuts === 'main' ? st.list : st.thin, size = l.cuts === 'main' ? st.main : st.back;
+      cuts.push({ kind: 'sheets', title: `Cut from ${l.title}`, sub: `${plural(list.length, 'sheet')} of ${mm(size.len)} × ${mm(size.wid)} mm`,
+        rows: rowsOf(new Set(list.flatMap(s => s.cuts.map(c => c.letter)))), W: size.len, H: size.wid,
+        sheets: list.map(s => ({ cuts: s.cuts.map(c => ({ x: c.x, y: c.y, w: c.w, h: c.h, letter: c.letter })) })) });
+    }
+    if (l.cuts === 'strips') {
+      cuts.push({ kind: 'strips', title: `Cut from ${l.title}`, sub: `${plural(st.list.length, 'strip')} of ${uRun(st.len)}`,
+        rows: rowsOf(new Set(kit.parts.map(p => p.letter))), L: st.len,
+        strips: st.list.map(s => ({ cuts: s.cuts.map(c => ({ len: c.len, joined: !!c.joined, label: `${c.letter} ${uLen(c.len, 'cut')}` })) })) });
+    }
+  }
+  const parts = kit.parts.reduce((t, p) => t + p.count, 0);
+  // The QR code at the top: a printed list leads back to the project on Kobo, at Kobo's own address whatever copy made the PDF, with
+  // tags that let Analytics count those visits (gaCampaign, analytics.js). A guide with no address (one from the studio: someone's
+  // own home) leads to Kobo itself. The link printed under the title is the plain address.
+  const QR_TAGS = 'utm_source=shop-list&utm_medium=print';
+  const qr = kit.route ? { url: `https://app.kobo.design/?${QR_TAGS}#${kit.route}`, label: 'Scan to see it in 3D on Kobo' }
+    : { url: `https://kobo.design/?${QR_TAGS}`, label: 'Scan to plan your own home on Kobo' };
+  return {
+    paper: imperial() ? 'letter' : 'a4', title: kit.title, sub: P && P.owner ? `By ${P.by}` : '', facts: [kit.dims, plural(parts, 'part')].filter(Boolean).join(' · '),
+    url: kit.route ? `https://app.kobo.design/#${kit.route}` : '', qr, date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), site: 'kobo.design',
+    groups, totalLabel: unpriced ? 'Total, where Kobo has a price' : 'Total', total: priced.length ? euro(priced.reduce((t, l) => t + l.price, 0)) : '',
+    note: unpriced ? `Kobo has no price for ${plural(unpriced, 'thing')} on this list: ${unpriced === 1 ? 'its shop shows it' : 'their shops and Amazon show them'}.` : '',
+    cuts, cutNote: cuts.length ? st.text + (st.kind === 'strips' ? ' · each piece cut at 45° at both ends, the long side out' : '') : '',
+  };
+}
+/* Download it: the PDF maker is fetched the first time (on the web it's a file of its own, build.mjs), then saved like a home's file. */
+async function shopDownload(kit, on) {
+  if (!S.downloads) { toast('Downloading files isn’t available here.'); return; }
+  try {
+    const { shopPdf } = await import('./pdf/shop-pdf.js');
+    const blob = await shopPdf(shopSheet(kit, on));
+    const name = String(kit.title).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Kobo';
+    await S.downloads.save({ filename: `${name}, shopping list.pdf`, data: blob });
+    track('shop_pdf');
+  } catch (e) { toast('Couldn’t make the PDF just now. Try again.'); }
 }
 /* The modal draws its content a moment after it mounts, so everything that needs the stage is in AsmBody, which mounts with it. */
 function AsmView({ now }) {
@@ -508,12 +632,20 @@ function AsmView({ now }) {
 function AsmBody({ now, phone }) {
   useKobo();
   const kit = now.kit;
-  const stage = useRef(null), ctrl = useRef(null), labels = useRef(null), info = useRef(null), closeBtn = useRef(null);
-  const [step, setStep] = useState(0), [x, setX] = useState(0);
+  const stage = useRef(null), ctrl = useRef(null), labels = useRef(null), info = useRef(null), closeBtn = useRef(null), tabsRef = useRef(null);
+  const [step, setStep] = useState(0), [x, setX] = useState(0), [tab, setTab] = useState('parts');
+  // the panel's tabs (UI_CONTROLS: the page's one row of tabs): About for a published piece or a product with something to say
+  const tabs = [...(asmAboutOn(kit) ? [['about', 'About']] : []), ['parts', 'Parts'], ['shop', 'Shopping']];
+  const shown = tabs.some(([k]) => k === tab) ? tab : tabs[0][0];
+  // another tab starts at its top: on a phone, where the whole panel scrolls, just under the tabs (they stick there)
+  const pickTab = (v) => {
+    setTab(v);
+    const el = info.current; if (el) el.scrollTop = phone && tabsRef.current ? Math.min(el.scrollTop, tabsRef.current.offsetTop) : 0;
+  };
   // the canvas goes in the stage while the view is open; the room stops drawing meanwhile
   useLayoutEffect(() => {
     const A = asmKit(); A.el = stage.current; A.ctrl = ctrl.current; A.el.prepend(A.r.domElement);
-    const ro = new ResizeObserver(asmResize); ro.observe(A.el);
+    const ro = new ResizeObserver(asmResize); ro.observe(A.el); ro.observe(A.ctrl);    // the controls grow with a step's words
     pauseRoom(true);
     const was = gaScreenNow; gaScreenNow = 'guide';
     closeBtn.current && closeBtn.current.focus();
@@ -531,7 +663,7 @@ function AsmBody({ now, phone }) {
     setStep(0); setX(0);
     asmResize();
     if (was) { asmState.e = was.e; setX(Math.round(was.e * 100)); asmGoStep(Math.min(was.step, kit.steps.length), was.e); info.current.scrollTop = was.scroll; return; }
-    info.current.scrollTop = 0; asmFit(); asmGoStep(0);
+    info.current.scrollTop = 0; setTab(asmAboutOn(kit) ? 'about' : 'parts'); asmFit(); asmGoStep(0);
   }, [now.n]);
   return (
     <>
@@ -553,6 +685,11 @@ function AsmBody({ now, phone }) {
           {kit.pieces.map((pc, i) => <AsmTag key={i} hidden sx={{ position: 'absolute', transform: 'translate(-50%, -50%)' }}>{pc.letter}</AsmTag>)}
         </Box>
         <Stack ref={ctrl} direction="row" sx={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', flexWrap: 'wrap', gap: 2, justifyContent: 'center', alignItems: 'center', pointerEvents: 'none', '& > *': { pointerEvents: 'auto' } }}>
+          {/* what the step says, over the 3D it describes (on a phone only in a step: All needs no words there) */}
+          <Paper variant="outlined" aria-live="polite" hidden={!step && phone} sx={{ flexBasis: '100%', maxWidth: 560, px: 3, py: 2, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+            <Typography component="b" variant="caption" sx={{ fontWeight: 700, color: 'primary.main' }}>{step ? `Step ${step} of ${kit.steps.length}` : 'All the parts'}</Typography>
+            <Typography variant="body2" sx={{ m: 0, overflowWrap: 'anywhere' }}>{step ? kit.steps[step - 1].text : 'Take it apart with the slider, or go through it step by step.'}</Typography>
+          </Paper>
           <ToggleButtonGroup exclusive size="small" value={step} aria-label="Step" onChange={(e, v) => { if (v !== null) asmGoStep(v); }} sx={{ bgcolor: 'background.paper' }}>
             <ToggleButton value={0} data-step="0" sx={{ minWidth: 36, minHeight: 36 }}>All</ToggleButton>
             {kit.steps.map((_, i) => <ToggleButton key={i} value={i + 1} data-step={i + 1} aria-label={`Step ${i + 1}`} sx={{ minWidth: 36, minHeight: 36 }}>{i + 1}</ToggleButton>)}
@@ -565,8 +702,18 @@ function AsmBody({ now, phone }) {
           </Stack>
         </Stack>
       </Box>
-      <Box ref={info} sx={{ overflow: 'auto', borderLeft: phone ? 0 : 1, borderTop: phone ? 1 : 0, borderColor: 'divider', p: 4, display: 'flex', flexDirection: 'column', gap: 3 }}>
-        <AsmInfo kit={kit} step={step} />
+      {/* the panel: the summary stays and the tab scrolls; on a phone all of it scrolls, the tabs sticking at its top */}
+      <Box ref={phone ? info : null} sx={{ position: 'relative', minHeight: 0, borderLeft: phone ? 0 : 1, borderTop: phone ? 1 : 0, borderColor: 'divider',
+        ...(phone ? { overflow: 'auto' } : { display: 'flex', flexDirection: 'column' }) }}>
+        <AsmSummary kit={kit} />
+        <Tabs ref={tabsRef} value={shown} onChange={(e, v) => pickTab(v)} variant="fullWidth" aria-label="Sections"
+          sx={{ flex: 'none', px: 2, borderBottom: 1, borderColor: 'divider', bgcolor: 'background.default', ...(phone ? { position: 'sticky', top: 0, zIndex: 1 } : {}) }}>
+          {tabs.map(([k, label]) => <Tab key={k} value={k} label={label} id={`asm-tab-${k}`} aria-controls="asm-tabpanel" data-ga={`asm-tab:${k}`} />)}
+        </Tabs>
+        <Box ref={phone ? null : info} role="tabpanel" id="asm-tabpanel" aria-labelledby={`asm-tab-${shown}`}
+          sx={{ ...(phone ? {} : { flex: 1, minHeight: 0, overflow: 'auto' }), p: 4, display: 'flex', flexDirection: 'column', gap: 3 }}>
+          {shown === 'about' ? <AsmAbout kit={kit} /> : shown === 'shop' ? <AsmShopping kit={kit} /> : <AsmParts kit={kit} />}
+        </Box>
       </Box>
     </>
   );

@@ -4,7 +4,7 @@ A proof-of-concept setup where everything is paid per use. Nothing runs, or bill
 
 | Piece | Service | Why it stays cheap |
 | --- | --- | --- |
-| The app | S3 + CloudFront (cheapest price class: Europe and North America) | One 1.4 MB file, cached at the edge. CloudFront has a permanent free allowance. |
+| The app | S3 + CloudFront (cheapest price class: Europe and North America) | One 2 MB page, cached at the edge for a day; a deploy clears it. Browsers check it on every load and download it again only after a deploy, so a reload always brings the new version. What it fetches only when used (`assets/`, e.g. the 0.5 MB PDF maker) goes up first by its own deployment (`DeployAssets`), named by content, cached a year, old ones kept. CloudFront has a permanent free allowance. |
 | Data | DynamoDB, one table, on-demand | Pay per read and write, no capacity reserved. Point-in-time backups are off. Invites and old versions carry a time to live (`expiresAt`), so DynamoDB deletes them itself, at no charge. |
 | API | HTTP API (the cheaper API Gateway type) + one Lambda on ARM, 256 MB | Pay per request. Throttled to 10 requests a second (bursts of 20) so a bug or a bot can't run up a bill. |
 | Pictures and 3D models | S3, uploaded straight from the browser, served through CloudFront at `/_blob/` | At most 10 MB per file. |
