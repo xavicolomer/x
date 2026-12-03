@@ -413,7 +413,8 @@ function buildDresser(p) {
    booklets draw them), so a cube is about 33.7 cm inside. Known by its product in IKEA España's catalogue: its columns and rows,
    and on the underframe, the unit's height. How it's made takes apart the 2 × 2 ones (kallaxKit, assembly.js). */
 const KALLAX_T = 0.038, KALLAX_IN = 0.016;
-const KALLAX = { 'ikea-20275814': [2, 2], 'ikea-s89442641': [2, 2, 0.765], 'ikea-80275887': [2, 4], 'ikea-00275848': [1, 4] };
+const KALLAX = { 'ikea-20275814': [2, 2], 'ikea-s89442641': [2, 2, 0.765], 'ikea-80275887': [2, 4], 'ikea-00275848': [1, 4],
+  'ikea-90301555': [2, 1], 'ikea-30372188': [1, 3], 'ikea-10409932': [3, 4], 'ikea-30275861': [4, 4], 'ikea-70301537': [5, 5] };
 function kallaxOf(p) {
   const m = /^shop:ikea-es:(ikea-s?\d{8})$/.exec(String((p && p.ref) || ''));
   const k = m && Object.prototype.hasOwnProperty.call(KALLAX, m[1]) ? KALLAX[m[1]] : null;
