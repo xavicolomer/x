@@ -32,6 +32,7 @@ Each works today. The comment above each function sets out the options.
 | Where a projected light settles | `pjSnap`, `src/ui/guide/projector.jsx` | Whole centimetres, no snapping to edges |
 | How much of a piece gets painted | `furnitureArea`, `src/ui/studio/props.jsx` | The top and four sides, even a back against a wall |
 | How close a paint is to a RAL to say "≈ RAL" | `RAL_NEAR`, `src/catalog.js` | Up to ΔE00 5 (the Amazon stand-in is the owner's: 3; docs/CATALOG.md, "RAL") |
+| How many hinges a door gets | `hingeCount`, `src/hardware.js` | Emuca's chart: 2 up to 90 cm and 8 kg, 3 to 1.6 m and 13 kg, 4 to 2 m and 17 kg, 5 to 2.4 m and 20 kg, the more of the two; past that, the door can't be hung (`hinge-count`). The owner's rule to write |
 | Which pictures of a piece are refused | `pictureVerdict`, `infra/lambda/pictures.mjs` | Strict: any moderation label at 50% or more, any face Rekognition is 90% sure of covering over 1% of the picture. The owner's call (4 December 2026): ship it strict, then tune it from the `picture check` log lines and the Feedback about wrong refusals |
 
 ## 4. Built, not yet checked for real
@@ -43,6 +44,12 @@ Each works today. The comment above each function sets out the options.
   real picture through Rekognition on the live site (its log line, `picture check`, and that Rekognition can read `_pending/` with
   the Lambda's permissions). The privacy page's new version asks everyone about analytics again.
 
+- **Moves, doors and LED strips** (4 December 2026; not committed, not built into `dist/`, not deployed). Checked on the dev
+  server (a check build) at 1280 and 375 px: each drawer, door and light by tap and by toggle, "Open it all", soft-close and push
+  to open, a door swinging on its side with Apart, a runner or hinge chip keeping them open, Real's evening with the warm pools and
+  back to day, the room's doors and its glow in the evening, Shopping and the steps. `npm test` 116/116; the evals 43/44 on the
+  PC gateway (the miss, `cable-top`, passed on a rerun: it sometimes asks a fair second question). Not checked: a real phone, and
+  Describe it live (it's switched off). The dev data has three pieces to try them on (`pc-doors`, `pc-push`, `pc-lit`).
 - **Describe it** (3 December 2026; deployed 4 December 2026, switched off: the live `config.json` has no `design`). Before it goes
   live: the owner creates a DeepSeek key for Kobo and stores it in Parameter Store from their own shell (`infra/README.md`,
   "Describe it"; on 4 December there was no `/kobo/deepseek-key`); then a look at the dialog on the dev server
@@ -137,8 +144,21 @@ Roughly in the order the product needs them:
 - **Search by meaning, later.** The prompt carries the library whole (12 parts, under 1,000 characters, as each kind's range).
   It holds a few hundred parts that way; past that, a plain filter by kind and size first. Search by meaning (embeddings) only
   pays once people's words, not a design's fields, have to find a part among thousands.
-- **Shapes Describe it can't make yet:** doors, drawers side by side, curves. It says so (`unsupported` in its answer); what
+- **Shapes Describe it can't make yet:** drawers side by side, curves (doors since 4 December 2026). It says so (`unsupported` in its answer); what
   people ask for most, once it's live, decides which comes first.
+
+- **Doors and lights, what's next** (after 4 December 2026):
+  - Lamps as pieces: wall lights, bedside lamps on a foot (the owner: "we will have wall lights or bed lights with a foot"), each
+    a piece How it's made takes apart, on the same moves (a light move). Room items need a height first: today they all stand on
+    the floor.
+  - A `cupboard` kind, once there's a basic cupboard: a design with doors and no drawers is a bookcase today.
+  - A light that follows its door: Emuca's Smart switch is also a door sensor, but the light and the door are separate moves.
+  - Overlay doors (over the box's front edge, on cranked hinges): Kobo's doors are inset only.
+  - Emuca's connector cables between strip, switch and converter: not in the library or on the Shopping list. Their refs and
+    lengths from Emuca's own pages.
+  - Push-to-open's hinge, the latch and the lights link to Emuca, not Amazon (none is on amazon.es by its own ref on 4 December
+    2026). The 35 mm cup's depth isn't published; the 8 mm drill bit's listing was down to its last one.
+  - Nothing opens in the room: only How it's made moves its parts.
 
 Still open from the 21 November handoff:
 

@@ -97,6 +97,50 @@ function hwPull(pull, frontW) {
   return { part: p, ok: fit.length > 0, centres: p.centres, len: len(p), proj: hwNum(p.proj) ?? 0.03 };
 }
 
+/* The hinges for a design's doors, of its kind (HINGES, app-data.js): the library's part of that kind (null: any maker's), the door
+   thickness it takes ([at least, at most], either null; any maker's take 16 mm and up), how far it lets the door open in degrees,
+   its cup's diameter, and for push to open the library's latch (null: any maker's). */
+function hwHinge(s) {
+  const key = Object.prototype.hasOwnProperty.call(HINGES, s.hinges) ? s.hinges : 'soft', H = HINGES[key];
+  const part = hwParts('hinge').find(p => p.type === key) || null;
+  return { key, part, latch: H.push ? hwParts('latch')[0] || null : null, gap: H.gap,
+    door: part && Array.isArray(part.door) ? part.door : [0.016, null], angle: (part && hwNum(part.angle)) || H.angle, cup: (part && hwNum(part.cup)) || 0.035 };
+}
+/* How many hinges a door doorH high (metres) that weighs doorKg needs; null when it's past what hinges like these carry. It sets the
+   hinges in Shopping, the ones drawn in How it's made, and the check that a door can be hung (design.js, hinge-count). */
+function hingeCount(doorH, doorKg) {
+  // TODO(owner): a maker's rule. Hinge makers chart it by the door's height and weight (a tall door levers on its hinges; a heavy one
+  // sags its top hinge): more of both, more hinges. Return how many, or null past the chart. Until then, Emuca's chart (its FAQ,
+  // "¿Cómo puedo saber el número de bisagras…", for doors up to 60 cm wide; checked 2026-12-04): 2 to 90 cm and 8 kg, 3 to 1.6 m and
+  // 13 kg, 4 to 2 m and 17 kg, 5 to 2.4 m and 20 kg. It says the door's width and material count too, and that it's a guide.
+  const byH = doorH <= 0.9 ? 2 : doorH <= 1.6 ? 3 : doorH <= 2 ? 4 : doorH <= 2.4 ? 5 : null;
+  const byKg = doorKg <= 8 ? 2 : doorKg <= 13 ? 3 : doorKg <= 17 ? 4 : doorKg <= 20 ? 5 : null;
+  return byH && byKg ? Math.max(byH, byKg) : null;
+}
+/* The lights for a design's lit rows (led, design.js), for boards t thick: an LED strip under the board above each, in a profile with
+   a diffuser, all on one plug-in driver behind the piece and a switch. From the library (kind led, by type): the strip, and its
+   maker's ref in the design's tone (stripRef null when the maker has none in that tone: any maker's 24 V strip), each strip the row's
+   inside width less 2 cm cut down to the strip's cut marks; the profile's bars, each strip cut from one; the driver, the smallest
+   whose watts take the strips' with a fifth to spare (driverRef null past the biggest: led-watts in designChecks); and the switches,
+   enough for the watts. 24 V all through: nobody wires the mains. */
+const LED_SPARE = 1.2;
+function hwLed(s, t) {
+  const of = (type) => hwParts('led').find(p => p.type === type) || null, strip = of('strip'), profile = of('profile'), driver = of('driver'), sw = of('switch');
+  const tone = typeof s.ledTone === 'string' && ['warm', 'neutral', 'cool'].includes(s.ledTone) ? s.ledTone : 'warm';
+  const cut = (strip && hwNum(strip.cutEvery)) || 0.05, len = Math.max(0, Math.round(Math.floor((s.size.w - 2 * t - 0.02) / cut + 1e-9) * cut * 1000) / 1000);
+  const n = s.rows.filter(r => r.led).length, total = n * len, watts = total * ((strip && hwNum(strip.wPerM)) || 9.6);
+  const stripRef = strip && strip.tones && typeof strip.tones[tone] === 'string' ? strip.tones[tone] : null;
+  // the profile's bars: each strip from one bar, first in the bar with the least left that still takes it
+  const barLen = (profile && hwNum(profile.len)) || 2, left = [];
+  for (let i = 0; i < n; i++) { const fit = left.map((l, j) => [l, j]).filter(([l]) => l >= len - 1e-9).sort((a, b) => a[0] - b[0])[0]; if (fit) left[fit[1]] -= len; else left.push(barLen - len); }
+  const sizes = driver && driver.byWatts ? Object.keys(driver.byWatts).map(Number).filter(isFinite).sort((a, b) => a - b) : [];
+  const driverW = sizes.find(v => v >= watts * LED_SPARE - 1e-9) ?? null;
+  return { tone, strip, stripRef, len, n, total, watts, cut, profile, bars: left.length, driver, driverW, driverRef: driverW === null ? null : driver.byWatts[driverW],
+    biggest: sizes.length ? sizes[sizes.length - 1] : null, sw, switches: Math.max(1, Math.ceil(watts / ((sw && hwNum(sw.maxW)) || 72))) };
+}
+/* What a door leaf (doorLeaves, design.js) weighs, in kg, cut from a board t thick of a material (BOARD_KG_M3). */
+const doorKg = (leaf, t, material) => Math.round(leaf.w * leaf.h * t * (BOARD_KG_M3[material] || 600) * 10) / 10;
+
 /* What a design weighs empty, in kg, for main boards t thick of one material and back boards tb thick of another: its boards'
    volume at a board's usual density. Close enough to choose castors (they come in steps of tens of kg), not a shipping weight. */
 const BOARD_KG_M3 = { pine: 500, plywood: 680, mdf: 750, melamine: 650, osb: 620, hardboard: 900 };
@@ -105,10 +149,13 @@ function pieceKg(s, ctx) {
   const baseH = s.base.type === 'plinth' || s.base.type === 'legs' ? s.base.h : s.base.type === 'castors' ? 0.07 : 0;
   const body = h - baseH, sd = d - tb, divs = rows.filter((r, i) => i < n - 1 && !(r.fill === 'drawer' && rows[i + 1].fill === 'drawer')).length;
   const drawers = rows.filter(r => r.fill === 'drawer').length, rowH = (body - 2 * t) / Math.max(1, n);
+  const doorRows = rows.filter(r => r.fill === 'door'), loose = doorRows.reduce((a, r) => a + (r.shelves || 0), 0);
   let main = 2 * (body - t) * sd + w * d + (w - 2 * t) * sd + divs * (w - 2 * t) * (sd - 0.01);
   if (s.base.type === 'plinth') main += 2 * w * baseH + 2 * (d - 0.03 - 2 * t) * baseH;
   // a drawer: its front, two sides and a front and back of the box, each about its row's height less 4 cm, and its bottom
   main += drawers * ((w - 2 * t) * rowH + 2 * (rowH - 0.04) * (sd - 0.02) + 2 * (w - 4 * t) * (rowH - 0.04));
+  // a door row: its doors across the opening, and the loose shelves behind them
+  main += doorRows.length * (w - 2 * t) * rowH + loose * (w - 2 * t) * (sd - 0.02);
   const back = w * (body - t) + drawers * (w - 2 * t) * (sd - 0.02);
   const kg = main * t * (BOARD_KG_M3[ctx.material] || 600) + back * tb * (BOARD_KG_M3[ctx.backMaterial] || 900);
   return Math.round(kg * 10) / 10;

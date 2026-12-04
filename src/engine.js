@@ -394,8 +394,10 @@ function buildWardrobe(p) {
 }
 /* A Kobo cabinet with a design of its own (described or changed in words; design.js), drawn from the same rows How it's made builds
    (solveRows): its boards, so open rows show inside, the drawer fronts with a 2 mm gap round each and their knobs or handles (the
-   parts How it's made buys, hardware.js) unless they push open, the shelves between rows, the legs, castors or plinth, and the
-   holes as dark discs on the faces that show them. */
+   parts How it's made buys, hardware.js) unless they push open, the doors (doorLeaves) with theirs by the free edge unless their
+   hinges push open, the shelves between rows, the legs, castors or plinth, the LED strips under the boards above their rows (hwLed;
+   syncLamps lights them in the evening), and the holes as dark discs on the faces that show them. Nothing opens in the room: How
+   it's made opens them. */
 function buildCabinet(p) {
   const s = pieceDesign(p), t = designCtx(s).t, lay = solveRows(s, t), { w, d, h } = p, b = lay.baseH, H = h - b;
   const g = new THREE.Group(), m = wood(p.color), inside = paintM(shade(p.color, 0.78), 0.9), dark = paintM(shade(p.color, 0.45), 0.8);
@@ -405,7 +407,20 @@ function buildCabinet(p) {
   put(g, box(w - 2 * t, H - 2 * t, 0.006, inside), 0, b + H / 2, -d / 2 + 0.003);
   for (const dv of lay.dividers) put(g, box(w - 2 * t, t, d - 0.01, m), 0, (dv.y0 + dv.y1) / 2, 0.005);
   const pull = !runnerOf(p).push && s.pull !== 'none' ? hwPull(s.pull, w - 2 * t - 0.004) : null, metal = paintM('#8c8a86', 0.35);
+  const doorPull = !(HINGES[s.hinges] || HINGES.soft).push && s.pull !== 'none';
   for (const r of lay.rows) {
+    if (r.fill === 'door') {
+      put(g, box(w - 2 * t, r.h, 0.004, inside, false), 0, (r.y0 + r.y1) / 2, d / 2 - t - 0.002);       // what the gaps round the doors show
+      for (const lf of doorLeaves(s, r, t)) {
+        const L = lf.side === 'left';
+        put(g, box(lf.w, lf.h, t, m), (lf.x0 + lf.x1) / 2, (lf.y0 + lf.y1) / 2, d / 2 - t / 2);
+        if (doorPull && s.pull === 'handle') { const hp = hwPull('handle', lf.h);
+          put(g, new THREE.Mesh(handleGeo(hp.centres, hp.proj).rotateZ(Math.PI / 2), metal), L ? lf.x1 - 0.035 : lf.x0 + 0.035, lf.y1 - 0.04 - hp.centres / 2, d / 2); }
+        else if (doorPull) { const kp = hwPull('knob', lf.w);
+          put(g, new THREE.Mesh(new THREE.CylinderGeometry(kp.dia / 2, kp.dia / 2, kp.proj, 16).rotateX(Math.PI / 2), dark), L ? lf.x1 - 0.04 : lf.x0 + 0.04, lf.y1 - Math.min(lf.h / 3, 0.07), d / 2 + kp.proj / 2); }
+      }
+      continue;
+    }
     if (r.fill !== 'drawer') continue;
     const y = (r.y0 + r.y1) / 2;
     put(g, box(w - 2 * t - 0.004, r.h - 0.004, t, m), 0, y, d / 2 - t / 2);
@@ -425,6 +440,15 @@ function buildCabinet(p) {
     }
   }
   if (s.base.type === 'plinth') put(g, box(w, b, d - 0.03, M.plinth), 0, b / 2, -0.015);
+  const led = lay.rows.some(r => r.led) ? hwLed(s, t) : null;
+  if (led && led.len > 0) {
+    const pw = (led.profile && hwNum(led.profile.w)) || 0.018, ph = (led.profile && hwNum(led.profile.h)) || 0.011, glow = paintM('#eeede9', 0.4);
+    const color = new THREE.Color(...LAMP_TONES[led.tone][2]);
+    for (const r of lay.rows) if (r.led) {
+      const z = (r.fill === 'door' ? d / 2 - t : d / 2) - 0.02 - pw / 2;
+      put(g, box(led.len, ph, pw, glow, false), 0, r.y1 - ph / 2, z).userData.strip = { mat: glow, color, y: r.y1 - ph, z, len: led.len, h: r.h };
+    }
+  }
   const hole = paintM('#2a2723', 0.95), turn = { top: [-Math.PI / 2, 0], bottom: [Math.PI / 2, 0], back: [0, Math.PI], left: [0, -Math.PI / 2], right: [0, Math.PI / 2] };
   for (const o of s.holes) {
     const at = holeAt(s, o, t, designCtx(s).tb), disc = new THREE.Mesh(new THREE.CircleGeometry(at.r, 28), hole), [rx, ry] = turn[o.on];
@@ -786,11 +810,38 @@ function syncLamps() {
       const pl = new THREE.PointLight(warm, 4, 0, 2); pl.position.set(r.x, r.h - 0.3, r.z); lampLights.add(pl); n++;
     }
   }
+  // the LED strips in Kobo's cabinets (buildCabinet) glow in the evening in their light's colour, and each piece that has them adds
+  // one light, under its top strip and shining down: after the lamps, with no shadow and not counted as the room's lamp, a few at most
+  let lit = 0;
+  for (const r of HOME.rooms) {
+    const visible = !focus || r.id === focus;
+    for (const it of r.items) {
+      const g = meshes.get(it.id); if (!g) continue;
+      const strips = []; g.traverse(o => { if (o.userData.strip) strips.push(o.userData.strip); });
+      if (!strips.length) continue;
+      for (const sp of strips) { sp.mat.emissive.copy(ev ? sp.color : new THREE.Color(0)); sp.mat.emissiveIntensity = ev ? 1.6 : 0; }
+      if (ev && visible && lit < 4) {
+        const top = strips.reduce((a, b) => (b.y > a.y ? b : a)), off = [0, top.y - 0.01, top.z];
+        const sl = new THREE.SpotLight(top.color, CAB_LED_CD * top.len, Math.max(0.5, top.h * 2), 1.2, 0.85, 2);
+        sl.userData.item = it.id; sl.userData.off = off;
+        lampLights.add(sl, sl.target); placeCabLight(sl, r, it); lit++;
+      }
+    }
+  }
   applyTheme();
+}
+/* A cabinet's LED light (a SpotLight whose userData.off is where it is in the piece) and its target, where the piece is now: turned
+   with it a quarter at a time. */
+const CAB_LED_CD = 3;                                    // a metre of strip's light in the room, set by eye as the lamps are
+function placeCabLight(sl, r, it) {
+  const [x, y, z] = sl.userData.off, a = it.rot * Math.PI / 2, c = Math.cos(a), sn = Math.sin(a);
+  sl.position.set(r.x + it.x + x * c + z * sn, y, r.z + it.z - x * sn + z * c);
+  sl.target.position.copy(sl.position); sl.target.position.y -= 1;
 }
 function syncLampPositions() {
   for (const pl of lampLights.children) {
     const f = pl.userData.item && findItem(pl.userData.item); if (!f) continue;
+    if (pl.userData.off) { placeCabLight(pl, f.r, f.it); continue; }
     pl.position.x = f.r.x + f.it.x; pl.position.z = f.r.z + f.it.z;
   }
 }

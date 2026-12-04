@@ -5,10 +5,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { designPrompt, hardwareText, typicalSizes, readFit } from '../lambda/design.mjs';
+import { designPrompt, hardwareText, typicalSizes, readFit, RUNNER_KEYS, HINGE_KEYS } from '../lambda/design.mjs';
 
 const src = (f) => readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8');
-const appData = src('app-data.js'), RUNNERS = new Function(`${appData.slice(appData.indexOf('const RUNNERS = {'), appData.indexOf('const runnerOf'))} return RUNNERS;`)();
+const appData = src('app-data.js'), { RUNNERS, HINGES } = new Function(`${appData.slice(appData.indexOf('const RUNNERS = {'), appData.indexOf('const runnerOf'))} return { RUNNERS, HINGES };`)();
 const part = (kind, ref, more) => ({ id: `test-${ref}`, kind, maker: 'Maker', ref, name: `${kind} ${ref}`, url: `https://example.com/${ref}`, price: null, checked: '2026-12-03', ...more });
 const LIB = { parts: [
   part('runner', 'R1', { type: 'soft', lengths: [0.25, 0.3, 0.35, 0.4, 0.45, 0.5], amazon: [null, null, 'https://www.amazon.es/dp/B000000035', null, null, null], railH: 0.045, gap: 0.0127, load: 25 }),
@@ -21,7 +21,7 @@ const LIB = { parts: [
   part('handle', 'H96', { centres: 0.096, len: 0.11, proj: 0.03 }), part('handle', 'H128', { centres: 0.128, len: 0.142, proj: 0.03 }),
   part('handle', 'H320', { centres: 0.32, len: 0.336, proj: 0.035 }), part('knob', 'K30', { dia: 0.03, proj: 0.025, price: 2.5 }),
 ] };
-const ctx = vm.createContext({ RUNNERS, cleanMake: (m) => m, uLen: (m) => `${(m * 100).toFixed(1)} cm`, uMm: (m) => `${Math.round(m * 1000)} mm` });
+const ctx = vm.createContext({ RUNNERS, HINGES, cleanMake: (m) => m, uLen: (m) => `${(m * 100).toFixed(1)} cm`, uMm: (m) => `${Math.round(m * 1000)} mm` });
 vm.runInContext(`const HARDWARE = ${JSON.stringify(LIB)};\n${src('hardware.js')}\n${src('design.js')}`, ctx);
 const D = (name) => { const f = vm.runInContext(name, ctx); return (...a) => JSON.parse(JSON.stringify(f(...a))); };
 const [hwRunner, hwLeg, hwCastor, hwPull, cleanDesign, designChecks, designFit, pieceKg] =
@@ -100,7 +100,7 @@ test('castors: the lowest pair that carries it, braked at the front; too heavy o
 
 test('castors that come as a kit of four with two brakes: the kit is both pairs, and wins over a loose castor as high', () => {
   const kitLib = { parts: [part('castor', 'K64', { h: 0.064, wheel: 0.05, load: 45, brakes: 2, pack: 4 }), part('castor', 'P64', { h: 0.064, wheel: 0.05, load: 45, brake: false })] };
-  const kc = vm.createContext({ RUNNERS, uLen: (m) => `${(m * 100).toFixed(1)} cm` });
+  const kc = vm.createContext({ RUNNERS, HINGES, uLen: (m) => `${(m * 100).toFixed(1)} cm` });
   vm.runInContext(`const HARDWARE = ${JSON.stringify(kitLib)};\n${src('hardware.js')}`, kc);
   const got = JSON.parse(JSON.stringify(vm.runInContext('hwCastor', kc)(10, null)));
   assert.equal(got.plain.ref, 'K64'); assert.equal(got.braked.ref, 'K64'); near(got.h, 0.064);
@@ -132,7 +132,7 @@ test('the library: every part from its maker’s page, its numbers in metres and
   const pos = (v, hi) => v === null || v === undefined || (typeof v === 'number' && v > 0 && v <= hi);
   for (const p of lib.parts) {
     const who = `${p.id}`;
-    assert.match(p.id, /^[a-z]+-[\w.-]+$/, who); assert.ok(['runner', 'leg', 'castor', 'handle', 'knob'].includes(p.kind), who);
+    assert.match(p.id, /^[a-z]+-[\w.-]+$/, who); assert.ok(['runner', 'leg', 'castor', 'handle', 'knob', 'hinge', 'latch', 'led'].includes(p.kind), who);
     assert.ok(p.maker && p.ref && p.name, who); assert.match(p.url, /^https:\/\//, who); assert.match(p.checked, /^\d{4}-\d{2}-\d{2}$/, who);
     assert.equal(p.price, undefined, `${who}: no prices`);
     // an Amazon listing is a product page (never a search), with the date it was checked
@@ -153,7 +153,25 @@ test('the library: every part from its maker’s page, its numbers in metres and
     if (p.brakes !== undefined) assert.ok(p.kind === 'castor' && p.pack === 4 && Number.isInteger(p.brakes) && p.brakes > 0 && p.brakes < 4, `${who}: brakes`);
     if (p.kind === 'handle') assert.ok(pos(p.centres, 1) && p.centres && pos(p.len, 1.1), who);
     if (p.kind === 'knob') assert.ok(pos(p.dia, 0.2), who);
+    // a hinge: of a kind Kobo has, its cup and the doors it takes in metres, how far it opens in degrees
+    if (p.kind === 'hinge') {
+      assert.ok(Object.hasOwn(HINGES, p.type), who);
+      assert.ok(pos(p.cup, 0.06) && p.cup && pos(p.cupDepth, 0.03), `${who}: cup`);
+      assert.ok(Array.isArray(p.door) && p.door.length === 2 && p.door.every(v => pos(v, 0.06)), `${who}: door`);
+      assert.ok(Array.isArray(p.boring) && p.boring.every(v => pos(v, 0.02)), `${who}: boring`);
+      assert.ok(Number.isFinite(p.angle) && p.angle >= 90 && p.angle <= 180, `${who}: angle`);
+      assert.ok(p.plate !== false || p.plateRef, `${who}: a plate, or the one sold apart`);
+    }
+    if (p.kind === 'latch') assert.ok(p.type === 'push' && pos(p.len, 0.3), who);
+    if (p.kind === 'led') {
+      assert.ok(['strip', 'profile', 'driver', 'switch'].includes(p.type), who);
+      if (p.type !== 'profile') assert.equal(p.volts, 24, `${who}: low voltage, one system`);
+      if (p.type === 'strip') assert.ok(pos(p.wPerM, 30) && p.wPerM && pos(p.cutEvery, 0.2) && p.tones && p.tones.warm, who);
+      if (p.type === 'driver') assert.ok(p.watts > 0 && Object.keys(p.byWatts).every(k => Number(k) > 0), who);
+    }
   }
+  // one hinge of each kind at most: Kobo picks by kind
+  for (const k of Object.keys(HINGES)) assert.ok(lib.parts.filter(p => p.kind === 'hinge' && p.type === k).length <= 1, k);
 });
 
 test('the prompt: the hardware Kobo buys, IKEA’s typical sizes, and Kobo’s numbers checked and in words', () => {
@@ -207,4 +225,43 @@ test('fixings, supplies and tools: each one product’s own Amazon listing, neve
   assert.equal(products.length, Object.keys(TOOLS).length + Object.keys(SUPPLIES).length - 1);
   assert.ok(products.every(p => listing.test(p.url) && p.shop === 'Amazon' && p.price === null));
   assert.ok(!/amazon\.es\/s\?|s\?k=/.test(src('kits.js') + src('app-data.js')), 'no Amazon search left in the kits');
+});
+
+test('the API takes the same patches as the app, and knows the same runners and hinges', () => {
+  const api = readFileSync(new URL('../lambda/design.mjs', import.meta.url), 'utf8'), app = src('design.js');
+  const list = (s, name) => { const i = s.indexOf(name); return s.slice(s.indexOf('[', i), s.indexOf('];', i)).replace(/\s+/g, ' '); };
+  assert.equal(list(api, 'const PATHS ='), list(app, 'const DESIGN_PATHS ='));
+  assert.deepEqual(RUNNER_KEYS, Object.keys(RUNNERS));
+  assert.deepEqual(HINGE_KEYS, Object.keys(HINGES));
+  const [sys] = designPrompt({ text: 'a cupboard', spec: {} });
+  assert.match(sys.content, /\nHINGES\n- soft: soft-close/);
+  assert.match(sys.content, /- hinges push: open 105°; take doors 14 mm to 24 mm thick/);
+  assert.doesNotMatch(sys.content, /\(doors, columns/, 'doors are no longer unsupported');
+});
+
+test('lights: strips cut to their marks, the profile’s bars shared, the driver with a fifth to spare, and too many watts an error', () => {
+  const led = (ref, more) => part('led', ref, more);
+  const L = { parts: [led('S1', { type: 'strip', wPerM: 9.6, cutEvery: 0.05, reel: 10, tones: { warm: 'S1', neutral: 'S2' } }), led('P1', { type: 'profile', w: 0.018, h: 0.011, len: 2.35 }),
+    led('D30', { type: 'driver', watts: 30, byWatts: { 30: 'D30', 60: 'D60', 150: 'D150' } }), led('W1', { type: 'switch', maxW: 72 })] };
+  const lc = vm.createContext({ RUNNERS, HINGES, cleanMake: (m) => m, uLen: (m) => `${(m * 100).toFixed(1)} cm`, uMm: (m) => `${Math.round(m * 1000)} mm` });
+  vm.runInContext(`const HARDWARE = ${JSON.stringify(L)};\n${src('hardware.js')}\n${src('design.js')}`, lc);
+  const run = (code) => JSON.parse(JSON.stringify(vm.runInContext(code, lc)));
+  const lit = (w, n, tone) => `cleanDesign({ size: { w: ${w}, d: 0.4, h: 2 }, base: { type: 'none' }, rows: Array(${n}).fill({ h: '1fr', fill: 'open', led: true })${tone ? `, ledTone: '${tone}'` : ''} })`;
+  // 1.2 m wide: 112.4 cm less 2 cm is 110 cm of strip a row
+  const four = run(`hwLed(${lit(1.2, 4)}, 0.018)`);
+  near(four.len, 1.1); assert.equal(four.n, 4); near(four.watts, 4 * 1.1 * 9.6, 1e-9);
+  assert.equal(four.bars, 2, 'two 110 cm strips from each 235 cm bar');
+  assert.equal(four.driverW, 60); assert.equal(four.driverRef, 'D60'); assert.equal(four.stripRef, 'S1'); assert.equal(four.switches, 1);
+  const short = run(`hwLed(${lit(0.6, 3)}, 0.018)`);
+  near(short.len, 0.5); assert.equal(short.bars, 1, 'three 50 cm strips from one bar'); assert.equal(short.driverRef, 'D30');
+  assert.equal(run(`hwLed(${lit(0.6, 1, 'neutral')}, 0.018)`).stripRef, 'S2');
+  assert.equal(run(`hwLed(${lit(0.6, 1, 'cool')}, 0.018)`).stripRef, null);
+  // 2.4 m wide, eight lit rows: 18.4 m, about 177 W, past the biggest driver's 150 W
+  const big = run(`hwLed(${lit(2.4, 8)}, 0.018)`);
+  assert.equal(big.driverRef, null); assert.equal(big.biggest, 150); assert.equal(big.switches, 3);
+  const codesL = (s) => run(`designChecks(${s}, ${JSON.stringify(boards)}).map(c => c.code)`);
+  assert.ok(codesL(lit(2.4, 8)).includes('led-watts'));
+  assert.ok(!codesL(lit(1.2, 4)).includes('led-watts'));
+  // the prompt says what one driver takes, in metres of strip
+  assert.match(hardwareText(L.parts), /- LED strips: 24 V, 9\.6 W a metre, warm and neutral white from their maker \(any other tone from any maker\); .*of at most 150 W, so at most about 13 m of strip in all/);
 });

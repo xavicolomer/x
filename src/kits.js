@@ -64,20 +64,23 @@ const TOOLS = {
   drill: ['Drill-driver', [amz('B09PLLDCG4'), 'Bosch EasyDrill 18V-40 drill-driver, with a battery'], 'drill'],
   bits: ['3 mm drill bit and a countersink', [amz('B004WO6E5K'), 'Bosch 3 mm drill bit with a countersink'], 'drill'],
   bit6: ['6 mm wood drill bit', [amz('B000R5K5JO'), 'Bosch 6 mm wood drill bit'], 'drill'],
+  bit8: ['8 mm wood drill bit', [amz('B0009W86IC'), 'Bosch Professional 8 mm wood drill bit'], 'drill'],
+  bit35: ['35 mm Forstner bit, and a template to mark the hinges', [amz('B000P3BU2Y'), 'wolfcraft 8728000 hinge set: a 35 mm Forstner bit and a marking template'], 'drill'],
   clamps: ['Two clamps', [amz('B0875RW1Y6'), 'WORKPRO bar clamps, 305 mm, a pair'], 'toolbox'],
   brush: ['Brush', [amz('B0DCV9314N'), 'GRIFEMA paint brushes, a set of 3'], 'paintbrush'],
   screwdrivers: ['Flat and cross-head screwdrivers', [amz('B01KG2ED04'), 'WIESEMANN screwdrivers, flat and cross-head, a set of 7'], 'toolbox'],
   holesaw: ['Hole saw the size of the hole', [amz('B07Y1K7L2K'), 'HYCHIKA hole saws, 13 from 19 to 152 mm'], 'drill'],
 };
-/* What each kind of kit needs (a cabinet's 6 mm bit only for hidden runners, its hole saw only when it has holes); IKEA's booklets
+/* What each kind of kit needs (a cabinet's 6 mm bit only for hidden runners, its 8 mm bit only for lights, its 35 mm bit only for
+   doors, its hole saw only when it has holes); IKEA's booklets
    draw theirs, and the drill is for the wall. A frame's pins are punched below the face and filled; a back's needn't be. */
 const FRAME_TOOLS = ['tape', 'pencil', 'level', 'mitre', 'gun', 'hammer', 'punch', 'knife', 'sander'];
-const CABINET_TOOLS = ['tape', 'pencil', 'square', 'saw', 'drill', 'bits', 'bit6', 'holesaw', 'clamps', 'hammer', 'sander', 'brush'];
+const CABINET_TOOLS = ['tape', 'pencil', 'square', 'saw', 'drill', 'bits', 'bit6', 'bit8', 'bit35', 'holesaw', 'clamps', 'hammer', 'sander', 'brush'];
 const IKEA_TOOLS = ['screwdrivers', 'hammer', 'pencil', 'level', 'drill'];
 /* The tools, and the fixings and supplies, as products for the Catalogue (under Wood and tools): each the product How it's made links
    to, named as itself, through Kobo Paint's vendor so it takes its Amazon tag and disclosure and shows no price; each with its icon
    and what it's for. Only bought, never placed in a room. One with nothing to buy (the legs, for now) isn't listed. */
-const toolUse = (k) => (k === 'bit6' ? 'For hidden drawer runners' : k === 'holesaw' ? 'For holes in the furniture you make, for cables' : !FRAME_TOOLS.includes(k) && !CABINET_TOOLS.includes(k) ? 'For flat-pack furniture'
+const toolUse = (k) => (k === 'bit6' ? 'For hidden drawer runners' : k === 'bit8' ? 'For the cables of the lights in the furniture you make' : k === 'bit35' ? 'For concealed hinges' : k === 'holesaw' ? 'For holes in the furniture you make, for cables' : !FRAME_TOOLS.includes(k) && !CABINET_TOOLS.includes(k) ? 'For flat-pack furniture'
   : FRAME_TOOLS.includes(k) && CABINET_TOOLS.includes(k) ? 'For frames and the furniture you make'
   : FRAME_TOOLS.includes(k) ? 'For moulding frames' : 'For the furniture you make');
 const amazonProduct = (kind, key, [, [url, item], ic], use) => ({ ref: `shop:kobo-paint:${kind}-${key}`, id: `${kind}-${key}`, kind, name: item, shop: 'Amazon',
@@ -171,6 +174,8 @@ function cabinetKit(p, choose = null) {
   const t = main ? main.board.thick : 0.018, tb = back ? back.board.thick : 0.003;
   const s = pieceDesign(p), lay = solveRows(s, t), { w, d, h } = p;
   const drawerRows = lay.rows.filter(r => r.fill === 'drawer'), n = drawerRows.length, drawers = n > 0;
+  const doorRows = lay.rows.filter(r => r.fill === 'door'), doors = doorRows.length > 0, inner = doorRows.some(r => r.shelves);
+  const ledRows = lay.rows.filter(r => r.led), led = ledRows.length ? hwLed(s, t) : null, leds = !!led && led.len > 0;
   const baseH = lay.baseH, H = h - baseH, sideH = H - t, sd = d - tb, k = Math.max(w, h, d) * 0.45;
   const pieces = [], parts = new Map(), boards = [], thin = [], drill = {};
   // a part's row in the list: one for each letter, name, size and note, so parts of a letter that differ are listed apart
@@ -182,9 +187,9 @@ function cabinetKit(p, choose = null) {
     // thin: cut from the back board (the guide's Textured look shows it as that board)
     pieces.push({ letter, geo: () => (cut.length ? holedBox(sx, sy, sz, { x: cx, y: cy, z: cz }, cut.map(x => x.at)) : new THREE.BoxGeometry(sx, sy, sz)),
       mat: new THREE.Matrix4().makeTranslation(cx, cy, cz), move: new THREE.Vector3(...mv), step, thin: hard });
-    row(letter, name, `${cm1(a)} × ${cm1(b)}`, `${mm(hard ? tb : t)} mm ${hard ? 'back board' : 'board'}${cut.length === 1 ? `, with a ${mm(cut[0].o.dia)} mm hole` : cut.length ? `, with ${cut.length} holes` : ''}`);
+    row(letter, name, `${cm1(a)} × ${cm1(b)}`, `${mm(hard ? tb : t)} mm ${hard ? 'back board' : 'board'}${cut.length === 1 ? `, with ${anMm(mm(cut[0].o.dia))} mm hole` : cut.length ? `, with ${cut.length} holes` : ''}`);
     (hard ? thin : boards).push({ letter, a, b });
-    for (const x of cut) (drill[step] = drill[step] || []).push({ letter, dia: x.o.dia, on: x.o.on });
+    for (const x of cut) if (!x.cable) (drill[step] = drill[step] || []).push({ letter, dia: x.o.dia, on: x.o.on });
   };
   const bought = (letter, name, size, geo, cx, cy, cz, mv, step) => {
     pieces.push({ letter, geo, mat: new THREE.Matrix4().makeTranslation(cx, cy, cz), move: new THREE.Vector3(...mv), step });
@@ -194,7 +199,7 @@ function cabinetKit(p, choose = null) {
   // the parts Kobo buys (hardware.js): the runners at their length, what's on the fronts, the legs or castors
   const hr = hwRunner(s, t, tb), pull = pulls ? hwPull(s.pull, fw) : null, handle = pulls && s.pull === 'handle';
   const leg = s.base.type === 'legs' ? hwLeg(s.base.h) : null, cas = s.base.type === 'castors' ? hwCastorAt(s.base.h) : null;
-  const shelfL = drawers ? 'J' : 'E', shelfStep = lay.dividers.length || !drawers;
+  const shelfL = drawers ? 'J' : 'E', shelfStep = lay.dividers.length || inner || !drawers;
   let step = 0;
   const S1 = ++step, S2 = ++step, SS = shelfStep ? ++step : 0, SB = ++step, SL = s.base.type !== 'none' ? ++step : 0;
   const legName = leg && leg.part ? `Legs, ${leg.part.maker} ${leg.part.ref}` : 'Legs, with their plates';
@@ -203,7 +208,14 @@ function cabinetKit(p, choose = null) {
   board('C', 'Bottom', w - 2 * t, t, sd, 0, baseH + t / 2, tb / 2, [0, 0, 0], S1, holesOn('bottom'));
   board('B', 'Top', w, t, d, 0, h - t / 2, 0, [0, k, 0], S2, holesOn('top'));
   for (const dv of [...lay.dividers].reverse()) board(shelfL, 'Shelves', w - 2 * t, t, sd - 0.01, 0, dv.y0 + t / 2, tb / 2 + 0.005, [0, 0, k * 1.2], SS);
-  board('D', 'Back', w, sideH, tb, 0, baseH + sideH / 2, -d / 2 + tb / 2, [0, 0, -k], SB, holesOn('back'));
+  // the shelves behind doors, fixed like the others, set back by a door's thickness and 5 mm so the doors close over them
+  for (const r of doorRows) for (let i = 0; i < (r.shelves || 0); i++) {
+    const gap = (r.h - r.shelves * t) / (r.shelves + 1);
+    board('S', 'Shelves behind the doors', w - 2 * t, t, sd - t - 0.015, 0, r.y0 + gap * (i + 1) + t * i + t / 2, (tb + 0.005 - t) / 2, [0, 0, k * 1.2], SS);
+  }
+  // the back, with an 8 mm hole for each light's cable, just under the board above its row and near the right side
+  const cables = leds ? ledRows.map(r => ({ cable: true, o: { on: 'back', dia: LED_HOLE }, at: { x: w / 2 - t - 0.03, y: r.y1 - 0.015, z: -d / 2, r: LED_HOLE / 2 } })) : [];
+  board('D', 'Back', w, sideH, tb, 0, baseH + sideH / 2, -d / 2 + tb / 2, [0, 0, -k], SB, [...holesOn('back'), ...cables]);
   if (s.base.type === 'legs')
     for (const sx of [-1, 1]) for (const sz of [-1, 1])
       bought('L', legName, `${cm1(baseH)} high`, () => new THREE.CylinderGeometry(0.02, 0.015, baseH, 14), sx * (w / 2 - 0.05), baseH / 2, sz * (d / 2 - 0.05), [0, -k * 0.5, 0], SL);
@@ -220,7 +232,10 @@ function cabinetKit(p, choose = null) {
   // the drawers, from the top down: the first of each height is shown being made, the others like it alike. Drawers of different
   // heights have their parts numbered by size, 1 the tallest's at the top
   let bw = 0, bd = 0, NL = 0;
-  const sizes = [];
+  const sizes = [], moves = [];
+  // how far each drawer pulls out on its runners: the runner's length on full-extension ones, three quarters of it on the rollers; and
+  // how it moves, from its runners (moveAt): springing out on push-to-open ones, easing shut over the end on soft-close ones
+  const partial = !!run.rollers || !!(hr.part && hr.part.extension === 'partial');
   if (drawers) {
     NL = hr.len;
     // the drawer is as long as its runners (shorter on hidden ones, by their maker's sheet) and narrower than its opening by the
@@ -253,18 +268,85 @@ function cabinetKit(p, choose = null) {
         () => new THREE.CylinderGeometry(pull.dia / 2, pull.dia / 2, pull.proj, 16).rotateX(Math.PI / 2), 0, y0 + oh / 2, d / 2 + pull.proj / 2, [0, 0, k * 2], SF);
       if (handle) bought('K', pull.part ? `Handles, ${pull.part.maker} ${pull.part.ref}` : 'Handles', `${uMm(pull.centres)} between holes`,
         () => handleGeo(pull.centres, pull.proj), 0, y0 + oh - HANDLE_DROP, d / 2, [0, 0, k * 2], SF);
-      // which drawer each of its parts belongs to, so the guide can open it: the box, front and knob slide out together; the runners'
-      // box parts (M) stay, and the guide draws their moving rails with the drawer
-      const di = drawerRows.indexOf(r);
-      for (const pc of pieces.slice(from)) if (pc.letter === 'M') pc.rail = di; else pc.drawer = di;
+      // the drawer's move, and which of its parts go with it, so the guide can open it: the box, front and knob slide out together
+      // (act); the runners' box parts (M) stay, and the guide draws their moving rails with the drawer (rail)
+      const di = drawerRows.indexOf(r), mi = moves.push({ kind: 'slide', name: drawerName(di, n), motion: run.push ? 'push' : run.soft ? 'soft' : 'plain',
+        dist: NL * (partial ? 0.75 : 1), partial, under: !!run.under }) - 1;
+      for (const pc of pieces.slice(from)) if (pc.letter === 'M') pc.rail = mi; else pc.act = mi;
     }
+  }
+  // the doors, from the top down, inset in their rows on concealed hinges (hwHinge), each its own move so the guide can swing it about
+  // its hinges: the leaf with its hinges' cups, latch-free pull and all swing (act); the hinges' plates stay on the sides. Doors of
+  // different sizes are numbered by size, 1 the first from the top
+  const hk = HINGES[s.hinges] || HINGES.soft, hg = doors ? hwHinge(s) : null, dpulls = doors && !hk.push && s.pull !== 'none', dhandle = dpulls && s.pull === 'handle';
+  const bore = hg && hg.part && Array.isArray(hg.part.boring) ? hg.part.boring : null;
+  const SQ = step + (drawers ? 3 : 0) + 1, SH = SQ + 1, dsizes = [], pullBuys = [];
+  let hingeN = 0, leafN = 0, hingeMost = 0, dpull = null;
+  // what goes on the fronts, counted for Shopping: knobs alike are one line, handles one a size
+  const addPull = (pl, isHandle, count) => {
+    const same = pullBuys.find(x => x.handle === isHandle && x.part === pl.part && (!isHandle || Math.abs(x.centres - pl.centres) < 1e-6));
+    if (same) same.count += count; else pullBuys.push({ part: pl.part, handle: isHandle, centres: pl.centres, count });
+  };
+  if (drawers && pulls) addPull(pull, handle, n);
+  doorRows.forEach((r, ri) => {
+    const ls = doorLeaves(s, r, t);
+    for (const lf of ls) {
+      let si = dsizes.findIndex(x => Math.abs(x.w - lf.w) < 1e-6 && Math.abs(x.h - lf.h) < 1e-6);
+      if (si < 0) si = dsizes.push({ w: lf.w, h: lf.h }) - 1;
+      leafN++;
+      const L = lf.side === 'left', free = L ? lf.x1 - 0.04 : lf.x0 + 0.04, hx = L ? lf.x0 : lf.x1, from = pieces.length;
+      const mv = [(L ? -1 : 1) * k * 0.3, 0, k * 1.6], mi = moves.push({ kind: 'swing', name: doorName(ri, doorRows.length, lf.side, ls.length > 1),
+        motion: hk.push ? 'push' : hk.soft ? 'soft' : 'plain', angle: hg.angle, x: hx, z: d / 2, dir: L ? -1 : 1 }) - 1;
+      board('Q', 'Doors', lf.w, lf.h, t, (lf.x0 + lf.x1) / 2, (lf.y0 + lf.y1) / 2, d / 2 - t / 2, mv, SQ);
+      pieces[pieces.length - 1].size = si;
+      // its hinges: the cup sunk in the door's back, its edge 4 mm from the hinged edge; the plate on the side, behind the door
+      const count = hingeCount(lf.h, doorKg(lf, t, main ? main.board.material : 'pine')) || 2, plates = [];
+      hingeN += count; hingeMost = Math.max(hingeMost, count);
+      for (const y of hingeYs(lf, count)) {
+        bought('R', hg.part ? `Hinges, ${hg.part.maker} ${hg.part.ref}` : 'Hinges', `${hk.chip}, opening ${hg.angle}°, with their plates`,
+          () => new THREE.CylinderGeometry(hg.cup / 2, hg.cup / 2, 0.004, 20).rotateX(Math.PI / 2), hx + (L ? 1 : -1) * (0.004 + hg.cup / 2), y, d / 2 - t - 0.002, mv, SQ);
+        plates.push({ letter: 'R', geo: () => new THREE.BoxGeometry(0.012, 0.04, 0.05), mat: new THREE.Matrix4().makeTranslation((L ? -1 : 1) * (w / 2 - t - 0.006), y, d / 2 - t - 0.035),
+          move: new THREE.Vector3((L ? -1 : 1) * k, 0, 0), step: SQ, role: 'hinge' });
+      }
+      // push to open: a latch under the board above, by the free edge, that the shut door rests on; else its knob or handle there
+      if (hk.push) bought('T', hg.latch ? `Push latches, ${hg.latch.maker} ${hg.latch.ref}` : 'Push latches', 'one a door',
+        () => new THREE.CylinderGeometry(0.006, 0.006, 0.05, 12).rotateX(Math.PI / 2), free, lf.y1 - 0.008, d / 2 - t - 0.027, [0, k * 0.5, k * 0.6], SH);
+      else if (dpulls) {
+        const pl = dhandle ? hwPull('handle', lf.h) : hwPull('knob', lf.w);
+        dpull = dpull || pl;
+        addPull(pl, dhandle, 1);
+        if (dhandle) bought('K', pl.part ? `Handles, ${pl.part.maker} ${pl.part.ref}` : 'Handles', `${uMm(pl.centres)} between holes`,
+          () => handleGeo(pl.centres, pl.proj).rotateZ(Math.PI / 2), L ? lf.x1 - 0.035 : lf.x0 + 0.035, lf.y1 - 0.04 - pl.centres / 2, d / 2, [mv[0], 0, k * 2], SH);
+        else bought('K', pl.part ? `Knobs, ${pl.part.maker} ${pl.part.ref}` : 'Knobs', pl.part ? `${uMm(pl.dia)} across` : 'any',
+          () => new THREE.CylinderGeometry(pl.dia / 2, pl.dia / 2, pl.proj, 16).rotateX(Math.PI / 2), free, lf.y1 - Math.min(lf.h / 3, 0.07), d / 2 + pl.proj / 2, [mv[0], 0, k * 2], SH);
+      }
+      // the door, its cups and its pull swing together; the latch and the plates (on the sides, not counted again) stay
+      for (const pc of pieces.slice(from)) if (pc.letter !== 'T') pc.act = mi;
+      pieces.push(...plates);
+    }
+  });
+  // doors of different sizes: numbered, 1 the first from the top
+  if (dsizes.length > 1) for (const pc of pieces) if (pc.letter === 'Q') pc.letter = 'Q' + (pc.size + 1);
+  // the lights, fitted once it's finished: a strip in its profile under the board above each lit row, its front 2 cm behind the
+  // front edge (behind the doors' backs on a door row), each its own move so the guide can switch it on (act)
+  const SU = leds ? lastStep(step, drawers, doors) + 1 : 0;
+  if (leds) {
+    const pw = (led.profile && hwNum(led.profile.w)) || 0.018, ph = (led.profile && hwNum(led.profile.h)) || 0.011;
+    const name = led.stripRef ? `LED strips, ${led.strip.maker} ${led.stripRef}` : 'LED strips';
+    ledRows.forEach((r, li) => {
+      const z = (r.fill === 'door' ? d / 2 - t : d / 2) - 0.02 - pw / 2, y = r.y1 - ph / 2;
+      const mi = moves.push({ kind: 'light', name: lightName(li, ledRows.length), motion: 'plain', tone: led.tone, x: 0, y: r.y1 - ph, z, len: led.len, h: r.h }) - 1;
+      bought('U', name, `${uLen(led.len, 'cut')}, in their profile`, () => new THREE.BoxGeometry(led.len, ph, pw), 0, y, z, [0, -k * 0.25, k * 1.3], SU);
+      pieces[pieces.length - 1].act = mi;
+    });
   }
   const each = n > 1, sfx = each ? 's' : '', backMm = mm(t);
   const makeWhat = !each ? 'the drawer' : sizes.length > 1 ? `the ${n} drawers, each the same way from its own parts (numbered by size, 1 at the top)` : `the ${n} drawers, each the same way`;
   const steps = [
     { text: 'Glue the bottom C between the sides A, flush at the front, and screw through each side into it. Drill 3 mm pilot holes and countersink them first.' },
     { text: 'Glue and screw the top B onto the sides, flush at the back and at the sides.' },
-    ...(shelfStep ? [{ text: lay.dividers.length ? `Mark the shelves’ heights on both sides with a square, then glue and screw the shelves ${shelfL} in, two screws through each side.` : 'Check the box is square.' }] : []),
+    ...(shelfStep ? [{ text: lay.dividers.length || inner ? `Mark the shelves’ heights on both sides with a square, then glue and screw the shelves ${[lay.dividers.length && shelfL,
+      inner && `S (behind the doors, ${uMm(t + 0.005)} back from the front edge so the doors close over them)`].filter(Boolean).join(' and ')} in, two screws through each side.` : 'Check the box is square.' }] : []),
     { text: `Check the box is square (its two diagonals the same), then pin the back D on, a pin every ${uLen(0.15)}.` },
     ...(s.base.type === 'legs' ? [{ text: 'Lay it on its back and screw a leg L into each corner of the bottom with its plate.' }] : []),
     ...(cas ? [{ text: `Lay it on its back and screw a castor N into each corner of the bottom through its plate, ${uLen(0.06)} in from the edges${cas.braked !== cas.plain || (cas.plain && hwKit(cas.plain)) ? ', the two with brakes at the front' : ''}.` }] : []),
@@ -284,9 +366,18 @@ function cabinetKit(p, choose = null) {
         : pulls ? 'Fix the fronts E from inside the drawers with two short screws each, a 2 mm gap all round, and fit the knobs K.'
         : 'Fix the fronts E from inside the drawers with two short screws each, a 2 mm gap all round.' },
     ] : []),
+    ...(doors ? [
+      { text: `Mark the hinges’ cups on the back of ${leafN > 1 ? 'each door' : 'the door'} Q with the template and drill them with the 35 mm bit, ${hg.part && hwNum(hg.part.cupDepth) ? `${uMm(hg.part.cupDepth)} deep` : 'as deep as the hinges’ sheet says (a strip of tape round the bit marks the depth)'}: each cup’s edge ${bore ? `${uMm(bore[0])} to ${uMm(bore[1])}` : 'as far as the hinges’ sheet says'} from the door’s hinged edge, the first and last ${uLen(HINGE_IN, 'in')} from its top and bottom edges${hingeMost > 2 ? ', the others evenly between' : ''}. Press a hinge R into each cup and screw it in, then screw the hinges’ plates to the side at the same heights, as far back from the front edge as the hinges’ sheet gives for inset doors.` },
+      { text: `Clip ${leafN > 1 ? 'each door' : 'the door'} onto its plates and turn the hinges’ adjusting screws until there’s a ${uMm(hk.gap)} gap all round and ${leafN > 1 ? 'each' : 'it'} sits flush with the front.${hk.push
+        ? ` Screw a push latch T under the board above ${leafN > 1 ? 'each door' : 'the door'}, near its free edge, so the shut door rests against it: push the door and it springs open.`
+        : dhandle ? ` Drill ${leafN > 1 ? 'each door' : 'the door'} for its handle K: two holes ${mm(dpull.centres)} mm apart, one above the other, ${cm1(0.035)} in from the free edge, and screw it on from inside.`
+        : dpulls ? ` Fit the knob${leafN > 1 ? 's' : ''} K, ${cm1(0.04)} in from the free edge.` : ''}` },
+    ] : []),
     { text: 'Fill the screw holes, sand, and paint or oil it.' },
+    ...(leds ? [{ text: `Fit the light${ledRows.length > 1 ? 's' : ''}: cut ${ledRows.length > 1 ? 'each strip' : 'the strip'} to ${uLen(led.len, 'cut')} at its cut marks and ${ledRows.length > 1 ? 'each' : 'its'} profile U to the same length, press the strip into its profile, and fix it under the board above ${ledRows.length > 1 ? 'its' : 'the'} row, ${uLen(0.02, 'in')} back from the front edge${ledRows.some(r => r.fill === 'door') ? ' (behind the doors there)' : ''}, with the clips its maker gives. Run ${ledRows.length > 1 ? 'each strip’s' : 'its'} cable along the board and out through ${ledRows.length > 1 ? 'its' : 'the'} hole in the back D to the switch and the driver behind the piece, with the strip maker’s connectors. Plug the driver in last.` }] : []),
   ];
-  // a hole is drilled before its board goes on: said at the start of that step
+  // a hole is drilled before its board goes on: said at the start of that step; the lights' first, with the 8 mm bit
+  if (leds) steps[SB - 1].text = `Drill ${ledRows.length > 1 ? `the ${mm(LED_HOLE)} mm holes for the lights’ cables` : `${anMm(mm(LED_HOLE))} mm hole for the light’s cable`} in the back D first, with the ${mm(LED_HOLE)} mm bit: ${uLen(0.015, 'in')} below where the board above ${ledRows.length > 1 ? 'each lit row' : 'the lit row'} meets the back, and ${uLen(0.03, 'in')} in from the right side. ${steps[SB - 1].text}`;
   const FACE = { top: 'the top', bottom: 'the bottom', back: 'the back', left: 'the left side', right: 'the right side' };
   for (const [st, list] of Object.entries(drill))
     steps[st - 1].text = `Drill ${list.map(x => `the ${mm(x.dia)} mm hole in ${FACE[x.on]} ${x.letter}`).join(' and ')} first, with a hole saw, halfway from each face so it doesn’t splinter. ${steps[st - 1].text}`;
@@ -298,11 +389,9 @@ function cabinetKit(p, choose = null) {
   // is screwed between the sides; 4 short ones a front; the runners' own, about 4 a part
   const pins = Math.ceil(2 * (w + H) / 0.15) + (run.under ? 0 : n * Math.ceil(2 * (bw + bd) / 0.15));
   // what each piece is, for the guide's looks (assembly.jsx): the box and shelves, the drawers' fronts, their boxes, the back, the hardware
-  const ROLE = { A: 'carcass', B: 'carcass', C: 'carcass', J: 'carcass', P: 'carcass', D: 'back', E: drawers ? 'front' : 'carcass',
-    F: 'box', G: 'box', H: 'box', M: 'runner', K: 'pull', L: 'leg', N: 'castor' };
+  const ROLE = { A: 'carcass', B: 'carcass', C: 'carcass', J: 'carcass', P: 'carcass', S: 'carcass', D: 'back', E: drawers ? 'front' : 'carcass',
+    F: 'box', G: 'box', H: 'box', M: 'runner', K: 'pull', L: 'leg', N: 'castor', Q: 'door', R: 'hinge', T: 'latch', U: 'light' };
   for (const pc of pieces) pc.role = ROLE[pc.letter[0]] || 'carcass';
-  // how far each drawer pulls out on its runners: the runner's length on full-extension ones, three quarters of it on the rollers
-  const partial = !!run.rollers || !!(hr.part && hr.part.extension === 'partial');
   // a part from the hardware library (hardware.js), named by its maker and reference, and bought where that exact part is sold: its own
   // listing on Amazon when there's one (Kobo's Amazon tag applies), else its maker's page, with how many come in what that link sells
   // when that's more than are needed (amazonPack on Amazon; pack at the maker's, as Hettich sells to the trade, by the ten or the
@@ -320,29 +409,107 @@ function cabinetKit(p, choose = null) {
     [SUPPLIES.glue, 'a bottle'],
     [SUPPLIES.screws40, `about ${joints * perJoint + n * (run.under ? 14 : 8)}`],
     ...(drawers ? [[SUPPLIES.screws25, `about ${n * 4}, for the fronts`]] : []),
-    ...(drawers || cas ? [[SUPPLIES.screws16, `about ${n * (run.under ? 12 : 16) + (cas ? 16 : 0)}, for the ${[drawers && 'runners', cas && 'castors'].filter(Boolean).join(' and ')}`]] : []),
+    ...(drawers || cas || doors ? [[SUPPLIES.screws16, `about ${n * (run.under ? 12 : 16) + (cas ? 16 : 0) + (doors ? hingeN * 4 + (hk.push ? leafN * 2 : 0) : 0)}, for the ${
+      andList([drawers && 'runners', cas && 'castors', doors && (hk.push ? 'hinges and latches' : 'hinges')].filter(Boolean))}`]] : []),
     [SUPPLIES.pins20, `about ${pins}`],
     ...(drawers ? [hr.part ? partLine(hr.part, uLen(NL, 'in'), 'package', plural(n, 'pair'), n, { ref: hr.ref, url: hr.url, amazon: hr.amazon }) : [[`${run.name}, ${uLen(NL, 'in')}`, null, 'package'], plural(n, 'pair')]] : []),
-    ...(drawers && pulls ? [pull.part ? partLine(pull.part, handle ? `${mm(pull.centres)} mm between holes` : '', handle ? 'grip-horizontal' : 'circle-dot', String(n), n)
-      : [handle ? SUPPLIES.handles : SUPPLIES.knobs, handle ? `${n}, ${mm(pull.centres)} mm between holes` : String(n)]] : []),
+    // the hinges (with their plates, or the plates their maker sells apart) and push latches; then the knobs or handles for all
+    ...(doors ? [hg.part ? partLine(hg.part, `opening ${hg.angle}°`, 'package', String(hingeN), hingeN)
+      : [[`${hk.name}, inset, with their plates`, null, 'package'], String(hingeN)]] : []),
+    ...(doors && hg.part && hg.part.plate === false && hg.part.plateRef ? [[[`${hg.part.maker} ${hg.part.plateRef}, plates for the hinges`, '', 'package'],
+      hg.part.pack > hingeN ? `${hingeN} · sold in packs of ${hg.part.pack}` : String(hingeN), { url: hg.part.plateUrl || hg.part.url, amazon: false, maker: hg.part.maker }]] : []),
+    ...(doors && hk.push ? [hg.latch ? partLine(hg.latch, '', 'package', String(leafN), leafN) : [['Push latches for doors', null, 'package'], String(leafN)]] : []),
+    ...pullBuys.map(x => (x.part ? partLine(x.part, x.handle ? `${mm(x.centres)} mm between holes` : '', x.handle ? 'grip-horizontal' : 'circle-dot', String(x.count), x.count)
+      : [x.handle ? SUPPLIES.handles : SUPPLIES.knobs, x.handle ? `${x.count}, ${mm(x.centres)} mm between holes` : String(x.count)])),
+    ...ledLines(led, leds, partLine),
     ...(leg ? [leg.part ? partLine(leg.part, '', 'package', `4, ${cm1(baseH)} high`, 4) : [SUPPLIES.legs, `4, ${cm1(baseH)} high`]] : []),
     ...castorLines,
     [SUPPLIES.filler, 'a small tub'], [SUPPLIES.sand, 'a sheet or two'], [SUPPLIES.finish, `enough for about ${uArea(area * 2)}`],
   ];
   return {
     title: p.name, sub: `${uDims(w, d, h)}, made from ${mm(t)} mm boards`, dims: uDims(w, d, h),
-    source: () => cabinetKit(p, choose), choose, runners: drawers ? Object.keys(RUNNERS).find(key => RUNNERS[key] === run) : null,
-    finish: p.color || null, drawers: drawerRows.map(() => ({ dist: NL * (partial ? 0.75 : 1), partial, under: !!run.under })),
-    boards: { main, back, labels: !drawers ? { main: 'Box and shelves', back: 'Back' } : run.under ? { main: 'Box and drawers', back: 'Back' } : { main: 'Box and drawers', back: 'Back and drawer bottoms' } },
+    source: () => cabinetKit(p, choose), choose, runners: drawers ? Object.keys(RUNNERS).find(key => RUNNERS[key] === run) : null, hinges: doors ? hg.key : null, ledTone: leds ? led.tone : null,
+    finish: p.color || null, moves,
+    boards: { main, back, labels: { main: doors ? (drawers ? 'Box, drawers and doors' : 'Box, shelves and doors') : drawers ? 'Box and drawers' : 'Box and shelves',
+      back: !drawers || run.under ? 'Back' : 'Back and drawer bottoms' } },
     view: new THREE.Vector3(1.1, 0.75, 1.6),           // a three-quarter view from the front right, above it
     pieces, parts: [...parts.values()].sort((a, b) => a.letter.localeCompare(b.letter)), steps,
     stock: { kind: 'sheets', main: mb, back: bb, list: sheets, thin: sheets3,
       text: `${plural(sheets.length, 'sheet')} of ${main ? main.name : 'board'} and ${plural(sheets3.length, 'sheet')} of ${back ? back.name : 'back board'}${(main && main.board.cut) || (back && back.board.cut) ? '; the shop cuts them to size' : ', or have the parts cut to size where you buy them'} · 4 mm lost a cut` },
-    supplies, tools: CABINET_TOOLS.filter(key => (key !== 'bit6' || (drawers && run.under)) && (key !== 'holesaw' || s.holes.length)).map(key => TOOLS[key]),
+    supplies, tools: CABINET_TOOLS.filter(key => (key !== 'bit6' || (drawers && run.under)) && (key !== 'bit8' || leds) && (key !== 'bit35' || doors) && (key !== 'holesaw' || s.holes.length)).map(key => TOOLS[key]),
     cost: [[main, sheets.length], [back, sheets3.length]].filter(([b, c]) => b && c && b.price !== null).map(([b, c]) => ({ text: `${plural(c, 'sheet')} of ${b.name}`, amount: c * b.price, url: b.url, ref: b.ref })),
     unpriced: [...[main, back].filter(b => b && b.price === null).map(b => `${b.name} (${b.shop}, no price)`),
       ...supplies.filter(x => x[2] && !x[2].amazon).map(([x, , buy]) => `${x[0]} (${buy.maker}’s shop, no price)`), 'the fixings, hardware and finish (Amazon shows their prices)'],
   };
+}
+/* What the guide calls a door: "The door", or "Left door" and "Right door" of a pair, in a row named from the top down when there
+   are more ("Top left door", "Bottom door", "Door, row 4") */
+function doorName(ri, nr, side, pair) {
+  if (nr === 1 && !pair) return 'The door';
+  const where = nr === 1 ? '' : ri === 0 ? 'top' : ri === nr - 1 ? 'bottom' : nr === 3 ? 'middle' : null;
+  const name = where === null ? `${pair ? `${side} door` : 'door'}, row ${ri + 1}` : [where, pair && side, 'door'].filter(Boolean).join(' ');
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+/* The step a cabinet's lights are fitted in: after its box (step), its drawers' three, its doors' two and the finish. */
+const lastStep = (step, drawers, doors) => step + (drawers ? 3 : 0) + (doors ? 2 : 0) + 1;
+/* How wide the hole in the back is for a light's cable (the 8 mm bit, TOOLS.bit8). */
+const LED_HOLE = 0.008;
+/* "a 19" or "an 8": the article for a number of millimetres read out. */
+const anMm = (n) => (/^(8|11|18)(\D|$)|^8\d/.test(String(n)) ? `an ${n}` : `a ${n}`);
+/* What the guide calls a light, from the top down, as the drawers: "The light", "Top light", "Bottom light", "Middle light". */
+const lightName = (i, n) => n === 1 ? 'The light' : i === 0 ? 'Top light' : i === n - 1 ? 'Bottom light' : n === 3 ? 'Middle light' : `Light ${i + 1} from the top`;
+/* The lights' lines in Shopping (hwLed): the strip in its tone (sold by the reel), the profile's bars and their end caps, the driver for
+   the watts and the switch. A part the library has in another ref (another tone, another driver's size) is bought by that ref, from
+   the same page; the pack its maker sells applies only to the ref the library checked. */
+function ledLines(led, leds, partLine) {
+  if (!leds) return [];
+  const n = led.n, tone = LAMP_TONES[led.tone], toneText = `${tone[0].toLowerCase()} white, ${tone[1]} K`, out = [];
+  const reel = led.strip && hwNum(led.strip.reel), stripAmount = `${uRun(led.total)}${reel ? ` · sold in reels of ${uRun(reel, 0)}` : ''}`;
+  out.push(led.strip && led.stripRef ? partLine(led.strip, toneText, 'lightbulb', stripAmount, 1, { ref: led.stripRef, amazon: null })
+    : [[`LED strip, 24 V, about ${fmt1(led.strip ? hwNum(led.strip.wPerM) || 9.6 : 9.6)} W a metre, ${toneText}`, null, 'lightbulb'], uRun(led.total)]);
+  if (led.profile) {
+    const barLen = hwNum(led.profile.len);
+    out.push(partLine(led.profile, '', 'package', `${plural(led.bars, 'bar')}${barLen ? ` of ${uRun(barLen, 2)}` : ''}`, led.bars));
+    if (led.profile.endCapsRef) out.push([[`${led.profile.maker} ${led.profile.endCapsRef}, end caps for the profile`, '', 'package'], String(2 * n), { url: led.profile.url, amazon: false, maker: led.profile.maker }]);
+  } else out.push([['Aluminium profile with a diffuser, for 24 V LED strip', null, 'package'], plural(n, 'piece')]);
+  out.push(led.driver && led.driverRef ? (led.driverRef === led.driver.ref ? partLine(led.driver, `${led.driverW} W`, 'plug', '1', 1)
+    : [[`${led.driver.maker} ${led.driverRef}, ${led.driver.name}, ${led.driverW} W`, '', 'plug'], '1', { url: led.driver.url, amazon: false, maker: led.driver.maker }])
+    : [[`Plug-in LED driver, 24 V, at least ${Math.ceil(led.watts * LED_SPARE)} W`, null, 'plug'], '1']);
+  out.push(led.sw ? partLine(led.sw, '', 'toggle-right', String(led.switches), led.switches) : [['Inline switch for 24 V LED strip', null, 'toggle-right'], String(led.switches)]);
+  return out;
+}
+/* A list in words: "a", "a and b", "a, b and c". */
+const andList = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] || '');
+/* What the guide calls a drawer, from the top down: "Top drawer", "Middle drawer", "Bottom drawer", or its number when there are more. */
+const drawerName = (i, n) => n === 1 ? 'The drawer' : i === 0 ? 'Top drawer' : i === n - 1 ? 'Bottom drawer' : n === 3 ? 'Middle drawer' : `Drawer ${i + 1} from the top`;
+/* How a kit's moving part (a kit's moves: a drawer sliding, later a door swinging or a light) goes from one position to another, the way
+   its hardware moves it: 0 shut (or off), 1 open (or on), and below 0 pushed past shut. movePath gives the legs [to, ms, ease]:
+   - plain: eased in and out, about half a second end to end;
+   - soft (soft-close): opening is plain; shutting, it runs in until the damper catches it 15 % from shut, then glides the rest slowly;
+   - push (push to open): opening from shut, it's pressed 4 mm in (2° for a door), springs out to 15 % and is pulled the rest of the way;
+     shutting, it's pushed 4 mm past shut until the catch clicks, and comes back flush;
+   - a light fades in a sixth of a second.
+   A move stopped halfway and sent back goes plainly. moveAt(move, from, to, ms, still): where it is ms after it set off, and whether
+   it's there; still (the reader asked for less motion) puts it there at once. */
+const MOVE_EASE = { inOut: t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2), out: t => 1 - (1 - t) ** 3, in: t => t * t };
+function movePath(mv, from, to) {
+  const span = Math.abs(to - from), opening = to > from;
+  if (span < 1e-6) return [];
+  if (mv.kind === 'light') return [[to, 150 * span, 'out']];
+  const dip = mv.kind === 'swing' ? 2 / (mv.angle || 100) : Math.min(0.1, 0.004 / Math.max(0.1, mv.dist || 0.4));
+  if (mv.motion === 'push' && opening && from <= 0 && to >= 1) return [[-dip, 120, 'out'], [0.15, 180, 'out'], [to, 520, 'inOut']];
+  if (mv.motion === 'push' && !opening && to <= 0 && from >= 1) return [[-dip, 420, 'inOut'], [0, 160, 'out']];
+  if (mv.motion === 'soft' && !opening && to <= 0) return from > 0.15 ? [[0.15, Math.max(120, 300 * (from - 0.15) / 0.85), 'in'], [0, 600, 'out']] : [[0, 600 * from / 0.15, 'out']];
+  return [[to, Math.max(150, 450 * span), 'inOut']];
+}
+function moveAt(mv, from, to, ms, still = false) {
+  if (still) return { at: to, done: true };
+  let at = from, t = Math.max(0, ms);
+  for (const [end, len, ease] of movePath(mv, from, to)) {
+    if (t < len) return { at: at + (end - at) * MOVE_EASE[ease](t / len), done: false };
+    t -= len; at = end;
+  }
+  return { at: to, done: true };
 }
 /* A board with round holes through it: its face as a shape with the holes cut out, pushed out to its thickness and turned to lie as
    the board does (its thinnest side). c: the board's centre, holes: where they are in the piece, each with its radius. */

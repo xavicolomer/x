@@ -16,7 +16,7 @@ const CAT_TOOL_ICONS = {
   'test-tube': TestTubeIcon, pin: PinIcon, cylinder: CylinderIcon, 'sticky-note': StickyNoteIcon, droplet: DropletIcon, bolt: BoltIcon, 'circle-dot': CircleDotIcon,
   package: PackageIcon, paintbrush: PaintbrushIcon, ruler: RulerIcon, pencil: PencilIcon, 'ruler-dimension-line': RulerDimensionLineIcon, slice: SliceIcon,
   syringe: SyringeIcon, hammer: HammerIcon, eraser: EraserIcon, 'triangle-right': TriangleRightIcon, drill: DrillIcon, toolbox: ToolboxIcon,
-  'grip-horizontal': GripHorizontalIcon,
+  'grip-horizontal': GripHorizontalIcon, lightbulb: LightbulbIcon, plug: PlugIcon, 'toggle-right': ToggleRightIcon,
 };
 const catLenHint = 'Type it in inches, or in feet and inches: 141, 11′ 9″ or 11 ft 9 in.';
 const CAT_VIEW_NAMES = { photo: 'Photo', '3q': '3D', side: 'Side', top: 'Top', front: 'Front' };

@@ -6,8 +6,12 @@
    go back to the model to fix (designAsk).
    A design, lengths in metres, rows from the top down:
      { v: 1, size: {w, d, h}, base: {type: legs|plinth|castors|none, h}, board: {main: <board ref>|null, back: <board ref>|null},
-       rows: [{h: "1fr"|metres, fill: drawer|open}], runners: <RUNNERS key>, drawerLen: null|metres, pull: knob|handle|none,
+       rows: [{h: "1fr"|metres, fill: drawer|open|door, doors?: 1|2, hinge?: left|right, shelves?: 1-3, led?: true}],
+       runners: <RUNNERS key>, hinges: <HINGES key>, drawerLen: null|metres, pull: knob|handle|none, ledTone: warm|neutral|cool,
        holes: [{on: top|bottom|back|left|right, u, v, dia}] }
+   A door row is closed by inset doors on concealed hinges (doorLeaves): one door, or two when it says so or is over 60 cm across
+   inside; a single door hangs on its hinge side (the left when it doesn't say), and shelves are the loose shelves behind it. led: an
+   LED strip under the board above an open or door row, near its front, in the design's ledTone.
    drawerLen: how long the drawers are, front to back (their runners' length); null is as long as fits. Shorter drawers leave room
    behind them, for a cable through a hole in the top. The parts (the runners at their length, the legs, the castors, the handles
    or knobs) are Kobo's to pick from its hardware library (hardware.js); a castors base's h is the castors' own (settleCastors).
@@ -17,7 +21,7 @@
    (where How it's made's pickers put them), and the rest, its layout, in p.make.spec (cleanLayout); a piece with no layout is built
    as it always was (pieceDesign), so homes from before keep their pieces.
    ===================================================================== */
-const DESIGN_FILLS = ['drawer', 'open'], DESIGN_BASES = ['legs', 'plinth', 'castors', 'none'], DESIGN_FACES = ['top', 'bottom', 'back', 'left', 'right'];
+const DESIGN_FILLS = ['drawer', 'open', 'door'], DESIGN_LED_TONES = ['warm', 'neutral', 'cool'], DESIGN_BASES = ['legs', 'plinth', 'castors', 'none'], DESIGN_FACES = ['top', 'bottom', 'back', 'left', 'right'];
 const DESIGN_PULLS = ['knob', 'handle', 'none'], DESIGN_ROWS = 8, DESIGN_HOLES = 6;
 /* A number, or one written as text: the model sometimes sends "0.1" for 0.1 (deepseek-flash, 2026-12-03 evals), which read as no
    number turned a 10 cm drawer back into a share of the rest without a word. */
@@ -43,21 +47,40 @@ function designBase(b) {
 }
 /* How long the drawers are: null (as long as fits), or 15 cm to 1.2 m. */
 const designDrawerLen = (v) => (isFinite(dNum(v)) ? dClamp(v, 0.15, 1.2, null) : null);
-/* What p.make.spec keeps: the layout, cleaned like anything read from storage. Null when there's none. */
+/* A row: its height and fill, and only what its fill uses, so a row from before stays {h, fill}: on a door row its doors (1 or 2;
+   none, by its width), the side a single door hangs on and its loose shelves (1 to 3); led on a row you can see into. */
+function designRow(r) {
+  r = r && typeof r === 'object' ? r : {};
+  const fill = DESIGN_FILLS.includes(r.fill) ? r.fill : 'open', out = { h: designRowH(r.h), fill };
+  if (fill === 'door') {
+    const n = dNum(r.doors), sh = dNum(r.shelves);
+    if (n === 1 || n === 2) out.doors = n;
+    if (r.hinge === 'left' || r.hinge === 'right') out.hinge = r.hinge;
+    if (isFinite(sh) && sh >= 1) out.shelves = Math.min(3, Math.round(sh));
+  }
+  if (r.led === true && fill !== 'drawer') out.led = true;
+  return out;
+}
+/* What p.make.spec keeps: the layout, cleaned like anything read from storage. Null when there's none. The lights' tone is kept only
+   when it isn't the usual warm one. */
 function cleanLayout(m) {
   if (!m || typeof m !== 'object' || !Array.isArray(m.rows) || !m.rows.length) return null;
-  const rows = m.rows.slice(0, DESIGN_ROWS).map(r => ({ h: designRowH(r && r.h), fill: r && DESIGN_FILLS.includes(r.fill) ? r.fill : 'open' }));
-  return { base: designBase(m.base), rows, pull: DESIGN_PULLS.includes(m.pull) ? m.pull : 'knob', drawerLen: designDrawerLen(m.drawerLen),
+  const rows = m.rows.slice(0, DESIGN_ROWS).map(designRow);
+  const out = { base: designBase(m.base), rows, pull: DESIGN_PULLS.includes(m.pull) ? m.pull : 'knob', drawerLen: designDrawerLen(m.drawerLen),
     holes: (Array.isArray(m.holes) ? m.holes : []).map(designHole).filter(Boolean).slice(0, DESIGN_HOLES) };
+  if (DESIGN_LED_TONES.includes(m.ledTone) && m.ledTone !== 'warm') out.ledTone = m.ledTone;
+  return out;
 }
-/* A whole design: the layout plus the size, boards and runners. */
+const designHinges = (k) => (Object.prototype.hasOwnProperty.call(HINGES, k) ? k : 'soft');
+/* A whole design: the layout plus the size, boards, runners and hinges. */
 function cleanDesign(s) {
   s = s && typeof s === 'object' ? s : {};
   const size = s.size || {}, board = s.board || {};
   const lay = cleanLayout(s) || { base: designBase(null), rows: [{ h: '1fr', fill: 'open' }], pull: 'knob', drawerLen: null, holes: [] };
   return { v: 1, size: { w: dClamp(size.w, 0.15, 3, 0.45), d: dClamp(size.d, 0.15, 1.2, 0.4), h: dClamp(size.h, 0.15, 2.6, 0.5) },
     base: lay.base, board: { main: dRef(board.main), back: dRef(board.back) }, rows: lay.rows,
-    runners: Object.prototype.hasOwnProperty.call(RUNNERS, s.runners) ? s.runners : 'soft', drawerLen: lay.drawerLen, pull: lay.pull, holes: lay.holes };
+    runners: Object.prototype.hasOwnProperty.call(RUNNERS, s.runners) ? s.runners : 'soft', hinges: designHinges(s.hinges), drawerLen: lay.drawerLen,
+    pull: lay.pull, ledTone: lay.ledTone || 'warm', holes: lay.holes };
 }
 /* The design of a Kobo cabinet as it stands. With no layout, the one it has always had: a chest of drawers or a bedside table on
    legs (15% of its height, at most 14 cm) with a drawer about every 25 cm, at most 5; a bookcase on the floor with a shelf about
@@ -75,13 +98,14 @@ function pieceDesign(p) {
     }
   }
   return { v: 1, size: { w, d, h }, base: lay.base, board: { main: make.main || null, back: make.back || null }, rows: lay.rows,
-    runners: Object.prototype.hasOwnProperty.call(RUNNERS, make.runners) ? make.runners : 'soft', drawerLen: lay.drawerLen, pull: lay.pull, holes: lay.holes };
+    runners: Object.prototype.hasOwnProperty.call(RUNNERS, make.runners) ? make.runners : 'soft', hinges: designHinges(make.hinges), drawerLen: lay.drawerLen,
+    pull: lay.pull, ledTone: lay.ledTone || 'warm', holes: lay.holes };
 }
-/* A design back onto a piece: its size, boards and runners where the rest of Kobo reads them, its layout in make.spec. A piece with
+/* A design back onto a piece: its size, boards, runners and hinges where the rest of Kobo reads them, its layout in make.spec. A piece with
    drawers is a chest of drawers, one without a bookcase (what the room draws and the filters show). */
 function designToPiece(p, s) {
   s = cleanDesign(s);
-  const make = cleanMake({ ...(p.make || {}), main: s.board.main, back: s.board.back, runners: s.runners, spec: cleanLayout(s) });
+  const make = cleanMake({ ...(p.make || {}), main: s.board.main, back: s.board.back, runners: s.runners, hinges: s.hinges, spec: cleanLayout(s) });
   const out = { ...p, kind: s.rows.some(r => r.fill === 'drawer') ? 'dresser' : 'bookcase', w: s.size.w, d: s.size.d, h: s.size.h };
   if (make) out.make = make; else delete out.make;
   return out;
@@ -100,12 +124,31 @@ function solveRows(s, t) {
   const out = [], dividers = [];
   let y = H - t;
   rows.forEach((r, i) => {
-    out.push({ fill: r.fill, y0: y - hs[i], y1: y, h: hs[i] });
+    out.push({ ...r, y0: y - hs[i], y1: y, h: hs[i] });
     y -= hs[i];
     if (divAfter[i]) { dividers.push({ y0: y - t, y1: y }); y -= t; }
   });
   return { baseH, t, rows: out, dividers, ok: hs.every(v => v >= 0.03) };
 }
+/* A door row's doors (r: a row as solveRows places it), for boards t thick: its doors, else one up to DOOR_ONE across inside and two
+   over, set in the opening with the hinges' gap round each. Each leaf: [x0, x1] across and [y0, y1] up from the floor, its width and
+   height, and the side its hinges are on (a pair: each on its outer side; one door: its row's hinge, else the left). */
+const DOOR_ONE = 0.6;
+function doorLeaves(s, r, t) {
+  const g = (HINGES[s.hinges] || HINGES.soft).gap, iw = s.size.w - 2 * t;
+  const n = r.doors === 1 || r.doors === 2 ? r.doors : iw > DOOR_ONE + 1e-9 ? 2 : 1, lw = (iw - (n + 1) * g) / n;
+  return Array.from({ length: n }, (_, i) => {
+    const x0 = -iw / 2 + g + i * (lw + g);
+    return { x0, x1: x0 + lw, y0: r.y0 + g, y1: r.y1 - g, w: lw, h: r.h - 2 * g, side: n === 2 ? (i ? 'right' : 'left') : r.hinge === 'right' ? 'right' : 'left' };
+  });
+}
+/* Where a leaf's hinges go, from the floor: the first and last 9 cm in from its top and bottom edges, as Emuca's chart draws them (a
+   quarter of a short door's height), the rest evenly between. */
+const HINGE_IN = 0.09;
+const hingeYs = (leaf, count) => {
+  const e = Math.min(HINGE_IN, leaf.h / 4), a = leaf.y0 + e, b = leaf.y1 - e;
+  return Array.from({ length: count }, (_, i) => (count === 1 ? (a + b) / 2 : a + (b - a) * i / (count - 1)));
+};
 /* Where a hole is on its board, and the part of the board it must stay inside: [x or z across, y or z along] in the piece's
    coordinates (x across, y up, z to the front, the floor's centre at 0), the hole's centre, and the box it must keep within. */
 function holeAt(s, o, t, tb) {
@@ -174,7 +217,34 @@ function designChecks(s, ctx) {
         add('error', 'runner-rail', `rows/${i}`, `Drawer ${i + 1} from the top is too low for its runners: their rail is ${uMm(run.railH)} high and the drawer’s side would be ${uMm(r.h - 0.04)}.`);
     });
   }
-  if (s.pull === 'none' && !RUNNERS[s.runners].push) add('error', 'no-pull', 'pull', 'With no knobs the drawers need push-to-open runners, or they can’t be opened.');
+  // doors: hung on the hinges Kobo has for their kind (hardware.js), each big enough for its hinges and light enough for them
+  const doorRows = lay.rows.map((r, i) => [r, i]).filter(([r]) => r.fill === 'door'), hg = doorRows.length ? hwHinge(s) : null;
+  if (hg) {
+    const [lo, hi] = hg.door;
+    if ((lo !== null && t < lo - 1e-6) || (hi !== null && t > hi + 1e-6))
+      add('error', 'hinge-thick', 'board/main', `These hinges take doors ${lo !== null && hi !== null ? `${uMm(lo)} to ${uMm(hi)}` : lo !== null ? `at least ${uMm(lo)}` : `at most ${uMm(hi)}`} thick (their cup is sunk into the door), and the doors would be ${uMm(t)}, cut from the main board: choose a board that fits.`);
+    if (lay.ok) for (const [r, i] of doorRows) {
+      const leaves = doorLeaves(s, r, t), lf = leaves[0], path = `rows/${i}`, kg = doorKg(lf, t, ctx.material);
+      if (lf.h < 0.2 - 1e-9) add('error', 'door-short', path, `The door${leaves.length > 1 ? 's' : ''} in row ${i + 1} would be ${uLen(lf.h, 'cut')} high: a door needs ${uLen(0.2, 'in')} for its two hinges. Make the row taller, or make it a drawer.`);
+      else if (!hingeCount(lf.h, kg)) add('error', 'hinge-count', path, `Doors ${uLen(lf.h, 'cut')} high and about ${Math.round(kg)} kg are more than hinges like these carry: make the row lower, or split it into two rows.`);
+      if (lf.w < 0.15 - 1e-9) add('error', 'door-narrow', path, leaves.length > 1 ? `The two doors in row ${i + 1} would each be ${uLen(lf.w, 'cut')} wide: make it one door (doors: 1).`
+        : `A door ${uLen(lf.w, 'cut')} wide is too narrow to hang: make it wider, or leave the row open.`);
+      else if (leaves.length === 1 && lf.w > DOOR_ONE + 1e-9) add('warn', 'door-wide', path, `One door ${uLen(lf.w, 'cut')} wide is heavy on its hinges and swings far into the room: make it a pair (doors: 2).`);
+      if (r.shelves && (r.h - r.shelves * t) / (r.shelves + 1) < 0.1 - 1e-9)
+        add('error', 'door-shelves', path, `${r.shelves} shelves behind the door${leaves.length > 1 ? 's' : ''} in row ${i + 1} would leave ${uLen((r.h - r.shelves * t) / (r.shelves + 1), 'cut')} between them: leave at least ${uLen(0.1, 'in')}, with fewer shelves or a taller row.`);
+      if (s.pull === 'handle' && !HINGES[hg.key].push && !hwPull('handle', lf.h).ok)
+        add('error', 'door-handle-fit', path, `The shortest handle doesn’t fit up a door ${uLen(lf.h, 'in')} high, with ${uLen(0.02, 'in')} of door above and below it: use knobs, or make the row taller.`);
+    }
+  }
+  // the lights: all on one plug-in driver (hwLed), so their watts can't pass the biggest Kobo has
+  if (lay.rows.some(r => r.led)) {
+    const led = hwLed(s, t);
+    if (led.driver && !led.driverRef) add('error', 'led-watts', 'rows', `Its LED strips would draw about ${Math.round(led.watts)} W, and Kobo’s biggest driver gives ${led.biggest} W with a fifth to spare for ${Math.floor(led.biggest / LED_SPARE)} W: light fewer rows.`);
+  }
+  // with no knobs, only what springs open on a push can be opened
+  const stuckD = drawers.length > 0 && !RUNNERS[s.runners].push, stuckE = doorRows.length > 0 && !HINGES[s.hinges].push;
+  if (s.pull === 'none' && (stuckD || stuckE)) add('error', 'no-pull', 'pull', `With no knobs ${stuckD && stuckE ? 'the drawers need push-to-open runners and the doors push-to-open hinges'
+    : stuckD ? 'the drawers need push-to-open runners' : 'the doors need push-to-open hinges'}, or they can’t be opened.`);
   if (drawers.length && s.pull === 'handle' && !RUNNERS[s.runners].push) {
     const fw = w - 2 * t - 0.004, pull = hwPull('handle', fw);
     if (!pull.ok) add('error', 'handle-fit', 'pull', `The shortest handle is ${uLen(pull.len, 'in')} long, and a drawer front ${uLen(fw, 'in')} wide needs ${uLen(0.02, 'in')} of front beside it each side: use knobs, or make it wider.`);
@@ -200,6 +270,8 @@ function designChecks(s, ctx) {
     const across = (a) => at.y + at.r > a.y0 && at.y - at.r < a.y1;
     if (o.on === 'back' || o.on === 'left' || o.on === 'right') {
       if (lay.dividers.some(across)) add('error', 'hole-divider', path, `The ${dia} hole on the ${o.on} crosses a shelf between two rows: move it up or down.`);
+      else if (o.on !== 'back' && hingePlates(s, lay, o.on, t, ctx.material).some(p => at.y + at.r > p.y0 && at.y - at.r < p.y1 && at.z - at.r < p.z1 && at.z + at.r > p.z0))
+        add('error', 'hole-hinge', path, `The ${dia} hole on the ${o.on} is where a door’s hinge is screwed to the side: move it back, or up or down.`);
       else if (drawers.some(across)) add('error', o.on === 'back' ? 'hole-behind-drawer' : 'hole-beside-drawer', path, o.on === 'back'
         ? `The ${dia} hole in the back is behind a drawer, which would catch the cable: put it beside an open row, or in the top, behind the drawers.`
         : `The ${dia} hole on the ${o.on} is where a drawer’s runner goes: put it beside an open row.`);
@@ -222,13 +294,23 @@ function designChecks(s, ctx) {
     }
   });
   if (h > 3 * d && h > 0.9) add('warn', 'tip', 'size', 'It’s tall for its depth: fix it to the wall so it can’t tip over.');
-  const span = w - 2 * t, sag = lay.rows.some(r => r.fill === 'open') ? shelfSags(span, t, ctx.material) : null;
+  const span = w - 2 * t, sag = lay.rows.some(r => r.fill !== 'drawer') ? shelfSags(span, t, ctx.material) : null;
   if (sag) add('warn', 'sag', 'rows', `Shelves ${uLen(span)} wide sag under books in this board; keep them under ${uLen(sag)}, or use a thicker board.`);
   return out;
 }
+/* Where the hinges' plates are screwed to a side (left or right) of a design laid out as lay, for boards t thick of a material: the
+   box each takes on that side, [y0, y1] up and [z0, z1] front to back, behind the door's thickness at each hinge on that side. */
+function hingePlates(s, lay, side, t, material) {
+  const out = [], z1 = s.size.d / 2 - t;
+  for (const r of lay.rows) if (r.fill === 'door') for (const lf of doorLeaves(s, r, t)) {
+    if (lf.side !== side) continue;
+    for (const y of hingeYs(lf, hingeCount(lf.h, doorKg(lf, t, material)) || 2)) out.push({ y0: y - 0.03, y1: y + 0.03, z0: z1 - 0.07, z1 });
+  }
+  return out;
+}
 /* The paths of a design a patch may change (RFC 6902, add, replace and remove only). The API's design.mjs keeps the same list. */
-const DESIGN_PATHS = [/^\/size(\/(w|d|h))?$/, /^\/base(\/(type|h))?$/, /^\/board(\/(main|back))?$/, /^\/rows(\/(\d+|-)(\/(h|fill))?)?$/,
-  /^\/(runners|pull|drawerLen)$/, /^\/holes(\/(\d+|-)(\/(on|u|v|dia))?)?$/];
+const DESIGN_PATHS = [/^\/size(\/(w|d|h))?$/, /^\/base(\/(type|h))?$/, /^\/board(\/(main|back))?$/, /^\/rows(\/(\d+|-)(\/(h|fill|doors|hinge|shelves|led))?)?$/,
+  /^\/(runners|hinges|pull|drawerLen|ledTone)$/, /^\/holes(\/(\d+|-)(\/(on|u|v|dia))?)?$/];
 /* A whole /size or /board changes what it names and keeps the rest: DeepSeek often sends the three sizes as one object, and once
    only some of them. */
 const DESIGN_MERGED = ['size', 'board'];

@@ -24,27 +24,32 @@ function designApply(it, room, design) {
   buildItem(it); syncLamps(); showSelection(); changed(false);
 }
 
-/* What the piece is, in a few rows: its size, the rows from the top (each opening's height), the base, the boards, the runners and
-   what's on the fronts (a real part by its maker and ref, from the hardware library), the holes and what it costs to make when its
+/* What the piece is, in a few rows: its size, the rows from the top (each opening's height), the base, the boards, the runners, the
+   hinges and what's on the fronts (a real part by its maker and ref, from the hardware library), the holes and what it costs to make when its
    boards have prices. */
 function designFacts(p, s) {
-  const c = designCtx(s), rows = solveRows(s, c.t).rows, drawers = s.rows.some(r => r.fill === 'drawer');
+  const c = designCtx(s), rows = solveRows(s, c.t).rows, drawers = s.rows.some(r => r.fill === 'drawer'), doorRow = rows.find(r => r.fill === 'door');
   const main = boardOf('main', s.board.main), back = boardOf('back', s.board.back);
   const kit = cabinetKit(p), cost = kit.cost.reduce((t, x) => t + x.amount, 0);
   const ref = (part, r) => (part ? ` · ${part.maker} ${r || part.ref}` : '');
-  const run = drawers && hwRunner(s, c.t, c.tb), pull = drawers && hwPull(s.pull, s.size.w - 2 * c.t - 0.004);
+  const run = drawers && hwRunner(s, c.t, c.tb), hg = doorRow && hwHinge(s), led = s.rows.some(r => r.led) ? hwLed(s, c.t) : null;
+  // what's on the fronts: sized for the drawers' fronts, else up a door
+  const pull = (drawers || doorRow) && hwPull(s.pull, drawers || s.pull !== 'handle' ? s.size.w - 2 * c.t - 0.004 : doorLeaves(s, doorRow, c.t)[0].h);
+  const fill = (r) => (r.fill === 'drawer' ? 'drawer' : r.fill === 'door' ? (doorLeaves(s, r, c.t).length > 1 ? 'doors' : 'door') : 'open');
   const base = { none: () => 'On the floor', plinth: () => `A plinth, ${uLen(s.base.h, 'in')}`,
     // bought parts to the millimetre, as How it's made lists them ("7.5 cm", not "8 cm")
     legs: () => { const l = hwLeg(s.base.h); return `Legs, ${uLen(l.h, 'cut')}${ref(l.part)}`; },
     castors: () => { const k = hwCastorAt(s.base.h); return `Castors, ${uLen(s.base.h, 'cut')}${ref(k.plain)}`; } }[s.base.type];
   return [
     ['Size', uDims(s.size.w, s.size.d, s.size.h)],
-    ['From the top', rows.map(r => `${r.fill === 'drawer' ? 'drawer' : 'open'} ${uLen(r.h, 'in')}`).join(', ')],
+    ['From the top', rows.map(r => `${fill(r)}${r.led ? ', lit' : ''} ${uLen(r.h, 'in')}`).join(', ')],
     ['Base', base()],
     ['Boards', [main && main.name, back && back.name].filter(Boolean).join(' and ')],
     drawers && ['Runners', `${RUNNERS[s.runners].chip}, ${uLen(run.len, 'in')}${ref(run.part, run.ref)}`],
-    drawers && (s.pull === 'handle' ? ['Handles', `holes ${uMm(pull.centres)} apart${ref(pull.part)}`]
+    doorRow && ['Hinges', `${HINGES[hg.key].chip}, ${hg.angle}°${ref(hg.part)}`],
+    pull && (s.pull === 'handle' ? ['Handles', `holes ${uMm(pull.centres)} apart${ref(pull.part)}`]
       : s.pull === 'knob' ? ['Knobs', pull.part ? ref(pull.part).slice(3) : 'any'] : ['Fronts', 'No knobs']),
+    led && ['Lights', `${led.n === 1 ? 'An LED strip' : `${led.n} LED strips`}, ${LAMP_TONES[led.tone][0].toLowerCase()} white${ref(led.stripRef ? led.strip : null, led.stripRef)}`],
     s.holes.length > 0 && ['Holes', s.holes.map(h => `${uMm(h.dia)} in ${DESIGN_FACE_WORDS[h.on]}`).join(', ')],
     cost > 0 && ['To make', euro(cost)],
   ].filter(Boolean);

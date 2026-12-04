@@ -216,13 +216,23 @@ const SURFACE_LOOK = { wood: [0.6, 0.2, true], tile: [0.35, 0.45, true], vinyl: 
    so the view says to check it before cutting. */
 const RUNNERS = {
   ball: { chip: 'Ball-bearing', about: 'On the drawer’s sides; it comes out all the way.', name: 'Ball-bearing drawer runners', gap: 0.013 },
-  soft: { chip: 'Soft-close', about: 'Ball-bearing, on the drawer’s sides; they pull it shut gently over the last few centimetres.', name: 'Soft-close drawer runners', gap: 0.013 },
+  soft: { chip: 'Soft-close', about: 'Ball-bearing, on the drawer’s sides; they pull it shut gently over the last few centimetres.', name: 'Soft-close drawer runners', gap: 0.013, soft: true },
   push: { chip: 'Push to open', about: 'Ball-bearing, on the drawer’s sides, with a catch instead of knobs: push the front and the drawer springs out.', name: 'Push-to-open drawer runners', gap: 0.013, push: true },
-  hidden: { chip: 'Hidden, soft-close', about: 'Under the drawer, out of sight; it comes out all the way and closes gently.', name: 'Hidden soft-close drawer runners', gap: 0.005, under: true },
+  hidden: { chip: 'Hidden, soft-close', about: 'Under the drawer, out of sight; it comes out all the way and closes gently.', name: 'Hidden soft-close drawer runners', gap: 0.005, under: true, soft: true },
   hiddenPush: { chip: 'Hidden, push to open', about: 'Under the drawer, out of sight, with no knobs: push the front and it springs out.', name: 'Hidden push-to-open drawer runners', gap: 0.005, under: true, push: true },
   rollers: { chip: 'Rollers', about: 'The cheapest: wheels under the drawer’s sides; it comes out three quarters of the way and closes itself at the end.', name: 'Roller drawer runners', gap: 0.013, rollers: true },
 };
+/* The hinges a piece with doors can have, chosen in How it's made beside the runners and kept with the piece (make.hinges). Kobo's
+   doors sit inside the box, so they are inset concealed hinges: a 35 mm cup drilled into the door and a plate screwed to the side.
+   gap: the space round the door each side. angle: how far the door opens, in degrees, when the library's part doesn't say. Push to
+   open has no spring and no knobs or handles: a catch inside pushes the door out. */
+const HINGES = {
+  soft: { chip: 'Soft-close', about: 'Hidden inside, on a 35 mm cup; they pull the door shut gently over the last few degrees.', name: 'Soft-close concealed hinges', gap: 0.002, angle: 110, soft: true },
+  plain: { chip: 'Standard', about: 'Hidden inside, on a 35 mm cup, with a spring that pulls the door shut once it’s nearly closed.', name: 'Concealed hinges', gap: 0.002, angle: 110 },
+  push: { chip: 'Push to open', about: 'Hidden inside, with no spring and a catch instead of knobs: push the door and it springs open.', name: 'Concealed hinges without a spring, with push latches', gap: 0.002, angle: 110, push: true },
+};
 const runnerOf = (p) => { const k = p && p.make && p.make.runners; return Object.prototype.hasOwnProperty.call(RUNNERS, k) ? RUNNERS[k] : RUNNERS.soft; };
+const hingeOf = (p) => { const k = p && p.make && p.make.hinges; return Object.prototype.hasOwnProperty.call(HINGES, k) ? HINGES[k] : HINGES.soft; };
 /* A shop's flooring laid in a room: its picture and the width it shows, how much a pack covers, the price (per pack, or per m² when
    there's no pack), and the room's own extra for cuts. Enough to draw it and count packs. */
 function cleanFlooring(m) {
@@ -243,9 +253,10 @@ function cleanMoulding(m) {
 function cleanMake(m) {
   if (!m || typeof m !== 'object') return null;
   const out = { runners: Object.prototype.hasOwnProperty.call(RUNNERS, m.runners) ? m.runners : null, main: str(m.main, 140) || null, back: str(m.back, 140) || null,
-    spec: cleanLayout(m.spec) };
+    hinges: Object.prototype.hasOwnProperty.call(HINGES, m.hinges) ? m.hinges : null, spec: cleanLayout(m.spec) };
   if (!out.spec) delete out.spec;
-  return out.runners || out.main || out.back || out.spec ? out : null;
+  if (!out.hinges) delete out.hinges;
+  return out.runners || out.main || out.back || out.hinges || out.spec ? out : null;
 }
 /* A lamp's light (engine.js: LAMP_TONES, LAMP_LEVELS): kept only when it isn't the usual warm, normal one, as { light }. */
 function cleanLight(l) {

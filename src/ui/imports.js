@@ -18,11 +18,11 @@ import {
 import {
   AppWindowIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, ArrowUpDownIcon, BanIcon, BookmarkIcon, BadgeCheckIcon, BoxIcon, CalendarIcon, CameraIcon,
   CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CircleCheckIcon, CircleHelpIcon, CircleXIcon, ClockIcon,
-  CopyIcon, CopyPlusIcon, DoorOpenIcon, DownloadIcon, EllipsisVerticalIcon, ExpandIcon, ExternalLinkIcon, EyeIcon, EyeOffIcon, FileIcon,
+  CopyIcon, CopyPlusIcon, DoorClosedIcon, DoorOpenIcon, DownloadIcon, EllipsisVerticalIcon, ExpandIcon, ExternalLinkIcon, EyeIcon, EyeOffIcon, FileIcon,
   FilterIcon, FlagIcon, FocusIcon, FolderOpenIcon, FrameIcon, GlobeIcon, Grid2x2Icon, HammerIcon, HistoryIcon, HouseIcon, ImageIcon, ImagePlusIcon,
-  InfoIcon, LampIcon, LayersIcon, LayoutGridIcon, LinkIcon, ListIcon, LockIcon, LockOpenIcon, LogOutIcon, MailIcon, MapPinIcon,
+  InfoIcon, LampIcon, LayersIcon, LightbulbIcon, LightbulbOffIcon, LayoutGridIcon, LinkIcon, ListIcon, LockIcon, LockOpenIcon, LogOutIcon, MailIcon, MapPinIcon,
   MaximizeIcon, MegaphoneIcon, MenuIcon, MessageSquareTextIcon, Minimize2Icon, MinusIcon, MoonIcon, MoreHorizontalIcon, MoveIcon,
-  PackageIcon, PaintbrushIcon, PaletteIcon, PencilIcon, PlusIcon, ProjectorIcon, Redo2Icon, Rotate3dIcon, RotateCcwIcon, RotateCwIcon,
+  PackageIcon, PaintbrushIcon, PanelBottomCloseIcon, PanelBottomOpenIcon, PaletteIcon, PencilIcon, PlusIcon, ProjectorIcon, Redo2Icon, Rotate3dIcon, RotateCcwIcon, RotateCwIcon,
   RulerIcon, SaveIcon, ScissorsIcon, SearchIcon, SendIcon, SettingsIcon, Share2Icon, ShieldCheckIcon, ShoppingCartIcon,
   SlidersHorizontalIcon, SofaIcon, SquareDashedIcon, StarIcon, StoreIcon, SunIcon, TagIcon, ThumbsUpIcon, ToolboxIcon, TrashIcon,
   TriangleAlertIcon, Undo2Icon, UploadIcon, UserIcon, UserPlusIcon, UsersIcon, WrenchIcon, XIcon,
@@ -32,7 +32,7 @@ import { BookOpenIcon, CompassIcon } from 'lucide-react';
 // The Catalogue's: its groups and the icons of tools, fixings and supplies (kits.js names them).
 import {
   BoltIcon, CircleDotIcon, CylinderIcon, DrillIcon, DropletIcon, EraserIcon, Flower2Icon, GripHorizontalIcon, LampFloorIcon, PaintRollerIcon, PinIcon,
-  RulerDimensionLineIcon, SliceIcon, StickyNoteIcon, SyringeIcon, TestTubeIcon, TriangleRightIcon, WallpaperIcon,
+  RulerDimensionLineIcon, SliceIcon, StickyNoteIcon, SyringeIcon, TestTubeIcon, TriangleRightIcon, WallpaperIcon, PlugIcon, ToggleRightIcon,
 } from 'lucide-react';
 // The studio: its Paint tool, and in the Room tab a radiator's and a rail's lines in the tree, a moulding taken out of its link, a
 // wall's view buttons, and the icons of its pages' sections and choices (a wall's layout, the kinds of finish, the kinds of moulding).

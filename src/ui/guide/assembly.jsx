@@ -38,7 +38,8 @@ function asmGrainUV(geo) {
    - the box, its shelves and the fronts: the board in Textured; in Real the finish (kit.finish), painted on boards that take paint
      (MDF, melamine, a frame's moulding), stained into the grain on the others, as the room draws furniture (oakLike);
    - the drawers' boxes and the back: the board as it comes, in both;
-   - the runners and handles or knobs: metal; castors: dark; legs: wood, the finish's in Real; a piece used whole: its finish.
+   - the doors: as the fronts; the runners, hinges, latches and handles or knobs: metal; castors: dark; legs: wood, the finish's in Real; a piece used whole: its finish;
+   - a light (an LED strip in its profile): its own in every look, Drawing's too, since it takes its light's colour as it comes on (asmDraw).
    Made for each kit (into mats, disposed with it); the board textures are shared (boardTexture, finish.js). */
 function asmLookMats(kit, pc, mats) {
   const mk = (m) => { mats.push(m); return m; }, fin = kit.finish || '#f3f2ed', role = pc.whole ? 'whole' : pc.role || 'carcass';
@@ -49,9 +50,12 @@ function asmLookMats(kit, pc, mats) {
     real: mk(new THREE.MeshStandardMaterial({ color: L.color, map: tex, roughness: L.rough })) });
   const finished = () => (kit.wall || main === 'mdf' || main === 'melamine' ? mk(std(fin, 0.5)) : mk(oakLike(fin)));
   switch (role) {
-    case 'runner': case 'pull': return { textured: mk(new THREE.MeshLambertMaterial({ color: 0xa9a8a3 })),
+    case 'runner': case 'pull': case 'hinge': case 'latch': return { textured: mk(new THREE.MeshLambertMaterial({ color: 0xa9a8a3 })),
       real: mk(new THREE.MeshStandardMaterial({ color: 0xb4b3ae, metalness: 0.75, roughness: 0.32 })) };
     case 'castor': return { textured: mk(new THREE.MeshLambertMaterial({ color: 0x3d3d3b })), real: mk(std(0x303030, 0.6)) };
+    case 'light': { const own = (m) => { m.userData.base = m.color.clone(); return mk(m); };
+      return { drawing: own(new THREE.MeshLambertMaterial({ color: 0xf6f4ef })), textured: own(new THREE.MeshLambertMaterial({ color: 0xdedcd7 })),
+        real: own(new THREE.MeshStandardMaterial({ color: 0xf1f0ec, roughness: 0.35, emissiveIntensity: 2.4 })) }; }
     case 'whole': return { textured: mk(new THREE.MeshLambertMaterial({ color: fin })), real: mk(std(fin, 0.5)) };
     case 'leg': { const pine = boardTexture('pine');
       return { textured: mk(new THREE.MeshLambertMaterial({ color: BOARD_LOOK.pine.color, map: pine })), real: mk(oakLike(fin)) }; }
@@ -70,18 +74,32 @@ function asmApplyLook() {
   const look = st.look = asmLook, real = look === 'real';
   A.r.toneMapping = real ? THREE.NeutralToneMapping : THREE.NoToneMapping;
   if (real && !A.env) A.env = new THREE.PMREMGenerator(A.r).fromScene(new RoomEnvironment(), 0.04).texture;
-  A.s.environment = real ? A.env : null; A.s.environmentIntensity = 0.35;
-  A.hemi.intensity = real ? 1.4 : 2.1; A.hemi.groundColor.set(real ? 0xcdbfa8 : 0xdcd8cf);
-  A.amb.visible = real; A.sun.intensity = real ? 2.4 : 1.1; A.sun.castShadow = real;
+  A.s.environment = real ? A.env : null;
+  A.hemi.groundColor.set(real ? 0xcdbfa8 : 0xdcd8cf);
+  A.amb.visible = real; A.sun.castShadow = real;
   A.ground.visible = real && !st.kit.wall; A.dashes.visible = !real;
-  A.r.setClearColor(real ? 0xf2f2f0 : 0xffffff, 1);
+  asmLight();
   for (const pc of st.pieces) {
-    pc.mesh.material = look === 'drawing' ? (pc.whole ? ASM_MAT.whole : ASM_MAT.face) : pc.looks[look];
+    pc.mesh.material = look === 'drawing' ? (pc.whole ? ASM_MAT.whole : pc.looks.drawing || ASM_MAT.face) : pc.looks[look];
     pc.lines.visible = !real; pc.mesh.castShadow = pc.mesh.receiveShadow = real;
     for (const sl of pc.slides || []) { sl.m.material = pc.mesh.material; sl.l.visible = !real; sl.m.castShadow = sl.m.receiveShadow = real; }
   }
   if (st.wall) { st.wall.material = real ? st.wallReal : ASM_MAT.wall; st.wall.receiveShadow = real; }
   asmDraw();
+}
+/* The stage's light: the look's, and in Real an evening while the piece's own lights are on, the room's light going down as they come
+   up (the brightest of them sets how far: they fade). The shadow stays on, so nothing recompiles. Each strip's spot light shines
+   down from under it in Real only, as bright as it's on; in Drawing and Textured a strip only takes its light's colour (asmDraw). */
+const ASM_DAY = new THREE.Color(0xf2f2f0), ASM_NIGHT = new THREE.Color(0x2e2d2a), ASM_BG = new THREE.Color();
+const ASM_LED_CD = 3;                                       // a strip's spot light, a metre of it (three's units, set by eye)
+function asmLight() {
+  const A = asm, st = asmState; if (!A || !st) return;
+  const real = st.look === 'real', moves = st.kit.moves || [];
+  const lit = real ? Math.max(0, ...moves.map((m, i) => (m.kind === 'light' ? st.open[i] || 0 : 0))) : 0, mix = (a, b) => a + (b - a) * lit;
+  A.hemi.intensity = mix(real ? 1.4 : 2.1, 0.12); A.amb.intensity = mix(0.3, 0.02); A.sun.intensity = mix(real ? 2.4 : 1.1, 0.03);
+  A.s.environmentIntensity = mix(0.35, 0.03);
+  A.r.setClearColor(real ? ASM_BG.copy(ASM_DAY).lerp(ASM_NIGHT, lit) : ASM_BG.set(0xffffff), 1);
+  for (const sp of st.spots) sp.light.intensity = real && sp.pc.obj.visible ? ASM_LED_CD * sp.len * (st.open[sp.pc.act] || 0) : 0;
 }
 /* The page the guide was opened from: where closing goes back to, and the page drawn under it (PageFor, shell.jsx). */
 let guideFrom = 'explore';
@@ -108,7 +126,7 @@ function asmKit() {
   ctl.enableDamping = false;
   ctl.addEventListener('change', asmDraw);
   r.domElement.addEventListener('dblclick', asmDouble);
-  r.domElement.addEventListener('pointerdown', asmDown); r.domElement.addEventListener('pointerup', asmUp);
+  r.domElement.addEventListener('pointerdown', asmDown); r.domElement.addEventListener('pointerup', asmUp); r.domElement.addEventListener('pointermove', asmHover);
   const root = new THREE.Group(), dashes = new THREE.LineSegments(new THREE.BufferGeometry(), ASM_MAT.dash);
   s.add(root, dashes);
   asm = { r, s, cam, ctl, root, dashes, sun, hemi, amb, ground, env: null, el: null, ctrl: null, pad: 0 };
@@ -143,17 +161,33 @@ function asmDraw() {
     pc.obj.position.copy(pc.base).addScaledVector(mv, e);
     pc.lines.material = how === 'fixed' ? ASM_MAT.faint : ASM_MAT.edge;
     pc.at.copy(pc.home).addScaledVector(mv, e);
-    // an open drawer: its box, front and knob out towards the front (z) as far as it's open, its letters with it; its runners'
-    // moving rails out with it (the middle one half as far)
-    const out = pc.drawer !== undefined ? (st.open[pc.drawer] || 0) * st.kit.drawers[pc.drawer].dist : 0;
-    if (out) { pc.obj.position.z += out; pc.at.z += out; }
+    // a drawer that's open (its move, kit.moves): its box, front and knob out towards the front (z) as far as it's open, its letters
+    // with it, and pressed a little in past shut on push-to-open runners; its runners' moving rails out with it (the middle one half as far).
+    // A door: turned about its hinges' line (the outer front edge of its leaf, x and z) by its share of the hinges' angle, out of the
+    // front (dir: -1 hung on the left, 1 on the right), with its cups and knob; pressed a degree or two in on push-to-open hinges
+    const act = pc.act !== undefined ? st.kit.moves[pc.act] : null, o = act ? st.open[pc.act] || 0 : 0;
+    if (act && act.kind === 'slide' && o) { pc.obj.position.z += o * act.dist; pc.at.z += o * act.dist; }
+    if (act && act.kind === 'swing') {
+      const q = ASM_TURN.setFromAxisAngle(ASM_UP, act.dir * o * act.angle * Math.PI / 180), h = ASM_HINGE.set(act.x, 0, act.z);
+      pc.obj.position.copy(pc.base).sub(h).applyQuaternion(q).add(h).addScaledVector(mv, e);
+      pc.obj.quaternion.copy(q).multiply(pc.quat);
+      pc.at.copy(pc.home).sub(h).applyQuaternion(q).add(h).addScaledVector(mv, e);
+    }
+    // a light: its strip takes its light's colour as it comes on (and glows, in Real); its spot light goes where the strip is
+    if (act && act.kind === 'light') {
+      const m = pc.mesh.material, col = st.cols[pc.act];
+      if (m.userData.base) m.color.copy(m.userData.base).lerp(col, o * 0.85);
+      if (m.emissive) m.emissive.copy(col).multiplyScalar(o);
+    }
     if (pc.slides) {
-      const o = st.open[pc.rail] || 0;
-      for (const sl of pc.slides) { sl.o.visible = o > 0.002; sl.o.position.z = sl.z + o * st.kit.drawers[pc.rail].dist * sl.f; sl.l.material = pc.lines.material; }
+      const o = Math.max(0, st.open[pc.rail] || 0);
+      for (const sl of pc.slides) { sl.o.visible = o > 0.002; sl.o.position.z = sl.z + o * st.kit.moves[pc.rail].dist * sl.f; sl.l.material = pc.lines.material; }
     }
     const from = !st.step && pc.from ? pc.home.clone().addScaledVector(pc.from, e) : pc.home.clone();      // in All, from its panel's hole
     if (how === 'apart' && e > 0.03 && pc.move.lengthSq() > 1e-6 && from.distanceToSquared(pc.at) > 1e-6) dash.push(from, pc.at.clone());
   }
+  for (const sp of st.spots) { sp.light.position.copy(sp.pc.obj.position); sp.light.position.y -= sp.drop; sp.light.target.position.copy(sp.light.position); sp.light.target.position.y -= 1; }
+  asmLight();
   A.dashes.geometry.dispose();
   A.dashes.geometry = new THREE.BufferGeometry().setFromPoints(dash);
   A.dashes.computeLineDistances();
@@ -185,6 +219,7 @@ function asmDraw() {
     p.tag.style.left = p.x + 'px'; p.tag.style.top = p.y + 'px'; p.tag.hidden = false;
   });
 }
+const ASM_UP = new THREE.Vector3(0, 1, 0), ASM_TURN = new THREE.Quaternion(), ASM_HINGE = new THREE.Vector3();
 /* Glide the pieces apart (e: 0 together, 1 apart). */
 function asmTo(e) {
   const st = asmState, from = st.e, t0 = performance.now();
@@ -247,7 +282,7 @@ function asmBuild(kit, tags, setStep, setX) {
       new THREE.LineDashedMaterial({ color: 0x6a6a66, dashSize: 0.02, gapSize: 0.012 }));
     ol.material.userData.own = true; ol.computeLineDistances(); A.root.add(ol);
   }
-  const hardware = new Set(['runner', 'pull', 'castor']);
+  const hardware = new Set(['runner', 'pull', 'castor', 'hinge', 'latch', 'light']);
   const pieces = kit.pieces.map(pc => {
     const geo = pc.geo(), obj = new THREE.Group(), lines = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), ASM_MAT.edge);
     if (!pc.whole && !hardware.has(pc.role)) asmGrainUV(geo);
@@ -256,7 +291,7 @@ function asmBuild(kit, tags, setStep, setX) {
     // a runner's moving rails, drawn only when its drawer opens (not parts: the list counts the runner once): the inner one goes
     // with the drawer; full-extension runners have a middle one that goes half as far
     let slides = null;
-    if (pc.rail !== undefined && kit.drawers && kit.drawers[pc.rail]) {
+    if (pc.rail !== undefined && kit.moves && kit.moves[pc.rail]) {
       geo.computeBoundingBox();
       const s = geo.boundingBox.getSize(new THREE.Vector3()), c = geo.boundingBox.getCenter(new THREE.Vector3());
       const slide = (kx, ky, f) => {
@@ -264,14 +299,14 @@ function asmBuild(kit, tags, setStep, setX) {
         o.add(m, l); o.position.copy(c); o.visible = false; obj.add(o);
         return { o, m, l, f, z: c.z };
       };
-      slides = [slide(0.55, 0.7, 1), ...(kit.drawers[pc.rail].partial ? [] : [slide(0.8, 0.85, 0.5)])];
+      slides = [slide(0.55, 0.7, 1), ...(kit.moves[pc.rail].partial ? [] : [slide(0.8, 0.85, 0.5)])];
     }
     const base = new THREE.Vector3(), quat = new THREE.Quaternion(), scale = new THREE.Vector3();
     pc.mat.decompose(base, quat, scale); obj.quaternion.copy(quat);
     geo.computeBoundingBox();
     const home = geo.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(pc.mat);
     A.root.add(obj);
-    return { ...pc, obj, mesh, lines, slides, looks: asmLookMats(kit, pc, mats), base, home, at: home.clone() };
+    return { ...pc, obj, mesh, lines, slides, looks: asmLookMats(kit, pc, mats), base, quat, home, at: home.clone() };
   });
   // the Real look's sun and its shadow: aimed at the piece, wide enough for it all the way apart; on the floor, or on the wall for a frame
   A.root.updateMatrixWorld(true);
@@ -283,39 +318,66 @@ function asmBuild(kit, tags, setStep, setX) {
   A.ground.scale.set(R * 8, R * 8, 1); A.ground.position.set(c.x, 0, c.z);
   const wallReal = wall ? std(0xeceae4, 0.95) : null;
   if (wallReal) mats.push(wallReal);
-  const n = kit.drawers ? kit.drawers.length : 0;
-  return { kit, step: 0, e: 0, pieces, tags, setStep, setX, mats, wall, wallReal, look: asmLook, open: Array(n).fill(0), openTo: Array(n).fill(0), setOpened: null };
+  const n = (kit.moves || []).length;
+  // each light's colour (LAMP_TONES, as the room's lamps), and a spot light under each strip, aimed down, reaching about as far as its
+  // row is tall and a half: no shadow, so it also lights what's below the shelf under it, which is fine for a guide
+  const cols = (kit.moves || []).map(m => (m.kind === 'light' ? new THREE.Color(...LAMP_TONES[LAMP_TONES[m.tone] ? m.tone : 'warm'][2]) : null));
+  const spots = pieces.filter(pc => pc.role === 'light' && pc.act !== undefined).map(pc => {
+    const m = kit.moves[pc.act], light = new THREE.SpotLight(cols[pc.act], 0, Math.max(0.4, (m.h || 0.3) * 1.6), 1.2, 0.85, 2);
+    A.root.add(light, light.target);
+    return { pc, light, len: m.len || 0.5, drop: 0.008 };
+  });
+  return { kit, step: 0, e: 0, pieces, tags, setStep, setX, mats, wall, wallReal, look: asmLook, cols, spots,
+    open: Array(n).fill(0), openTo: Array(n).fill(0), go: Array(n).fill(null), setMoving: null };
 }
-/* Open or shut drawers (which: their indices; to: 1 open, 0 shut), each gliding on its runners while the slider's glide goes on (its own
-   frame, not asmAnim). The switch shows on when every drawer is heading open. */
-let asmDrawerAnim = 0;
-function asmOpen(which, to) {
+/* Open or shut a kit's moving parts (which: their moves' indices, kit.moves; to: 1 open, 0 shut), each the way its hardware moves it
+   (moveAt, kits.js), on its own frame while the slider's glide goes on (not asmAnim). One sent back halfway turns round from where it
+   is. The controls hear where each is heading (setMoving). Someone who asked for less motion sees them there at once. */
+let asmMoveAnim = 0;
+function asmPlay(which, to) {
   const st = asmState; if (!st || !st.open.length) return;
-  for (const i of which) if (i >= 0 && i < st.open.length) st.openTo[i] = to;
-  if (st.setOpened) st.setOpened(st.openTo.filter(v => v === 1).length);
-  cancelAnimationFrame(asmDrawerAnim);
-  let last = performance.now();
+  const t0 = performance.now();
+  for (const i of which) if (i >= 0 && i < st.open.length && st.openTo[i] !== to) { st.openTo[i] = to; st.go[i] = { from: st.open[i], t0 }; }
+  if (st.setMoving) st.setMoving([...st.openTo]);
+  cancelAnimationFrame(asmMoveAnim);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const tick = (now) => {
     if (asmState !== st) return;
-    const k = Math.min(1, Math.max(0, now - last) / 90); last = now;
     let moving = false;
-    st.open = st.open.map((v, i) => { const d = st.openTo[i] - v; if (Math.abs(d) < 0.002) return st.openTo[i]; moving = true; return v + d * k; });
+    st.go.forEach((g, i) => {
+      if (!g) return;
+      const r = moveAt(st.kit.moves[i], g.from, st.openTo[i], now - g.t0, still);
+      st.open[i] = r.at;
+      if (r.done) st.go[i] = null; else moving = true;
+    });
     asmDraw();
-    if (moving) asmDrawerAnim = requestAnimationFrame(tick);
+    if (moving) asmMoveAnim = requestAnimationFrame(tick);
   };
-  asmDrawerAnim = requestAnimationFrame(tick);
+  asmMoveAnim = requestAnimationFrame(tick);
 }
-/* A tap (not a drag that turns the view) on a drawer opens or shuts it. */
+/* Each kind of move's icons, shut and open (or off and on). */
+const ASM_MOVE_ICONS = { slide: [PanelBottomCloseIcon, PanelBottomOpenIcon], swing: [DoorClosedIcon, DoorOpenIcon], light: [LightbulbOffIcon, LightbulbIcon] };
+/* The piece under the pointer: the nearest one it meets, so a drawer behind a side panel isn't reached through it. */
+function asmPick(e) {
+  const A = asm, st = asmState; if (!A || !st) return null;
+  const b = A.r.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1), A.cam);
+  const hit = ray.intersectObjects(st.pieces.filter(pc => pc.obj.visible).map(pc => pc.mesh), false)[0];
+  return hit ? st.pieces.find(x => x.mesh === hit.object) || null : null;
+}
+/* A tap (not a drag that turns the view) on a part that moves (a drawer) opens or shuts it; the pointer shows which parts do. */
 let asmPress = null;
 function asmDown(e) { asmPress = e.button === 0 ? { x: e.clientX, y: e.clientY } : null; }
 function asmUp(e) {
-  const A = asm, st = asmState, p = asmPress; asmPress = null;
-  if (!A || !st || !p || !st.open.length || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5) return;
-  const b = A.r.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
-  ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1), A.cam);
-  const objs = st.pieces.filter(pc => pc.drawer !== undefined && pc.obj.visible).map(pc => pc.mesh), hit = ray.intersectObjects(objs, false)[0];
-  const pc = hit && st.pieces.find(x => x.mesh === hit.object);
-  if (pc) asmOpen([pc.drawer], st.openTo[pc.drawer] === 1 ? 0 : 1);
+  const st = asmState, p = asmPress; asmPress = null;
+  if (!st || !p || !st.open.length || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5) return;
+  const pc = asmPick(e);
+  if (pc && pc.act !== undefined) asmPlay([pc.act], st.openTo[pc.act] === 1 ? 0 : 1);
+}
+function asmHover(e) {
+  const A = asm, st = asmState; if (!A || !st || e.buttons || e.pointerType === 'touch') return;
+  const pc = st.open.length ? asmPick(e) : null;
+  A.r.domElement.style.cursor = pc && pc.act !== undefined ? 'pointer' : '';
 }
 /* The materials the last kit's looks were made of (asmLookMats): the scene's own go with disposeTree. */
 function asmDisposeLooks() {
@@ -711,6 +773,24 @@ function AsmMakeAbout({ P }) {
 }
 /* The Parts tab: the parts, the boards or runners chosen for them, and how they're cut from boards or strips (or what's in IKEA's
    boxes). */
+/* The kind of runners or hinges a cabinet is made with (RUNNERS, HINGES: app-data.js), as chips (UI_CONTROLS: an input). Choosing
+   one keeps it with the piece where the guide can (kit.choose) and rebuilds the guide, the parts moving the way the new kind does. */
+function AsmKindChips({ kit, which, title, kinds }) {
+  const now = kit[which], id = `asm-${which}-h`;
+  return (
+    <>
+      <AsmH id={id}>{title}</AsmH>
+      <Stack direction="row" role="group" aria-labelledby={id} sx={{ flexWrap: 'wrap', gap: 2 }}>
+        {Object.entries(kinds).map(([key, r]) => (
+          <Chip key={key} label={r.chip} clickable={!!kit.choose} aria-pressed={key === now} data-runner={which === 'runners' ? key : undefined} data-hinge={which === 'hinges' ? key : undefined}
+            color={key === now ? 'primary' : 'default'} variant={key === now ? 'filled' : 'outlined'}
+            onClick={() => { if (kit.choose && key !== now && asmNow && asmNow.kit === kit) { kit.choose({ [which]: key }); openAssembly(kit.source(), true); } }} />
+        ))}
+      </Stack>
+      <AsmNote>{kinds[now].about} Sizes vary between brands: check the {which}’ sheet before {which === 'hinges' ? 'drilling' : 'cutting'}.</AsmNote>
+    </>
+  );
+}
 function AsmParts({ kit }) {
   const st = kit.stock, boxed = st.kind === 'box', many = boxed && st.boxes.length > 1, strips = st.kind === 'strips';
   const wholeBy = (letter) => { const pc = asmState && asmState.pieces.find(x => x.whole && x.letter === letter); if (pc) asmWhole(pc.whole); };
@@ -719,8 +799,8 @@ function AsmParts({ kit }) {
       <AsmH>Parts</AsmH>
       {kit.alike && <AsmNote>{kit.alike}</AsmNote>}
       <AsmList>
-        {kit.parts.map(p => (
-          <AsmRow key={p.letter} lead={<AsmTag>{p.letter}</AsmTag>} title={p.name} small={[p.size, p.each, p.note].filter(Boolean).join(' · ')}
+        {kit.parts.map((p, i) => (
+          <AsmRow key={`${p.letter}-${i}`} lead={<AsmTag>{p.letter}</AsmTag>} title={p.name} small={[p.size, p.each, p.note].filter(Boolean).join(' · ')}
             end={<>{p.go && <Link component="button" type="button" data-whole={p.letter} onClick={() => wholeBy(p.letter)} sx={{ fontSize: 12.5, fontWeight: 700 }}>Its guide</Link>}<Num sx={{ flex: 'none' }}>× {p.count}</Num></>} />
         ))}
       </AsmList>
@@ -732,19 +812,8 @@ function AsmParts({ kit }) {
           {!boardList('main').some(b => b.ref.startsWith('shop:')) && <AsmNote>No wood shop lists its boards in Kobo yet: these are Kobo’s basic ones, with no price. Shops can list theirs under For shops.</AsmNote>}
         </>
       )}
-      {kit.runners && (
-        <>
-          <AsmH id="asm-run-h">Runners</AsmH>
-          <Stack direction="row" role="group" aria-labelledby="asm-run-h" sx={{ flexWrap: 'wrap', gap: 2 }}>
-            {Object.entries(RUNNERS).map(([key, r]) => (
-              <Chip key={key} label={r.chip} clickable={!!kit.choose} aria-pressed={key === kit.runners} data-runner={key}
-                color={key === kit.runners ? 'primary' : 'default'} variant={key === kit.runners ? 'filled' : 'outlined'}
-                onClick={() => { if (key !== kit.runners && asmNow && asmNow.kit === kit) { kit.choose({ runners: key }); openAssembly(kit.source(), true); } }} />
-            ))}
-          </Stack>
-          <AsmNote>{RUNNERS[kit.runners].about} Sizes vary between brands: check the runners’ sheet before cutting.</AsmNote>
-        </>
-      )}
+      {kit.runners && <AsmKindChips kit={kit} which="runners" title="Runners" kinds={RUNNERS} />}
+      {kit.hinges && <AsmKindChips kit={kit} which="hinges" title="Hinges" kinds={HINGES} />}
       <AsmH>{strips ? 'Cut from strips' : boxed ? (many ? 'In the boxes' : 'In the box') : 'Cut from boards'}</AsmH>
       {strips && (
         <>
@@ -931,7 +1000,8 @@ function AsmBody({ now, phone, page }) {
   const kit = now.kit;
   const stage = useRef(null), ctrl = useRef(null), labels = useRef(null), info = useRef(null), closeBtn = useRef(null), tabsRef = useRef(null);
   const [step, setStep] = useState(0), [x, setX] = useState(0), [tab, setTab] = useState('parts'), [look, setLook] = useState(asmLook);
-  const [opened, setOpened] = useState(0), nDrawers = kit.drawers ? kit.drawers.length : 0;
+  // what each of the kit's moving parts is heading to (kit.moves; asmPlay): 1 open, 0 shut
+  const moves = kit.moves || [], [moving, setMoving] = useState([]), opens = moves.map((m, i) => (m.kind === 'light' ? -1 : i)).filter(i => i >= 0);
   // Photos: the maker's pictures in the stage, in place of the 3D (a published piece's, when it has some)
   const pics = (kit.piece && kit.piece.pictures) || [], [photos, setPhotos] = useState(false), [photoAt, setPhotoAt] = useState(0), showPhotos = photos && pics.length > 0;
   const looks = pics.length ? [...ASM_LOOKS, ['photos', 'Photos']] : ASM_LOOKS;
@@ -951,20 +1021,22 @@ function AsmBody({ now, phone, page }) {
     const was = gaScreenNow; gaScreenNow = 'guide';
     closeBtn.current && closeBtn.current.focus();
     return () => {
-      ro.disconnect(); cancelAnimationFrame(asmAnim); cancelAnimationFrame(asmDrawerAnim);
+      ro.disconnect(); cancelAnimationFrame(asmAnim); cancelAnimationFrame(asmMoveAnim);
       asmDisposeLooks(); disposeTree(A.root); A.root.clear(); asmState = null; A.el = A.ctrl = null;
       pauseRoom(false); gaScreenNow = was;
     };
   }, []);
   // the scene for this kit (made again when the same thing is made with another board or runner: the step, slider and scroll stay)
   useLayoutEffect(() => {
-    const was = now.keep && asmState ? { step: asmState.step, e: asmState.target ?? asmState.e, scroll: info.current.scrollTop } : null;
+    const was = now.keep && asmState ? { step: asmState.step, e: asmState.target ?? asmState.e, scroll: info.current.scrollTop, to: asmState.openTo } : null;
     cancelAnimationFrame(asmAnim);
-    cancelAnimationFrame(asmDrawerAnim);
+    cancelAnimationFrame(asmMoveAnim);
     asmState = asmBuild(kit, [...labels.current.children], setStep, setX);
-    asmState.setOpened = setOpened;
+    asmState.setMoving = setMoving;
+    // the same piece with another board or runner keeps what was open, if it still has as many moving parts
+    if (was && was.to.length === asmState.open.length) { asmState.openTo = [...was.to]; asmState.open = [...was.to]; }
     asmApplyLook();
-    setStep(0); setX(0); setOpened(0);
+    setStep(0); setX(0); setMoving([...asmState.openTo]);
     asmResize();
     if (was) { asmState.e = was.e; setX(Math.round(was.e * 100)); asmGoStep(Math.min(was.step, kit.steps.length), was.e); info.current.scrollTop = was.scroll; return; }
     info.current.scrollTop = 0; setTab(asmAboutOn(kit) ? 'about' : 'parts'); setPhotos(false); setPhotoAt(0); asmFit(); asmGoStep(0);
@@ -1014,12 +1086,26 @@ function AsmBody({ now, phone, page }) {
               onChange={(e, v) => { if (!asmState) return; cancelAnimationFrame(asmAnim); asmState.e = asmState.target = v / 100; setX(v); asmDraw(); }} />
             <span>Apart</span>
           </Stack>
-          {/* the drawers out on their runners (UI_CONTROLS: a setting, so a switch); a tap on one opens or shuts just that one */}
-          {nDrawers > 0 && (
-            <FormControlLabel label="Open the drawers" title="Or tap a drawer to open or shut it"
-              control={<Switch size="small" checked={opened === nDrawers} data-ga="asm-drawers" onChange={(e, on) => asmOpen(kit.drawers.map((_, i) => i), on ? 1 : 0)} />}
-              sx={{ m: 0, pl: 2, pr: 4, minHeight: 44, gap: 1, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 999,
-                '& .MuiFormControlLabel-label': { fontSize: 12, fontWeight: 700, color: 'text.secondary' } }} />
+          {/* the parts that move, each on its own (UI_CONTROLS rule 3: an icon toggle each, its icon showing its state, its name in the
+              tooltip), in the order they are from the top; a switch for all of them at once; and a tap on a part on the model */}
+          {moves.length > 0 && (
+            <Stack direction="row" role="group" aria-label="Open and shut" sx={{ alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', pl: opens.length ? 2 : 1, pr: 1,
+              minHeight: 44, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 999 }}>
+              {opens.length > 1 && (
+                <FormControlLabel label="Open it all" title="Or tap a part to open or shut it"
+                  control={<Switch size="small" checked={opens.every(i => moving[i] === 1)} data-ga="asm-open-all" onChange={(e, on) => asmPlay(opens, on ? 1 : 0)} />}
+                  sx={{ m: 0, mr: 1, gap: 1, '& .MuiFormControlLabel-label': { fontSize: 12, fontWeight: 700, color: 'text.secondary' } }} />
+              )}
+              {moves.map((m, i) => {
+                const on = moving[i] === 1, Icon = ASM_MOVE_ICONS[m.kind][on ? 1 : 0];
+                return (
+                  <Tooltip key={i} title={`${m.name}: ${on ? (m.kind === 'light' ? 'on' : 'open') : (m.kind === 'light' ? 'off' : 'shut')}`}>
+                    <IconButton aria-label={m.name} aria-pressed={on} data-ga={`asm-move-${m.kind}`} onClick={() => asmPlay([i], on ? 0 : 1)}
+                      sx={{ width: 44, height: 44, color: on ? 'primary.main' : 'text.secondary' }}><Icon size={20} /></IconButton>
+                  </Tooltip>
+                );
+              })}
+            </Stack>
           )}
         </Stack>
       </Box>

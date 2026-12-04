@@ -1,5 +1,5 @@
 {
- "about": "The hardware Kobo picks for its cabinets (src/hardware.js), read on 2026-12-03 from its makers’ own pages: the runners from Hettich’s Spanish eShop (shop.hettich.com/es_ES; the roller runners from its UK shop and catalogue page 414), the castors, handles and knob from Emuca’s (emuca.com/es), chosen because amazon.es sells each by its own reference. Every number as the page or its family table publishes it, in metres and kg; null where it publishes none. No prices: neither shop shows them to the public. amazon: the part’s own listing on amazon.es (one a length for runners), only where the listing’s page names the same reference (amazonChecked), with amazonPack how many come in it; How it’s made links there, else to the maker’s page (url, urls), where pack is how many come in one. A castor kit (brakes) is four castors, that many with brakes. docs/CATALOG.md says how to add a part.",
+ "about": "The hardware Kobo picks for its cabinets (src/hardware.js), read on 2026-12-03 from its makers’ own pages: the runners from Hettich’s Spanish eShop (shop.hettich.com/es_ES; the roller runners from its UK shop and catalogue page 414), the castors, handles, knob, hinges, push latch and LED parts from Emuca’s (emuca.com/es; the hinges, latch and LED parts read on 2026-12-04), chosen because amazon.es sells each by its own reference (all but the push-to-open hinge, its latch and the LED parts, which Amazon doesn’t list: those link to Emuca). Every number as the page or its family table publishes it, in metres and kg; null where it publishes none. No prices: neither shop shows them to the public. amazon: the part’s own listing on amazon.es (one a length for runners), only where the listing’s page names the same reference (amazonChecked), with amazonPack how many come in it; How it’s made links there, else to the maker’s page (url, urls), where pack is how many come in one. A castor kit (brakes) is four castors, that many with brakes. docs/CATALOG.md says how to add a part.",
  "checked": "2026-12-03",
  "parts": [
   {
@@ -528,6 +528,171 @@
    "amazon": "https://www.amazon.es/dp/B0D31WM4ZY",
    "amazonPack": 10,
    "amazonChecked": "2026-12-03"
+  },
+  {
+   "id": "emuca-1011507",
+   "maker": "Emuca",
+   "ref": "1011507",
+   "checked": "2026-12-04",
+   "kind": "hinge",
+   "type": "soft",
+   "name": "X91 inset hinge, soft-close, with its screw-on plate",
+   "url": "https://www.emuca.com/es/bisagras/x91-con-cierre-suave/cazoleta-35-con-apertura-105/kit-de-bisagra-supercodo-x91-con-cierre-suave-y-suplemento-10115",
+   "cup": 0.035,
+   "cupDepth": null,
+   "boring": [
+    0.003,
+    0.007
+   ],
+   "door": [
+    0.014,
+    0.024
+   ],
+   "angle": 105,
+   "plate": true,
+   "pack": 20,
+   "amazon": "https://www.amazon.es/dp/B07636HYLG",
+   "amazonPack": 20,
+   "amazonChecked": "2026-12-04"
+  },
+  {
+   "id": "emuca-1011207",
+   "maker": "Emuca",
+   "ref": "1011207",
+   "checked": "2026-12-04",
+   "kind": "hinge",
+   "type": "plain",
+   "name": "X91N inset hinge, self-closing, with its screw-on plate",
+   "url": "https://www.emuca.com/es/bisagras/x91n/cazoleta-35-con-apertura-105/kit-de-bisagra-supercodo-x91n-con-suplemento-10112",
+   "cup": 0.035,
+   "cupDepth": null,
+   "boring": [
+    0.003,
+    0.007
+   ],
+   "door": [
+    0.014,
+    0.024
+   ],
+   "angle": 105,
+   "plate": true,
+   "pack": 20,
+   "amazon": "https://www.amazon.es/dp/B07636LNR4",
+   "amazonPack": 20,
+   "amazonChecked": "2026-12-04"
+  },
+  {
+   "id": "emuca-1044207",
+   "maker": "Emuca",
+   "ref": "1044207",
+   "checked": "2026-12-04",
+   "kind": "hinge",
+   "type": "push",
+   "name": "X91N inset hinge without a spring, for push latches",
+   "url": "https://www.emuca.com/es/bisagras/x91n/cazoleta-35-sin-muelle-con-apertura-105/bisagra-supercodo-x91n-sin-muelle-10442",
+   "cup": 0.035,
+   "cupDepth": null,
+   "boring": [
+    0.003,
+    0.007
+   ],
+   "door": [
+    0.014,
+    0.024
+   ],
+   "angle": 105,
+   "plate": false,
+   "plateRef": "1041507",
+   "plateUrl": "https://www.emuca.com/es/bisagras/x91-con-cierre-suave/suplementos-x91/suplemento-para-bisagra-x91-x92-para-atornillar-con-regulacion-excentrica-10415",
+   "pack": 200
+  },
+  {
+   "id": "emuca-1900521",
+   "maker": "Emuca",
+   "ref": "1900521",
+   "checked": "2026-12-04",
+   "kind": "latch",
+   "type": "push",
+   "name": "Push Lite magnetic push latch, screw-on, 80 mm",
+   "url": "https://www.emuca.com/es/lote-de-10-cierres-de-puerta-para-atornillar-en-el-mueble-con-regulacion-push-lite-longitud-80mm-magnetico-plastico-gris-1900521",
+   "len": 0.08,
+   "adjust": [
+    -0.001,
+    0.005
+   ],
+   "magnet": true,
+   "pack": 10
+  },
+  {
+   "id": "emuca-5205420",
+   "maker": "Emuca",
+   "ref": "5205420",
+   "checked": "2026-12-04",
+   "kind": "led",
+   "type": "strip",
+   "name": "Lynx Premium LED strip, 24 V, 9.6 W/m",
+   "url": "https://www.emuca.com/es/iluminacion/tiras-led/lynx-premium-24-v-dc/tira-led-lynx-premium-9-6-w-m-ip20-24v-dc-52053",
+   "volts": 24,
+   "wPerM": 9.6,
+   "lmPerM": 1046,
+   "kelvin": 2700,
+   "tones": {
+    "warm": "5205420",
+    "neutral": "5205320"
+   },
+   "cutEvery": 0.05,
+   "reel": 10,
+   "dimmable": true,
+   "pack": 1
+  },
+  {
+   "id": "emuca-5148762",
+   "maker": "Emuca",
+   "ref": "5148762",
+   "checked": "2026-12-04",
+   "kind": "led",
+   "type": "profile",
+   "name": "Lynx surface profile with a curved opal diffuser, matt anodised",
+   "url": "https://www.emuca.com/es/iluminacion/tiras-led/perfiles-lynx/perfiles-lynx-de-superficie-para-tiras-led-51487",
+   "w": 0.018,
+   "h": 0.0107,
+   "len": 2.35,
+   "endCapsRef": "5143421",
+   "pack": 8
+  },
+  {
+   "id": "emuca-5152520",
+   "maker": "Emuca",
+   "ref": "5152520",
+   "checked": "2026-12-04",
+   "kind": "led",
+   "type": "driver",
+   "name": "Smart LED converter, 24 V, plug-in",
+   "url": "https://www.emuca.com/es/iluminacion/convertidores-y-sensores/convertidores-smart/convertidor-led-smart-24v-dc-miniled-51524",
+   "volts": 24,
+   "watts": 30,
+   "byWatts": {
+    "30": "5152520",
+    "60": "5152620",
+    "90": "5152720",
+    "150": "5233020"
+   },
+   "outputs": 6,
+   "pack": 4
+  },
+  {
+   "id": "emuca-5153125",
+   "maker": "Emuca",
+   "ref": "5153125",
+   "checked": "2026-12-04",
+   "kind": "led",
+   "type": "switch",
+   "name": "Smart switch and door sensor, 12/24 V",
+   "url": "https://www.emuca.com/es/iluminacion/convertidores-y-sensores/sensores-smart/sensor-led-smart-switch-door-simple-interruptor-proximidad-superficie-12v-dc-24v-dc-51531",
+   "volts": 24,
+   "maxW": 72,
+   "range": 0.1,
+   "pack": 4
   }
  ]
 }

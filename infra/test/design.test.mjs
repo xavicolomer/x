@@ -7,15 +7,15 @@ import vm from 'node:vm';
 
 const src = (f) => readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8');
 // the app's own runners (app-data.js), cut out of it as the evals do
-const appData = src('app-data.js'), RUNNERS = new Function(`${appData.slice(appData.indexOf('const RUNNERS = {'), appData.indexOf('const runnerOf'))} return RUNNERS;`)();
-const ctx = vm.createContext({ RUNNERS, cleanMake: (m) => m, uLen: (m) => `${(m * 100).toFixed(1)} cm`, uMm: (m) => `${Math.round(m * 1000)} mm` });
+const appData = src('app-data.js'), { RUNNERS, HINGES } = new Function(`${appData.slice(appData.indexOf('const RUNNERS = {'), appData.indexOf('const runnerOf'))} return { RUNNERS, HINGES };`)();
+const ctx = vm.createContext({ RUNNERS, HINGES, cleanMake: (m) => m, uLen: (m) => `${(m * 100).toFixed(1)} cm`, uMm: (m) => `${Math.round(m * 1000)} mm` });
 // with an empty hardware library (src/hardware.js): the generic runners, legs and knobs Kobo had before it; the library's own tests
 // are in hardware.test.mjs
 vm.runInContext(`const HARDWARE = { parts: [] };\n${src('hardware.js')}\n${src('design.js')}`, ctx);
 // each result copied out of the context, so its objects compare with this file's (deepEqual checks prototypes)
 const D = (name) => { const f = vm.runInContext(name, ctx); return (...a) => JSON.parse(JSON.stringify(f(...a))); };
-const [pieceDesign, cleanDesign, solveRows, designChecks, applyDesignPatch, designToPiece] =
-  ['pieceDesign', 'cleanDesign', 'solveRows', 'designChecks', 'applyDesignPatch', 'designToPiece'].map(D);
+const [pieceDesign, cleanDesign, solveRows, designChecks, applyDesignPatch, designToPiece, doorLeaves, cleanLayout] =
+  ['pieceDesign', 'cleanDesign', 'solveRows', 'designChecks', 'applyDesignPatch', 'designToPiece', 'doorLeaves', 'cleanLayout'].map(D);
 const boards = { t: 0.018, tb: 0.003, sheet: { len: 2.44, wid: 1.22 }, backSheet: { len: 2.44, wid: 1.22 }, material: 'pine' };
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} ≠ ${b}`);
 const codes = (s) => designChecks(s, boards).map(c => c.code);
@@ -50,7 +50,7 @@ test('design: rows share the body, with a board between rows unless both are dra
 
 test('design: cleaning clamps what a model or a file sends', () => {
   const s = cleanDesign({ size: { w: 9, d: 'x', h: -1 }, base: { type: 'castle', h: 3 }, runners: 'magic', pull: 'rope',
-    rows: Array.from({ length: 20 }, () => ({ h: '3 fr', fill: 'door' })), holes: [{ on: 'roof' }, { on: 'top', dia: 2, u: 'center', v: 0.1 }] });
+    rows: Array.from({ length: 20 }, () => ({ h: '3 fr', fill: 'wardrobe' })), holes: [{ on: 'roof' }, { on: 'top', dia: 2, u: 'center', v: 0.1 }] });
   assert.deepEqual(s.size, { w: 3, d: 0.4, h: 0.15 });
   assert.deepEqual(s.base, { type: 'none', h: 0 });
   assert.equal(s.runners, 'soft'); assert.equal(s.pull, 'knob');
@@ -119,6 +119,67 @@ test('design: holes stay inside their board and away from the drawers', () => {
   const lay = solveRows(open, 0.018), mid = (lay.rows[0].y0 + lay.rows[0].y1) / 2;
   assert.deepEqual(codes(cleanDesign({ ...open, holes: [{ on: 'back', u: 'center', v: mid, dia: 0.04 }] })), []);   // behind the open row: fine
   assert.ok(codes(cleanDesign({ ...open, holes: [{ on: 'back', u: 'center', v: lay.dividers[0].y0, dia: 0.04 }] })).includes('hole-divider'));
+});
+
+/* A cupboard: an open shelf over a row behind doors, on a plinth. */
+const cupboard = (rows, more = {}) => cleanDesign({ size: { w: 0.8, d: 0.4, h: 0.9 }, base: { type: 'plinth', h: 0.07 }, pull: 'knob', ...more,
+  rows: rows || [{ h: 0.25, fill: 'open' }, { h: '1fr', fill: 'door' }] });
+
+test('design: a door row keeps its doors, hinge side and shelves, and only a door row does; rows from before stay {h, fill}', () => {
+  const s = cleanDesign({ rows: [{ h: '1fr', fill: 'door', doors: 2, hinge: 'right', shelves: 7, led: true }, { h: '1fr', fill: 'open', doors: 2, hinge: 'left', led: 'yes' },
+    { h: '1fr', fill: 'drawer', led: true }, { h: '1fr', fill: 'door', doors: 3, hinge: 'up', shelves: 0 }], hinges: 'push', ledTone: 'cool' });
+  assert.deepEqual(s.rows, [{ h: '1fr', fill: 'door', doors: 2, hinge: 'right', shelves: 3, led: true }, { h: '1fr', fill: 'open' }, { h: '1fr', fill: 'drawer' }, { h: '1fr', fill: 'door' }]);
+  assert.equal(s.hinges, 'push'); assert.equal(s.ledTone, 'cool');
+  assert.equal(night.hinges, 'soft'); assert.equal(night.ledTone, 'warm');
+  assert.equal(cleanDesign({ hinges: 'piano' }).hinges, 'soft');
+  // the layout a piece keeps: the usual warm light isn't written, and a piece from before reads back as it was
+  assert.equal(cleanLayout({ rows: [{ h: '1fr', fill: 'open' }], ledTone: 'warm' }).ledTone, undefined);
+  assert.equal(cleanLayout({ rows: [{ h: '1fr', fill: 'open' }], ledTone: 'neutral' }).ledTone, 'neutral');
+  const p = designToPiece({ ref: 'basic:shelf', kind: 'bookcase', name: 'Cupboard', w: 0.8, d: 0.4, h: 0.9 }, cupboard(null, { hinges: 'plain' }));
+  assert.equal(p.kind, 'bookcase'); assert.equal(p.make.hinges, 'plain');
+  assert.deepEqual(p.make.spec.rows, [{ h: 0.25, fill: 'open' }, { h: '1fr', fill: 'door' }]);
+  assert.equal(pieceDesign(p).hinges, 'plain');
+  // a patch may set them
+  const { design, skipped } = applyDesignPatch(cupboard(), [{ op: 'add', path: '/rows/1/doors', value: 2 }, { op: 'replace', path: '/hinges', value: 'push' },
+    { op: 'add', path: '/rows/0/led', value: true }, { op: 'replace', path: '/ledTone', value: 'neutral' }, { op: 'add', path: '/rows/1/shelves', value: 1 }]);
+  assert.equal(skipped, 0);
+  assert.deepEqual(design.rows, [{ h: 0.25, fill: 'open', led: true }, { h: '1fr', fill: 'door', doors: 2, shelves: 1 }]);
+  assert.equal(design.hinges, 'push'); assert.equal(design.ledTone, 'neutral');
+  assert.deepEqual(applyDesignPatch(design, [{ op: 'remove', path: '/rows/1/doors' }]).design.rows[1], { h: '1fr', fill: 'door', shelves: 1 });
+});
+
+test('design: doors, one up to 60 cm across inside and a pair over, with the hinges’ gap round each', () => {
+  const lay = solveRows(cupboard(), 0.018), row = lay.rows[1];
+  const two = doorLeaves(cupboard(), row, 0.018);                             // 76.4 cm inside: a pair
+  assert.equal(two.length, 2); assert.deepEqual(two.map(l => l.side), ['left', 'right']);
+  near(two[0].w, (0.764 - 3 * 0.002) / 2); near(two[0].x0, -0.382 + 0.002); near(two[1].x1, 0.382 - 0.002);
+  near(two[0].y0, row.y0 + 0.002); near(two[0].h, row.h - 0.004);
+  const narrow = cleanDesign({ ...cupboard(), size: { w: 0.5, d: 0.4, h: 0.9 } }), one = doorLeaves(narrow, solveRows(narrow, 0.018).rows[1], 0.018);
+  assert.equal(one.length, 1); assert.equal(one[0].side, 'left'); near(one[0].w, 0.464 - 0.004);
+  assert.equal(doorLeaves(narrow, { ...solveRows(narrow, 0.018).rows[1], hinge: 'right' }, 0.018)[0].side, 'right');
+  assert.equal(doorLeaves(cupboard(), { ...row, doors: 1 }, 0.018).length, 1);
+  // a board between the open row and the doors, as between any two rows that aren't both drawers
+  assert.equal(lay.dividers.length, 1);
+});
+
+test('design: doors hang on hinges that fit them; the checks say what doesn’t', () => {
+  assert.deepEqual(designChecks(cupboard(), boards).filter(c => c.level === 'error'), []);
+  assert.ok(codes(cupboard([{ h: 0.25, fill: 'open' }, { h: '1fr', fill: 'door', doors: 1 }])).includes('door-wide'));
+  assert.ok(codes(cleanDesign({ ...cupboard(), size: { w: 0.3, d: 0.4, h: 0.9 }, rows: [{ h: '1fr', fill: 'door', doors: 2 }] })).includes('door-narrow'));
+  assert.ok(codes(cupboard([{ h: '1fr', fill: 'open' }, { h: 0.15, fill: 'door' }])).includes('door-short'));
+  assert.ok(designChecks(cupboard(), { ...boards, t: 0.012 }).some(c => c.code === 'hinge-thick' && c.path === 'board/main'));
+  assert.ok(codes(cleanDesign({ ...cupboard(), size: { w: 0.5, d: 0.5, h: 2.6 }, base: { type: 'none' }, rows: [{ h: '1fr', fill: 'door' }] })).includes('hinge-count'));
+  assert.ok(codes(cupboard([{ h: 0.25, fill: 'open' }, { h: 0.3, fill: 'door', shelves: 3 }, { h: '1fr', fill: 'open' }])).includes('door-shelves'));
+  // no knobs: the doors need push-to-open hinges; a piece with no drawers and no doors has nothing to open
+  assert.ok(codes(cupboard(null, { pull: 'none' })).includes('no-pull'));
+  assert.ok(!codes(cupboard(null, { pull: 'none', hinges: 'push' })).includes('no-pull'));
+  assert.ok(!codes(cupboard([{ h: '1fr', fill: 'open' }], { pull: 'none' })).includes('no-pull'));
+  const both = designChecks(cupboard([{ h: 0.15, fill: 'drawer' }, { h: '1fr', fill: 'door' }], { pull: 'none', runners: 'push' }), boards).find(c => c.code === 'no-pull');
+  assert.match(both.msg, /^With no knobs the doors need push-to-open hinges/);
+  // a hole in the side where a hinge's plate is screwed, and one well behind it
+  const lay = solveRows(cupboard(), 0.018), y = lay.rows[1].y1 - 0.002 - 0.09;
+  assert.ok(codes(cupboard(null, { holes: [{ on: 'left', u: 0.05, v: y, dia: 0.03 }] })).includes('hole-hinge'));
+  assert.deepEqual(codes(cupboard(null, { holes: [{ on: 'left', u: 0.25, v: y, dia: 0.03 }] })), []);
 });
 
 test('design: back onto a piece, its layout in make.spec and its kind from its rows', () => {

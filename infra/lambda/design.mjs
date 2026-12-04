@@ -1,5 +1,5 @@
 /* Describe it: what the API sends DeepSeek and what it takes back (POST /api/me/design, api.mjs). The app sends a person's words and
-   the design of the piece as it is (src/design.js: a Kobo cabinet's size, base, boards, rows, runners, knobs and holes); DeepSeek
+   the design of the piece as it is (src/design.js: a Kobo cabinet's size, base, boards, rows, runners, hinges, knobs and holes); DeepSeek
    answers with a patch to that design and what it assumed, asks and couldn't do. It never works out a part, a cut or a hole's
    place: Kobo's own code builds the piece from the design and checks it, and sends the checks that fail back here (errors) for
    DeepSeek to fix. The prompt is built here, not in the app, so the route can't be used to ask DeepSeek anything else.
@@ -10,17 +10,22 @@ import hardware from '../../src/data/hardware.json' with { type: 'json' };
 import ikea from '../../src/data/ikea-es.json' with { type: 'json' };
 
 /* The design's paths a patch may touch: the same as DESIGN_PATHS in src/design.js. */
-const PATHS = [/^\/size(\/(w|d|h))?$/, /^\/base(\/(type|h))?$/, /^\/board(\/(main|back))?$/, /^\/rows(\/(\d+|-)(\/(h|fill))?)?$/,
-  /^\/(runners|pull|drawerLen)$/, /^\/holes(\/(\d+|-)(\/(on|u|v|dia))?)?$/];
+const PATHS = [/^\/size(\/(w|d|h))?$/, /^\/base(\/(type|h))?$/, /^\/board(\/(main|back))?$/, /^\/rows(\/(\d+|-)(\/(h|fill|doors|hinge|shelves|led))?)?$/,
+  /^\/(runners|hinges|pull|drawerLen|ledTone)$/, /^\/holes(\/(\d+|-)(\/(on|u|v|dia))?)?$/];
 export const RUNNER_KEYS = ['ball', 'soft', 'push', 'hidden', 'hiddenPush', 'rollers'];
 const RUNNER_WORDS = { ball: 'ball-bearing', soft: 'soft-close', push: 'push to open, no knobs', hidden: 'hidden under the drawer, soft-close',
   hiddenPush: 'hidden under the drawer, push to open, no knobs', rollers: 'rollers, the cheapest' };
+/* The hinges a door row hangs on (HINGES in src/app-data.js): inset, concealed. */
+export const HINGE_KEYS = ['soft', 'plain', 'push'];
+const HINGE_WORDS = { soft: 'soft-close, the door shuts gently', plain: 'standard, a spring pulls the door shut', push: 'push to open, no knobs: a latch pushes the door open' };
 const clip = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').slice(0, n);
 const cm = (m) => `${Math.round(m * 1000) / 10} cm`, mm = (m) => `${Math.round(m * 1000)} mm`;
 
 /* HARDWARE: the parts Kobo picks from, as the model needs them: each kind of runner with its lengths and how much narrower the drawer
-   is than its opening, the legs' heights, the castors' heights and loads, the handles' centres and the knobs. Kobo picks the part; the
-   model only chooses the kind, and the legs' height. With no part of a kind, what Kobo does without one. */
+   is than its opening, each kind of hinge with how far it opens and the doors it takes, the legs' heights, the castors' heights and
+   loads, the handles' centres, the knobs and the LED strips (how many watts a metre, the tones, how much one driver takes). Kobo
+   picks the part (and how many hinges a door needs, and the driver); the model only chooses the kind, and the legs' height. With no
+   part of a kind, what Kobo does without one. */
 export function hardwareText(parts = []) {
   const of = (k) => parts.filter(p => p.kind === k), run = (t) => of('runner').find(p => p.type === t);
   const range = (a) => (a.length > 1 && a.every((v, i) => !i || Math.abs(v - a[i - 1] - (a[1] - a[0])) < 1e-6) ? `${cm(a[0])} to ${cm(a[a.length - 1])}, every ${cm(a[1] - a[0])}` : a.map(cm).join(', '));
@@ -34,6 +39,10 @@ export function hardwareText(parts = []) {
     if (lo !== null || hi !== null) bits.push(`need drawer sides ${lo === hi ? mm(lo) : lo !== null && hi !== null ? `${mm(lo)} to ${mm(hi)}` : lo !== null ? `at least ${mm(lo)}` : `at most ${mm(hi)}`} thick`);
     return `- runners ${k}: ${bits.join('; ')}`;
   });
+  for (const k of HINGE_KEYS) {
+    const p = of('hinge').find(x => x.type === k), [lo, hi] = p && Array.isArray(p.door) ? p.door : [0.016, null];
+    lines.push(`- hinges ${k}: ${p ? `open ${p.angle}°; ` : "any maker's; "}take doors ${lo !== null && hi !== null ? `${mm(lo)} to ${mm(hi)}` : `at least ${mm(lo)}`} thick (the doors are cut from board.main); Kobo sets how many a door needs`);
+  }
   const legs = of('leg').map(p => (p.adjust ? `${cm(p.adjust[0])} to ${cm(p.adjust[1])} (adjustable)` : cm(p.h)));
   lines.push(`- legs: ${legs.length ? `${legs.join(', ')} tall; base.h for legs is one of these` : 'any height from 3 cm to 40 cm'}`);
   const cas = of('castor').filter(p => typeof p.h === 'number');
@@ -44,6 +53,11 @@ export function hardwareText(parts = []) {
   lines.push(`- handles: ${hd.length ? `${hd.map(mm).join(', ')} between their two screws` : 'any maker\'s'}; Kobo picks the longest that leaves 2 cm of front each side`);
   const kn = of('knob')[0];
   lines.push(`- knobs: ${kn && typeof kn.dia === 'number' ? `${mm(kn.dia)} across` : 'any maker\'s'}`);
+  // the lights: all on one plug-in driver, which takes its strips' watts with a fifth to spare (LED_SPARE in src/hardware.js)
+  const strip = of('led').find(p => p.type === 'strip'), drv = of('led').find(p => p.type === 'driver');
+  const wpm = strip && typeof strip.wPerM === 'number' ? strip.wPerM : 9.6, tones = strip && strip.tones ? Object.keys(strip.tones) : [];
+  const most = drv && drv.byWatts ? Math.max(...Object.keys(drv.byWatts).map(Number).filter(isFinite)) : null;
+  lines.push(`- LED strips: 24 V, ${wpm} W a metre${tones.length ? `, ${tones.join(' and ')} white from their maker (any other tone from any maker)` : ''}; one under the board above each lit row, cut to its width, all on one driver${most ? ` of at most ${most} W, so at most about ${Math.floor(most / 1.2 / wpm)} m of strip in all` : ''}; Kobo cuts them and picks the driver`);
   return lines.join('\n');
 }
 
@@ -91,7 +105,7 @@ export const ASK_FIRST = `ASK FIRST, drawing nothing, only when a wrong guess wo
 - a NEW piece whose width, depth or height they didn't write or show on a picture: one question for the missing sizes, with typical sizes for that kind of piece as options. A new piece's starting design is only Kobo's placeholder: its sizes are never theirs;
 - a change that can only be made by changing something they didn't ask to change (the piece's size, the other rows, the base): the ways it can be done, as options ("Make it 5 cm taller", "Make the top drawers shorter");
 - a request you can't tell how to read ("make it nicer"): what they mean, with a few likely readings.
-Never ask about what has a sensible default (the board, the runners, the knobs, the legs): choose it and say so in assumptions. When ANSWERS are given, never ask first again: draw it with them.`;
+Never ask about what has a sensible default (the board, the runners, the hinges, the knobs, the legs, the lights' white): choose it and say so in assumptions. When ANSWERS are given, never ask first again: draw it with them.`;
 
 const RULES = `You turn what a person writes about a piece of furniture into changes to a DESIGN for Kobo, a home planner that makes furniture from boards. Kobo, not you, works out every part, cut, hole position, drawer box and price from the design. Never compute those.
 
@@ -100,10 +114,14 @@ THE DESIGN (lengths in metres):
   "size": {"w": across the front, "d": front to back, "h": floor to top},
   "base": {"type": "legs" | "plinth" | "castors" | "none", "h": its height},   (legs: a height from HARDWARE; plinth 0.04 to 0.2; castors: Kobo sets h; none 0)
   "board": {"main": a ref from BOARDS for the box and drawers, "back": a ref from BOARDS for the back and drawer bottoms},   (null: Kobo's default, 18 mm pine and 3 mm hardboard)
-  "rows": [{"h": "1fr" or metres, "fill": "drawer" | "open"}],   (the body from the TOP down, at most 8; "2fr" is twice a "1fr"; rows in metres keep their height and the fr rows share the rest)
+  "rows": [{"h": "1fr" or metres, "fill": "drawer" | "open" | "door"}],   (the body from the TOP down, at most 8; "2fr" is twice a "1fr"; rows in metres keep their height and the fr rows share the rest)
+      a "door" row may also have "doors": 1 or 2 (left out: one door up to 60 cm across inside, a pair over), "hinge": "left" or "right" (the side a single door hangs on; left out: left), "shelves": 1 to 3 (shelves behind the doors)
+      an "open" or "door" row may have "led": true (an LED strip under the board above it, lighting the row; never on a drawer row)
   "runners": a key of RUNNERS,
+  "hinges": a key of HINGES,   (the doors' hinges)
+  "ledTone": "warm" | "neutral" | "cool",   (the LED strips' white; warm unless they say)
   "drawerLen": null or metres,   (how long the drawers are, front to back; null: as long as the piece's depth allows)
-  "pull": "knob" | "handle" | "none",   (none only with push-to-open runners)
+  "pull": "knob" | "handle" | "none",   (on the drawers and doors; none only when the drawers' runners and the doors' hinges push to open)
   "holes": [{"on": "top" | "bottom" | "back" | "left" | "right", "u": metres or "center", "v": metres or "center", "dia": metres}]   (at most 6)
 }
 Where a hole is: on the top and the bottom, u from the left side and v from the FRONT edge; on the back, u from the left side as you face the piece and v up from the FLOOR; on the left and right sides, u from the front edge and v up from the floor. "center" is the middle of that board.
@@ -115,7 +133,7 @@ ANSWER WITH ONE JSON OBJECT AND NOTHING ELSE:
   "name": a short name for the piece in the person's language when it's a new piece, else null,
   "assumptions": [each choice you made that the person didn't state, one short sentence each],
   "questions": [{"ask": a question, "options": [2 to 4 short answers], "default": the answer the patch already uses, or with ask_first the option you'd pick}],   (only what changes the piece a lot and can't be inferred; at most 3)
-  "unsupported": [what they asked for that the design can't express, one short sentence each],   (doors, columns, curves, a material not in BOARDS, legs of a shape...)
+  "unsupported": [what they asked for that the design can't express, one short sentence each],   (sliding or glass doors, doors that cover the box's front, columns, curves, a material not in BOARDS, legs of a shape, coloured or sensor lights, lamps...)
   "seen": how many of the PICTURES you could actually see (0 if none came through), or null when none were sent
 }
 
@@ -128,11 +146,13 @@ RULES
 - A new piece's sizes they didn't give: TYPICAL SIZES for its kind ("usually"), and their ranges for the options you offer.
 - "No legs" or "on the floor": base type "none", unless they ask for a plinth. "On wheels", "castors", "rolling": base type "castors".
 - "Handles" or "a bar": pull "handle"; "knobs": "knob".
+- "Doors", "a cupboard", "closed", "behind doors": a row with fill "door"; it needs at least 20 cm of height. Kobo's doors sit inside the box's front on concealed hinges. Doors that close gently: hinges "soft"; doors with no knobs that open with a push: hinges "push" (and pull "none" when nothing else needs a knob).
+- "Lit", "lights", "LED", "a light inside": "led": true on the open or door rows they mean (all of them when they don't say which). "Warm" or "cosy" light: ledTone "warm"; "neutral": "neutral"; "cold", "cool" or "daylight": "cool". Kobo lights a row with a 24 V strip under the board above it, all on one plug-in driver and a switch; coloured (RGB) lights, lights a door or a sensor switches on, and lamps or spotlights go in unsupported.
 - A hole in the back behind a drawer would catch the cable: put cable holes in the top near the back, or in the back behind an open row.
 - A hole in the top of a piece whose top row is drawers must clear the drawers, or a cable through it drops in: set drawerLen to at most the hole's v minus its radius minus 0.03 (KOBO'S NUMBERS say how far back the drawers reach now), and say so in assumptions.
 - KOBO'S NUMBERS are worked out by Kobo for the design as it is: use them, never your own sums.
 - Inches and feet: convert to metres.
-- PICTURES may come with the words: a piece they like, a sketch or drawing with its sizes, the space it goes in. Use sizes written on them. Never take a size from a photo alone: keep the size they wrote or the design's, and say so. Say in assumptions what you took from each picture ("From the picture: three drawers with round knobs"). What a picture shows that the design can't express (doors, curves, carving, a colour or finish) goes in unsupported. Say in "seen" how many you could actually see; never guess what is on a picture you can't see.
+- PICTURES may come with the words: a piece they like, a sketch or drawing with its sizes, the space it goes in. Use sizes written on them. Never take a size from a photo alone: keep the size they wrote or the design's, and say so. Say in assumptions what you took from each picture ("From the picture: three drawers with round knobs"). What a picture shows that the design can't express (sliding or glass doors, curves, carving, a colour or finish) goes in unsupported. Say in "seen" how many you could actually see; never guess what is on a picture you can't see.
 - Write assumptions, questions, options and unsupported in the language of WHAT THE PERSON WROTE (English words: English), never in the language of a shop or maker named here.
 - If ERRORS are given, your last change broke Kobo's checks: answer with a patch on the design as it is now that fixes them and still does what was asked, and with the assumptions of the whole request as the piece will now be (they replace your last ones). If the only fixes change something they didn't ask to change, ask first instead.
 
@@ -144,8 +164,8 @@ ${ASK_FIRST}`;
    them), sent as OpenAI-style image parts after the words; with the first round of a Send and of its answer. */
 export function designPrompt({ text, spec, boards = [], errors = [], mode = 'change', images = [], answers = [], fit = {} }) {
   const list = boards.slice(0, 40).map(b => `- ${clip(b.ref, 140)}: ${clip(b.name, 80)} (${clip(b.material, 20)}, ${Number(b.thick_mm) || '?'} mm, for the ${b.for === 'back' ? 'back' : 'box'})`);
-  const runners = RUNNER_KEYS.map(k => `- ${k}: ${RUNNER_WORDS[k]}`), numbers = fitText(readFit(fit));
-  const system = `${RULES}\n\nRUNNERS\n${runners.join('\n')}\n\nHARDWARE (what Kobo buys; it picks the part, you choose only the kind)\n${HARDWARE_TEXT}`
+  const runners = RUNNER_KEYS.map(k => `- ${k}: ${RUNNER_WORDS[k]}`), hinges = HINGE_KEYS.map(k => `- ${k}: ${HINGE_WORDS[k]}`), numbers = fitText(readFit(fit));
+  const system = `${RULES}\n\nRUNNERS\n${runners.join('\n')}\n\nHINGES\n${hinges.join('\n')}\n\nHARDWARE (what Kobo buys; it picks the part, you choose only the kind)\n${HARDWARE_TEXT}`
     + `\n\nTYPICAL SIZES (width × depth × height, from what IKEA España sells)\n${TYPICAL_TEXT}`
     + `\n\nBOARDS\n${list.join('\n') || '- (only Kobo’s defaults: leave board.main and board.back null)'}`;
   const user = [`${mode === 'new' ? 'A NEW PIECE, starting from this design' : 'THE DESIGN NOW'}:`, JSON.stringify(spec),

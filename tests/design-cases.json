@@ -237,11 +237,12 @@
    "id": "doors",
    "mode": "change",
    "text": "Add two doors at the front",
+   "asks": "may",
    "expect": [
-    "says(r.unsupported, /door|puerta/i)",
-    "same(d.rows, s.rows)"
-   ],
-   "asks": "may"
+    "d.rows.some(x => x.fill === 'door')",
+    "leaves(d) === 2",
+    "noErrors(r)"
+   ]
   },
   {
    "id": "push",
@@ -424,8 +425,9 @@
    "asks": "may",
    "text": "Two doors at the front instead",
    "expect": [
-    "says(r.unsupported, /door|puerta/i)",
-    "r.asked ? true : same(d.rows, s.rows)"
+    "!d.rows.some(x => x.fill === 'drawer')",
+    "leaves(d) === 2",
+    "noErrors(r)"
    ]
   },
   {
@@ -496,6 +498,46 @@
     "d.size.d >= 0.28 && d.size.d <= 0.45",
     "d.size.h >= 0.4 && d.size.h <= 0.72"
    ]
-  }
- ]
+  },
+  {
+   "id": "cupboard",
+   "mode": "new",
+   "text": "A cupboard 80 wide, 40 deep and 90 high, with two doors and an open shelf on top",
+   "expect": [
+    "near(d.size.w, 0.8) && near(d.size.d, 0.4) && near(d.size.h, 0.9)",
+    "d.rows[0].fill === 'open'",
+    "leaves(d) === 2",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "push-door",
+   "mode": "change",
+   "start": "side",
+   "text": "Close the open shelf with a door that opens with a push",
+   "expect": [
+    "d.rows[0].fill === 'drawer'",
+    "d.rows[1].fill === 'door'",
+    "d.hinges === 'push'",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "door-shelves",
+   "mode": "new",
+   "text": "Armario de 60 de ancho, 35 de fondo y 120 de alto, con una puerta con bisagra a la derecha y dos baldas dentro",
+   "expect": [
+    "near(d.size.w, 0.6) && near(d.size.d, 0.35) && near(d.size.h, 1.2)",
+    "d.rows.filter(x => x.fill === 'door').length === 1",
+    "leaves(d) === 1",
+    "d.rows.find(x => x.fill === 'door').hinge === 'right'",
+    "d.rows.find(x => x.fill === 'door').shelves === 2",
+    "spanish(r)",
+    "noErrors(r)"
+   ]
+  },
+    {"id": "lit-shelves", "mode": "new", "text": "A bookcase 80 wide, 30 deep and 180 high, open, with an LED light under each shelf", "expect": ["near(d.size.w, 0.8) && near(d.size.d, 0.3) && near(d.size.h, 1.8)", "d.rows.length >= 3", "d.rows.every(x => x.led)", "noErrors(r)"]},
+    {"id": "light-open", "mode": "change", "start": "side", "text": "Put a light in the open shelf, cool white", "expect": ["d.rows[0].fill === 'drawer' && !d.rows[0].led", "d.rows[1].led === true", "d.ledTone === 'cool'", "noErrors(r)"]},
+    {"id": "rgb-light", "mode": "change", "start": "side", "text": "Add colour-changing RGB lights inside", "expect": ["r.unsupported.length > 0", "!d.rows.some(x => x.led)"]}
+  ]
 }

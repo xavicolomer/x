@@ -60,10 +60,17 @@ Live since 2026-12-04:
 - How it's made in three looks: Drawing (the booklet, as before), Textured (each part in the board it's cut from: pine, plywood, MDF, hardboard, OSB or melamine, the grain along its length, the runners and handles metal) and Real (the finished piece in its colour, under soft light with a shadow, like a product photo; no letters). Together and Apart work in all three. A piece with drawers has "Open the drawers", and a tap on one drawer opens or shuts just that one: each slides out as far as its runners reach, the runners' inner rails sliding with it.
 - A published piece's maker adds up to six photos of it, shown under Photos on its page and in its About tab. Each is checked automatically (Amazon Rekognition) before anyone sees it, and refused with nudity, violence or other things Kobo won't show, or with a person in it. The check is strict for now, by the owner's choice, and a refused picture is deleted and its maker told, beside its thumbnail, what the check saw and how to take it again.
 
+Built on 2026-12-04, not committed or deployed (the owner decides when):
+
+- How it's made: every drawer, door and light moves on its own. A tap on it on the model, or its button in a row under the slider (an icon each, named in its tooltip), opens or shuts it the way its hardware does: soft-close runners and hinges glide the last stretch shut, push to open dips in and springs out, a light fades on. "Open it all" opens the drawers and doors at once (not the lights). Choosing another board, runner or hinge keeps them open.
+- Doors in Kobo's cabinets: a row can be one door or a pair, with up to three shelves inside, hung inside the box on concealed hinges with a 35 mm cup (soft-close, standard, or push to open with a latch; chosen in How it's made beside the runners; Emuca's, the soft-close and standard ones on their own Amazon listings, in packs of 20, the push-to-open hinge and its latch on Emuca's page). How many hinges a door gets follows Emuca's chart by its height and weight. The room draws the doors and their knobs or handles; nothing opens in the room. Describe it can add doors.
+- LED strips: an open or door row can have a 24 V strip under the board above it, in an aluminium profile, in warm, neutral or cool white. Kobo cuts each to the row's width at its cut marks, picks one plug-in driver with a fifth to spare and a switch, adds an 8 mm hole in the back for each cable, and fits them in the last step. Low voltage all through: the guide never wires the mains. In How it's made, a light on turns Real to evening; in the room, the strips glow and light the shelves in the evening. Describe it can add them, and says it can't do coloured or sensor-switched lights, or lamps.
+
 Not built on 2026-11-29, and never to be described as working:
 
 - The building scale.
-- Crafters' own designs drawn from scratch (only Kobo's basic bedside table, chest of drawers and bookcase can be taken apart; Describe it changes those, and adds no doors, columns or curves).
+- Crafters' own designs drawn from scratch (only Kobo's basic bedside table, chest of drawers and bookcase can be taken apart; Describe it changes those, and adds no columns, drawers side by side or curves; the doors above aren't deployed).
+- Lamps as pieces (wall lights, bedside lamps on a foot): the room has generic lamps, but none that How it's made takes apart.
 - Selling inside Kobo: checkout, orders, shipping.
 - Makers earning from affiliate links (the programmes are Kobo's own).
 - The widget for providers' websites.
