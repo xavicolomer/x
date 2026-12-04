@@ -1,7 +1,8 @@
 # Kobo design system
 
 Clean, white, minimal. The rooms are the colour; the interface stays out of their way.
-The screens are React + MUI, and this design is their theme (`src/ui/theme.jsx`): MUI's palette, type, shape and component defaults carry the tokens below, so a screen uses MUI's components as they come and never sets its own colours, sizes or radii. The 3D reads a few of the same tokens from `:root` in `src/index.html` (`--scene`, `--accent`), which stay in step with the theme's `K`.
+This design covers both of Kobo's surfaces: the app (app.kobo.design, `src/`) and the landing page (kobo.design, `landing/`). They share the colours, type, shapes, edges and the logo; what only the landing page does is under "The landing page", at the end.
+The screens are React + MUI, and this design is their theme (`src/ui/theme.jsx`): MUI's palette, type, shape and component defaults carry the tokens below, so a screen uses MUI's components as they come and never sets its own colours, sizes or radii. The 3D reads a few of the same tokens from `:root` in `src/index.html` (`--scene`, `--accent`), which stay in step with the theme's `K`. The landing page has no build step, so it keeps its own copy of the tokens in `:root` in `landing/landing.css`. The three copies (`K` and the two `:root`s) change together.
 
 In MUI terms: spacing is on a 4 px step (`theme.spacing(n)` is 4n px, so `p: 4` is 16 px and every gap is one of 4, 8, 12, 16, 20, 24, 32, 48); type is six sizes, the variants `display` (38), `h1` (28), `h2` (21), `body1` (15), `body2` (13.5) and `caption` (12), plus `num` for Geist Mono numbers; buttons are pills without capitals or shadows, one `contained` per view and the rest `outlined` or `text`; cards and panels are outlined, never shadowed (`Card`, `Paper variant="outlined"`), and only what floats has the shadow (menus, dialogs, the studio's panels); every dialog is a `KoboDialog` (`src/ui/dialogs.jsx`); a notice is `Notice` (`src/ui/parts.jsx`, the clay `Alert`). The controls follow UI_CONTROLS.md as: navigation `Tabs`, display options `ToggleButtonGroup`, settings `Switch`, inputs `TextField`, `Select` and `Chip`, actions `Button`, help an `IconButton` with "?".
 Which control does which job follows the shared "one job, one control" standard (UI_CONTROLS.md, kept outside this repository).
@@ -17,14 +18,19 @@ Which control does which job follows the shared "one job, one control" standard 
 | `--fg` | `#141414` | Text, and measurements drawn in the 3D (Measure, a dragged window's distances): ink, as on a drawing |
 | `--muted` | `#6a6a66` | Secondary text (5.5:1 on white) |
 | `--line` | `#e7e7e4` | Borders and dividers |
-| `--accent` | `#2c6b58` | The one accent: primary buttons, selection, focus, links |
-| `--accent-soft` | `#e8f2ee` | Selected tabs and tags |
+| `--accent` | `#2c6b58` | The one accent: primary buttons, selection, focus, links, and the logo (6.3:1 on white) |
+| `--accent-ink` | `#ffffff` | Words and the logo on `--accent`: a primary button, the app icon (MUI's `primary.contrastText`) |
+| `--accent-soft` | `#e8f2ee` | Selected tabs and tags; behind the logo in Kobo's author picture (MUI's `primary.light`) |
 | `--clay` | `#a5543f` | Prices, and the Paint tool's surface tints in the 3D |
 | `--clay-soft` | `#f8ece7` | Behind notices |
 | `--clay-ink` | `#8a4430` | A notice's words and icon (6:1 on `--clay-soft`) |
 | `--bad` | `#b2391b` | Destructive actions and errors |
 
 White only: there is no dark theme.
+
+### The brand's palette
+
+The table is the interface's. The brand's palette is what a visitor sees on kobo.design, and work for the brand outside the screens (a logo sheet, a social picture, slides) takes its colours from it: white, ink `#141414`, the green `#2c6b58`, the scene's off-white `#f2f2f0`, and the first screen's room, with its sage panelling (`#bac7b1`) and oak floor (`#e8d3a6`). Sample them from the live page, not from reference pictures. Clay isn't in it: it marks prices, and the landing page barely shows it. Sage and oak are the rooms' colours, never the interface's, and too pale to draw the logo in.
 
 ## Shape
 
@@ -49,7 +55,7 @@ A notice (`.banner`: "Sign in to keep your homes…", a maker's status, "Changed
 
 ## Authors
 
-Every project's card names who made it with an author chip: a 22 px round avatar and their name, the whole chip a link to their page. The avatar is their initials in ink on a pale tint picked from their account (the same tint everywhere they appear), or Kobo's mark on `--accent-soft` for Kobo's own; never a photo of a person. Beside it, the stars (★ 4.6 (12)) and how many people saved it (a bookmark and the number), each only once there is one. Their page has the avatar at 72 px, their name as the heading, a line of facts (5 projects · ★ 4.6 from 12 ratings · saved 31 times) and their projects as Explore's cards, newest first.
+Every project's card names who made it with an author chip: a 24 px round avatar and their name, the whole chip a link to their page. The avatar is their initials in ink on a pale tint picked from their account (the same tint everywhere they appear), or Kobo's mark on `--accent-soft` for Kobo's own; never a photo of a person. Beside it, the stars (★ 4.6 (12)) and how many people saved it (a bookmark and the number), each only once there is one. Their page has the avatar at 72 px, their name as the heading, a line of facts (5 projects · ★ 4.6 from 12 ratings · saved 31 times) and their projects as Explore's cards, newest first.
 
 ## Scrollbars
 
@@ -59,7 +65,25 @@ As quiet as macOS's, everywhere (the page, panels, dialogs, lists): no track and
 
 The house with walls: a square with a K cut out of it, the K lying on its side. The cut under the top bar is the K's stem and the two cuts sloping down from it are its arm and leg, so what's left beneath them is a house with walls, its peak touching the stem. It reads as a house at every size; turned a quarter to the left, the cuts read as a K. On a 48-unit grid the square runs from 6 to 42, the bar, the three cuts and the walls are 6 units each, and the roof is at 45°. It replaced the scan-frame house on 2026-12-01.
 
-One colour, filled: never two, and no tints, shading or gradients. It's `--accent` on white before the word "Kobo" (Geist 800, in ink), and white on `--accent` as the app icon, a square with rounded corners. The icon is also the browser-tab icon (`landing/favicon.svg`, and the app's), since the green mark alone fades on a dark tab strip. On a green button that carries it (the shops' widget, See it in your home) it's white, and Kobo's own author picture is `--accent` on `--accent-soft`. Where only black and white will do, it's ink on white or white on ink. The rooms' sage and oak are too pale to draw it in.
+One colour, filled: never two, and no tints, shading or gradients.
+
+- **On white:** `--accent`, before the word "Kobo".
+- **On green:** white (`--accent-ink`): the app icon, and a green button that carries it (the shops' widget, See it in your home).
+- **Kobo's author picture:** `--accent` on `--accent-soft`.
+- **Black and white only:** ink on white, or white on ink.
+- **No other colour:** not clay, and not the rooms' sage or oak, which are too pale for it.
+
+**The icon** is the app icon and the browser-tab icon: white on `--accent`, a square with 12-unit corners on its 48, and the mark inside it drawn smaller, with 5-unit bands, so it keeps a margin. The tab needs the green square because the green mark alone fades on a dark browser tab (1.9:1).
+
+**With the name:** the mark comes first, then "Kobo" in Geist 800, in ink, tracked -0.02em, the mark a little taller than the word: 28 px and 22 px, 8 px apart, in the app's header (on phones, the mark alone); 26 px and 22 px, 9 px apart, in the landing page's header; 22 px and 18 px in its footer. The smallest bare mark is Kobo's author picture on a card (17 px in a 24 px circle); the browser tab, at 16 px, takes the icon.
+
+**Where it's drawn.** A change to the mark goes into every one of these:
+- The app: `KoboMark` (`src/ui/parts.jsx`), in the header (`src/ui/shell.jsx`) and in Kobo's author picture (`src/ui/cards.jsx`), always coloured from the theme's `K`; and the tab icon, a data URI in `src/index.html`. Then `dist/` is built again.
+- The landing page: inline, in `currentColor`, in `landing/index.html` (the header, the shops' widget button and the footer) and `landing/404.html` (the header); in `landing/es/index.html`, which `tools/landing_es.py` writes from the English page (never edited by hand); and `landing/favicon.svg`, the icon, which is also the logo in the page's structured data.
+
+The scan frame's four corner marks, the logo until 2026-12-01, are still the Fit button's icon and the landing page's import animation, never a logo.
+
+The mark:
 
 ```svg
 <svg viewBox="0 0 48 48" fill="currentColor">
@@ -68,7 +92,7 @@ One colour, filled: never two, and no tints, shading or gradients. It's `--accen
 </svg>
 ```
 
-The icon has 12-unit corners on its 48, and the mark inside it is drawn smaller, with 5-unit bands, so it keeps a margin:
+The icon:
 
 ```svg
 <svg viewBox="0 0 48 48">
@@ -104,7 +128,7 @@ Geist for everything, Geist Mono for numbers that must line up (sizes, prices, s
 - **Picker field:** the one input for choosing a material: a floor, a paint, a wallpaper, a moulding, a board. Always there, whether or not a shop lists that material. A field with the chosen product's picture, name, shop and price, and a chevron; with no shop's product chosen, it says what you have instead (a Kobo floor, your own colour, any moulding). It opens the picker dialog. Choices that aren't a shop's sit in the same picker: the floors Kobo draws, your uploaded wallpaper images and an upload card, "your own colour". Paint has no Kobo list: the brands' charts (Bruguer, Titanlux) and the provisional Kobo Paint brand are its paints (docs/CATALOG.md).
 - **Picker dialog:** title and Close, a search box and one row of filter chips (what tells that material's products apart: surface, shape; for paint, its colour family, each chip with a dot of the colour), then option cards, 48 at a time with Show more under them (and how many are left) when there are more: a brand's chart is hundreds of colours. A card is one button: tap it to choose and close. The chosen card has an `--accent` border and a "✓ Chosen" tag. "Not from a shop" is the first card where it makes sense. With nothing searched or filtered, what the home uses comes first, under "In this home": the materials picked for it lately, newest first, then the rest it uses, up to eight (kept with the home, not with its published copy; your own uploaded images aren't remembered once they're out of use, since the picker lists them anyway); then "All paints" (or mouldings, floors…). A moulding's card is its cross-section as a technical drawing, in ink and hatched as a cut, its width and thickness measured in mm; with a mouse on the card, the strip in wood as the 3D draws it (made when the picker opens; phones keep the drawing). Add furniture is a picker dialog too.
 - **Groups** (the Catalogue and Add furniture): one row of chips for the groups, each with its icon (Everything, Furniture, Lights, Decoration, Paint, Wallpaper, Flooring, Wood and tools; Add furniture only those that go in a room), and, when the chosen group has several kinds, a second row for them, "All furniture" first. Decoration is plants and planters, and rugs; Wood and tools is boards, mouldings and tools, as they're bought and cut like wood. A kind no group names counts as furniture. Both rows are filters, so both are chips. Paint's second row is its colour families (Whites, Greys and blacks, Beiges and browns, Yellows, Oranges, Reds, Pinks, Purples, Blues, Greens), each chip with a dot of its colour: worked out from each paint's colour, so every brand's chart sorts the same way. Cards come 48 at a time, with Show more. A card's shop line names the brand's line too: "Bruguer Dux enamel, gloss".
-- **Tools, and fixings and supplies** in the Catalogue (Wood and tools): the tools and the screws, pins, glues, filler, sandpaper, knobs, legs, finish, and screws and plugs for the wall How it's made lists, as cards with their icon for a picture, what each is for ("For drawer runners") and an Amazon search, like How it's made's; they're only bought, never placed. How it's made's tool and supply rows show the same icons.
+- **Tools, and fixings and supplies** in the Catalogue (Wood and tools): the tools and the screws, pins, glues, filler, sandpaper, knobs, handles, castors, finish, and screws and plugs for the wall How it's made lists, as cards with their icon for a picture, each named as the product it is, with what it's for ("For drawer runners") and its own Amazon listing, the one How it's made links to (never a search; the legs have no card until Kobo has a leg to sell); they're only bought, never placed. How it's made's tool and supply rows show the same icons.
 - **Settings** (Kobo's admins: "Settings" in the profile menu, and a Settings button on For shops where the affiliate fields used to be): one dialog, its section Affiliate links. One card per programme, one per shop website: name, the website's domain, the tracking (none yet, a parameter, or a network's deep link, showing only its own fields), the disclosure, "Prices stay on the shop's site", how many of the catalogue's links it reaches, and Remove; Add a shop's website; Cancel and Save (the one primary button). With none saved, it starts with Amazon (amazon.es, a tag parameter, prices on its site) waiting for its tag.
 - **Icons** are Lucide's, from `lucide-react` (ISC licence; the bundle keeps its notice), each named in `src/ui/imports.js` (`HammerIcon`, …): 24-unit grid, stroke 2 (1.5 on big pictures), round ends, in the text's colour. A new one is copied from Lucide, never drawn by hand; where Lucide has nothing near (no clamp), the toolbox.
 - **Sharing and versions** (on the web, signed in; the offline file and claude.ai have no shared server):
@@ -141,3 +165,17 @@ Geist for everything, Geist Mono for numbers that must line up (sizes, prices, s
   - **Errors in a form** show in the error colour beside the field they're about, all at once, and sending scrolls to the first; the line at the bottom only says something is marked.
   - **Pickers** (Add furniture, the material pickers) keep Done at the top right, where it stays while the choices scroll.
 - **Dialogs on phones** (760 px and narrower): picker dialogs fill the screen with square corners and two columns of cards; their title, search and filters stay at the top while the cards scroll, and the filter chips scroll sideways in one line. Other dialogs stay centred cards.
+
+## The landing page
+
+kobo.design (`landing/`) is the same design made to persuade: the app's tokens, type, pills, 10 px panels and hairline-or-shadow rule, with bigger headings and the app's own pictures. It's static (`index.html`, `landing.css`, `landing.js`): no framework and no build step.
+
+- **Phones first:** laid out for a phone, then widened at 760 px (where the app's phone layout ends too) and at 1040 px, in a column of at most 1160 px with 16 px margins (more where a phone's safe area needs it). Body text is 16 px, 17 px from 760 px.
+- **Headings:** Geist 800 with tight tracking, bigger than the app's so the page reads at a glance: the first screen's up to 4.6 rem, a section's up to 3.4 rem, a door's quote up to 2.6 rem (each a `clamp()` on the screen's width). The line under a heading (`.lede`) is 17 px in `--muted` (19 px on wide screens); small capitals (`.sec-h`) are the app's.
+- **One action:** Open Kobo, to app.kobo.design. It's the filled button in the first screen and at the close, and outlined in the header; each door's own link ("Draw your room", "See a piece taken apart", "List your products") is outlined.
+- **The app's own pictures:** the first screen's bedroom and How it's made's drawing, from together to apart, are renders from the app, each captured after Fit so the camera is the same, never stock photos or mock-ups; they sit on `--scene`, so a render has no edge. The plan, the cut plan, the picker field and the piece's card are drawn as the app draws them: ink on white, measured, the figures in Geist Mono. The share picture (`img/og.jpg`, 1200 × 630) is the bedroom alone.
+- **Motion:** one easing, `--ease` (`cubic-bezier(.16, 1, .3, 1)`). What's imported into the room fades in (0.55 s) while the scan frame closes round it: four corner marks in `--accent`, like the Fit icon, with its size in ink under it, a label that's shown or hidden but never half faded. A door's content rises into place (0.5 s); the shops' preview room opens downwards and the product is laid into it from the left. With reduced motion nothing moves and the scan frame doesn't play.
+- **In order:** the header (the logo, the doors' names on wide screens, the other language, Open Kobo); the first screen (the heading, Open Kobo, the room and three switches that import into it); the three doors, one per audience, each opening with that person's own words ("I want a nightstand for my bedroom.") and chosen with the app's segmented control, which stays under the header while the doors scroll; what works today and what's next (a tick for what works, a dashed circle for what's coming); questions and answers; the close, on `--scene`; the footer.
+- **True to what's built:** the page says what works today and what is coming, in those words, and what's shown but not built (the shops' widget) is marked Preview and Coming. Nothing is invented: no customers, testimonials, ratings or partner shops.
+- **Two languages:** English at `/`, Spanish at `/es/`. The English page is the source: `tools/landing_es.py` writes `landing/es/index.html` from it, so the Spanish page is never edited by hand, and `landing.js` carries both languages' strings.
+- **Units:** every figure carries its size in metres (`data-u`), and `landing.js` shows it in the visitor's units, chosen by country the way the app chooses them (`countryUnits`, a copy kept in step with the app's).

@@ -152,6 +152,9 @@ function PropsPiece({ it, room }) {
           <PropsRow label="Size"><Num>{uDims(p.w, p.d, p.h)}</Num></PropsRow>
         </Stack>
         <PropsShopLink p={p} />
+        {edit && !locked && isCabinet(p) && designOn() && (
+          <Box><Button variant="outlined" size="small" startIcon={<MessageSquareTextIcon size={16} />} onClick={() => describeDialog({ it, room })} data-ga="pr:describe">Change it by describing</Button></Box>
+        )}
         {canPublish && <Box><Button variant="outlined" size="small" onClick={() => pieceDialog(it)} data-ga="pr:publish">{it.piece ? 'Update the project' : 'Publish as a project'}</Button></Box>}
         {canSize && (
           <PropsSection title="Size and colour">

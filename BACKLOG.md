@@ -31,8 +31,27 @@ Each works today. The comment above each function sets out the options.
 | Tools on the shopping list | `shopStartsOff`, `src/ui/guide/assembly.jsx` | Every line starts ticked |
 | Where a projected light settles | `pjSnap`, `src/ui/guide/projector.jsx` | Whole centimetres, no snapping to edges |
 | How much of a piece gets painted | `furnitureArea`, `src/ui/studio/props.jsx` | The top and four sides, even a back against a wall |
+| How close a paint is to a RAL to say "≈ RAL" | `RAL_NEAR`, `src/catalog.js` | Up to ΔE00 5 (the Amazon stand-in is the owner's: 3; docs/CATALOG.md, "RAL") |
 
 ## 4. Built, not yet checked for real
+
+- **Describe it** (3 December 2026, not built into `dist/`, not deployed). Before it goes live: the owner creates a DeepSeek key for Kobo
+  and stores it in Parameter Store himself (`infra/README.md`, "Describe it"); then a build, a look at the dialog on the dev server
+  at 1280 and 375 px (describe the nightstand, add it, How it's made; change it; ask for doors), and `design: true` at deploy. Then
+  one real request on the live site, with its time and the model id DeepSeek gives back, and the 429 after 30.
+  On the dev server with the PC gateway (3 December 2026, a check build): asking first, the answers costing nothing, the credits
+  line, the 422 for pictures it couldn't see with its credit given back, and the phone studio (name on top, undo bottom left).
+  Not yet tried there: "AI credits…" in the account menu and a 402 with a wallet set to 0.
+- **Can the live model see pictures?** No model on the PC gateway could (3 December 2026: each said no picture came, or described
+  one that wasn't there). On the first real request with a picture, look at the API's log line: `pictures: 1, seen: 1` means it
+  works; `seen: 0` means every picture costs people a wait and a refused answer, so hide "Add a picture" until Kobo asks a model
+  that sees (the request's shape is OpenAI's, so it's a change of `DESIGN_MODEL` and maybe the address). The gateway took 35 s to
+  refuse one, over the live 25-second limit.
+- **The landing page's Describe it** (3 December 2026, not deployed): four recorded chats, tagged "Coming". When Describe it
+  goes live, change the tag to "Today" and the line under it, in both languages. Add a fifth example from a sketch once the
+  live model can see pictures, recorded for real like the others (the harness that recorded them is in the session's scratchpad,
+  not the repo: record again through `designAsk` and `cabinetKit`, never write the answers by hand).
+- `shelfSags` in `src/design.js` returns null: the rule for when an open shelf is too long for its board's thickness is the owner's to write.
 
 - Scan a printed shopping list's QR code with a phone, and see the visit arrive in GA4 with `utm_source=shop-list`.
 - Use Project this wall on a real wall with a real projector.
@@ -54,6 +73,19 @@ Roughly in the order the product needs them:
   so makers can only publish those. This is the biggest gap between the product and its users.
 - **Billing and the pricing in PRODUCT.md:** more private homes as a small paid plan (price not set), and seller accounts, which
   are given by hand today. Nothing is enforced, and nobody is charged.
+- **Buying AI credits** (the owner, 3 December 2026: "Credits first"). The wallet is built (3 December 2026, not built into `dist/`, not
+  deployed): 50 free credits a month on every account, one per Send with its fix rounds free, a ledger of every move, refunds on
+  failed answers, and a `bought` count spent after the free ones (infra/README.md, "Describe it"). What's left is payments:
+  - Top-ups through Stripe Checkout, its webhook adding `bought` credits once per payment (a conditional put on `PAY#<session id>`)
+    with a ledger row that never expires (`kind: 'topup'`), its secret in Parameter Store as the model's key is. Credits buy Kobo's
+    own AI only: never cash, never passed on, never paid to makers.
+  - What a Send costs Kobo: the prompt is about 1,500 to 2,500 tokens and the answer under 1,200, so under a cent even with three
+    rounds. A card payment's fixed fee (about €0.25) costs more than 50 Sends, so top-ups start at about €5.
+  - To decide first: the price of a pack; whether 50 free a month is the right number (`FREE_MONTH`); refunds, VAT and who invoices.
+  - Also open: whether "the room" means the AI changing walls, paint and layout (a second harness like Describe it's, with the
+    room's own paths and checks).
+- **Terms of use** (there are none): they must say the AI may work outside the EU, and once the wallet exists what credits are,
+  that they only buy Kobo's AI, refunds and the 14-day right of withdrawal.
 - "Get it made" and "Offer to build this": a client asking makers, and a maker offering to build a project.
 - The providers' widget for their own websites (the landing page shows it as a preview).
 - Makers earning from affiliate links (the programmes are Kobo's own today).
@@ -64,6 +96,38 @@ Roughly in the order the product needs them:
   part in the sale.
 
 ## 7. The studio
+
+- **Hardware Amazon doesn't sell.** Each part links to that exact part: its Amazon listing, else its maker's page (the owner,
+  3 December 2026; never a search, as a similar part can be a few millimetres off). Since then Kobo's basic pieces can be bought on
+  Amazon part by part (docs/CATALOG.md, "Hardware"), but the hidden runners, the push-to-open ones other than 45 and 50 cm and the
+  longest lengths (65 and 70 cm) still send people to Hettich's trade shop, in packs of 10. A hidden runner Amazon sells by its own
+  ref, read from its maker's page, would close it. Recheck the listings now and then (`amazonChecked`): they come and go, and some
+  were down to their last few.
+- **Kobo Paint still links to Amazon searches.** Everything else links to one product since 3 December 2026 (the owner: "only
+  specific items"): fixings, supplies and tools, and 130 of Bruguer's 141 ready-made colours, each to its own Amazon listing
+  (docs/CATALOG.md, "Built-in catalogues"). Kobo Paint's ten colours are Kobo's own, so no product is them, and its vendor
+  link is a search too: replace them with real colours (the nearest Bruguer Elegance, say) or retire Kobo Paint as CATALOG.md
+  says (`infra/test/api.test.mjs` checks its links start with amazon.es). The owner's call.
+- **A wall paint in RAL colours.** The RAL stand-ins for mixed colours (docs/CATALOG.md, "RAL") are PROA's enamels, for furniture,
+  doors and metal, not walls: on 4 December 2026 amazon.es had no ready-made wall paint sold by RAL code, only one made to order in
+  any RAL (left out for now). A wall paint sold by RAL code on Amazon, one listing per colour, would make the stand-in right for walls.
+  Also unread: PROA's Proarapid listings sized "1 ml" (CATALOG.md, "Built-in catalogues").
+- **Eleven Dux colours aren't on Amazon** (gloss Azul Luminoso, Azul Cobalto, Verde Carruajes, Pardo; satin Blanco Hueso,
+  Rojo Amapola, Burdeos, Marrón Tenerife, Verde Carruajes, Azul Cobalto, Negro), so they link to Bruguer's page for the enamel.
+  Amazon's search misses listings it has, so look again by their Spanish names now and then, and recheck the 130 listings:
+  some were down to their last few, or sold only by other sellers, on 3 December 2026.
+- **Legs.** Hettich's legs are plinth feet, hidden behind a plinth panel, so Kobo's legs are still any height from 3 to 40 cm,
+  bought as "furniture legs", with no link (never a search) and no card in the Catalogue. Emuca's visible legs on amazon.es come
+  at fixed heights (Alumix: 8, 10 and 12 cm; on 3 December 2026 only the 10 cm chrome one, 2039711, was in stock), and Kobo's
+  basic pieces stand on 7.5 cm (bedside table) and 13.5 cm (chest of drawers). Either their legs snap to a leg Kobo can sell, or
+  an adjustable visible leg covering those heights goes in the library like any other part.
+- **What castors must carry** (`castorLoad` in `src/hardware.js`): today the piece's weight plus 30 kg, over three castors (one
+  can be off an uneven floor). How full a toy chest gets, and how much margin, is a maker's call to make there. `shelfSags` too.
+- **Search by meaning, later.** The prompt carries the library whole (12 parts, under 1,000 characters, as each kind's range).
+  It holds a few hundred parts that way; past that, a plain filter by kind and size first. Search by meaning (embeddings) only
+  pays once people's words, not a design's fields, have to find a part among thousands.
+- **Shapes Describe it can't make yet:** doors, drawers side by side, curves. It says so (`unsupported` in its answer); what
+  people ask for most, once it's live, decides which comes first.
 
 Still open from the 21 November handoff:
 

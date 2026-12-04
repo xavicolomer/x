@@ -16,6 +16,7 @@ const CAT_TOOL_ICONS = {
   'test-tube': TestTubeIcon, pin: PinIcon, cylinder: CylinderIcon, 'sticky-note': StickyNoteIcon, droplet: DropletIcon, bolt: BoltIcon, 'circle-dot': CircleDotIcon,
   package: PackageIcon, paintbrush: PaintbrushIcon, ruler: RulerIcon, pencil: PencilIcon, 'ruler-dimension-line': RulerDimensionLineIcon, slice: SliceIcon,
   syringe: SyringeIcon, hammer: HammerIcon, eraser: EraserIcon, 'triangle-right': TriangleRightIcon, drill: DrillIcon, toolbox: ToolboxIcon,
+  'grip-horizontal': GripHorizontalIcon,
 };
 const catLenHint = 'Type it in inches, or in feet and inches: 141, 11′ 9″ or 11 ft 9 in.';
 const CAT_VIEW_NAMES = { photo: 'Photo', '3q': '3D', side: 'Side', top: 'Top', front: 'Front' };
@@ -165,9 +166,36 @@ function CatShopLink({ p, label = 'Shop ↗' }) {
 /* The disclosure for a list of products, when any of their links earn Kobo a commission: each programme's own wording, or Kobo's. */
 function catDisclosure(list) {
   const out = new Set();
-  for (const p of list) { const b = p.url && buyLink(p.url, p.ref); if (b && b.sponsored) out.add(b.disclosure || 'Some shop links earn Kobo a commission, at no extra cost to you.'); }
+  for (const p of list) for (const x of [p, p.standIn]) { const b = x && x.url && buyLink(x.url, x.ref); if (b && b.sponsored) out.add(b.disclosure || 'Some shop links earn Kobo a commission, at no extra cost to you.'); }
   return [...out].join(' ');
 }
+/* A paint's RAL (catalog.js, "RAL"): "≈ RAL 7035 Light grey" when it's only the nearest on screen (a paint whose code is a RAL shows
+   it on its picture), and for a paint Amazon doesn't sell, the nearest RAL colour Amazon does (RalStandIn). */
+function CatRal({ p }) {
+  const near = p.ral && !p.ral.exact;
+  if (!near && !p.standIn) return null;
+  return (
+    <Stack spacing={1}>
+      {near && <Tooltip title="The nearest RAL colour on screen: close, not the same. Most paint shops can mix a RAL code; check a RAL card before you buy.">
+        <Typography variant="body2" color="text.secondary" sx={{ alignSelf: 'flex-start' }}>≈ RAL {p.ral.code} {p.ral.name}</Typography>
+      </Tooltip>}
+      {p.standIn && <RalStandIn s={p.standIn} same={near && p.standIn.code === p.ral.code} />}
+    </Stack>
+  );
+}
+/* The nearest RAL colour Amazon sells, for a paint it doesn't: on the Catalogue's cards and the shopping list. same: the card's
+   "≈ RAL" line above already names that RAL. */
+function RalStandIn({ s, same = false }) {
+  const { href, sponsored } = buyLink(s.url, s.ref), rel = sponsored ? 'sponsored noopener' : 'noopener';
+  return (
+    <Typography variant="body2" color="text.secondary">
+      {same ? `Not on Amazon. On Amazon in RAL ${s.code}: ` : 'Not on Amazon. The nearest RAL there: '}
+      <Link href={href} target="_blank" rel={rel} data-ga="ral-stand-in">{same ? s.shop : `RAL ${s.code} ${s.name}, ${s.shop}`} ↗</Link>
+    </Typography>
+  );
+}
+/* What search reads of a paint's RAL: "RAL 7035" and "RAL7035", so either finds it. */
+const ralWords = (p) => (p.ral ? `RAL ${p.ral.code} RAL${p.ral.code}` : '');
 /* A product's How it's made guide address, for the ones Kobo can take apart: basic:<id> is basic/<id>, shop:<shop>:<id> is <shop>/<id>. */
 const catMakeRoute = (p) => (p.ref.startsWith('basic:') ? 'basic/' + p.ref.slice(6) : p.ref.startsWith('shop:') ? p.ref.slice(5).replace(':', '/') : '');
 
@@ -187,6 +215,7 @@ function CatCard({ p }) {
           {BOUGHT.has(p.kind) ? <span>{catDims(p)}</span> : <Num>{catDims(p)}</Num>}
           <CatPrice p={p} />
         </MetaRow>
+        {p.kind === 'paint' && <CatRal p={p} />}
         <Box sx={{ mt: 'auto', pt: 1, display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>
           {can && <Button size="small" variant="outlined" onClick={() => placeDialog(p)} data-place={p.ref} data-ga="place">Place in a room</Button>}
           {make && <Button size="small" onClick={() => go(`make=${make}`)} data-ga="how-made">How it’s made</Button>}
@@ -318,9 +347,13 @@ function CataloguePage({ route }) {
   const filtersOn = furnFilterOn(catSel.group), filtSet = filtersOn && furnFilterSet(f);
   const everything = useMemo(() => allProducts(), [v]);
   const pool = useMemo(() => everything.filter(p => placeable(p) && inGroup(p, sel)), [everything, catSel.group, catSel.kind]);
-  const all = useMemo(() => everything.filter(p => inGroup(p, sel) && (catSel.group !== 'paint' || catSel.fam === 'all' || (p.kind === 'paint' && paintFam(p) === catSel.fam))
-    && (!q || [p.name, p.shop, p.line, p.paint && p.paint.code].join(' ').toLowerCase().includes(q)) && furnFilterOk(p, catSel.group, f)),
-  [everything, catSel.group, catSel.kind, catSel.fam, q, catSel.filt.colour, catSel.filt.price, catSel.filt.shop, catSel.filt.fit.w, catSel.filt.fit.d, catSel.filt.fit.h]);
+  /* A search that names a RAL code ("ral 7016") lists the paints that are that RAL first, then the ones only near it. */
+  const all = useMemo(() => {
+    const list = everything.filter(p => inGroup(p, sel) && (catSel.group !== 'paint' || catSel.fam === 'all' || (p.kind === 'paint' && paintFam(p) === catSel.fam))
+      && (!q || [p.name, p.shop, p.line, p.paint && p.paint.code, ralWords(p)].join(' ').toLowerCase().includes(q)) && furnFilterOk(p, catSel.group, f));
+    const code = (q.match(/\bral\s*(\d{4})\b/) || [])[1], is = (p) => (p.ral && p.ral.exact && p.ral.code === code ? 1 : 0);
+    return code ? list.sort((x, y) => is(y) - is(x)) : list;
+  }, [everything, catSel.group, catSel.kind, catSel.fam, q, catSel.filt.colour, catSel.filt.price, catSel.filt.shop, catSel.filt.fit.w, catSel.filt.fit.d, catSel.filt.fit.h]);
   const shown = all.slice(0, catSel.limit || CAT_PAGE), rest = all.length - shown.length, disclosure = useMemo(() => catDisclosure(shown), [shown]);
   return (
     <PageBody area="catalogue">

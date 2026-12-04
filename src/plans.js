@@ -32,7 +32,8 @@ function shopping(home) {
   const groups = new Map(), rooms = home.rooms;
   for (const it of rooms.flatMap(x => x.items)) {
     if (it.p.kind === SPACE_KIND) continue;                    // a space to fill isn't bought
-    const k = it.p.ref || it.p.name;
+    // a piece made to its own design (design.js) is grouped with others only when they're the same in every way
+    const k = (it.p.ref || it.p.name) + (it.p.make && it.p.make.spec ? '|' + JSON.stringify([it.p.w, it.p.d, it.p.h, it.p.make]) : '');
     const g = groups.get(k) || { p: it.p, n: 0 }; g.n++; groups.set(k, g);
   }
   const papers = new Map();

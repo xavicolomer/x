@@ -407,10 +407,13 @@ function Studio() {
    it is under it in the middle of the window, its text centred, and at the right the actions: undo and redo while you edit, ⋯, and
    the one main action (Publish, Copy to my homes, Restore).
    Three columns: the two outer ones share what's left equally, so the name stays centred until one side needs more room, then gives
-   way to the other side and shortens with an ellipsis. On a phone the buttons leave no room for it beside them, so the name takes a
-   second row of its own, centred on the window (the round buttons at the right start below it: StudioView). */
+   way to the other side and shortens with an ellipsis. On a phone, while you edit, undo and redo sit at the bottom left over the room
+   (StudioView), so the name fits on the top row between back and ⋯ (the owner, 2026-12-03); looking at someone's home or a version, the
+   buttons at the right leave no room for it, so it takes a second row of its own, centred on the window (the round buttons at the
+   right start below it: StudioView). */
+const studioNameOnTop = (phone) => !phone || (studio.mode === 'edit' && !studio.version);
 function StudioBar() {
-  const st = studio, h = st.home, r = st.room, edit = st.mode === 'edit', phone = useMediaQuery('(max-width:760px)');
+  const st = studio, h = st.home, r = st.room, edit = st.mode === 'edit', phone = useMediaQuery('(max-width:760px)'), row2 = !studioNameOnTop(phone);
   const stale = st.share ? !!st.conflict : conflicted.has(st.id);
   const sub = st.version ? `As it was ${whenText(st.version.at)}`
     : edit ? `${st.share ? `${st.share.ownerName}’s · ` : ''}${st.saveText || (stale ? 'Not saved: it changed somewhere else' : S.local ? 'Saved in this browser' : 'Saved')}`
@@ -418,7 +421,7 @@ function StudioBar() {
   const chip = { display: 'flex', alignItems: 'center', borderRadius: 999, boxShadow: K.elev, bgcolor: 'background.paper', minWidth: 0 };
   const nameSelect = (value, onChange, options, label, title, line, centred) => (
     <Box sx={{ ...chip, position: 'relative', px: 4, py: 1, minHeight: 44, flexDirection: 'column', alignItems: centred ? 'center' : 'flex-start', justifyContent: 'center', textAlign: centred ? 'center' : 'left',
-      maxWidth: phone ? 'min(280px, 100%)' : 'min(320px, 100%)', ...(centred && { gridColumn: phone ? '1 / -1' : 2, gridRow: phone ? 2 : 1, justifySelf: 'center' }) }}>
+      maxWidth: phone ? 'min(280px, 100%)' : 'min(320px, 100%)', ...(centred && { gridColumn: row2 ? '1 / -1' : 2, gridRow: row2 ? 2 : 1, justifySelf: 'center' }) }}>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0, maxWidth: '100%' }}>
         <Typography sx={{ fontWeight: 700, fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</Typography>
         {options && <ChevronDownIcon size={16} style={{ flexShrink: 0 }} />}
@@ -502,12 +505,7 @@ function StudioActions() {
   const pub = h.published ? 'Update in Explore' : 'Publish';
   return (
     <Stack direction="row" spacing={2} sx={{ alignItems: 'center', flexShrink: 0 }}>
-      {edit && !st.version && (
-        <Stack direction="row" role="group" aria-label="Undo and redo" sx={{ borderRadius: 999, boxShadow: K.elev, bgcolor: 'background.paper', p: 0.5 }}>
-          <Tooltip title="Undo"><span><IconButton aria-label="Undo" disabled={!canUndo()} onClick={() => histStep(true)} data-ga="st-undo"><Undo2Icon size={20} /></IconButton></span></Tooltip>
-          <Tooltip title="Redo"><span><IconButton aria-label="Redo" disabled={!canRedo()} onClick={() => histStep(false)} data-ga="st-redo"><Redo2Icon size={20} /></IconButton></span></Tooltip>
-        </Stack>
-      )}
+      {edit && !st.version && !phone && <UndoRedo />}
       {!edit && !st.share && !st.version && <SaveButton kind="home" owner={st.owner} id={st.id} sx={{ width: 44, height: 44, boxShadow: K.elev }} />}
       {more.length > 0 && (
         <>
@@ -523,6 +521,15 @@ function StudioActions() {
         : edit && st.share ? null
           : edit ? <RoundButton label={canPub ? pub : 'Publishing needs Contributor access'} primary disabled={!canPub || busy} onClick={publishIt} tipSide="bottom" ga="st-pub"><ArrowUpIcon size={20} /></RoundButton>
             : <Button variant="contained" onClick={copyToMine} data-ga="st-copy" sx={{ boxShadow: K.elev }}>{phone ? 'Copy' : 'Copy to my homes'}</Button>}
+    </Stack>
+  );
+}
+/* Undo and redo, one pill: in the top bar on a computer, at the bottom left over the room on a phone (StudioView). */
+function UndoRedo() {
+  return (
+    <Stack direction="row" role="group" aria-label="Undo and redo" sx={{ borderRadius: 999, boxShadow: K.elev, bgcolor: 'background.paper', p: 0.5 }}>
+      <Tooltip title="Undo"><span><IconButton aria-label="Undo" disabled={!canUndo()} onClick={() => histStep(true)} data-ga="st-undo"><Undo2Icon size={20} /></IconButton></span></Tooltip>
+      <Tooltip title="Redo"><span><IconButton aria-label="Redo" disabled={!canRedo()} onClick={() => histStep(false)} data-ga="st-redo"><Redo2Icon size={20} /></IconButton></span></Tooltip>
     </Stack>
   );
 }
@@ -562,13 +569,15 @@ function deleteLook() {
   dropLook(h, h.look); lookChanged();
   toast(h.looks ? `Deleted the look ${gone.name}.` : `Deleted the look ${gone.name}. The home has one look again.`);
 }
-/* Over the room, at the right: Plan view (3D when it's off), the evening light and the tools; Fit at the bottom right. */
+/* Over the room, at the right: Plan view (3D when it's off), the evening light and the tools; Fit at the bottom right, and on a
+   phone while you edit, undo and redo at the bottom left, above the sheet as Fit is. */
 function StudioView() {
   const st = studio, named = studioNamed, phone = useMediaQuery('(max-width:760px)');
+  const above = { position: 'absolute', bottom: { xs: 'calc(var(--sheet-h, 96px) + 12px)', sm: 12 } };
   return (
     <>
-      {/* Below the top bar, which ends at about 61 on a computer and, with the name on a row of its own, at about 113 on a phone */}
-      <Stack spacing={2} sx={{ position: 'absolute', right: 12, top: phone ? 128 : 76, alignItems: 'flex-end' }}>
+      {/* Below the top bar, which ends at about 61 and, on a phone with the name on a row of its own, at about 113 */}
+      <Stack spacing={2} sx={{ position: 'absolute', right: 12, top: studioNameOnTop(phone) ? 76 : 128, alignItems: 'flex-end' }}>
         <RoundButton label="Plan view" pressed={mode === 'plan'} onClick={() => setMode(mode === 'plan' ? '3d' : 'plan')} named={named} ga="v-plan"><Grid2x2Icon size={20} /></RoundButton>
         <RoundButton label="Evening light" pressed={!!st.home.evening} onClick={() => { st.home.evening = !st.home.evening; syncLamps(); changed(false); render(); }} named={named} ga="t-eve">
           <MoonIcon size={20} fill={st.home.evening ? 'currentColor' : 'none'} /></RoundButton>
@@ -577,7 +586,8 @@ function StudioView() {
           <RoundButton label="Paint" pressed={tool === 'paint'} onClick={() => useTool(tool === 'paint' ? 'select' : 'paint')} named={named} ga="paint"><PaintBucketIcon size={20} /></RoundButton>
         </Stack>
       </Stack>
-      <Box sx={{ position: 'absolute', right: 12, bottom: { xs: 'calc(var(--sheet-h, 96px) + 12px)', sm: 12 } }}>
+      {phone && st.mode === 'edit' && !st.version && <Box sx={{ ...above, left: 12 }}><UndoRedo /></Box>}
+      <Box sx={{ ...above, right: 12 }}>
         <RoundButton label="Fit the room in view" onClick={() => resetView(true)} ga="st-fit"><FocusIcon size={20} /></RoundButton>
       </Box>
     </>

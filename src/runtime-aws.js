@@ -68,8 +68,10 @@ function awsRuntime(cfg) {
     if (body !== undefined) headers['content-type'] = 'application/json';
     const r = await fetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
     if (!r.ok) {                         // 409: someone saved first (its body holds their home); 404: gone; 403: not yours to do
-      const err = { code: r.status === 409 ? 'conflict' : r.status === 404 ? 'not_found' : r.status === 400 || r.status === 401 || r.status === 403 ? 'invalid_argument' : r.status === 413 ? 'too_large' : 'unavailable', status: r.status };
-      if (r.status === 409 || r.status === 404 || r.status === 403 || r.status === 400) { try { err.body = await r.json(); } catch (e) {} }   // 400: what to fix, in words
+      const err = { code: r.status === 409 ? 'conflict' : r.status === 404 ? 'not_found' : r.status === 400 || r.status === 401 || r.status === 403 ? 'invalid_argument' : r.status === 413 ? 'too_large' : r.status === 429 ? 'too_many' : r.status === 402 ? 'no_credits' : r.status === 422 ? 'unseen' : r.status === 504 ? 'timeout' : 'unavailable', status: r.status };
+      // 400: what to fix, in words; 402, 422, 429, 502, 503, 504: Describe it's reasons (no credits left, the pictures weren't seen,
+      // the day's count, the model's answer, off, too slow)
+      if ([409, 404, 403, 400, 402, 422, 429, 502, 503, 504].includes(r.status)) { try { err.body = await r.json(); } catch (e) {} }
       throw err;
     }
     return r.json();
@@ -281,6 +283,9 @@ function awsRuntime(cfg) {
   return {
     use: async (name) => ({ db, user, assets, downloads }[name] || null),
     ready: finishSignIn, signIn, signOut, sharing, pieces, ratings, lists, feedback, makers, contact: typeof cfg.contact === 'string' ? cfg.contact : '',
+    // Describe it (src/design.js, designAsk): one round with the model through the API, signed in, paid from the AI wallet (wallet:
+    // what's left this month and the last moves); only when the site has it on
+    design: cfg.design === true ? { ask: (body) => api('POST', '/me/design', body), wallet: () => api('GET', '/me/wallet') } : null,
     get signedIn() { return !!me(); },
   };
 }

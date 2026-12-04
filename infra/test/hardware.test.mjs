@@ -1,0 +1,210 @@
+// src/hardware.js, the parts Kobo picks for a design (runners, legs, castors, handles, knobs), with a small library of its own so
+// the rules are tested apart from the maker's catalogue; then the real library (src/data/hardware.json) for its shape, and the
+// prompt's HARDWARE, TYPICAL SIZES and KOBO'S NUMBERS (infra/lambda/design.mjs).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { designPrompt, hardwareText, typicalSizes, readFit } from '../lambda/design.mjs';
+
+const src = (f) => readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8');
+const appData = src('app-data.js'), RUNNERS = new Function(`${appData.slice(appData.indexOf('const RUNNERS = {'), appData.indexOf('const runnerOf'))} return RUNNERS;`)();
+const part = (kind, ref, more) => ({ id: `test-${ref}`, kind, maker: 'Maker', ref, name: `${kind} ${ref}`, url: `https://example.com/${ref}`, price: null, checked: '2026-12-03', ...more });
+const LIB = { parts: [
+  part('runner', 'R1', { type: 'soft', lengths: [0.25, 0.3, 0.35, 0.4, 0.45, 0.5], amazon: [null, null, 'https://www.amazon.es/dp/B000000035', null, null, null], railH: 0.045, gap: 0.0127, load: 25 }),
+  part('runner', 'R2', { type: 'hidden', lengths: [0.3, 0.35, 0.4], refs: ['R2a', 'R2b', 'R2c'], urls: ['https://example.com/a', 'https://example.com/b', 'https://example.com/c'],
+    gap: 0.005, sides: [0.016, 0.016], minInside: [0.31, 0.36, 0.41], shorter: 0.01 }),
+  part('runner', 'R3', { type: 'rollers', lengths: [0.3, 0.35], sides: [0.019, null] }),
+  part('leg', 'L10', { h: 0.1 }), part('leg', 'L15', { h: 0.15 }), part('leg', 'LA', { adjust: [0.12, 0.14] }),
+  part('castor', 'C50', { h: 0.065, wheel: 0.05, load: 30, brake: false }), part('castor', 'C50B', { h: 0.065, wheel: 0.05, load: 30, brake: true }),
+  part('castor', 'C75', { h: 0.1, wheel: 0.075, load: 60, brake: false }),
+  part('handle', 'H96', { centres: 0.096, len: 0.11, proj: 0.03 }), part('handle', 'H128', { centres: 0.128, len: 0.142, proj: 0.03 }),
+  part('handle', 'H320', { centres: 0.32, len: 0.336, proj: 0.035 }), part('knob', 'K30', { dia: 0.03, proj: 0.025, price: 2.5 }),
+] };
+const ctx = vm.createContext({ RUNNERS, cleanMake: (m) => m, uLen: (m) => `${(m * 100).toFixed(1)} cm`, uMm: (m) => `${Math.round(m * 1000)} mm` });
+vm.runInContext(`const HARDWARE = ${JSON.stringify(LIB)};\n${src('hardware.js')}\n${src('design.js')}`, ctx);
+const D = (name) => { const f = vm.runInContext(name, ctx); return (...a) => JSON.parse(JSON.stringify(f(...a))); };
+const [hwRunner, hwLeg, hwCastor, hwPull, cleanDesign, designChecks, designFit, pieceKg] =
+  ['hwRunner', 'hwLeg', 'hwCastor', 'hwPull', 'cleanDesign', 'designChecks', 'designFit', 'pieceKg'].map(D);
+const boards = { t: 0.018, tb: 0.003, sheet: { len: 2.44, wid: 1.22 }, backSheet: { len: 2.44, wid: 1.22 }, material: 'pine', backMaterial: 'hardboard' };
+const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} ≠ ${b}`);
+const checks = (s) => designChecks(cleanDesign(s), boards);
+const codes = (s) => checks(s).map(c => c.code);
+// a bedside table 45 × 40 × 50 on legs, two drawers, soft-close runners
+const night = { size: { w: 0.45, d: 0.4, h: 0.5 }, base: { type: 'legs', h: 0.1 }, runners: 'soft', pull: 'knob',
+  rows: [{ h: '1fr', fill: 'drawer' }, { h: '1fr', fill: 'drawer' }], holes: [] };
+
+test('runners: the longest that fits behind the fronts, no longer than drawerLen; what they leave behind', () => {
+  const r = hwRunner(cleanDesign(night), 0.018, 0.003);                  // 37.9 cm behind the fronts: 35 cm and 5 mm to spare
+  assert.equal(r.part.ref, 'R1'); near(r.len, 0.35); assert.ok(r.ok); near(r.reach, 0.368); near(r.behind, 0.029); near(r.gap, 0.0127);
+  assert.equal(r.amazon, 'https://www.amazon.es/dp/B000000035');        // that length's own listing
+  assert.equal(hwRunner(cleanDesign({ ...night, drawerLen: 0.3 }), 0.018, 0.003).amazon, null);   // none for 30 cm: the maker's page
+  near(hwRunner(cleanDesign({ ...night, drawerLen: 0.3 }), 0.018, 0.003).len, 0.3);
+  near(hwRunner(cleanDesign({ ...night, drawerLen: 0.32 }), 0.018, 0.003).len, 0.3, 1e-9);     // the longest at most that
+  assert.equal(hwRunner(cleanDesign({ ...night, drawerLen: 0.2 }), 0.018, 0.003).ok, false);
+  assert.ok(codes({ ...night, drawerLen: 0.2 }).includes('drawer-len'));
+  assert.ok(codes({ ...night, size: { ...night.size, d: 0.25 } }).includes('drawer-depth'));    // the shortest is 25 cm
+  assert.ok(!codes(night).some(c => /^drawer|runner/.test(c)));
+  // a kind the library hasn't got: as before, every 5 cm from 20 to 60, with RUNNERS' gap
+  const ball = hwRunner(cleanDesign({ ...night, runners: 'ball' }), 0.018, 0.003);
+  assert.equal(ball.part, null); near(ball.len, 0.35); near(ball.gap, 0.013);
+});
+
+test('hidden runners: the maker’s inside depth, a shorter drawer box, and the drawer sides they take', () => {
+  const r = hwRunner(cleanDesign({ ...night, runners: 'hidden' }), 0.018, 0.003);
+  near(r.len, 0.35); near(r.box, 0.34); near(r.need, 0.36); assert.equal(r.ref, 'R2b'); assert.equal(r.url, 'https://example.com/b');
+  assert.ok(codes({ ...night, runners: 'hidden' }).includes('runner-sides'));                  // 18 mm sides, they take 16
+  assert.match(checks({ ...night, runners: 'rollers' }).find(c => c.code === 'runner-sides').msg, /at least 19 mm thick/);
+  assert.ok(!designChecks(cleanDesign({ ...night, runners: 'hidden' }), { ...boards, t: 0.016 }).some(c => c.code === 'runner-sides'));
+});
+
+test('a hole in the top over the drawers is an error that says what drawerLen clears it; with it, it passes', () => {
+  const holed = { ...night, holes: [{ on: 'top', u: 'center', v: 0.35, dia: 0.06 }] };     // 5 cm from the back, as on 3 December
+  const c = checks(holed).find(x => x.code === 'hole-over-drawer');
+  assert.equal(c.level, 'error'); assert.match(c.msg, /reaches 36\.8 cm back/); assert.match(c.msg, /Set drawerLen to 25\.0 cm/);
+  assert.ok(!codes({ ...holed, drawerLen: 0.25 }).includes('hole-over-drawer'));
+  assert.ok(!codes({ ...holed, rows: [{ h: '1fr', fill: 'open' }, { h: '1fr', fill: 'drawer' }] }).includes('hole-over-drawer'));
+  assert.doesNotMatch(c.msg, /move the hole back/);                                         // it's already as far back as it goes
+  // hidden runners can't be that short (30 cm at the least): another kind can, with its drawerLen
+  const hidden = checks({ ...holed, runners: 'hidden' }).find(x => x.code === 'hole-over-drawer');
+  assert.match(hidden.msg, /Hidden soft-close runners are at least 30\.0 cm long; with [a-z -]+ runners, set drawerLen to 25\.0 cm\.$/);
+  // nearer the front, no drawer stops before it: an open top row, or the hole further back
+  const front = checks({ ...night, holes: [{ on: 'top', u: 'center', v: 0.25, dia: 0.06 }] }).find(x => x.code === 'hole-over-drawer');
+  assert.match(front.msg, /Make the top row open, or move the hole back\.$/);
+});
+
+test('legs: an adjustable one takes the height, else the nearest; far from any is a warning naming them', () => {
+  const l = hwLeg(0.13); assert.equal(l.part.ref, 'LA'); near(l.h, 0.13); near(l.off, 0);
+  assert.equal(hwLeg(0.16).part.ref, 'L15'); near(hwLeg(0.16).h, 0.15);
+  assert.equal(hwLeg(0.11).part.ref, 'L10');                                        // as near as 12 cm: the first wins
+  const w = checks({ ...night, base: { type: 'legs', h: 0.3 } }).find(x => x.code === 'leg-height');
+  assert.equal(w.level, 'warn'); assert.match(w.msg, /nearest is 15\.0 cm/); assert.match(w.msg, /10\.0 cm, 15\.0 cm, 12\.0 cm–14\.0 cm/);
+  assert.ok(!codes(night).includes('leg-height'));
+});
+
+test('castors: the lowest pair that carries it, braked at the front; too heavy or too tall for them is said', () => {
+  const light = hwCastor(10, null);                                                  // (10 + 30) / 3 = 13.3 kg each
+  assert.equal(light.plain.ref, 'C50'); assert.equal(light.braked.ref, 'C50B'); near(light.h, 0.065); assert.ok(light.ok);
+  assert.equal(hwCastor(80, null).plain.ref, 'C75');                                 // 36.7 kg each
+  const heavy = hwCastor(200, null); assert.equal(heavy.ok, false); near(heavy.h, 0.1);
+  const chest = { ...night, size: { w: 0.8, d: 0.45, h: 0.5 }, base: { type: 'castors', h: 0.065 } };
+  assert.deepEqual(codes(chest), []);
+  const big = { ...chest, size: { w: 2.4, d: 1.2, h: 1.2 }, rows: Array.from({ length: 8 }, () => ({ h: '1fr', fill: 'drawer' })) };
+  assert.ok(pieceKg(cleanDesign(big), boards) > 150);                               // over 60 kg a castor with what goes in it
+  assert.ok(codes(big).includes('castor-load'));
+  assert.ok(codes({ ...chest, size: { w: 0.4, d: 0.4, h: 1 }, rows: [{ h: '1fr', fill: 'open' }] }).includes('castor-tip'));
+  // its height is the castors', whatever was sent
+  const settled = vm.runInContext('settleCastors', ctx)(cleanDesign({ ...chest, base: { type: 'castors', h: 0.2 } }), boards);
+  near(settled.base.h, 0.065);
+});
+
+test('castors that come as a kit of four with two brakes: the kit is both pairs, and wins over a loose castor as high', () => {
+  const kitLib = { parts: [part('castor', 'K64', { h: 0.064, wheel: 0.05, load: 45, brakes: 2, pack: 4 }), part('castor', 'P64', { h: 0.064, wheel: 0.05, load: 45, brake: false })] };
+  const kc = vm.createContext({ RUNNERS, uLen: (m) => `${(m * 100).toFixed(1)} cm` });
+  vm.runInContext(`const HARDWARE = ${JSON.stringify(kitLib)};\n${src('hardware.js')}`, kc);
+  const got = JSON.parse(JSON.stringify(vm.runInContext('hwCastor', kc)(10, null)));
+  assert.equal(got.plain.ref, 'K64'); assert.equal(got.braked.ref, 'K64'); near(got.h, 0.064);
+  const at = JSON.parse(JSON.stringify(vm.runInContext('hwCastorAt', kc)(0.064)));
+  assert.equal(at.plain.ref, 'K64'); assert.equal(at.braked.ref, 'K64'); near(at.wheel, 0.05);
+});
+
+test('handles: the longest that leaves 2 cm of front each side; none that fits is an error; knobs are the library’s', () => {
+  assert.equal(hwPull('handle', 0.41).part.ref, 'H320');
+  assert.equal(hwPull('handle', 0.15).part.ref, 'H96');
+  assert.equal(hwPull('handle', 0.12).ok, false);
+  assert.ok(codes({ ...night, size: { w: 0.16, d: 0.4, h: 0.5 }, pull: 'handle' }).includes('handle-fit'));
+  assert.ok(!codes({ ...night, pull: 'handle' }).includes('handle-fit'));
+  const k = hwPull('knob', 0.4); assert.equal(k.part.ref, 'K30'); near(k.dia, 0.03);
+});
+
+test('Kobo’s numbers: only what the design has, in metres and kg', () => {
+  const f = designFit(cleanDesign(night), boards);
+  assert.deepEqual(Object.keys(f).sort(), ['behind', 'kg', 'legH', 'reach', 'runnerLen']);
+  near(f.runnerLen, 0.35); near(f.legH, 0.1); assert.ok(f.kg > 8 && f.kg < 20, `${f.kg} kg`);
+  const open = designFit(cleanDesign({ ...night, rows: [{ h: '1fr', fill: 'open' }], base: { type: 'castors', h: 0.065 }, pull: 'handle' }), boards);
+  assert.deepEqual(Object.keys(open).sort(), ['castorH', 'kg', 'pullCentres']);
+  assert.ok(pieceKg(cleanDesign({ ...night, size: { w: 0.9, d: 0.5, h: 1 } }), boards) > pieceKg(cleanDesign(night), boards));
+});
+
+test('the library: every part from its maker’s page, its numbers in metres and kg, its runners of a kind Kobo has', () => {
+  const lib = JSON.parse(src('data/hardware.json'));
+  assert.ok(Array.isArray(lib.parts));
+  const pos = (v, hi) => v === null || v === undefined || (typeof v === 'number' && v > 0 && v <= hi);
+  for (const p of lib.parts) {
+    const who = `${p.id}`;
+    assert.match(p.id, /^[a-z]+-[\w.-]+$/, who); assert.ok(['runner', 'leg', 'castor', 'handle', 'knob'].includes(p.kind), who);
+    assert.ok(p.maker && p.ref && p.name, who); assert.match(p.url, /^https:\/\//, who); assert.match(p.checked, /^\d{4}-\d{2}-\d{2}$/, who);
+    assert.equal(p.price, undefined, `${who}: no prices`);
+    // an Amazon listing is a product page (never a search), with the date it was checked
+    const listings = [].concat(p.amazon ?? []).filter(Boolean);
+    assert.ok(listings.every(u => /^https:\/\/www\.amazon\.es\/dp\/[A-Z0-9]{10}$/.test(u)), `${who}: amazon`);
+    if (listings.length) assert.match(p.amazonChecked, /^\d{4}-\d{2}-\d{2}$/, who);
+    for (const k of ['pack', 'amazonPack']) assert.ok(p[k] === undefined || p[k] === null || (Number.isInteger(p[k]) && p[k] > 0), `${who}: ${k}`);
+    if (p.kind === 'runner') {
+      assert.ok(Object.hasOwn(RUNNERS, p.type), who);
+      assert.ok(p.lengths.length && p.lengths.every((v, i) => pos(v, 1.2) && (!i || v > p.lengths[i - 1])), `${who}: lengths in metres, shortest first`);
+      for (const k of ['refs', 'urls', 'minInside', 'amazon']) if (p[k]) assert.equal(p[k].length, p.lengths.length, `${who}: one ${k} a length`);
+      for (const k of ['railH', 'gap']) assert.ok(pos(p[k], 0.1), `${who}: ${k}`);
+      assert.ok(pos(p.load, 200), who);
+    }
+    if (p.kind === 'leg') assert.ok(p.adjust ? p.adjust[0] < p.adjust[1] && pos(p.adjust[1], 1) : pos(p.h, 1) && p.h, who);
+    if (p.kind === 'castor') { assert.ok(pos(p.h, 0.3) && p.h, who); assert.ok(pos(p.wheel, 0.3) && pos(p.load, 1000), who); }
+    // a kit: four castors, some of them with brakes
+    if (p.brakes !== undefined) assert.ok(p.kind === 'castor' && p.pack === 4 && Number.isInteger(p.brakes) && p.brakes > 0 && p.brakes < 4, `${who}: brakes`);
+    if (p.kind === 'handle') assert.ok(pos(p.centres, 1) && p.centres && pos(p.len, 1.1), who);
+    if (p.kind === 'knob') assert.ok(pos(p.dia, 0.2), who);
+  }
+});
+
+test('the prompt: the hardware Kobo buys, IKEA’s typical sizes, and Kobo’s numbers checked and in words', () => {
+  const hw = hardwareText(LIB.parts);
+  assert.match(hw, /runners soft: lengths 25 cm to 50 cm, every 5 cm; the drawer 25 mm narrower than its opening; carry 25 kg/);
+  assert.match(hw, /runners ball: any maker's, lengths 20 cm to 60 cm, every 5 cm/);
+  assert.match(hw, /runners hidden: lengths 30 cm to 40 cm, every 5 cm; .*need drawer sides 16 mm thick/);
+  assert.match(hw, /runners rollers: lengths 30 cm to 35 cm, every 5 cm; need drawer sides at least 19 mm thick/);
+  assert.match(hw, /legs: 10 cm, 15 cm, 12 cm to 14 cm \(adjustable\) tall/);
+  assert.match(hw, /castors: 6\.5 cm high carrying 30 kg each; 10 cm high carrying 60 kg each/);
+  assert.match(hw, /handles: 96 mm, 128 mm, 320 mm between their two screws/);
+  const ikea = typicalSizes([...Array(5)].map((_, i) => ({ name: 'X mesita de noche, blanco', w: 0.4 + i / 100, d: 0.4, h: 0.6 })));
+  assert.equal(ikea, '- bedside table (5 products): usually 42 × 40 × 60 cm; from 40–44 wide, 40–40 deep, 60–60 high');
+  assert.equal(typicalSizes([{ name: 'X mesita de noche', w: 0.4, d: 0.4, h: 0.6 }]), '');            // fewer than 5: left out
+  assert.deepEqual(readFit({ runnerLen: 0.35, reach: 0.368, kg: 9000, legH: '0.1', bogus: 1 }), { runnerLen: 0.35, reach: 0.368 });
+  assert.deepEqual(readFit([1]), {}); assert.deepEqual(readFit(null), {});
+  const [sys, user] = designPrompt({ text: 'a hole in the top', spec: {}, fit: { runnerLen: 0.35, reach: 0.368, behind: 0.029 } });
+  assert.match(sys.content, /HARDWARE \(what Kobo buys/); assert.match(sys.content, /TYPICAL SIZES/); assert.match(sys.content, /bedside table \(\d+ products\)/);
+  assert.match(user.content, /KOBO'S NUMBERS for it:\n- the drawers' runners are 35 cm long: the drawers reach 36\.8 cm back from the front, leaving 2\.9 cm behind them/);
+  // a new piece's first round has only the placeholder's numbers: left out; its fix rounds have them
+  assert.doesNotMatch(designPrompt({ text: 'x', spec: {}, mode: 'new', fit: { runnerLen: 0.35 } })[1].content, /KOBO'S NUMBERS/);
+  assert.match(designPrompt({ text: 'x', spec: {}, mode: 'new', errors: ['e'], fit: { runnerLen: 0.35 } })[1].content, /KOBO'S NUMBERS/);
+  assert.ok(sys.content.length + user.content.length < 16000, 'the prompt stays under about 4k tokens');
+});
+
+test('designAsk: a new piece’s legs are a real leg near 15% of its height; castors are Kobo’s to set; the numbers go with it', async () => {
+  const sent = [];
+  ctx.boardOf = () => null; ctx.boardList = () => [];
+  ctx.S = { cloud: { design: { ask: async (body) => { sent.push(body); return sent.length === 1
+    ? { patch: [{ op: 'replace', path: '/size', value: { w: 0.45, d: 0.4, h: 0.5 } }], name: 'Nightstand', assumptions: ['Kept the 13.5 cm legs.', 'Two drawers.'] }
+    : { patch: [{ op: 'replace', path: '/base', value: { type: 'castors', h: 0.25 } }], assumptions: ['On castors.'] }; } } } };
+  const ask = vm.runInContext('designAsk', ctx), start = cleanDesign({ ...night, size: { w: 0.9, d: 0.45, h: 0.9 }, base: { type: 'legs', h: 0.135 } });
+  const a = JSON.parse(JSON.stringify(await ask('a nightstand', start, { mode: 'new' })));
+  near(a.design.base.h, 0.1);                                                       // 7.5 cm asked: the 10 cm leg is the nearest
+  assert.deepEqual(a.assumptions, ['Legs 10.0 cm tall: Kobo’s cabinets stand on legs about 15% of their height, at most 14.0 cm, and these are the nearest it can buy.', 'Two drawers.']);
+  assert.ok(sent[0].fit && typeof sent[0].fit.kg === 'number' && sent[0].fit.runnerLen > 0);
+  const b = JSON.parse(JSON.stringify(await ask('put it on wheels', a.design, { mode: 'change' })));
+  assert.equal(b.design.base.type, 'castors'); near(b.design.base.h, 0.065);
+});
+
+test('fixings, supplies and tools: each one product’s own Amazon listing, never a search; the Catalogue lists them as themselves', () => {
+  const kc = vm.createContext({});
+  vm.runInContext(`const HARDWARE = ${src('data/hardware.json')};\n${src('hardware.js')}\nconst mm = (m) => Math.round(m * 1000);\n${src('kits.js')}`, kc);
+  const { SUPPLIES, TOOLS, products } = JSON.parse(JSON.stringify(vm.runInContext('({ SUPPLIES, TOOLS, products: [...toolProducts(), ...fixingProducts()] })', kc)));
+  const listing = /^https:\/\/www\.amazon\.es\/dp\/[A-Z0-9]{10}$/;
+  for (const [k, e] of [...Object.entries(SUPPLIES), ...Object.entries(TOOLS)]) {
+    if (e[1] === null) { assert.equal(k, 'legs', `${k}: only the legs wait for a product`); continue; }
+    assert.match(e[1][0], listing, k); assert.ok(e[1][1].length > 8, `${k}: says what the product is`);
+  }
+  assert.equal(SUPPLIES.knobs[1][0], 'https://www.amazon.es/dp/B0D31WM4ZY');       // the library's own part, from hardware.json
+  assert.equal(products.length, Object.keys(TOOLS).length + Object.keys(SUPPLIES).length - 1);
+  assert.ok(products.every(p => listing.test(p.url) && p.shop === 'Amazon' && p.price === null));
+  assert.ok(!/amazon\.es\/s\?|s\?k=/.test(src('kits.js') + src('app-data.js')), 'no Amazon search left in the kits');
+});

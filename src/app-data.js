@@ -213,14 +213,14 @@ const SURFACE_LOOK = { wood: [0.6, 0.2, true], tile: [0.35, 0.45, true], vinyl: 
    drawer and its opening each side, so the drawer is twice that narrower: ball-bearing runners take 12.7 mm (to 13.2), rollers 12.5,
    so 13 suits both. Hidden ones sit under the drawer, 5 mm each side; its bottom goes 13 mm up from the sides' lower edges and it's
    10 mm shorter than the runners. Push to open has no knobs or handles. These are the usual sizes; each brand's sheet has its own,
-   so the view says to check it before cutting. q: the Amazon search for them. */
+   so the view says to check it before cutting. */
 const RUNNERS = {
-  ball: { chip: 'Ball-bearing', about: 'On the drawer’s sides; it comes out all the way.', name: 'Ball-bearing drawer runners', q: 'guias cajon telescopicas bolas', gap: 0.013 },
-  soft: { chip: 'Soft-close', about: 'Ball-bearing, on the drawer’s sides; they pull it shut gently over the last few centimetres.', name: 'Soft-close drawer runners', q: 'guias cajon telescopicas cierre suave', gap: 0.013 },
-  push: { chip: 'Push to open', about: 'Ball-bearing, on the drawer’s sides, with a catch instead of knobs: push the front and the drawer springs out.', name: 'Push-to-open drawer runners', q: 'guias cajon telescopicas push to open', gap: 0.013, push: true },
-  hidden: { chip: 'Hidden, soft-close', about: 'Under the drawer, out of sight; it comes out all the way and closes gently.', name: 'Hidden soft-close drawer runners', q: 'guias ocultas cajon cierre suave', gap: 0.005, under: true },
-  hiddenPush: { chip: 'Hidden, push to open', about: 'Under the drawer, out of sight, with no knobs: push the front and it springs out.', name: 'Hidden push-to-open drawer runners', q: 'guias ocultas cajon push to open', gap: 0.005, under: true, push: true },
-  rollers: { chip: 'Rollers', about: 'The cheapest: wheels under the drawer’s sides; it comes out three quarters of the way and closes itself at the end.', name: 'Roller drawer runners', q: 'guias cajon rodillos', gap: 0.013, rollers: true },
+  ball: { chip: 'Ball-bearing', about: 'On the drawer’s sides; it comes out all the way.', name: 'Ball-bearing drawer runners', gap: 0.013 },
+  soft: { chip: 'Soft-close', about: 'Ball-bearing, on the drawer’s sides; they pull it shut gently over the last few centimetres.', name: 'Soft-close drawer runners', gap: 0.013 },
+  push: { chip: 'Push to open', about: 'Ball-bearing, on the drawer’s sides, with a catch instead of knobs: push the front and the drawer springs out.', name: 'Push-to-open drawer runners', gap: 0.013, push: true },
+  hidden: { chip: 'Hidden, soft-close', about: 'Under the drawer, out of sight; it comes out all the way and closes gently.', name: 'Hidden soft-close drawer runners', gap: 0.005, under: true },
+  hiddenPush: { chip: 'Hidden, push to open', about: 'Under the drawer, out of sight, with no knobs: push the front and it springs out.', name: 'Hidden push-to-open drawer runners', gap: 0.005, under: true, push: true },
+  rollers: { chip: 'Rollers', about: 'The cheapest: wheels under the drawer’s sides; it comes out three quarters of the way and closes itself at the end.', name: 'Roller drawer runners', gap: 0.013, rollers: true },
 };
 const runnerOf = (p) => { const k = p && p.make && p.make.runners; return Object.prototype.hasOwnProperty.call(RUNNERS, k) ? RUNNERS[k] : RUNNERS.soft; };
 /* A shop's flooring laid in a room: its picture and the width it shows, how much a pack covers, the price (per pack, or per m² when
@@ -238,11 +238,14 @@ function cleanMoulding(m) {
   return { ref: str(m.ref, 140), name: str(m.name, 80, 'Moulding'), shop: str(m.shop, 60), url: safeUrl(m.url), price: num(m.price, 0, 100000, null), ...mouldSize(m) };
 }
 /* How a piece Kobo can take apart is made, as chosen in How it's made: its drawers' runners, and the boards for its box and its back
-   by their catalogue refs (only ever looked up among the boards, never shown as they are). Null when nothing was chosen. */
+   by their catalogue refs (only ever looked up among the boards, never shown as they are); and, for one described or changed in
+   words, its layout (spec: rows, base, holes; design.js, cleanLayout). Null when nothing was chosen. */
 function cleanMake(m) {
   if (!m || typeof m !== 'object') return null;
-  const out = { runners: Object.prototype.hasOwnProperty.call(RUNNERS, m.runners) ? m.runners : null, main: str(m.main, 140) || null, back: str(m.back, 140) || null };
-  return out.runners || out.main || out.back ? out : null;
+  const out = { runners: Object.prototype.hasOwnProperty.call(RUNNERS, m.runners) ? m.runners : null, main: str(m.main, 140) || null, back: str(m.back, 140) || null,
+    spec: cleanLayout(m.spec) };
+  if (!out.spec) delete out.spec;
+  return out.runners || out.main || out.back || out.spec ? out : null;
 }
 /* A lamp's light (engine.js: LAMP_TONES, LAMP_LEVELS): kept only when it isn't the usual warm, normal one, as { light }. */
 function cleanLight(l) {

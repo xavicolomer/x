@@ -392,7 +392,50 @@ function buildWardrobe(p) {
   }
   return g;
 }
+/* A Kobo cabinet with a design of its own (described or changed in words; design.js), drawn from the same rows How it's made builds
+   (solveRows): its boards, so open rows show inside, the drawer fronts with a 2 mm gap round each and their knobs or handles (the
+   parts How it's made buys, hardware.js) unless they push open, the shelves between rows, the legs, castors or plinth, and the
+   holes as dark discs on the faces that show them. */
+function buildCabinet(p) {
+  const s = pieceDesign(p), t = designCtx(s).t, lay = solveRows(s, t), { w, d, h } = p, b = lay.baseH, H = h - b;
+  const g = new THREE.Group(), m = wood(p.color), inside = paintM(shade(p.color, 0.78), 0.9), dark = paintM(shade(p.color, 0.45), 0.8);
+  put(g, box(w, t, d, m), 0, h - t / 2, 0);
+  for (const sx of [-1, 1]) put(g, box(t, H - t, d, m), sx * (w / 2 - t / 2), b + (H - t) / 2, 0);
+  put(g, box(w - 2 * t, t, d, m), 0, b + t / 2, 0);
+  put(g, box(w - 2 * t, H - 2 * t, 0.006, inside), 0, b + H / 2, -d / 2 + 0.003);
+  for (const dv of lay.dividers) put(g, box(w - 2 * t, t, d - 0.01, m), 0, (dv.y0 + dv.y1) / 2, 0.005);
+  const pull = !runnerOf(p).push && s.pull !== 'none' ? hwPull(s.pull, w - 2 * t - 0.004) : null, metal = paintM('#8c8a86', 0.35);
+  for (const r of lay.rows) {
+    if (r.fill !== 'drawer') continue;
+    const y = (r.y0 + r.y1) / 2;
+    put(g, box(w - 2 * t - 0.004, r.h - 0.004, t, m), 0, y, d / 2 - t / 2);
+    put(g, box(w - 2 * t, r.h, 0.004, inside, false), 0, y, d / 2 - t - 0.002);          // what the gaps round a front show
+    if (pull && s.pull === 'handle') put(g, new THREE.Mesh(handleGeo(pull.centres, pull.proj), metal), 0, r.y1 - HANDLE_DROP, d / 2);
+    else if (pull) put(g, new THREE.Mesh(new THREE.CylinderGeometry(pull.dia / 2, pull.dia / 2, pull.proj, 16).rotateX(Math.PI / 2), dark), 0, y, d / 2 + pull.proj / 2);
+  }
+  if (s.base.type === 'legs') for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.015, b, 14), m);
+    leg.castShadow = true; put(g, leg, sx * (w / 2 - 0.05), b / 2, sz * (d / 2 - 0.05));
+  }
+  if (s.base.type === 'castors') {
+    const c = hwCastorAt(b), [wheel, fork] = castorGeos(b, c.wheel);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      put(g, new THREE.Mesh(wheel.geo(), dark), sx * (w / 2 - 0.06), wheel.y, sz * (d / 2 - 0.06));
+      put(g, new THREE.Mesh(fork.geo(), metal), sx * (w / 2 - 0.06), fork.y, sz * (d / 2 - 0.06));
+    }
+  }
+  if (s.base.type === 'plinth') put(g, box(w, b, d - 0.03, M.plinth), 0, b / 2, -0.015);
+  const hole = paintM('#2a2723', 0.95), turn = { top: [-Math.PI / 2, 0], bottom: [Math.PI / 2, 0], back: [0, Math.PI], left: [0, -Math.PI / 2], right: [0, Math.PI / 2] };
+  for (const o of s.holes) {
+    const at = holeAt(s, o, t, designCtx(s).tb), disc = new THREE.Mesh(new THREE.CircleGeometry(at.r, 28), hole), [rx, ry] = turn[o.on];
+    disc.rotation.set(rx, ry, 0);
+    const out = 0.0015;
+    put(g, disc, at.x + (o.on === 'left' ? -out : o.on === 'right' ? out : 0), at.y + (o.on === 'top' ? out : o.on === 'bottom' ? -out : 0), at.z + (o.on === 'back' ? -out : 0));
+  }
+  return g;
+}
 function buildDresser(p) {
+  if (p.make && p.make.spec) return buildCabinet(p);
   const { w, d, h } = p, g = new THREE.Group(), m = wood(p.color), groove = paintM(shade(p.color, 0.45), 0.8);
   const legH = Math.min(0.14, h * 0.15);
   put(g, rbox(w, h - legH, d, 0.02, m), 0, legH + (h - legH) / 2, 0);
@@ -458,6 +501,7 @@ function buildKallax(p, k) {
 }
 function buildBookcase(p) {
   const kx = kallaxOf(p); if (kx) return buildKallax(p, kx);
+  if (p.make && p.make.spec) return buildCabinet(p);
   const { w, d, h } = p, g = new THREE.Group(), m = paintM(p.color), t = 0.02, rnd = seeded(Math.round(w * 1000 + h * 10));
   for (const s of [-1, 1]) put(g, box(t, h, d, m), s * (w / 2 - t / 2), h / 2, 0);
   put(g, box(w, t, d, m), 0, h - t / 2, 0);
@@ -617,7 +661,7 @@ async function previewObject(p) {
   const g = new THREE.Group(); g.add((BUILD[p.kind] || buildBox)(p)); return g;
 }
 function productPreview(p, view = '3q') {
-  const key = [p.ref, view, p.kind, p.w, p.d, p.h, p.color, p.model, p.moulding && JSON.stringify(p.moulding)].join('|');
+  const key = [p.ref, view, p.kind, p.w, p.d, p.h, p.color, p.model, p.moulding && JSON.stringify(p.moulding), p.make && JSON.stringify(p.make)].join('|');
   if (previewCache.has(key)) return previewCache.get(key);
   const job = pvQueue.then(async () => {
     const k = previewKit(), o = await previewObject(p);

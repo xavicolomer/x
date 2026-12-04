@@ -10,7 +10,7 @@
    (a data-* attribute, with its value only when it's a plain word or a small number; an id without digits), never its text, so no
    home's or person's name goes out, and no account id. Advertising features are off.
    ===================================================================== */
-const CONSENT_KEY = 'kobo-consent', PRIVACY_VERSION = '2026-11-30', CONSENT_MONTHS = 12;
+const CONSENT_KEY = 'kobo-consent', PRIVACY_VERSION = '2026-12-03', CONSENT_MONTHS = 12;
 let gaId = null, gtagFn = null;
 function consentRead() {
   try {
@@ -104,7 +104,7 @@ function track(name, params = {}) {
   gtagFn('event', name, out);
 }
 /* A catalogue product's ref, when it's public (a built-in shop's, or Kobo's basics); a vendor's shop is keyed by its account. */
-const gaRef = (ref) => (/^(basic:|shop:(ikea-es|servei-estacio|kobo-paint|bruguer|titanlux):)/.test(String(ref || '')) ? String(ref).slice(0, 100) : 'vendor');
+const gaRef = (ref) => (/^(basic:|shop:(ikea-es|servei-estacio|kobo-paint|bruguer|titanlux|proa):)/.test(String(ref || '')) ? String(ref).slice(0, 100) : 'vendor');
 
 /* Every click on something that does something: what it is by its name in the code, where it is, and which screen. */
 const GA_PLAIN = /^[a-z][a-z-]{0,24}$/i, GA_SKIP = new Set(['af', 'fill', 'tex', 'pv', 'id', 'owner', 'key', 'rateKey']);

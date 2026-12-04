@@ -156,20 +156,26 @@ const cleanLocation = (l) => (l && typeof l === 'object' && (l.name || l.address
 /* A brand's colour chart, kept compact in its vendor document: ranges of colours that share a line name, tin, coverage, coats, finish
    and link pattern, each colour a row [id, name, code, hex, tin when it differs]. Each colour becomes a paint product and its offer
    (rangeProducts), marked with its range, so saving the vendor writes the compact ranges, not a thousand products. A link pattern
-   can hold {id}, {code}, {slug} (the name as a page address: "Rojo Inglés" -> rojo-ingles) and {q} (the name as search words). */
+   can hold {id}, {code}, {slug} (the name as a page address: "Rojo Inglés" -> rojo-ingles) and {q} (the name as search words).
+   A colour can also have a link of its own, its product's own page (`links`, by colour id), which wins over the pattern: Bruguer's
+   ready-made colours each link to their own Amazon listing, and the pattern, Bruguer's page for the range, is for those Amazon doesn't
+   sell (docs/CATALOG.md, "Built-in catalogues"; never a search). */
 const RANGE_ID = /^[a-z][\w-]{0,15}$/, COLOUR_ID = /^[\w-]{1,30}$/, MAX_CHARTED = 4000;
 const slugOf = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const searchWords = (s) => s.split(/\s+/).filter(Boolean).map(encodeURIComponent).join('+');
+const ownLink = (links, id) => (links && typeof links === 'object' && Object.prototype.hasOwnProperty.call(links, id) ? links[id] : null);
 function cleanRange(r) {
   if (!r || typeof r !== 'object' || !RANGE_ID.test(r.id || '') || !Array.isArray(r.colours)) return null;
   const colours = r.colours.slice(0, MAX_CHARTED).filter(c => Array.isArray(c) && COLOUR_ID.test(c[0] || '') && HEX.test(c[3] || '')).map(c => {
     const row = [c[0], str(c[1], 60), str(c[2], 40), c[3].toLowerCase()], tin = num(c[4], 0.1, 30, null);
     return tin ? [...row, tin] : row;
   }).filter((c, i, a) => a.findIndex(x => x[0] === c[0]) === i);
+  const okLink = (u) => typeof u === 'string' && LINK.test(u) && u.length <= 300;
+  const links = Object.fromEntries(colours.map(c => [c[0], ownLink(r.links, c[0])]).filter(([, u]) => okLink(u)));
   return { id: r.id, line: str(r.line, 60), about: str(r.about, 600), finish: str(r.finish, 30), tin: num(r.tin, 0.1, 30, 4), coverage: num(r.coverage, 2, 25, 10),
-    coats: num(Math.round(r.coats), 1, 4, 2), link: typeof r.link === 'string' && LINK.test(r.link) && r.link.length <= 300 ? r.link : null, colours };
+    coats: num(Math.round(r.coats), 1, 4, 2), link: okLink(r.link) ? r.link : null, links, colours };
 }
-const rangeLink = (r, c) => (r.link ? safeUrl(r.link.split('{id}').join(encodeURIComponent(c[0])).split('{code}').join(encodeURIComponent(c[2]))
+const rangeLink = (r, c) => (ownLink(r.links, c[0]) ? safeUrl(ownLink(r.links, c[0])) : r.link ? safeUrl(r.link.split('{id}').join(encodeURIComponent(c[0])).split('{code}').join(encodeURIComponent(c[2]))
   .split('{slug}').join(slugOf(c[1])).split('{q}').join(searchWords(c[1] || c[2]))) : null);
 function rangeProducts(ranges) {
   const products = [], offers = [], row = (key, label, value, unit) => ({ key, label, value, unit, price: null, currency: 'EUR' });
@@ -229,6 +235,77 @@ function priceOf(p, o, unit) {
   return row ? from(row.price, p.unit) : null;
 }
 
+/* ---------- RAL ----------
+   RAL Classic is a colour standard most paint shops can mix (src/data/ral.json, inlined as RAL: its flat colours, each with a screen
+   colour from Wikipedia's list). Every paint in the catalogue gets its RAL (`ral`, set by allProducts): exactly when its colour code is
+   one ("RAL 7016": PROA's enamels), else the nearest RAL when it is close enough on screen ("≈ RAL 7035"). A paint Amazon doesn't sell
+   (Bruguer's mixed colours, Titanlux's chart, eleven Dux colours) also gets `standIn`: the nearest RAL colour Amazon does sell, when it
+   is close enough, until its own tin turns up there (the owner, 4 December 2026: "Use RAL until we find the equivalent in Amazon").
+   Close is CIEDE2000 (ΔE00) in CIELAB, the difference people see: about 1 only side by side and to a trained eye, 2 to 3 noticeable
+   side by side, over 5 another colour. Both sides are screen colours, so even 0 means close, never the same paint. */
+const RAL_CODE = /^RAL\s*(\d{4})$/i;
+/* How close counts, in ΔE00. RAL_NEAR decides which colours say "≈ RAL" (a default). RAL_STAND_IN, which offer another brand's tin,
+   is the owner's: strict, 3, close side by side (4 December 2026, "Keep it strict (3)"). That day 3 gave 17 of Bruguer's 384 mixed
+   colours, 15 of Titanlux's 852 and one Dux colour a stand-in; 5 would have given 57, 96 and 6, many visibly another colour. */
+const RAL_NEAR = 5, RAL_STAND_IN = 3;
+function hexLab(hex) {                       // sRGB (D65) to CIELAB
+  const n = parseInt(String(hex).slice(1), 16), lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const r = lin((n >> 16 & 255) / 255), g = lin((n >> 8 & 255) / 255), b = lin((n & 255) / 255);
+  const f = (t) => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
+  const x = f((r * 0.4124564 + g * 0.3575761 + b * 0.1804375) / 0.95047), y = f(r * 0.2126729 + g * 0.7151522 + b * 0.072175), z = f((r * 0.0193339 + g * 0.119192 + b * 0.9503041) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+function deltaE00([L1, a1, b1], [L2, a2, b2]) {
+  const rad = Math.PI / 180, p7 = (c) => Math.sqrt(c ** 7 / (c ** 7 + 25 ** 7));
+  const G = 0.5 * (1 - p7((Math.hypot(a1, b1) + Math.hypot(a2, b2)) / 2)), A1 = a1 * (1 + G), A2 = a2 * (1 + G);
+  const C1 = Math.hypot(A1, b1), C2 = Math.hypot(A2, b2), hue = (a, b) => (a === 0 && b === 0 ? 0 : (Math.atan2(b, a) / rad + 360) % 360);
+  const h1 = hue(A1, b1), h2 = hue(A2, b2), both = C1 * C2 !== 0;
+  let dh = both ? h2 - h1 : 0; if (dh > 180) dh -= 360; else if (dh < -180) dh += 360;
+  const dL = L2 - L1, dC = C2 - C1, dH = 2 * Math.sqrt(C1 * C2) * Math.sin(dh / 2 * rad), L = (L1 + L2) / 2, C = (C1 + C2) / 2;
+  const H = !both ? h1 + h2 : Math.abs(h1 - h2) <= 180 ? (h1 + h2) / 2 : (h1 + h2 + (h1 + h2 < 360 ? 360 : -360)) / 2;
+  const T = 1 - 0.17 * Math.cos((H - 30) * rad) + 0.24 * Math.cos(2 * H * rad) + 0.32 * Math.cos((3 * H + 6) * rad) - 0.2 * Math.cos((4 * H - 63) * rad);
+  const SL = 1 + 0.015 * (L - 50) ** 2 / Math.sqrt(20 + (L - 50) ** 2), SC = 1 + 0.045 * C, SH = 1 + 0.015 * C * T;
+  const RT = -2 * p7(C) * Math.sin(60 * Math.exp(-(((H - 275) / 25) ** 2)) * rad);
+  return Math.sqrt((dL / SL) ** 2 + (dC / SC) ** 2 + (dH / SH) ** 2 + RT * (dC / SC) * (dH / SH));
+}
+let ralCache = null;
+const ralTable = () => ralCache || (ralCache = RAL.colours.map(([code, name, hex]) => ({ code, name, hex, lab: hexLab(hex) })));
+/* The colour in list nearest to lab, and how near (ΔE00). CIEDE2000 is slow (about 1,400 paints against 194 RAL colours), so it only
+   weighs the 12 nearest by plain Lab distance; for every built-in colour within RAL_NEAR that gives the same answer as weighing them
+   all (infra/test/catalog.test.mjs). */
+function ralNearest(lab, list, k = 12) {
+  const few = [];                          // [squared Lab distance, colour], nearest first
+  for (const r of list) {
+    const q = (lab[0] - r.lab[0]) ** 2 + (lab[1] - r.lab[1]) ** 2 + (lab[2] - r.lab[2]) ** 2;
+    if (few.length < k || q < few[few.length - 1][0]) { let i = few.length; while (i > 0 && few[i - 1][0] > q) i--; few.splice(i, 0, [q, r]); if (few.length > k) few.pop(); }
+  }
+  let best = null;
+  for (const [, r] of few) { const d = deltaE00(lab, r.lab); if (!best || d < best.d) best = { r, d }; }
+  return best;
+}
+const onAmazon = (url) => /(^|\.)amazon\.[a-z.]+$/.test(hostOf(url || ''));
+/* Marks the catalogue's paints with their RAL and stand-in (by ref too, for the shopping list: paintStandIn). The RAL colours Amazon
+   sells are the paints whose code is a RAL and whose link is an Amazon listing; when several lines sell one, the first listed wins
+   (PROA's water-based Proalux before its solvent enamels). */
+const ralStandIns = new Map();
+function ralMark(views) {
+  const table = ralTable(), byCode = new Map(table.map(r => [r.code, r])), sold = [], paints = views.filter(p => p.kind === 'paint' && p.paint && !p.paint.mix);
+  ralStandIns.clear();
+  for (const p of paints) {
+    const m = RAL_CODE.exec(p.paint.code), r = m && byCode.get(m[1]);
+    p.ral = r ? { code: r.code, name: r.name, exact: true, d: 0 } : null;
+    if (r && onAmazon(p.url) && !sold.some(s => s.code === r.code)) sold.push({ ...r, p });
+  }
+  for (const p of paints) {
+    if (p.ral || !HEX.test(p.color || '')) continue;
+    const lab = hexLab(p.color), near = ralNearest(lab, table), round = (d) => Math.round(d * 10) / 10;
+    if (near.d <= RAL_NEAR) p.ral = { code: near.r.code, name: near.r.name, exact: false, d: round(near.d) };
+    const s = !onAmazon(p.url) && sold.length ? ralNearest(lab, sold) : null;
+    if (s && s.d <= RAL_STAND_IN) { p.standIn = { ref: s.r.p.ref, url: s.r.p.url, code: s.r.code, name: s.r.name, shop: shopName(s.r.p), d: round(s.d) }; ralStandIns.set(p.ref, p.standIn); }
+  }
+}
+const paintStandIn = (ref) => { if (!shopViews) allProducts(); return ralStandIns.get(ref) || null; };
+
 /* ---------- What the rest of the app reads ---------- */
 /* One product at one offer, in the shape rooms, walls and the shopping list use (and copy into homes). */
 function productView(v, p, o) {
@@ -250,6 +327,7 @@ function allProducts() {
       const byId = new Map(v.products.map(p => [p.id, p]));
       for (const o of v.offers) { const p = byId.get(o.productId), ref = p && `shop:${v.id}:${p.id}`; if (p && !seen.has(ref)) { seen.add(ref); shopViews.push(productView(v, p, o)); } }
     }
+    ralMark(shopViews);
   }
   return [...[...BASICS, ...BASIC_BOARDS].map(b => ({ ...b })), ...shopViews, ...toolProducts(), ...fixingProducts()];
 }

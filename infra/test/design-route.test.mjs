@@ -1,0 +1,311 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeHandler, DESIGN_DAY, FREE_MONTH, ASK_ROUNDS } from '../lambda/api.mjs';
+import { designPrompt, readDesign, chatLlm } from '../lambda/design.mjs';
+import { FakeDb } from '../dev/fake-db.mjs';
+
+/* Describe it's route (POST /api/me/design) with a pretend model: llm(messages) answers with what the test gives it, and keeps the
+   messages it was sent in h.sent. */
+const setup = (answer = () => ({ text: '{"patch":[]}', model: 'fake' }), opts = {}) => {
+  const clock = { t: Date.UTC(2026, 11, 3, 10) }, sent = [];
+  const llm = 'llm' in opts ? opts.llm : async (messages) => { sent.push(messages); return answer(messages); };
+  const db = new FakeDb(), h = makeHandler({ db, table: 't', now: () => ++clock.t, llm, presign: async () => ({}) });
+  return Object.assign(h, { clock, sent, db });
+};
+const wallet = async (h, user = as('ana')) => JSON.parse((await h({ routeKey: 'GET /api/me/wallet', pathParameters: {}, requestContext: user })).body);
+// a wallet as it would be after some use this month (the clock starts in December 2026)
+const seed = (h, sub, w) => h.db.items.set(`USER#${sub}|WALLET`, { PK: `USER#${sub}`, SK: 'WALLET', month: '2026-12', rev: 7, bought: 0, ...w });
+const as = (sub, groups = '') => ({ authorizer: { jwt: { claims: { sub, name: sub, 'cognito:groups': groups } } } });
+const ask = async (h, body, user = as('ana')) => {
+  const r = await h({ routeKey: 'POST /api/me/design', pathParameters: {}, body: JSON.stringify(body), requestContext: user || {} });
+  return { status: r.statusCode, body: JSON.parse(r.body || '{}') };
+};
+const spec = { v: 1, size: { w: 0.45, d: 0.4, h: 0.5 }, base: { type: 'legs', h: 0.07 }, board: { main: null, back: null },
+  rows: [{ h: '1fr', fill: 'drawer' }], runners: 'soft', pull: 'knob', holes: [] };
+const boards = [{ ref: 'basic:board-ply18', name: 'Birch plywood, 18 mm', material: 'plywood', thick_mm: 18, for: 'main' }];
+const night = { text: 'a nightstand 80 x 30 x 40 cm, wood, three drawers', mode: 'new', spec, boards };
+
+test('design: the person’s words, the design and the boards go to the model; its patch comes back with what it assumed', async () => {
+  const h = setup(() => ({ model: 'deepseek-flash', text: JSON.stringify({
+    patch: [{ op: 'replace', path: '/size/w', value: 0.8 }, { op: 'replace', path: '/rows', value: [{ h: '1fr', fill: 'drawer' }, { h: '1fr', fill: 'drawer' }, { h: '1fr', fill: 'drawer' }] }],
+    name: 'Mesita', assumptions: ['80 × 30 × 40 read as width × depth × height'], questions: [{ ask: 'Legs or a plinth?', default: 'legs' }], unsupported: [] }) }));
+  const r = await ask(h, night);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.patch.map(op => op.path), ['/size/w', '/rows']);
+  assert.equal(r.body.name, 'Mesita');
+  assert.ok(!('model' in r.body), 'the model is never named to people');
+  assert.deepEqual(r.body.questions, [{ ask: 'Legs or a plinth?', options: [], default: 'legs' }]);
+  assert.equal(r.body.askFirst, false);
+  assert.equal(typeof r.body.ms, 'number');
+  const [system, user] = h.sent[0];
+  assert.equal(system.role, 'system');
+  assert.match(system.content, /basic:board-ply18: Birch plywood, 18 mm \(plywood, 18 mm, for the box\)/);
+  assert.match(system.content, /hiddenPush: hidden under the drawer/);
+  assert.match(user.content, /^A NEW PIECE/);
+  assert.match(user.content, /three drawers/);
+  assert.doesNotMatch(user.content, /ERRORS/);
+});
+
+test('design: a change says so, and the checks that failed go back with it (two at most)', async () => {
+  const h = setup();
+  await ask(h, { ...night, mode: 'change', errors: ['first', 'second', 'third', 42] });
+  const user = h.sent[0][1].content;
+  assert.match(user, /^THE DESIGN NOW/);
+  assert.match(user, /ERRORS from Kobo’s checks of your last change:\n- first\n- second$/);
+});
+
+test('design: an answer wrapped in words or a code fence is read; one with no JSON is a 502', async () => {
+  let text = 'Here you are:\n```json\n{"patch":[{"op":"replace","path":"/pull","value":"none"}],"assumptions":["push to open"]}\n```';
+  const h = setup(() => ({ text }));
+  const r = await ask(h, night);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.patch, [{ op: 'replace', path: '/pull', value: 'none' }]);
+  assert.equal(r.body.name, null);
+  text = 'I can’t do that.';
+  const bad = await ask(h, night);
+  assert.equal(bad.status, 502);
+  assert.match(bad.body.error, /Couldn’t read the answer/);
+});
+
+test('design: only the design’s own paths and operations are kept', async () => {
+  const h = setup(() => ({ text: JSON.stringify({ patch: [
+    { op: 'replace', path: '/size/w', value: 0.8 },
+    { op: 'replace', path: '/v', value: 2 },                     // not the model's to change
+    { op: 'add', path: '/__proto__/admin', value: true },
+    { op: 'move', from: '/size/w', path: '/size/h' },            // only add, replace and remove
+    { op: 'add', path: '/holes/-', value: { on: 'top', u: 'center', v: 0.27, dia: 0.06 } },
+    { op: 'remove', path: '/rows/1', value: 'ignored' },
+    { op: 'replace', path: '/board/main', value: 'x'.repeat(3000) },   // too big
+  ] }) }));
+  const r = await ask(h, night);
+  assert.deepEqual(r.body.patch, [{ op: 'replace', path: '/size/w', value: 0.8 },
+    { op: 'add', path: '/holes/-', value: { on: 'top', u: 'center', v: 0.27, dia: 0.06 } }, { op: 'remove', path: '/rows/1' }]);
+  assert.equal(r.body.dropped, 4);                               // the app says some of the answer couldn't be used
+});
+
+test('design: signed out is a 401, what doesn’t fit is a 400, and nothing reaches the model', async () => {
+  const h = setup();
+  assert.equal((await ask(h, night, null)).status, 401);
+  assert.equal((await ask(h, { ...night, text: '  ' })).status, 400);
+  assert.equal((await ask(h, { ...night, text: 'x'.repeat(601) })).status, 400);
+  assert.equal((await ask(h, { ...night, spec: null })).status, 400);
+  assert.equal((await ask(h, { ...night, spec: [1, 2] })).status, 400);
+  assert.equal((await ask(h, { ...night, spec: { pad: 'x'.repeat(9000) } })).status, 400);
+  assert.equal(h.sent.length, 0);
+});
+
+test(`design: ${DESIGN_DAY} a day each, admins without a limit, and a new day starts again`, async () => {
+  const h = setup();
+  for (let i = 0; i < DESIGN_DAY; i++) assert.equal((await ask(h, night)).status, 200, `request ${i + 1}`);
+  const over = await ask(h, night);
+  assert.equal(over.status, 429);
+  assert.match(over.body.error, new RegExp(`today’s ${DESIGN_DAY}`));
+  assert.equal((await ask(h, night, as('bea'))).status, 200);              // someone else's count is their own
+  for (let i = 0; i < DESIGN_DAY + 5; i++) assert.equal((await ask(h, night, as('mod', '[admins]'))).status, 200);
+  h.clock.t += 86400000;
+  assert.equal((await ask(h, night)).status, 200);
+  assert.equal(h.sent.length, DESIGN_DAY + 1 + DESIGN_DAY + 5 + 1);
+});
+
+test('design: off, too slow and failing each say so', async () => {
+  assert.equal((await ask(setup(null, { llm: null }), night)).status, 503);
+  const slow = setup(() => { const e = new Error('timeout'); e.timeout = true; throw e; });
+  const r = await ask(slow, night);
+  assert.equal(r.status, 504);
+  assert.match(r.body.error, /took too long/);
+  const down = setup(() => { const e = new Error('model 500'); e.status = 500; throw e; });
+  const d = await ask(down, night);
+  assert.equal(d.status, 502);
+  for (const msg of [r.body.error, d.body.error]) assert.doesNotMatch(msg, /deepseek/i);      // never named to people
+});
+
+test('wallet: a Send takes one credit and its fix rounds are free; other words or a spent ask take another', async () => {
+  const h = setup();
+  const first = await ask(h, night);
+  assert.equal(first.status, 200);
+  assert.match(first.body.ask, /^[0-9a-f]{16}$/);
+  assert.deepEqual(first.body.credits, { free: FREE_MONTH - 1, bought: 0, allowance: FREE_MONTH, renews: '2027-01-01' });
+  for (let i = 1; i < ASK_ROUNDS; i++) {
+    const fix = await ask(h, { ...night, ask: first.body.ask, errors: ['drawers too short'] });
+    assert.equal(fix.body.ask, first.body.ask);
+    assert.equal(fix.body.credits.free, FREE_MONTH - 1, `fix round ${i} is free`);
+  }
+  const spent = await ask(h, { ...night, ask: first.body.ask, errors: ['still'] });           // a fourth answer is a new Send
+  assert.notEqual(spent.body.ask, first.body.ask);
+  assert.equal(spent.body.credits.free, FREE_MONTH - 2);
+  const other = await ask(h, { ...night, text: 'make it taller', ask: spent.body.ask });       // the ask id only covers its own words
+  assert.equal(other.body.credits.free, FREE_MONTH - 3);
+  assert.equal((await ask(h, { ...night, ask: 'not-an-id' })).body.credits.free, FREE_MONTH - 4);
+  const w = await wallet(h);
+  assert.equal(w.free, FREE_MONTH - 4);
+  assert.deepEqual(w.history.map(x => [x.kind, x.n]), [['spend', -1], ['spend', -1], ['spend', -1], ['spend', -1], ['allowance', FREE_MONTH]]);
+  assert.equal(w.history.at(-1).month, '2026-12');
+  assert.equal(w.history.find(x => x.text || x.ask), undefined, 'the history shows neither the words nor the ask ids');
+});
+
+test('wallet: with none left a Send is a 402 that says when more come, and nothing reaches the model; a new month refills it', async () => {
+  const h = setup();
+  seed(h, 'ana', { free: 0 });
+  const out = await ask(h, night);
+  assert.equal(out.status, 402);
+  assert.match(out.body.error, new RegExp(`this month’s ${FREE_MONTH} free credits; more come on 1 January`));
+  assert.equal(out.body.credits.free, 0);
+  assert.equal(h.sent.length, 0);
+  h.clock.t = Date.UTC(2027, 0, 1, 0, 5);
+  const jan = await ask(h, night);
+  assert.equal(jan.status, 200);
+  assert.equal(jan.body.credits.free, FREE_MONTH - 1, 'last month’s none doesn’t carry over, and neither would its leftovers');
+  assert.equal(jan.body.credits.renews, '2027-02-01');
+  assert.deepEqual((await wallet(h)).history.map(x => x.kind), ['spend', 'allowance']);
+});
+
+test('wallet: bought credits are spent after the free ones, and never refilled', async () => {
+  const h = setup();
+  seed(h, 'ana', { free: 1, bought: 2 });
+  assert.deepEqual([(await ask(h, night)).body.credits, (await ask(h, night)).body.credits].map(c => [c.free, c.bought]), [[0, 2], [0, 1]]);
+  h.clock.t = Date.UTC(2027, 0, 2);
+  const w = await wallet(h);
+  assert.deepEqual([w.free, w.bought], [FREE_MONTH, 1]);
+});
+
+test('wallet: an answer that never comes, or can’t be read, gives its credit back to where it came from', async () => {
+  const slow = setup(() => { const e = new Error('timeout'); e.timeout = true; throw e; });
+  assert.equal((await ask(slow, night)).status, 504);
+  let w = await wallet(slow);
+  assert.equal(w.free, FREE_MONTH);
+  assert.deepEqual(w.history.map(x => [x.kind, x.n]), [['refund', 1], ['spend', -1], ['allowance', FREE_MONTH]]);
+  const garbled = setup(() => ({ text: 'no JSON here' }));
+  seed(garbled, 'ana', { free: 0, bought: 1 });
+  assert.equal((await ask(garbled, night)).status, 502);
+  w = await wallet(garbled);
+  assert.deepEqual([w.free, w.bought], [0, 1]);
+});
+
+test('wallet: two Sends at once can’t both spend the last credit', async () => {
+  const h = setup();
+  seed(h, 'ana', { free: 1 });
+  const both = await Promise.all([ask(h, night), ask(h, night)]);
+  assert.deepEqual(both.map(r => r.status).sort(), [200, 402]);
+  assert.equal(h.sent.length, 1);
+  assert.equal((await wallet(h)).free, 0);
+});
+
+test('wallet: admins have none and use the AI without credits', async () => {
+  const h = setup(), admin = as('mod', '[admins]');
+  const r = await ask(h, night, admin);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.credits, null);
+  assert.equal(r.body.ask, null);
+  assert.deepEqual(await wallet(h, admin), { unlimited: true, history: [] });
+  assert.equal(h.db.items.has('USER#mod|WALLET'), false);
+});
+
+test('pictures: up to three go to the model as image parts after the words, with the first round; anything else is a 400', async () => {
+  const pic = `data:image/jpeg;base64,${Buffer.from('a small picture').toString('base64')}`;
+  const h = setup();
+  const r = await ask(h, { ...night, images: [pic, pic] });
+  assert.equal(r.status, 200);
+  const user = h.sent[0][1].content;
+  assert.ok(Array.isArray(user));
+  assert.equal(user[0].type, 'text');
+  assert.match(user[0].text, /PICTURES: 2, after these words/);
+  assert.deepEqual(user.slice(1), [{ type: 'image_url', image_url: { url: pic } }, { type: 'image_url', image_url: { url: pic } }]);
+  assert.match(h.sent[0][0].content, /Never take a size from a photo alone/);
+  await ask(h, { ...night, ask: r.body.ask, errors: ['x'] });                  // a fix round, without them
+  assert.equal(typeof h.sent[1][1].content, 'string');
+  for (const images of [[pic, pic, pic, pic], ['data:image/svg+xml;base64,PHN2Zz4='], ['https://example.com/a.jpg'], [`data:image/png;base64,${'A'.repeat(800 * 1024)}`], 'pic'])
+    assert.equal((await ask(h, { ...night, images })).status, 400, JSON.stringify(images).slice(0, 60));
+  assert.equal(h.sent.length, 2, 'nothing that failed reached the model');
+});
+
+test('pictures: when the model saw none of them, nothing is drawn and the credit goes back; seen or not said, it’s an answer', async () => {
+  const pic = `data:image/jpeg;base64,${Buffer.from('a small picture').toString('base64')}`;
+  let seen = 0;
+  const h = setup(() => ({ text: JSON.stringify({ patch: [{ op: 'replace', path: '/size/w', value: 0.6 }], seen }) }));
+  const blind = await ask(h, { ...night, images: [pic] });
+  assert.equal(blind.status, 422);
+  assert.match(blind.body.error, /couldn’t see your pictures/);
+  assert.ok(!('patch' in blind.body), 'nothing drawn from the words alone');
+  assert.equal(blind.body.credits.free, FREE_MONTH, 'its credit came back');
+  assert.equal((await ask(h, night)).status, 200, 'no pictures sent: seen 0 means nothing');
+  seen = 1;
+  assert.equal((await ask(h, { ...night, images: [pic] })).status, 200);
+  seen = undefined;
+  assert.equal((await ask(h, { ...night, images: [pic] })).status, 200, 'a model that doesn’t say is believed');
+  assert.match(h.sent[0][0].content, /never guess what is on a picture you can.t see/);
+});
+
+test('asking first: questions and no patch; the answers go back free with the same words and ask id, then the model draws', async () => {
+  let reply = { ask_first: true, patch: [{ op: 'replace', path: '/size/d', value: 0.4 }], assumptions: [],
+    questions: [{ ask: 'How deep and how tall?', options: ['30 cm deep, 50 cm tall', '40 cm deep, 60 cm tall'], default: '40 cm deep, 60 cm tall' }] };
+  const h = setup(() => ({ text: JSON.stringify(reply) }));
+  const first = await ask(h, { ...night, text: 'a nightstand 80 cm wide with three drawers' });
+  assert.equal(first.status, 200);
+  assert.equal(first.body.askFirst, true);
+  assert.deepEqual(first.body.patch, [], 'nothing drawn before the answers');
+  assert.deepEqual(first.body.questions[0].options, ['30 cm deep, 50 cm tall', '40 cm deep, 60 cm tall']);
+  assert.match(h.sent[0][0].content, /ASK FIRST/);
+  reply = { patch: [{ op: 'replace', path: '/size', value: { w: 0.8, d: 0.3, h: 0.5 } }] };
+  const answers = [{ ask: 'How deep and how tall?', answer: '30 cm deep, 50 cm tall' }];
+  const drawn = await ask(h, { ...night, text: 'a nightstand 80 cm wide with three drawers', ask: first.body.ask, answers });
+  assert.equal(drawn.status, 200);
+  assert.equal(drawn.body.askFirst, false);
+  assert.equal(drawn.body.credits.free, FREE_MONTH - 1, 'asking and answering: one Send, one credit');
+  assert.match(h.sent[1][1].content, /ANSWERS to the questions you asked first:\n- How deep and how tall\? → 30 cm deep, 50 cm tall/);
+  // answers are short and few; anything else is a 400 that never reaches the model
+  for (const bad of [Array(4).fill(answers[0]), [{ ask: 'q', answer: '' }], [{ ask: 'q', answer: 'x'.repeat(121) }], [{ ask: 3, answer: 'x' }], 'deep'])
+    assert.equal((await ask(h, { ...night, answers: bad })).status, 400, JSON.stringify(bad).slice(0, 60));
+  assert.equal(h.sent.length, 2);
+});
+
+test('readDesign: asking first needs a question, and empties the patch; options are short, few and once each; seen is a count', () => {
+  const q = { ask: 'How deep?', options: [' 30 cm ', '30 cm', '', 4, '40 cm', '50 cm', '60 cm', 'x'.repeat(90)], default: '40 cm' };
+  const r = readDesign(JSON.stringify({ ask_first: true, patch: [{ op: 'replace', path: '/size/d', value: 0.3 }], questions: [q], seen: 2.4 }));
+  assert.equal(r.askFirst, true);
+  assert.deepEqual(r.patch, []);
+  assert.deepEqual(r.questions[0].options, ['30 cm', '40 cm', '50 cm', '60 cm']);
+  assert.equal(r.seen, 2);
+  assert.equal(readDesign(JSON.stringify({ ask_first: true, patch: [{ op: 'replace', path: '/size/d', value: 0.3 }] })).askFirst, false, 'nothing to ask: draw');
+  assert.equal(readDesign(JSON.stringify({ ask_first: 'yes', questions: [q] })).askFirst, false);
+  assert.equal(readDesign('{"seen":"two"}').seen, null);
+  assert.equal(readDesign('{"seen":-3}').seen, 0);
+});
+
+test('readDesign: lists are trimmed and capped; questions keep their default', () => {
+  const r = readDesign(JSON.stringify({ name: '  Mesita  ', assumptions: [' a ', '', 3, ...Array(10).fill('b')], unsupported: ['doors'],
+    questions: [{ ask: 'one?', default: 'x' }, { ask: '' }, { ask: 'two?' }, { ask: 'three?' }, { ask: 'four?' }] }));
+  assert.equal(r.name, 'Mesita');
+  assert.equal(r.assumptions.length, 8);
+  assert.equal(r.assumptions[0], 'a');
+  assert.deepEqual(r.questions.map(q => q.ask), ['one?', 'two?', 'three?']);
+  assert.equal(r.questions[1].default, '');
+  assert.throws(() => readDesign('[1, 2]'));
+  assert.throws(() => readDesign(''));
+});
+
+test('designPrompt: without boards the model is told to keep Kobo’s defaults', () => {
+  const [system] = designPrompt({ text: 'x', spec });
+  assert.match(system.content, /only Kobo’s defaults/);
+});
+
+test('chatLlm: posts an OpenAI-style request with thinking off, and a slow answer is a timeout', async () => {
+  const real = globalThis.fetch, calls = [];
+  try {
+    globalThis.fetch = async (url, init) => { calls.push({ url, init }); return { ok: true, json: async () => ({ model: 'deepseek-flash-0', choices: [{ message: { content: '{"patch":[]}' } }] }) }; };
+    const llm = chatLlm({ key: async () => 'k-1', model: 'deepseek-flash' });
+    const out = await llm([{ role: 'user', content: 'hi' }]);
+    assert.deepEqual(out, { text: '{"patch":[]}', model: 'deepseek-flash-0' });
+    assert.equal(calls[0].url, 'https://api.deepseek.com/chat/completions');
+    assert.equal(calls[0].init.headers.authorization, 'Bearer k-1');
+    const body = JSON.parse(calls[0].init.body);
+    assert.deepEqual(body.thinking, { type: 'disabled' });
+    assert.deepEqual(body.response_format, { type: 'json_object' });
+    assert.equal(body.model, 'deepseek-flash');
+
+    globalThis.fetch = async () => ({ ok: false, status: 401 });
+    await assert.rejects(llm([]), (e) => e.status === 401);
+
+    globalThis.fetch = (url, init) => new Promise((_, no) => init.signal.addEventListener('abort', () => { const e = new Error('aborted'); e.name = 'AbortError'; no(e); }));
+    await assert.rejects(chatLlm({ key: 'k', model: 'm', timeoutMs: 20 })([]), (e) => e.timeout === true);
+  } finally { globalThis.fetch = real; }
+});

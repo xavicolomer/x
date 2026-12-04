@@ -1,0 +1,225 @@
+// src/design.js, the shape a described piece is kept in and the checks it goes through, loaded on its own (it shares the app's one
+// scope, so it's run in a context with the few names it uses from the rest: RUNNERS, cleanMake and the units).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const src = (f) => readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8');
+// the app's own runners (app-data.js), cut out of it as the evals do
+const appData = src('app-data.js'), RUNNERS = new Function(`${appData.slice(appData.indexOf('const RUNNERS = {'), appData.indexOf('const runnerOf'))} return RUNNERS;`)();
+const ctx = vm.createContext({ RUNNERS, cleanMake: (m) => m, uLen: (m) => `${(m * 100).toFixed(1)} cm`, uMm: (m) => `${Math.round(m * 1000)} mm` });
+// with an empty hardware library (src/hardware.js): the generic runners, legs and knobs Kobo had before it; the library's own tests
+// are in hardware.test.mjs
+vm.runInContext(`const HARDWARE = { parts: [] };\n${src('hardware.js')}\n${src('design.js')}`, ctx);
+// each result copied out of the context, so its objects compare with this file's (deepEqual checks prototypes)
+const D = (name) => { const f = vm.runInContext(name, ctx); return (...a) => JSON.parse(JSON.stringify(f(...a))); };
+const [pieceDesign, cleanDesign, solveRows, designChecks, applyDesignPatch, designToPiece] =
+  ['pieceDesign', 'cleanDesign', 'solveRows', 'designChecks', 'applyDesignPatch', 'designToPiece'].map(D);
+const boards = { t: 0.018, tb: 0.003, sheet: { len: 2.44, wid: 1.22 }, backSheet: { len: 2.44, wid: 1.22 }, material: 'pine' };
+const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} ≠ ${b}`);
+const codes = (s) => designChecks(s, boards).map(c => c.code);
+// the nightstand the owner asked for, as DeepSeek drafted it on 2026-12-03
+const night = cleanDesign({ size: { w: 0.8, d: 0.3, h: 0.4 }, base: { type: 'plinth', h: 0.05 }, runners: 'ball', pull: 'knob',
+  rows: [{ h: '1fr', fill: 'drawer' }, { h: '1fr', fill: 'drawer' }, { h: '1fr', fill: 'drawer' }] });
+
+test('design: a piece with no layout keeps the one it always had', () => {
+  const night0 = pieceDesign({ kind: 'dresser', w: 0.45, d: 0.4, h: 0.5 });
+  assert.equal(night0.base.type, 'legs'); near(night0.base.h, 0.075);
+  assert.deepEqual(night0.rows.map(r => r.fill), ['drawer', 'drawer']);
+  assert.equal(night0.runners, 'soft');
+  const shelves = pieceDesign({ kind: 'bookcase', w: 0.8, d: 0.3, h: 1.8, make: { runners: 'push', main: 'basic:board-ply18' } });
+  assert.equal(shelves.base.type, 'none'); assert.equal(shelves.rows.length, 5); assert.equal(shelves.runners, 'push');
+  assert.equal(shelves.board.main, 'basic:board-ply18');
+});
+
+test('design: rows share the body, with a board between rows unless both are drawers', () => {
+  const lay = solveRows(night, 0.018);
+  assert.ok(lay.ok); assert.equal(lay.dividers.length, 0);
+  for (const r of lay.rows) near(r.h, (0.4 - 0.05 - 0.036) / 3);
+  near(lay.rows[0].y1, 0.4 - 0.018); near(lay.rows[2].y0, 0.05 + 0.018);
+  const mixed = cleanDesign({ ...night, size: { w: 0.5, d: 0.4, h: 0.8 }, rows: [{ h: 0.12, fill: 'drawer' }, { h: '2fr', fill: 'open' }, { h: '1fr', fill: 'open' }] });
+  const m = solveRows(mixed, 0.018);
+  assert.equal(m.dividers.length, 2);
+  near(m.rows[0].h, 0.12); near(m.rows[1].h, 2 * m.rows[2].h);
+  near(m.rows[2].y0, 0.05 + 0.018);                      // the bottom row sits on the bottom board
+  const tooTall = cleanDesign({ ...night, rows: [{ h: 0.3, fill: 'drawer' }, { h: '1fr', fill: 'drawer' }] });
+  assert.equal(solveRows(tooTall, 0.018).ok, false);
+  assert.ok(codes(tooTall).includes('rows-fit'));
+});
+
+test('design: cleaning clamps what a model or a file sends', () => {
+  const s = cleanDesign({ size: { w: 9, d: 'x', h: -1 }, base: { type: 'castle', h: 3 }, runners: 'magic', pull: 'rope',
+    rows: Array.from({ length: 20 }, () => ({ h: '3 fr', fill: 'door' })), holes: [{ on: 'roof' }, { on: 'top', dia: 2, u: 'center', v: 0.1 }] });
+  assert.deepEqual(s.size, { w: 3, d: 0.4, h: 0.15 });
+  assert.deepEqual(s.base, { type: 'none', h: 0 });
+  assert.equal(s.runners, 'soft'); assert.equal(s.pull, 'knob');
+  assert.equal(s.rows.length, 8); assert.deepEqual(s.rows[0], { h: '3fr', fill: 'open' });
+  assert.deepEqual(s.holes, [{ on: 'top', u: 'center', v: 0.1, dia: 0.12 }]);
+});
+
+test('design: a number sent as text is read as the number (deepseek-flash sent "0.1" for a 10 cm drawer)', () => {
+  const start = pieceDesign({ kind: 'dresser', w: 0.9, d: 0.45, h: 0.8 });
+  const { design } = applyDesignPatch(start, [{ op: 'replace', path: '/rows', value: [{ h: '0.1', fill: 'drawer' }, { h: '1fr', fill: 'drawer' }, { h: '1fr', fill: 'drawer' }] },
+    { op: 'replace', path: '/size/h', value: '0.85' }, { op: 'add', path: '/holes/-', value: { on: 'top', u: 'center', v: '0.3', dia: '0.06' } }]);
+  assert.deepEqual(design.rows[0], { h: 0.1, fill: 'drawer' });
+  assert.equal(design.size.h, 0.85);
+  assert.deepEqual(design.holes[0], { on: 'top', u: 'center', v: 0.3, dia: 0.06 });
+  assert.equal(cleanDesign({ rows: [{ h: '10 cm', fill: 'drawer' }] }).rows[0].h, '1fr', 'words are still not a number');
+});
+
+test('design: a patch changes only the design’s own paths', () => {
+  const { design, skipped } = applyDesignPatch(night, [
+    { op: 'replace', path: '/rows/2/h', value: '2fr' }, { op: 'replace', path: '/runners', value: 'push' },
+    { op: 'replace', path: '/pull', value: 'none' }, { op: 'add', path: '/holes/-', value: { on: 'top', u: 'center', v: 0.25, dia: 0.05 } },
+    { op: 'replace', path: '/constructor/prototype', value: 1 }, { op: 'add', path: '/rows/9', value: {} }, { op: 'move', path: '/size/w' },
+  ]);
+  assert.equal(skipped, 3);
+  assert.equal(design.rows[2].h, '2fr'); assert.equal(design.runners, 'push'); assert.equal(design.pull, 'none');
+  assert.equal(design.holes.length, 1);
+  assert.equal(night.holes.length, 0, 'the design it was given is left as it was');
+  assert.equal(applyDesignPatch(night, [{ op: 'remove', path: '/rows/0' }]).design.rows.length, 2);
+});
+
+test('design: a whole size or board changes what it names, and only the holes can be removed whole', () => {
+  // the evals' first run: DeepSeek sent the three sizes as one object, and the piece kept its old size while its notes said the new one
+  const a = applyDesignPatch(night, [{ op: 'replace', path: '/size', value: { w: 0.45, d: 0.35, h: 0.55 } }, { op: 'replace', path: '/board', value: { main: 'basic:board-ply18' } }]);
+  assert.deepEqual(a.design.size, { w: 0.45, d: 0.35, h: 0.55 });
+  assert.equal(a.design.board.main, 'basic:board-ply18');
+  assert.equal(a.skipped, 0);
+  assert.deepEqual(applyDesignPatch(night, [{ op: 'replace', path: '/size', value: { h: 0.6 } }]).design.size, { w: 0.8, d: 0.3, h: 0.6 });
+  const holed = applyDesignPatch(night, [{ op: 'add', path: '/holes/-', value: { on: 'top', u: 'center', v: 0.25, dia: 0.05 } }]).design;
+  assert.equal(applyDesignPatch(holed, [{ op: 'remove', path: '/holes' }]).design.holes.length, 0);
+  const r = applyDesignPatch(night, [{ op: 'remove', path: '/rows' }, { op: 'remove', path: '/size' }, { op: 'remove', path: '/base' }]);
+  assert.equal(r.skipped, 3);
+  assert.deepEqual(r.design, night);
+});
+
+test('design: the nightstand passes; what doesn’t fit is said', () => {
+  assert.deepEqual(designChecks(night, boards).filter(c => c.level === 'error'), []);
+  const lay = solveRows(night, 0.018);
+  assert.ok(lay.rows.every(r => r.h > 0.09 && r.h < 0.11));                   // three drawers about 10 cm high
+  const four = cleanDesign({ ...night, rows: Array.from({ length: 5 }, () => ({ h: '1fr', fill: 'drawer' })) });
+  assert.ok(codes(four).includes('drawer-opening'));                          // five drawers in 30 cm: 6 cm each
+  assert.ok(codes(cleanDesign({ ...night, size: { ...night.size, d: 0.2 } })).includes('drawer-depth'));
+  assert.ok(codes(cleanDesign({ ...night, pull: 'none' })).includes('no-pull'));
+  assert.ok(!codes(cleanDesign({ ...night, pull: 'none', runners: 'push' })).includes('no-pull'));
+  assert.ok(codes(cleanDesign({ ...night, size: { w: 2.6, d: 0.4, h: 0.4 } })).includes('sheet'));
+  assert.ok(codes(cleanDesign({ ...night, size: { w: 0.4, d: 0.3, h: 1.4 }, rows: [{ h: '1fr', fill: 'open' }] })).includes('tip'));
+});
+
+test('design: holes stay inside their board and away from the drawers', () => {
+  const hole = (o) => codes(cleanDesign({ ...night, holes: [{ dia: 0.05, ...o }] }));
+  assert.ok(hole({ on: 'back', u: 'center', v: 'center' }).includes('hole-behind-drawer'));      // DeepSeek's "top middle" on 2026-12-03
+  assert.ok(hole({ on: 'left', u: 'center', v: 'center' }).includes('hole-beside-drawer'));
+  assert.ok(hole({ on: 'top', u: 0.01, v: 'center' }).includes('hole-edge'));
+  assert.ok(hole({ on: 'top', u: 'center', v: 'center' }).includes('hole-over-drawer'));
+  assert.deepEqual(hole({ on: 'top', u: 'center', v: 0.28 }), ['hole-edge']);               // 2 cm from the back: into the back board
+  const open = cleanDesign({ ...night, rows: [{ h: '1fr', fill: 'open' }, { h: '1fr', fill: 'drawer' }] });
+  const lay = solveRows(open, 0.018), mid = (lay.rows[0].y0 + lay.rows[0].y1) / 2;
+  assert.deepEqual(codes(cleanDesign({ ...open, holes: [{ on: 'back', u: 'center', v: mid, dia: 0.04 }] })), []);   // behind the open row: fine
+  assert.ok(codes(cleanDesign({ ...open, holes: [{ on: 'back', u: 'center', v: lay.dividers[0].y0, dia: 0.04 }] })).includes('hole-divider'));
+});
+
+test('design: back onto a piece, its layout in make.spec and its kind from its rows', () => {
+  const p = designToPiece({ ref: 'basic:night', kind: 'dresser', name: 'Bedside table', w: 0.45, d: 0.4, h: 0.5 }, { ...night, rows: [{ h: '1fr', fill: 'open' }] });
+  assert.equal(p.kind, 'bookcase'); assert.equal(p.w, 0.8); assert.equal(p.ref, 'basic:night');
+  assert.equal(p.make.runners, 'ball'); assert.deepEqual(p.make.spec.rows, [{ h: '1fr', fill: 'open' }]);
+  assert.deepEqual(pieceDesign(p).rows, [{ h: '1fr', fill: 'open' }], 'read back as it was put');
+});
+
+/* The browser's loop (designAsk) through the real route (api.mjs) with a scripted model: a first answer that breaks a check, the
+   check's words sent back, a second answer that fixes it. */
+import { makeHandler } from '../lambda/api.mjs';
+import { FakeDb } from '../dev/fake-db.mjs';
+const loopWith = (answers) => {
+  const seen = [];
+  const h = makeHandler({ db: new FakeDb(), table: 't', presign: async () => ({}),
+    llm: async (messages) => { seen.push(messages[1].content); return { text: JSON.stringify(answers[Math.min(seen.length, answers.length) - 1]), model: 'scripted' }; } });
+  ctx.boardOf = () => null; ctx.boardList = () => [];
+  ctx.S = { cloud: { design: { ask: async (body) => {
+    const r = await h({ routeKey: 'POST /api/me/design', pathParameters: {}, body: JSON.stringify(body), requestContext: { authorizer: { jwt: { claims: { sub: 'ana', name: 'Ana' } } } } });
+    if (r.statusCode !== 200) throw { status: r.statusCode, body: JSON.parse(r.body) };
+    return JSON.parse(r.body);
+  } } } };
+  return { seen, ask: (text, design, mode = 'new', opts = {}) => vm.runInContext('designAsk', ctx)(text, design, { mode, ...opts }).then(r => JSON.parse(JSON.stringify(r))) };
+};
+const sixDrawers = Array.from({ length: 6 }, () => ({ h: '1fr', fill: 'drawer' }));
+const threeDrawers = Array.from({ length: 3 }, () => ({ h: '1fr', fill: 'drawer' }));
+
+test('designAsk: a check that fails goes back to the model, its fix is kept, and its assumptions replace the last round’s', async () => {
+  const { seen, ask } = loopWith([
+    { patch: [{ op: 'replace', path: '/size', value: { w: 0.8, d: 0.3, h: 0.4 } }, { op: 'replace', path: '/size/w', value: 0.8 },
+      { op: 'replace', path: '/size/d', value: 0.3 }, { op: 'replace', path: '/size/h', value: 0.4 }, { op: 'replace', path: '/rows', value: sixDrawers }],
+      name: 'Mesita', assumptions: ['80 × 30 × 40 as width × depth × height', 'Six drawers of about 5 cm'] },
+    // the fix restates the whole request as the piece now is (design.mjs): "six drawers" is no longer true and mustn't be shown
+    { patch: [{ op: 'replace', path: '/rows', value: threeDrawers }], assumptions: ['80 × 30 × 40 as width × depth × height', 'Three drawers fit; six didn’t'] },
+  ]);
+  const r = await ask('a nightstand 80 x 30 x 40 with six drawers', pieceDesign({ kind: 'dresser', w: 0.96, d: 0.5, h: 0.9 }));
+  assert.equal(r.rounds, 2);
+  assert.equal(seen.length, 2);
+  assert.doesNotMatch(seen[0], /ERRORS/);
+  assert.match(seen[1], /ERRORS from Kobo’s checks/);
+  assert.match(seen[1], /"rows":\[(\{"h":"1fr","fill":"drawer"\},?){6}\]/);        // the fix starts from the design as it now is
+  assert.deepEqual(r.design.size, { w: 0.8, d: 0.3, h: 0.4 });
+  assert.equal(r.design.rows.length, 3);
+  assert.equal(r.name, 'Mesita');
+  assert.deepEqual(r.assumptions, ['Legs 6.0 cm tall: on Kobo’s cabinets they’re 15% of the height, at most 14.0 cm.',
+    '80 × 30 × 40 as width × depth × height', 'Three drawers fit; six didn’t']);     // Kobo set the legs, and says so first
+  assert.equal(r.askFirst, false);
+  assert.equal(r.skipped, 0);                     // '/size' as a whole is merged into the size (DeepSeek's usual way, 2026-12-03 evals)
+  assert.ok(!r.checks.some(c => c.level === 'error'));
+  assert.equal(r.model, null);                    // the API keeps the model's name to its log
+  assert.equal(r.credits.free, 49, 'the fix round carried the Send’s ask id, so the two rounds took one credit');
+});
+
+test('designAsk: a model that asks first draws nothing; the answers go back with the Send’s id, free, and then it draws', async () => {
+  const start = pieceDesign({ kind: 'dresser', w: 0.96, d: 0.5, h: 0.9 });
+  const { seen, ask } = loopWith([
+    { ask_first: true, patch: [{ op: 'replace', path: '/size/w', value: 2 }],
+      questions: [{ ask: 'How deep and how tall?', options: ['30 cm deep, 40 cm tall', '35 cm deep, 50 cm tall'], default: '35 cm deep, 50 cm tall' }] },
+    { patch: [{ op: 'replace', path: '/size', value: { w: 0.8, d: 0.3, h: 0.4 } }, { op: 'replace', path: '/rows', value: threeDrawers }],
+      assumptions: ['30 cm deep and 40 cm tall, as answered'] },
+  ]);
+  const asked = await ask('a nightstand 80 cm wide with three drawers', start);
+  assert.equal(asked.askFirst, true);
+  assert.deepEqual(asked.design, JSON.parse(JSON.stringify(start)), 'nothing applied');
+  assert.deepEqual(asked.checks, []);
+  assert.equal(asked.questions[0].ask, 'How deep and how tall?');
+  assert.match(asked.ask, /^[0-9a-f]{16}$/);
+  assert.equal(asked.credits.free, 49);
+  const answers = [{ ask: 'How deep and how tall?', answer: '30 cm deep, 40 cm tall' }];
+  const drawn = await ask('a nightstand 80 cm wide with three drawers', start, 'new', { answers, ask: asked.ask });
+  assert.equal(drawn.askFirst, false);
+  assert.match(seen[1], /ANSWERS to the questions you asked first/);
+  assert.deepEqual(drawn.design.size, { w: 0.8, d: 0.3, h: 0.4 });
+  assert.equal(drawn.design.base.h, 0.06, 'a new piece’s legs still follow its height on the round that draws it');
+  assert.equal(drawn.credits.free, 49, 'answering cost nothing');
+});
+
+test('designAsk: a model that never fixes it stops after three rounds, with the failing checks', async () => {
+  const { seen, ask } = loopWith([{ patch: [{ op: 'replace', path: '/rows', value: sixDrawers }, { op: 'replace', path: '/size/h', value: 0.4 }] }]);
+  const r = await ask('six drawers', pieceDesign({ kind: 'dresser', w: 0.8, d: 0.3, h: 0.4 }), 'change');
+  assert.equal(seen.length, 3);
+  assert.equal(r.rounds, 3);
+  assert.match(seen[0], /^THE DESIGN NOW/);
+  assert.ok(r.checks.some(c => c.level === 'error'));
+  assert.equal(r.credits.free, 49, 'three rounds, one credit');
+});
+
+test('designAsk: a new piece’s legs follow its height unless the model chose the base', async () => {
+  const start = pieceDesign({ kind: 'dresser', w: 0.96, d: 0.5, h: 0.9 });          // Kobo's chest, on 13.5 cm legs
+  const size = [{ op: 'replace', path: '/size', value: { w: 0.8, d: 0.3, h: 0.4 } }, { op: 'replace', path: '/rows', value: threeDrawers }];
+  const said = ['Kept the existing 13.5 cm legs.', 'Three drawers with knobs.'];   // the model saw only the placeholder's legs
+  const a = await loopWith([{ patch: size, assumptions: said }]).ask('a nightstand 80 x 30 x 40 with three drawers', start);
+  near(a.design.base.h, 0.06);                                                     // 15% of 40 cm
+  assert.ok(solveRows(a.design, 0.018).rows.every(r => r.h > 0.1), 'drawers about 10 cm, not the 7.6 cm the chest’s legs left');
+  assert.deepEqual(a.assumptions, ['Legs 6.0 cm tall: on Kobo’s cabinets they’re 15% of the height, at most 14.0 cm.', 'Three drawers with knobs.'],
+    'Kobo says what it did to the legs, and the model’s note about legs it never chose goes');
+  const b = await loopWith([{ patch: [...size, { op: 'replace', path: '/base/h', value: 0.12 }], assumptions: ['Legs 12 cm tall, as asked.'] }]).ask('on 12 cm legs', start);
+  near(b.design.base.h, 0.12);
+  assert.deepEqual(b.assumptions, ['Legs 12 cm tall, as asked.'], 'legs the model chose keep its words');
+  const c = await loopWith([{ patch: size, assumptions: said }]).ask('lower it', start, 'change');      // a change keeps the legs it has
+  near(c.design.base.h, start.base.h);
+  assert.deepEqual(c.assumptions, said);
+});

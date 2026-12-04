@@ -542,7 +542,7 @@ function AsmShopping({ kit }) {
               return (
                 <AsmRow key={l.id} labelFor={id} dim={off.has(l.id)} title={l.title} small={l.small}
                   lead={<Checkbox id={id} checked={!off.has(l.id)} onChange={() => flip(l.id)} data-ga="shop-tick" sx={{ p: 1, ml: -1.5 }} />}
-                  end={<>{l.price !== null && <Num sx={{ flex: 'none', fontWeight: 600 }}>{euro(l.price)}</Num>}<AsmBuy url={l.url} shopRef={l.ref} label={l.amazon ? 'Amazon ↗' : 'Shop ↗'} /></>} />
+                  end={<>{l.price !== null && <Num sx={{ flex: 'none', fontWeight: 600 }}>{euro(l.price)}</Num>}<AsmBuy url={l.url} shopRef={l.ref} label={`${l.amazon ? 'Amazon' : l.seller || 'Shop'} ↗`} /></>} />
               );
             })}
           </AsmList>
@@ -571,7 +571,7 @@ function shopSheet(kit, on) {
   const P = kit.piece, st = kit.stock, priced = on.filter(l => l.price !== null), unpriced = on.length - priced.length, groups = [];
   for (const l of on) {
     const to = l.url ? safeUrl(buyLink(l.url, l.ref).href) : '';
-    const row = { title: l.title, small: l.small, price: l.price !== null ? euro(l.price) : '', link: to || '', linkText: l.amazon ? 'Amazon' : 'Shop' };
+    const row = { title: l.title, small: l.small, price: l.price !== null ? euro(l.price) : '', link: to || '', linkText: l.amazon ? 'Amazon' : l.seller || 'Shop' };
     const g = groups.find(x => x.name === l.group); if (g) g.lines.push(row); else groups.push({ name: l.group, lines: [row] });
   }
   const rowsOf = (letters) => kit.parts.filter(p => letters.has(p.letter)).map(p => ({ letter: p.letter, name: p.name, size: p.size, count: p.count }));

@@ -26,6 +26,7 @@ Kobo is for three kinds of people, who work on the same measured room:
 
 ## What is not built yet
 
+- Describe it: describing a piece in words ("a nightstand with three drawers") and Kobo drawing up one of its own cabinets, asking first when a size is missing, and saying what it assumed and what it can't make. Built and being tested; not in the app yet. It will use AI credits, with free ones every month.
 - Makers' own designs drawn from scratch.
 - A widget for shops' own websites: a "See it in your home" button beside a product that opens the customer's room with the product imported into it.
 - Buildings: several floors in one project.

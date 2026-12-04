@@ -2,6 +2,10 @@
    Kobo's look as an MUI theme (DESIGN.md): white, one green accent, Geist for words and Geist Mono for numbers that line up, pill
    buttons, 10 px panels, a border or a shadow but never both. Spacing is on a 4 px step (theme.spacing(n) = 4n px), so every gap
    is one of 4, 8, 12, 16, 20, 24, 32, 48. Type is six sizes: display 38, h1 28, h2 21, body 15, small 13.5, caption 12.
+   The logo, the house with walls (DESIGN.md, Logo), is KoboMark in parts.jsx: one colour, filled, and always coloured from K.
+   K.accent on white, white on K.accent (the icon), K.accent on K.accentSoft (Kobo's author picture). The tab icon in
+   src/index.html can't read K, so it has the green written out. K's colours are copied in :root in src/index.html and in
+   landing/landing.css (the landing page): change all three together.
    ===================================================================== */
 const K = {
   bg: '#ffffff', scene: '#f2f2f0', surface: '#ffffff', surface2: '#f4f4f2', fg: '#141414', muted: '#6a6a66', line: '#e7e7e4',

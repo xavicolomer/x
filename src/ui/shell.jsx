@@ -126,6 +126,7 @@ function Account() {
         {S.isAdmin && [item('open-admin', 'Admin', () => go('admin')), item('open-settings', 'Settings', () => settingsDialog()),
           item('open-explore', 'Explore’s hero and ads', () => exploreDialog()), item('open-feedback', 'Feedback people sent', () => feedbackList()), <Divider key="d" />]}
         {item('open-units', 'Units…', () => unitsDialog())}
+        {designOn() && item('open-credits', 'AI credits…', () => creditsDialog())}
         {analyticsAsks() && item('open-privacy', 'Privacy and cookies…', () => privacyDialog())}
         {item('sign-out', 'Sign out', () => S.cloud.signOut())}
       </Menu>

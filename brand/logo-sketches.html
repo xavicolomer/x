@@ -1,0 +1,848 @@
+<title>Kobo logo directions</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap">
+<style>
+  /* Layout: a logo test sheet, newest round first. The page follows the viewer's theme; rounds 1 to 4 draw every
+     mark in a single colour (currentColor) on a fixed swatch, pure white or pure black, and round 5 uses Kobo's
+     palette. No tints, no shading. */
+  :root {
+    --bg: #f4f6f5; --surface: #ffffff; --fg: #17201c; --muted: #58665f; --line: #dfe4e1;
+    /* the test grounds: the same in both themes, on purpose */
+    --white: #ffffff; --black: #000000;
+    /* the web's palette, as kobo.design shows it, for round 5: ink for the headlines, green for the one filled button
+       and today's logo, off-white behind the pictures, and the room's sage panelling and oak floor */
+    --k-ink: #141414; --k-muted: #6a6a66; --k-line: #e7e7e4; --k-green: #2c6b58; --k-green-pale: #e8f2ee;
+    --k-off: #f2f2f0; --k-sage: #bac7b1; --k-oak: #e8d3a6;
+    --sans: Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "Geist Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #101614; --surface: #18201d; --fg: #e7eeea; --muted: #9baba3; --line: #2f3b36; color-scheme: dark; }
+  }
+  :root[data-theme="dark"] { --bg: #101614; --surface: #18201d; --fg: #e7eeea; --muted: #9baba3; --line: #2f3b36; color-scheme: dark; }
+
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font: 15px/1.55 var(--sans); }
+  main {
+    max-width: 1180px; margin: 0 auto; padding-block: 40px 64px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  h1 { font-weight: 800; font-size: clamp(24px, 4vw, 30px); letter-spacing: -.025em; line-height: 1.15; margin: 0 0 6px; text-wrap: balance; }
+  .sub { color: var(--muted); margin: 0 0 28px; max-width: 72ch; }
+  .round { font-size: 20px; font-weight: 750; letter-spacing: -.015em; margin: 0 0 12px; text-wrap: balance; }
+  .round small { font: 500 12px var(--mono); color: var(--muted); letter-spacing: .04em; text-transform: uppercase; display: block; margin-bottom: 2px; }
+  section.round-block + section.round-block { margin-top: 48px; padding-top: 32px; border-top: 1px solid var(--line); }
+  .pick { margin: 0 0 20px; padding: 14px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; max-width: 82ch; display: grid; gap: 8px; }
+  .pick p { margin: 0; }
+  .pick b { font-weight: 700; }
+
+  .on-white { background: var(--white); color: var(--black); }
+  .on-black { background: var(--black); color: var(--white); }
+
+  .today, .aside { display: flex; align-items: center; gap: 16px; margin: 0 0 20px; padding: 12px 16px; background: var(--surface);
+    border: 1px solid var(--line); border-radius: 12px; color: var(--muted); font-size: 14px; }
+  .aside { max-width: 82ch; }
+  .today > div, .aside > div { min-width: 0; }
+  .today .chip, .aside .chip { flex: none; width: 52px; height: 52px; border-radius: 10px; display: grid; place-items: center; border: 1px solid var(--line); }
+  .today .chip svg, .aside .chip svg { width: 34px; height: 34px; }
+  .today b, .aside b { color: var(--fg); }
+  /* Round 3's motion sketch: the K stands (D), tips over to the right and lands on its back as the house (A). */
+  .chip.motion { width: 72px; height: 72px; }
+  .chip.motion svg { width: 50px; height: 50px; animation: tip 4.2s infinite; }
+  @keyframes tip {
+    0%, 28% { transform: rotate(-90deg); animation-timing-function: cubic-bezier(.55, 0, .85, .35); }
+    40%     { transform: rotate(0deg);   animation-timing-function: cubic-bezier(.2, .6, .4, 1); }
+    44%     { transform: rotate(-5deg);  animation-timing-function: cubic-bezier(.6, 0, .4, 1); }
+    48%, 84% { transform: rotate(0deg);  animation-timing-function: cubic-bezier(.45, 0, .2, 1); }
+    100%    { transform: rotate(-90deg); }
+  }
+  @media (prefers-reduced-motion: reduce) { .chip.motion svg { animation: none; } }
+
+  /* Round 4: the final two, test by test. Label, then one cell per mark; on phones the label spans the row. */
+  .vs { display: grid; grid-template-columns: 11rem 1fr 1fr; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .vs > * { padding: 16px 18px; border-top: 1px solid var(--line); min-width: 0; }
+  .vs > .vs-h { border-top: 0; font-weight: 700; font-size: 16px; letter-spacing: -.01em; }
+  .vs-h small { display: block; font: 500 11px var(--mono); color: var(--muted); letter-spacing: .04em; text-transform: uppercase; margin-bottom: 2px; }
+  .vs > .c, .vs > .k { border-left: 1px solid var(--line); }
+  .vs > .cell { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .vs .lab { color: var(--muted); font-size: 13px; line-height: 1.45; }
+  .vs .lab b { display: block; color: var(--fg); font-size: 14px; margin-bottom: 2px; }
+  .vs .tile { width: min(150px, 100%); height: auto; aspect-ratio: 1; }
+  .vs .tile svg { width: 75%; height: 75%; }
+  .vs .chip { flex: none; border-radius: 10px; display: grid; place-items: center; border: 1px solid var(--line); }
+  .vs .na { margin: 0; color: var(--muted); font-size: 13px; }
+  .avatar { flex: none; width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line); }
+  .avatar svg { width: 54px; height: 54px; }
+  .tab { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 240px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 9px 9px 0 0; font: 500 12px/1.3 var(--sans); }
+  .tab svg { flex: none; }
+  .tab span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vs .lockup { flex: 1 1 200px; font-size: clamp(22px, 5.6vw, 34px); padding: 16px; }
+  .vs .lockup b { font-size: 1em; font-weight: 700; }
+  .vs .lockup svg { width: 1.3em; height: 1.3em; }
+  /* The K house as the first letter of the name: cap height and width taken from Geist 700, set on the baseline. */
+  .vs .lockup .kw svg { width: .6311em; height: .71em; margin-right: .03em; vertical-align: baseline; }
+  @media (max-width: 720px) {
+    .vs { grid-template-columns: 1fr 1fr; }
+    .vs > .vs-h.empty { display: none; }
+    .vs > .lab { grid-column: 1 / -1; padding-bottom: 6px; }
+    .vs > .cell { border-top: 0; padding-top: 6px; }
+    .vs > .c { border-left: 0; }
+  }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 500px), 1fr)); gap: 20px; }
+  .grid.three { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px; min-width: 0; }
+  .card h3 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+  .card h3 small { font: 500 12px var(--mono); color: var(--muted); margin-right: 8px; }
+  .idea { color: var(--muted); margin: 4px 0 18px; }
+
+  .row { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; }
+  .row + .row { margin-top: 14px; }
+  figure { margin: 0; display: grid; gap: 6px; justify-items: center; }
+  figcaption { font: 11px var(--mono); color: var(--muted); }
+  .tile { width: 150px; height: 150px; border-radius: 12px; display: grid; place-items: center; border: 1px solid var(--line); }
+  .tile svg { width: 112px; height: 112px; }
+  .app { width: 88px; height: 88px; border-radius: 20px; display: grid; place-items: center; border: 1px solid var(--line); }
+  .app svg { width: 60px; height: 60px; }
+  .sizes { display: flex; gap: 12px; align-items: flex-end; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); }
+  .sizes svg { display: block; }
+
+  .lockups { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+  .lockup { flex: 1 1 200px; display: flex; align-items: center; gap: 12px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 12px; }
+  .lockup svg { width: 44px; height: 44px; flex: none; }
+  .lockup b { font-weight: 750; font-size: 34px; letter-spacing: -.035em; line-height: 1; }
+
+  .notes { margin: 16px 0 0; padding: 0; list-style: none; font-size: 14px; }
+  .notes li { padding: 3px 0 3px 20px; position: relative; }
+  .notes li::before { position: absolute; left: 2px; top: 3px; font: 600 14px var(--mono); color: var(--fg); }
+  .notes li.plus::before { content: "+"; }
+  .notes li.minus::before { content: "−"; }
+
+  /* Round 5: the final two in the web's palette. The site is white only, so every ground is white or one of its
+     colours, the same in both themes of this sheet. */
+  .palette { display: flex; flex-wrap: wrap; gap: 10px 22px; width: fit-content; max-width: 100%; margin: 0 0 20px; padding: 12px 16px;
+    list-style: none; background: var(--white); color: var(--k-ink); border: 1px solid var(--line); border-radius: 12px; font-size: 14px; }
+  .palette li { display: flex; align-items: center; gap: 8px; }
+  .palette .dot { flex: none; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); }
+  .palette .hex { font: 12px var(--mono); color: var(--k-muted); }
+  .g-on-white { background: var(--white); color: var(--k-green); }
+  .i-on-white { background: var(--white); color: var(--k-ink); }
+  .i-on-off { background: var(--k-off); color: var(--k-ink); border-color: transparent; }
+  .on-green { background: var(--k-green); color: var(--white); border-color: transparent; }
+  .g-on-pale { background: var(--k-green-pale); color: var(--k-green); border-color: transparent; }
+  .g-on-sage { background: var(--k-sage); color: var(--k-green); border-color: transparent; }
+  .i-on-sage { background: var(--k-sage); color: var(--k-ink); border-color: transparent; }
+  .i-on-oak { background: var(--k-oak); color: var(--k-ink); border-color: transparent; }
+  .g-on-oak { background: var(--k-oak); color: var(--k-green); border-color: transparent; }
+  /* two colours: the symbols paint their house in --house and the rest in the text colour */
+  .duo-oak { background: var(--k-green); color: var(--white); --house: var(--k-oak); border-color: transparent; }
+  .duo-ink { background: var(--white); color: var(--k-ink); --house: var(--k-green); }
+  .avatar.a72 { width: 72px; height: 72px; }
+  .avatar.a72 svg { width: 44px; height: 44px; }
+  .author { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px 5px 5px; border-radius: 999px; background: var(--white);
+    color: var(--k-ink); border: 1px solid var(--k-line); font: 600 13px/1.25 var(--sans); }
+  .author .a22 { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; }
+  .author .a22 svg { width: 14px; height: 14px; }
+  .tab .fav { color: var(--k-green); }
+  .tab.dark { background: #35363a; color: #e8eaed; border-color: #35363a; }
+  .tab .fav-tile { flex: none; width: 16px; height: 16px; border-radius: 4px; display: grid; place-items: center; background: var(--k-green); color: var(--white); }
+  .tab .fav-tile svg { width: 13px; height: 13px; }
+  /* the landing page's header, with each mark in place of today's */
+  .hdrs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 16px; margin-top: 20px; }
+  .hdrs figure { justify-items: stretch; }
+  .hdrs figcaption { justify-self: start; }
+  .hdr { display: flex; align-items: center; gap: 18px; padding: 12px 16px; background: var(--white); color: var(--k-ink); border: 1px solid var(--line); border-radius: 12px; }
+  .hdr .logo { display: inline-flex; align-items: center; gap: 9px; margin-right: auto; }
+  .hdr .logo svg { flex: none; width: 26px; height: 26px; color: var(--k-green); }
+  .hdr .logo b { font-weight: 800; font-size: 22px; letter-spacing: -.02em; line-height: 1; }
+  /* the K house drawn for Geist 800, the header's weight */
+  .hdr .logo .kw svg { width: .6311em; height: .71em; margin-right: .045em; vertical-align: baseline; }
+  .hdr .nav { display: flex; gap: 18px; font-size: 14px; font-weight: 500; }
+  .hdr .btn { padding: 7px 16px; border: 1px solid var(--k-line); border-radius: 999px; font-weight: 700; font-size: 14px; white-space: nowrap; }
+  @media (max-width: 1040px) { .hdr .nav { display: none; } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- ROUND 5 · two colours. k3C2 is round 3 C with its house painted in var(--house); kAh is the K house with the
+         house inside it filled in, 2.5 units clear of the K, in var(--house). Without --house each is one colour. -->
+    <symbol id="k3C2" viewBox="0 0 48 48">
+      <g fill="currentColor">
+        <path d="M6 6H42V12H6Z"/>
+        <path d="M6 18H15.51L6 27.51Z"/>
+        <path d="M32.49 18H42V27.51Z"/>
+        <path style="fill: var(--house, currentColor)" d="M6 42V36L24 18 42 36V42Z"/>
+      </g>
+    </symbol>
+    <symbol id="kAh" viewBox="0 0 48 48">
+      <path fill="currentColor" d="M8 6H16V18.7L28.7 6H40L29.65 16.35L40 26.7V42H32V30L24 22L16 30V42H8Z"/>
+      <path style="fill: var(--house, currentColor)" d="M18.5 42V31.04L24 25.54 29.5 31.04V42Z"/>
+    </symbol>
+    <!-- the K house as the first letter of the landing's header, set in Geist 800: strokes 8.87 (0.175 em on 0.71 em) -->
+    <symbol id="kAx" viewBox="8 6 32 36">
+      <path fill="currentColor" d="M8 6H16.87V16.59L27.46 6H40L30.27 15.73L40 25.46V42H31.13V29.13L24 22L16.87 29.13V42H8Z"/>
+    </symbol>
+
+    <!-- ROUND 4 · the K house redrawn as the first letter of the name: strokes 7.75 to match Geist 700's stems
+         (0.1525 em on a 0.71 em cap height), cropped to its ink so the svg box is the letter -->
+    <symbol id="kAw" viewBox="8 6 32 36">
+      <path fill="currentColor" d="M8 6H15.75V19.29L29.04 6H40L29.48 16.52L40 27.04V42H32.25V30.25L24 22L15.75 30.25V42H8Z"/>
+    </symbol>
+
+    <!-- ROUND 3 · a K cut out of a square and laid on its back, so the space inside the K is a roof.
+         Square 6–42. In A the bar, the K's stem (the gap under the bar) and its arm and leg are all 7 units thick,
+         the roof is at 45° and its base is the square's bottom edge. -->
+    <symbol id="k3A" viewBox="0 0 48 48">
+      <g fill="currentColor">
+        <path d="M6 6H42V13H6Z"/>
+        <path d="M6 20H18.1L6 32.1Z"/>
+        <path d="M29.9 20H42V32.1Z"/>
+        <path d="M6 42 24 24 42 42Z"/>
+      </g>
+    </symbol>
+    <!-- B · A, with ruler marks cut into the bar's lower edge (eighths); the long one sits over the roof's peak -->
+    <symbol id="k3B" viewBox="0 0 48 48">
+      <g fill="currentColor">
+        <path d="M6 6H42V13H38.1V11H36.9V13H33.6V10H32.4V13H29.1V11H27.9V13H24.6V9H23.4V13H20.1V11H18.9V13H15.6V10H14.4V13H11.1V11H9.9V13H6Z"/>
+        <path d="M6 20H18.1L6 32.1Z"/>
+        <path d="M29.9 20H42V32.1Z"/>
+        <path d="M6 42 24 24 42 42Z"/>
+      </g>
+    </symbol>
+    <!-- C · strokes 6 thick, so the roof's peak reaches the stem and the house gets walls -->
+    <symbol id="k3C" viewBox="0 0 48 48">
+      <g fill="currentColor">
+        <path d="M6 6H42V12H6Z"/>
+        <path d="M6 18H15.51L6 27.51Z"/>
+        <path d="M32.49 18H42V27.51Z"/>
+        <path d="M6 42V36L24 18 42 36V42Z"/>
+      </g>
+    </symbol>
+    <!-- D · A stood up: turned a quarter anticlockwise, the cut is an upright K and the house lies on its side -->
+    <symbol id="k3D" viewBox="0 0 48 48">
+      <g fill="currentColor" transform="rotate(-90 24 24)">
+        <path d="M6 6H42V13H6Z"/>
+        <path d="M6 20H18.1L6 32.1Z"/>
+        <path d="M29.9 20H42V32.1Z"/>
+        <path d="M6 42 24 24 42 42Z"/>
+      </g>
+    </symbol>
+
+    <!-- ROUND 2 · the K with a house in it. The underside of the arm and the leg are the two roof slopes;
+         the leg bends down into a post, so the space under them is a house. Stems and boards are 8 units thick. -->
+    <symbol id="kA" viewBox="0 0 48 48">
+      <path fill="currentColor" d="M8 6H16V18.7L28.7 6H40L29.65 16.35L40 26.7V42H32V30L24 22L16 30V42H8Z"/>
+    </symbol>
+    <!-- B · the same K, raised, with an architect's dimension line across the house -->
+    <symbol id="kB" viewBox="0 0 48 48">
+      <path fill="currentColor" transform="translate(0 -2)" d="M8 6H16V18.7L28.7 6H40L29.65 16.35L40 26.7V42H32V30L24 22L16 30V42H8Z"/>
+      <path d="M16 44.5H32M14 46.5 18 42.5M30 46.5 34 42.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+    </symbol>
+    <!-- C · the same K as a timber frame: stem, brace, rafter and post, 1.4 units apart at every joint -->
+    <symbol id="kC" viewBox="0 0 48 48">
+      <g fill="currentColor">
+        <path d="M8 6H16V42H8Z"/>
+        <path d="M28.7 6H40L17.4 28.6V17.3Z"/>
+        <path d="M30.64 17.34 40 26.7 32 30 24.99 22.99Z"/>
+        <path d="M32 31.52 40 28.22V42H32Z"/>
+      </g>
+    </symbol>
+
+    <!-- ROUND 1 -->
+    <mask id="m4cut" maskUnits="userSpaceOnUse" x="-10" y="-10" width="68" height="68">
+      <rect x="-10" y="-10" width="68" height="68" fill="#fff"/>
+      <path transform="translate(2.6 1.5)" d="M24 6.5 30.06 10 30.06 17 24 20.5 17.94 17 17.94 10Z" fill="#000" stroke="#000" stroke-width="2.4" stroke-linejoin="round"/>
+    </mask>
+    <mask id="m4scut" maskUnits="userSpaceOnUse" x="-20" y="-20" width="88" height="88">
+      <rect x="-20" y="-20" width="88" height="88" fill="#fff"/>
+      <path d="M24 8 31 12 31 20 24 24 17 20 17 12Z" fill="#000" stroke="#000" stroke-width="2.6" stroke-linejoin="round"/>
+    </mask>
+
+    <symbol id="today" viewBox="0 0 24 24">
+      <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 11.5 12 7.5l5 4V17H7z"
+            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+
+    <symbol id="m1" viewBox="0 0 48 48">
+      <path d="M12 8V36H40" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="square"/>
+      <path d="M4 8V36M2 10 6 6M2 38 6 34M12 43H40M10 45 14 41M38 45 42 41" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="m1s" viewBox="0 0 48 48">
+      <path d="M11 6V33H42" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="square"/>
+      <path d="M11 43H42M8 46.5 14 40.5M39 46.5 45 40.5" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
+    </symbol>
+
+    <symbol id="m2" viewBox="0 0 48 48">
+      <g fill="none" stroke="currentColor">
+        <path d="M11 6V42" stroke-width="5.5"/>
+        <path d="M11 25.5 30.5 6" stroke-width="5.5" stroke-linecap="square"/>
+        <path d="M11 24 28.5 41.5" stroke-width="3" stroke-linecap="round"/>
+        <path d="M35.75 24A24.75 24.75 0 0 1 28.5 41.5" stroke-width="1.6" stroke-linecap="round"/>
+      </g>
+    </symbol>
+    <symbol id="m2s" viewBox="0 0 48 48">
+      <g fill="none" stroke="currentColor">
+        <path d="M10 5V43" stroke-width="8"/>
+        <path d="M10 26 31 5" stroke-width="8" stroke-linecap="square"/>
+        <path d="M10 24 29 43" stroke-width="5" stroke-linecap="round"/>
+        <path d="M36.9 24A26.9 26.9 0 0 1 29 43" stroke-width="3" stroke-linecap="round"/>
+      </g>
+    </symbol>
+
+    <symbol id="m3" viewBox="0 0 48 48">
+      <path fill="currentColor" fill-rule="evenodd"
+            d="M11 4H37A7 7 0 0 1 44 11V37A7 7 0 0 1 37 44H11A7 7 0 0 1 4 37V11A7 7 0 0 1 11 4Z M12 12H37V17H20.5V37H12Z"/>
+      <path d="M24 12v2.5M27.5 12v3.5M31 12v2.5M34.5 12v3.5" stroke="currentColor" stroke-width="1.1"/>
+      <circle cx="16.25" cy="24" r="1.4" fill="currentColor"/>
+      <circle cx="16.25" cy="31" r="1.4" fill="currentColor"/>
+    </symbol>
+    <symbol id="m3k" viewBox="0 0 48 48">
+      <path fill="currentColor" fill-rule="evenodd"
+            d="M10 8H38.5V14.5H20.5V39H10Z M24.5 8h1.5v3h-1.5Z M29 8h1.5v4.3h-1.5Z M33.5 8h1.5v3h-1.5Z
+               M13.45 22a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0Z M13.45 31a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0Z"/>
+    </symbol>
+    <symbol id="m3s" viewBox="0 0 48 48">
+      <path fill="currentColor" fill-rule="evenodd"
+            d="M10 2H38A8 8 0 0 1 46 10V38A8 8 0 0 1 38 46H10A8 8 0 0 1 2 38V10A8 8 0 0 1 10 2Z M11 11H38V18H22V38H11Z"/>
+    </symbol>
+
+    <symbol id="m4" viewBox="0 0 48 48">
+      <g transform="translate(0 1)" stroke-linejoin="round">
+        <g mask="url(#m4cut)" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M24 22 37.86 30 24 38 10.14 30Z"/>
+          <path d="M10.14 30 24 22 24 10 10.14 18Z M24 22 37.86 30 37.86 18 24 10Z"/>
+          <g transform="translate(2.6 1.5)">
+            <path d="M24 26.5 30.06 30 24 33.5 17.94 30Z" stroke-width="1"/>
+            <path d="M24 21.75V26" stroke-width="1.2" stroke-dasharray="2 1.5"/>
+          </g>
+        </g>
+        <g transform="translate(2.6 1.5)" fill="currentColor">
+          <path d="M24 6.5 29.56 9.71 24 12.92 18.44 9.71Z"/>
+          <path d="M17.94 10.58 23.5 13.79 23.5 20.21 17.94 17Z"/>
+          <path d="M24.5 13.79 30.06 10.58 30.06 17 24.5 20.21Z"/>
+        </g>
+      </g>
+    </symbol>
+    <symbol id="m4s" viewBox="0 0 48 48">
+      <g transform="translate(-6.4 -9) scale(1.27)" stroke-linejoin="round">
+        <g mask="url(#m4scut)" fill="none" stroke="currentColor" stroke-width="2.6">
+          <path d="M10.14 30 24 22 24 10 10.14 18Z M24 22 37.86 30 37.86 18 24 10Z"/>
+          <path d="M24 22 37.86 30 24 38 10.14 30Z"/>
+        </g>
+        <g fill="currentColor">
+          <path d="M24 8 30.2 11.54 24 15.08 17.8 11.54Z"/>
+          <path d="M17 12.92 23.2 16.46 23.2 23.54 17 20Z"/>
+          <path d="M24.8 16.46 31 12.92 31 20 24.8 23.54Z"/>
+        </g>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
+<main>
+  <h1>Kobo logo directions</h1>
+  <p class="sub">Rounds 1 to 4 draw every mark in one colour and test it black on white and white on black, with no second colour, tints or shading. Round 5 puts the final two in the colours of Kobo's website. Each mark appears large, as an app icon, at favicon size, and next to the name. Newest round first.</p>
+
+  <section class="round-block">
+    <h2 class="round"><small>Round 5 · 1 December 2026</small>In the web's colours</h2>
+    <div class="pick">
+      <p><b>The palette.</b> Taken from kobo.design as a visitor sees it: ink for the headlines, green for the one filled button (Open Kobo) and today's logo, off-white behind the pictures, and the sage panelling and oak floor of the room at the top of the page. Nothing comes from the reference images.</p>
+      <p><b>My pick.</b> Green, the way the web already uses it: the K house as a green K leading the headlines' ink "obo" in the header, and white on green for the app icon and the tab, like the Open Kobo button. The logo then brings no new colour to the page.</p>
+      <p><b>The room's colours.</b> Sage and oak are where the web's colour comes from, but they are too pale to draw a logo in (under 2:1 on white). As grounds they work: green on sage is the calmest icon here, and ink on oak looks like a stamp on a board.</p>
+      <p><b>Two colours.</b> Oak is much lighter than green, so a house in oak stands apart by lightness as well as hue, for colour-blind eyes too. The oak house on the green icon is the warmest thing on the sheet. The ink K with a green house inside shows the house at every size, which answers the e-reader worry, though it is the K-with-a-house that estate agents already use.</p>
+    </div>
+    <ul class="palette" aria-label="The web's palette">
+      <li><span class="dot" style="background: var(--k-ink)"></span><b>Ink</b><span class="hex">#141414</span></li>
+      <li><span class="dot" style="background: var(--k-green)"></span><b>Green</b><span class="hex">#2c6b58</span></li>
+      <li><span class="dot" style="background: var(--k-off)"></span><b>Off-white</b><span class="hex">#f2f2f0</span></li>
+      <li><span class="dot" style="background: var(--k-sage)"></span><b>Sage</b><span class="hex">#bac7b1</span></li>
+      <li><span class="dot" style="background: var(--k-oak)"></span><b>Oak</b><span class="hex">#e8d3a6</span></li>
+      <li><span class="dot" style="background: var(--k-green-pale)"></span><b>Pale green</b><span class="hex">#e8f2ee</span></li>
+    </ul>
+
+    <div class="vs">
+      <div class="vs-h empty"></div>
+      <div class="vs-h c"><small>Round 3 · C</small>The house with walls</div>
+      <div class="vs-h k"><small>Round 2 · A</small>The K house</div>
+
+      <div class="lab"><b>Green</b>The Open Kobo button's, which today's logo uses too: on white, and as the ground.</div>
+      <div class="cell c">
+        <div class="tile g-on-white"><svg role="img" aria-label="The house with walls, green on white"><use href="#k3C"/></svg></div>
+        <div class="tile on-green"><svg role="img" aria-label="The house with walls, white on green"><use href="#k3C"/></svg></div>
+      </div>
+      <div class="cell k">
+        <div class="tile g-on-white"><svg role="img" aria-label="The K house, green on white"><use href="#kA"/></svg></div>
+        <div class="tile on-green"><svg role="img" aria-label="The K house, white on green"><use href="#kA"/></svg></div>
+      </div>
+
+      <div class="lab"><b>Ink</b>The headlines' black, on the page and on the off-white behind the pictures.</div>
+      <div class="cell c">
+        <div class="tile i-on-white"><svg role="img" aria-label="The house with walls, ink on white"><use href="#k3C"/></svg></div>
+        <div class="tile i-on-off"><svg role="img" aria-label="The house with walls, ink on off-white"><use href="#k3C"/></svg></div>
+      </div>
+      <div class="cell k">
+        <div class="tile i-on-white"><svg role="img" aria-label="The K house, ink on white"><use href="#kA"/></svg></div>
+        <div class="tile i-on-off"><svg role="img" aria-label="The K house, ink on off-white"><use href="#kA"/></svg></div>
+      </div>
+
+      <div class="lab"><b>Sage</b>The panelling in the room at the top of the page, under green or ink.</div>
+      <div class="cell c">
+        <div class="tile g-on-sage"><svg role="img" aria-label="The house with walls, green on sage"><use href="#k3C"/></svg></div>
+        <div class="tile i-on-sage"><svg role="img" aria-label="The house with walls, ink on sage"><use href="#k3C"/></svg></div>
+      </div>
+      <div class="cell k">
+        <div class="tile g-on-sage"><svg role="img" aria-label="The K house, green on sage"><use href="#kA"/></svg></div>
+        <div class="tile i-on-sage"><svg role="img" aria-label="The K house, ink on sage"><use href="#kA"/></svg></div>
+      </div>
+
+      <div class="lab"><b>Oak</b>The room's floor, under ink or green.</div>
+      <div class="cell c">
+        <div class="tile i-on-oak"><svg role="img" aria-label="The house with walls, ink on oak"><use href="#k3C"/></svg></div>
+        <div class="tile g-on-oak"><svg role="img" aria-label="The house with walls, green on oak"><use href="#k3C"/></svg></div>
+      </div>
+      <div class="cell k">
+        <div class="tile i-on-oak"><svg role="img" aria-label="The K house, ink on oak"><use href="#kA"/></svg></div>
+        <div class="tile g-on-oak"><svg role="img" aria-label="The K house, green on oak"><use href="#kA"/></svg></div>
+      </div>
+
+      <div class="lab"><b>Two colours</b>The house inside each mark takes a second colour from the web: oak on the green, green inside the ink.</div>
+      <div class="cell c">
+        <div class="tile duo-oak"><svg role="img" aria-label="The house with walls on green: the house in oak, the rest in white"><use href="#k3C2"/></svg></div>
+        <div class="tile duo-ink"><svg role="img" aria-label="The house with walls on white: the house in green, the rest in ink"><use href="#k3C2"/></svg></div>
+      </div>
+      <div class="cell k">
+        <div class="tile duo-oak"><svg role="img" aria-label="The K house on green: a white K with the house inside it in oak"><use href="#kAh"/></svg></div>
+        <div class="tile duo-ink"><svg role="img" aria-label="The K house on white: an ink K with the house inside it in green"><use href="#kAh"/></svg></div>
+      </div>
+
+      <div class="lab"><b>App icon</b>At a phone's size: white on green like the Open Kobo button, green on sage, and the oak house on green.</div>
+      <div class="cell c">
+        <div class="app on-green"><svg aria-hidden="true"><use href="#k3C"/></svg></div>
+        <div class="app g-on-sage"><svg aria-hidden="true"><use href="#k3C"/></svg></div>
+        <div class="app duo-oak"><svg aria-hidden="true"><use href="#k3C2"/></svg></div>
+      </div>
+      <div class="cell k">
+        <div class="app on-green"><svg aria-hidden="true"><use href="#kA"/></svg></div>
+        <div class="app g-on-sage"><svg aria-hidden="true"><use href="#kA"/></svg></div>
+        <div class="app duo-oak"><svg aria-hidden="true"><use href="#kAh"/></svg></div>
+      </div>
+
+      <div class="lab"><b>Kobo's own projects</b>In the app, Kobo's author picture is its mark on pale green: 72 px on its page, 22 px on a card.</div>
+      <div class="cell c">
+        <div class="avatar a72 g-on-pale"><svg aria-hidden="true"><use href="#k3C"/></svg></div>
+        <span class="author"><span class="a22 g-on-pale"><svg aria-hidden="true"><use href="#k3C"/></svg></span>Kobo</span>
+      </div>
+      <div class="cell k">
+        <div class="avatar a72 g-on-pale"><svg aria-hidden="true"><use href="#kA"/></svg></div>
+        <span class="author"><span class="a22 g-on-pale"><svg aria-hidden="true"><use href="#kA"/></svg></span>Kobo</span>
+      </div>
+
+      <div class="lab"><b>Browser tab</b>At 16 px. On a dark tab strip the green alone fades (under 2:1), so the tab takes the app icon (last).</div>
+      <div class="cell c">
+        <div class="tab on-white"><svg class="fav" width="16" height="16" aria-hidden="true"><use href="#k3C"/></svg><span>Kobo: a 3D room planner to try furniture before it's made</span></div>
+        <div class="tab dark"><svg class="fav" width="16" height="16" aria-hidden="true"><use href="#k3C"/></svg><span>Kobo: a 3D room planner to try furniture before it's made</span></div>
+        <div class="tab dark"><span class="fav-tile"><svg aria-hidden="true"><use href="#k3C"/></svg></span><span>Kobo: a 3D room planner to try furniture before it's made</span></div>
+      </div>
+      <div class="cell k">
+        <div class="tab on-white"><svg class="fav" width="16" height="16" aria-hidden="true"><use href="#kA"/></svg><span>Kobo: a 3D room planner to try furniture before it's made</span></div>
+        <div class="tab dark"><svg class="fav" width="16" height="16" aria-hidden="true"><use href="#kA"/></svg><span>Kobo: a 3D room planner to try furniture before it's made</span></div>
+        <div class="tab dark"><span class="fav-tile"><svg aria-hidden="true"><use href="#kA"/></svg></span><span>Kobo: a 3D room planner to try furniture before it's made</span></div>
+      </div>
+    </div>
+
+    <div class="hdrs">
+      <figure>
+        <div class="hdr" role="img" aria-label="The landing page's header with the house with walls in green beside the name">
+          <span class="logo" aria-hidden="true"><svg><use href="#k3C"/></svg><b>Kobo</b></span>
+          <span class="nav" aria-hidden="true"><span>For you</span><span>For makers</span><span>For shops</span></span>
+          <span class="btn" aria-hidden="true">Open Kobo</span>
+        </div>
+        <figcaption>The house with walls, in the landing page's header</figcaption>
+      </figure>
+      <figure>
+        <div class="hdr" role="img" aria-label="The landing page's header with the K house as a green K at the start of the name">
+          <span class="logo" aria-hidden="true"><b class="kw"><svg><use href="#kAx"/></svg>obo</b></span>
+          <span class="nav" aria-hidden="true"><span>For you</span><span>For makers</span><span>For shops</span></span>
+          <span class="btn" aria-hidden="true">Open Kobo</span>
+        </div>
+        <figcaption>The K house as the name's K, in the same header</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="round-block">
+    <h2 class="round"><small>Round 4 · 1 December 2026</small>The final two</h2>
+    <div class="pick">
+      <p><b>The choice.</b> The house with walls (round 3, C) against the K house (round 2, A), side by side in the places a logo actually lives. Each shows one thing first: the house with walls says home and hides its K; the K house says K and keeps its house for when there is room to see it.</p>
+      <p><b>My pick.</b> The K house, drawn into the name as its first letter (last row). It is the only one of the two that is a house and a K without moving, and inside the word it stops being a stock idea, because no other name starts with this K. The house with walls is the better picture on its own, but on a home screen it says "a home app", not Kobo.</p>
+      <p><b>The best case against it.</b> Kobo is also a well-known e-reader brand. A house on the icon tells the two apart at a glance; a K doesn't. If app-store searches for "Kobo" matter more than the name itself, the house with walls wins.</p>
+    </div>
+
+    <div class="vs">
+      <div class="vs-h empty"></div>
+      <div class="vs-h c"><small>Round 3 · C</small>The house with walls</div>
+      <div class="vs-h k"><small>Round 2 · A</small>The K house</div>
+
+      <div class="lab"><b>Large</b>Each shows its idea clearly.</div>
+      <div class="cell c">
+        <div class="tile on-white"><svg role="img" aria-label="The house with walls, black on white"><use href="#k3C"/></svg></div>
+        <div class="tile on-black"><svg role="img" aria-label="The house with walls, white on black"><use href="#k3C"/></svg></div>
+      </div>
+      <div class="cell k">
+        <div class="tile on-white"><svg role="img" aria-label="The K house, black on white"><use href="#kA"/></svg></div>
+        <div class="tile on-black"><svg role="img" aria-label="The K house, white on black"><use href="#kA"/></svg></div>
+      </div>
+
+      <div class="lab"><b>Moving</b>The house with walls has to move to show its K.</div>
+      <div class="cell c">
+        <div class="chip motion on-white"><svg role="img" aria-label="The house with walls standing up as a K, then tipping over into the house"><use href="#k3C"/></svg></div>
+        <div class="chip motion on-black"><svg aria-hidden="true"><use href="#k3C"/></svg></div>
+      </div>
+      <div class="cell k"><p class="na">Not needed: the K is there at every size.</p></div>
+
+      <div class="lab"><b>App icon</b>The house says what the app is for; the K says whose it is.</div>
+      <div class="cell c">
+        <div class="app on-black"><svg aria-hidden="true"><use href="#k3C"/></svg></div>
+        <div class="app on-white"><svg aria-hidden="true"><use href="#k3C"/></svg></div>
+      </div>
+      <div class="cell k">
+        <div class="app on-black"><svg aria-hidden="true"><use href="#kA"/></svg></div>
+        <div class="app on-white"><svg aria-hidden="true"><use href="#kA"/></svg></div>
+      </div>
+
+      <div class="lab"><b>Profile picture</b>Cropped to a circle, as on social sites.</div>
+      <div class="cell c">
+        <div class="avatar on-black"><svg aria-hidden="true"><use href="#k3C"/></svg></div>
+        <div class="avatar on-white"><svg aria-hidden="true"><use href="#k3C"/></svg></div>
+      </div>
+      <div class="cell k">
+        <div class="avatar on-black"><svg aria-hidden="true"><use href="#kA"/></svg></div>
+        <div class="avatar on-white"><svg aria-hidden="true"><use href="#kA"/></svg></div>
+      </div>
+
+      <div class="lab"><b>Browser tab</b>At 16 px, next to the page title.</div>
+      <div class="cell c">
+        <div class="tab on-white"><svg width="16" height="16" aria-hidden="true"><use href="#k3C"/></svg><span>Kobo: a 3D room planner to try furniture before it's made</span></div>
+        <div class="tab on-black"><svg width="16" height="16" aria-hidden="true"><use href="#k3C"/></svg><span>Kobo: a 3D room planner to try furniture before it's made</span></div>
+      </div>
+      <div class="cell k">
+        <div class="tab on-white"><svg width="16" height="16" aria-hidden="true"><use href="#kA"/></svg><span>Kobo: a 3D room planner to try furniture before it's made</span></div>
+        <div class="tab on-black"><svg width="16" height="16" aria-hidden="true"><use href="#kA"/></svg><span>Kobo: a 3D room planner to try furniture before it's made</span></div>
+      </div>
+
+      <div class="lab"><b>With the name</b>The house sits beside the name; the K house can be its first letter.</div>
+      <div class="cell c">
+        <div class="lockup on-white"><svg aria-hidden="true"><use href="#k3C"/></svg><b>Kobo</b></div>
+        <div class="lockup on-black"><svg aria-hidden="true"><use href="#k3C"/></svg><b>Kobo</b></div>
+      </div>
+      <div class="cell k">
+        <div class="lockup on-white" role="img" aria-label="Kobo, with the K house as its K"><b class="kw" aria-hidden="true"><svg><use href="#kAw"/></svg>obo</b></div>
+        <div class="lockup on-black" role="img" aria-label="Kobo, with the K house as its K"><b class="kw" aria-hidden="true"><svg><use href="#kAw"/></svg>obo</b></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="round-block">
+    <h2 class="round"><small>Round 3 · 1 December 2026</small>A K cut out of a square</h2>
+    <div class="pick">
+      <p><b>The idea.</b> A K cut out of a square and laid on its back, so the space inside the K is a roof. Nothing is added: the house is the inside of the letter. Read as a cut plan, it is one board and one K-shaped cut, and a house falls out.</p>
+      <p><b>The catch.</b> It shows one thing at a time. On its back the house shows and the K hides; stood up (D) it is a bold K and the house is gone. On its back, a roof on its own can also read as a mountain or a tent.</p>
+      <p><b>My pick.</b> A, the strongest mark of the three rounds: four solid shapes in a square that is already an app icon. Use D where the mark moves, so the K stands, tips over and becomes the roof. B's ruler is the right thought in the wrong place, because a ruler over a roof is a builder's logo. Try C only if people see a mountain in A.</p>
+    </div>
+    <div class="aside">
+      <div class="chip motion on-white"><svg role="img" aria-label="The K standing up, tipping over onto its back and becoming the house"><use href="#k3A"/></svg></div>
+      <div><b>One mark, two positions.</b> Standing, it is a K; lying down, it is a house. In motion the K tips over and becomes the roof, for a loading screen or the first second of the landing page.</div>
+    </div>
+
+    <div class="grid">
+      <article class="card">
+        <h3><small>A</small>The K on its back</h3>
+        <p class="idea">Drawn exactly: a square, every stroke as thick as the bar, and a 45° roof centred under the K's stem.</p>
+        <div class="row">
+          <figure><div class="tile on-white"><svg role="img" aria-label="The K on its back, black on white"><use href="#k3A"/></svg></div><figcaption>black on white</figcaption></figure>
+          <figure><div class="tile on-black"><svg role="img" aria-label="The K on its back, white on black"><use href="#k3A"/></svg></div><figcaption>white on black</figcaption></figure>
+        </div>
+        <div class="row">
+          <figure><div class="app on-black"><svg aria-hidden="true"><use href="#k3A"/></svg></div><figcaption>app icon</figcaption></figure>
+          <figure><div class="sizes on-white"><svg width="32" height="32" aria-hidden="true"><use href="#k3A"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#k3A"/></svg></div><figcaption>32 · 16 light</figcaption></figure>
+          <figure><div class="sizes on-black"><svg width="32" height="32" aria-hidden="true"><use href="#k3A"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#k3A"/></svg></div><figcaption>32 · 16 dark</figcaption></figure>
+        </div>
+        <div class="lockups">
+          <div class="lockup on-white"><svg aria-hidden="true"><use href="#k3A"/></svg><b>Kobo</b></div>
+          <div class="lockup on-black"><svg aria-hidden="true"><use href="#k3A"/></svg><b>Kobo</b></div>
+        </div>
+        <ul class="notes">
+          <li class="plus">Four solid shapes in a square, so it stays clean at 16 px.</li>
+          <li class="plus">The house is the inside of the K, so nothing is added.</li>
+          <li class="minus">Still, nobody sees the K. The name next to it, or the animation, has to show it.</li>
+          <li class="minus">The bar is only there to hold the K's stem.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <h3><small>B</small>The ruler</h3>
+        <p class="idea">A, with ruler marks cut into the bar. The roof's peak sits under the centre mark.</p>
+        <div class="row">
+          <figure><div class="tile on-white"><svg role="img" aria-label="The ruler, black on white"><use href="#k3B"/></svg></div><figcaption>black on white</figcaption></figure>
+          <figure><div class="tile on-black"><svg role="img" aria-label="The ruler, white on black"><use href="#k3B"/></svg></div><figcaption>white on black</figcaption></figure>
+        </div>
+        <div class="row">
+          <figure><div class="app on-black"><svg aria-hidden="true"><use href="#k3B"/></svg></div><figcaption>app icon</figcaption></figure>
+          <figure><div class="sizes on-white"><svg width="32" height="32" aria-hidden="true"><use href="#k3A"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#k3A"/></svg></div><figcaption>32 · 16 light</figcaption></figure>
+          <figure><div class="sizes on-black"><svg width="32" height="32" aria-hidden="true"><use href="#k3A"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#k3A"/></svg></div><figcaption>32 · 16 dark</figcaption></figure>
+        </div>
+        <div class="lockups">
+          <div class="lockup on-white"><svg aria-hidden="true"><use href="#k3B"/></svg><b>Kobo</b></div>
+          <div class="lockup on-black"><svg aria-hidden="true"><use href="#k3B"/></svg><b>Kobo</b></div>
+        </div>
+        <ul class="notes">
+          <li class="plus">The bar gets a job: it measures the house, as Kobo does.</li>
+          <li class="plus">Below about 40 px the marks drop out and it becomes A.</li>
+          <li class="minus">A ruler over a roof is how builders' logos look.</li>
+          <li class="minus">Seven marks are detail the logo has to carry everywhere, from embroidery to a rubber stamp.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <h3><small>C</small>The house with walls</h3>
+        <p class="idea">Thinner strokes, so the roof's peak rises to the K's stem and the house gets walls.</p>
+        <div class="row">
+          <figure><div class="tile on-white"><svg role="img" aria-label="The house with walls, black on white"><use href="#k3C"/></svg></div><figcaption>black on white</figcaption></figure>
+          <figure><div class="tile on-black"><svg role="img" aria-label="The house with walls, white on black"><use href="#k3C"/></svg></div><figcaption>white on black</figcaption></figure>
+        </div>
+        <div class="row">
+          <figure><div class="app on-black"><svg aria-hidden="true"><use href="#k3C"/></svg></div><figcaption>app icon</figcaption></figure>
+          <figure><div class="sizes on-white"><svg width="32" height="32" aria-hidden="true"><use href="#k3C"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#k3C"/></svg></div><figcaption>32 · 16 light</figcaption></figure>
+          <figure><div class="sizes on-black"><svg width="32" height="32" aria-hidden="true"><use href="#k3C"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#k3C"/></svg></div><figcaption>32 · 16 dark</figcaption></figure>
+        </div>
+        <div class="lockups">
+          <div class="lockup on-white"><svg aria-hidden="true"><use href="#k3C"/></svg><b>Kobo</b></div>
+          <div class="lockup on-black"><svg aria-hidden="true"><use href="#k3C"/></svg><b>Kobo</b></div>
+        </div>
+        <ul class="notes">
+          <li class="plus">With walls it is a house, never a mountain or a tent.</li>
+          <li class="plus">The K's arm and leg meet its stem at one point, as in a geometric typeface.</li>
+          <li class="minus">The bar is thin and the corners small, so the house carries most of the weight.</li>
+          <li class="minus">The more it looks like a house, the closer it gets to the stock house logos.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <h3><small>D</small>The K standing up</h3>
+        <p class="idea">A turned a quarter turn, so the cut is an upright K and the house lies on its side.</p>
+        <div class="row">
+          <figure><div class="tile on-white"><svg role="img" aria-label="The K standing up, black on white"><use href="#k3D"/></svg></div><figcaption>black on white</figcaption></figure>
+          <figure><div class="tile on-black"><svg role="img" aria-label="The K standing up, white on black"><use href="#k3D"/></svg></div><figcaption>white on black</figcaption></figure>
+        </div>
+        <div class="row">
+          <figure><div class="app on-black"><svg aria-hidden="true"><use href="#k3D"/></svg></div><figcaption>app icon</figcaption></figure>
+          <figure><div class="sizes on-white"><svg width="32" height="32" aria-hidden="true"><use href="#k3D"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#k3D"/></svg></div><figcaption>32 · 16 light</figcaption></figure>
+          <figure><div class="sizes on-black"><svg width="32" height="32" aria-hidden="true"><use href="#k3D"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#k3D"/></svg></div><figcaption>32 · 16 dark</figcaption></figure>
+        </div>
+        <div class="lockups">
+          <div class="lockup on-white"><svg aria-hidden="true"><use href="#k3D"/></svg><b>Kobo</b></div>
+          <div class="lockup on-black"><svg aria-hidden="true"><use href="#k3D"/></svg><b>Kobo</b></div>
+        </div>
+        <ul class="notes">
+          <li class="plus">Reads as a K at once, so it works as an app icon on its own.</li>
+          <li class="plus">The same four shapes as A, so the two can be one identity: the K standing, the house lying down.</li>
+          <li class="minus">The house is gone. On its own it is a K monogram, and those are common.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="round-block">
+    <h2 class="round"><small>Round 2 · 1 December 2026</small>The K with a house in it</h2>
+    <div class="pick">
+      <p><b>The idea.</b> From the moodboard: the lower half of the K turns into a house. Here the underside of the arm and the leg are the two slopes of the roof, and the leg bends down into a wall, so the house is the space inside the letter, with nothing added.</p>
+      <p><b>The catch.</b> K plus a house is a genre of its own. The moodboard alone has more than a dozen, several of them templates sold on stock sites, and a house on its own reads as an estate agent. A is that genre done cleanly. B and C add what only Kobo has, measuring and making.</p>
+      <p><b>My pick.</b> C as the logo. B's dimension line works better as a graphic on the site than inside the mark. At favicon size all three become the same solid shape, so they share one favicon.</p>
+    </div>
+
+    <div class="grid three">
+      <article class="card">
+        <h3><small>A</small>The K house</h3>
+        <p class="idea">The arm's underside and the leg make the roof, and the leg bends down into the wall. The house is the space inside the K.</p>
+        <div class="row">
+          <figure><div class="tile on-white"><svg role="img" aria-label="The K house, black on white"><use href="#kA"/></svg></div><figcaption>black on white</figcaption></figure>
+          <figure><div class="tile on-black"><svg role="img" aria-label="The K house, white on black"><use href="#kA"/></svg></div><figcaption>white on black</figcaption></figure>
+        </div>
+        <div class="row">
+          <figure><div class="app on-black"><svg aria-hidden="true"><use href="#kA"/></svg></div><figcaption>app icon</figcaption></figure>
+          <figure><div class="sizes on-white"><svg width="32" height="32" aria-hidden="true"><use href="#kA"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#kA"/></svg></div><figcaption>32 · 16 light</figcaption></figure>
+          <figure><div class="sizes on-black"><svg width="32" height="32" aria-hidden="true"><use href="#kA"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#kA"/></svg></div><figcaption>32 · 16 dark</figcaption></figure>
+        </div>
+        <div class="lockups">
+          <div class="lockup on-white"><svg aria-hidden="true"><use href="#kA"/></svg><b>Kobo</b></div>
+          <div class="lockup on-black"><svg aria-hidden="true"><use href="#kA"/></svg><b>Kobo</b></div>
+        </div>
+        <ul class="notes">
+          <li class="plus">Solid and simple, so it holds at every size, down to 16 px.</li>
+          <li class="plus">The house comes out of the letter, with no extra parts.</li>
+          <li class="minus">This is the stock K-house logo done cleanly, so it is the least ours.</li>
+          <li class="minus">On its own, a house says estate agent.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <h3><small>B</small>The measured house</h3>
+        <p class="idea">A, with an architect's dimension line across the house.</p>
+        <div class="row">
+          <figure><div class="tile on-white"><svg role="img" aria-label="The measured house, black on white"><use href="#kB"/></svg></div><figcaption>black on white</figcaption></figure>
+          <figure><div class="tile on-black"><svg role="img" aria-label="The measured house, white on black"><use href="#kB"/></svg></div><figcaption>white on black</figcaption></figure>
+        </div>
+        <div class="row">
+          <figure><div class="app on-black"><svg aria-hidden="true"><use href="#kB"/></svg></div><figcaption>app icon</figcaption></figure>
+          <figure><div class="sizes on-white"><svg width="32" height="32" aria-hidden="true"><use href="#kA"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#kA"/></svg></div><figcaption>32 · 16 light</figcaption></figure>
+          <figure><div class="sizes on-black"><svg width="32" height="32" aria-hidden="true"><use href="#kA"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#kA"/></svg></div><figcaption>32 · 16 dark</figcaption></figure>
+        </div>
+        <div class="lockups">
+          <div class="lockup on-white"><svg aria-hidden="true"><use href="#kB"/></svg><b>Kobo</b></div>
+          <div class="lockup on-black"><svg aria-hidden="true"><use href="#kB"/></svg><b>Kobo</b></div>
+        </div>
+        <ul class="notes">
+          <li class="plus">Says the house is measured, which no estate agent's logo does.</li>
+          <li class="plus">At favicon size the line drops out and it becomes A.</li>
+          <li class="minus">The thin line needs room. Below about 40 px, use A instead.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <h3><small>C</small>The timber frame</h3>
+        <p class="idea">A, built from four boards with a gap at each joint, like a timber frame or a piece taken apart in How it's made.</p>
+        <div class="row">
+          <figure><div class="tile on-white"><svg role="img" aria-label="The timber frame, black on white"><use href="#kC"/></svg></div><figcaption>black on white</figcaption></figure>
+          <figure><div class="tile on-black"><svg role="img" aria-label="The timber frame, white on black"><use href="#kC"/></svg></div><figcaption>white on black</figcaption></figure>
+        </div>
+        <div class="row">
+          <figure><div class="app on-black"><svg aria-hidden="true"><use href="#kC"/></svg></div><figcaption>app icon</figcaption></figure>
+          <figure><div class="sizes on-white"><svg width="32" height="32" aria-hidden="true"><use href="#kA"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#kA"/></svg></div><figcaption>32 · 16 light</figcaption></figure>
+          <figure><div class="sizes on-black"><svg width="32" height="32" aria-hidden="true"><use href="#kA"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#kA"/></svg></div><figcaption>32 · 16 dark</figcaption></figure>
+        </div>
+        <div class="lockups">
+          <div class="lockup on-white"><svg aria-hidden="true"><use href="#kC"/></svg><b>Kobo</b></div>
+          <div class="lockup on-black"><svg aria-hidden="true"><use href="#kC"/></svg><b>Kobo</b></div>
+        </div>
+        <ul class="notes">
+          <li class="plus">A house that is visibly built. It suits makers, and the boards and cut plans Kobo already shows.</li>
+          <li class="plus">At favicon size the gaps close and it becomes A.</li>
+          <li class="minus">The gaps need care: too thin and they fill in when printed, too wide and the K falls apart.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="round-block">
+    <h2 class="round"><small>Round 1 · 30 November 2026</small>Four directions</h2>
+    <div class="pick">
+      <p><b>One-colour test.</b> The corner, the K and the seal pass it unchanged, because they were line drawings or a stamp already. Dropped in lost its shading, so its cube now shows its edges as gaps, and those close up at 16 px.</p>
+      <p><b>Where it stood.</b> The measured corner and the K as a floor plan were the candidates. The seal could become a badge for makers' pieces rather than the logo. Dropped in was out, because it reads as a parcel. Round 2 took the K forward.</p>
+    </div>
+
+    <div class="today">
+      <div class="chip on-white"><svg role="img" aria-label="Today's mark"><use href="#today"/></svg></div>
+      <div><b>Today's mark:</b> scan corners around a house. It is close to a stock icon, reads as a property app, and says nothing about measuring or making.</div>
+    </div>
+
+    <div class="grid">
+      <article class="card">
+        <h3><small>1</small>The measured corner</h3>
+        <p class="idea">Two walls meeting, drawn in plan, with the dimension lines an architect would add.</p>
+        <div class="row">
+          <figure><div class="tile on-white"><svg role="img" aria-label="The measured corner, black on white"><use href="#m1"/></svg></div><figcaption>black on white</figcaption></figure>
+          <figure><div class="tile on-black"><svg role="img" aria-label="The measured corner, white on black"><use href="#m1"/></svg></div><figcaption>white on black</figcaption></figure>
+        </div>
+        <div class="row">
+          <figure><div class="app on-black"><svg aria-hidden="true"><use href="#m1s"/></svg></div><figcaption>app icon</figcaption></figure>
+          <figure><div class="sizes on-white"><svg width="32" height="32" aria-hidden="true"><use href="#m1s"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#m1s"/></svg></div><figcaption>32 · 16 light</figcaption></figure>
+          <figure><div class="sizes on-black"><svg width="32" height="32" aria-hidden="true"><use href="#m1s"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#m1s"/></svg></div><figcaption>32 · 16 dark</figcaption></figure>
+        </div>
+        <div class="lockups">
+          <div class="lockup on-white"><svg aria-hidden="true"><use href="#m1"/></svg><b>Kobo</b></div>
+          <div class="lockup on-black"><svg aria-hidden="true"><use href="#m1"/></svg><b>Kobo</b></div>
+        </div>
+        <ul class="notes">
+          <li class="plus">The only one that says "measured" without words. The 45° slashes are how architects end a dimension line, and few logos use them.</li>
+          <li class="plus">In one colour it looks like a real plan drawing, where line weight does the work.</li>
+          <li class="plus">Holds at 16 px once the left dimension goes.</li>
+          <li class="minus">Without the dimension lines it is just an L, and corner marks are common.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <h3><small>2</small>The K as a floor plan</h3>
+        <p class="idea">The K's stem and upper arm are walls. Its lower arm is a door, with the swing an architect draws.</p>
+        <div class="row">
+          <figure><div class="tile on-white"><svg role="img" aria-label="The K as a floor plan, black on white"><use href="#m2"/></svg></div><figcaption>black on white</figcaption></figure>
+          <figure><div class="tile on-black"><svg role="img" aria-label="The K as a floor plan, white on black"><use href="#m2"/></svg></div><figcaption>white on black</figcaption></figure>
+        </div>
+        <div class="row">
+          <figure><div class="app on-black"><svg aria-hidden="true"><use href="#m2s"/></svg></div><figcaption>app icon</figcaption></figure>
+          <figure><div class="sizes on-white"><svg width="32" height="32" aria-hidden="true"><use href="#m2s"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#m2s"/></svg></div><figcaption>32 · 16 light</figcaption></figure>
+          <figure><div class="sizes on-black"><svg width="32" height="32" aria-hidden="true"><use href="#m2s"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#m2s"/></svg></div><figcaption>32 · 16 dark</figcaption></figure>
+        </div>
+        <div class="lockups">
+          <div class="lockup on-white"><svg aria-hidden="true"><use href="#m2"/></svg><b>Kobo</b></div>
+          <div class="lockup on-black"><svg aria-hidden="true"><use href="#m2"/></svg><b>Kobo</b></div>
+        </div>
+        <ul class="notes">
+          <li class="plus">A letter and a plan at once. Anyone who has read a floor plan sees the door.</li>
+          <li class="plus">It carries the name, so it can be the app icon on its own.</li>
+          <li class="minus">The swing arc is thin. At 16 px it is a K and nothing more.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <h3><small>3</small>The workshop seal</h3>
+        <p class="idea">Kōbō (工房) means workshop in Japanese. A stamp like a maker's mark, with a carpenter's try square cut out of it and a ruler on its blade.</p>
+        <div class="row">
+          <figure><div class="tile on-white"><svg role="img" aria-label="The workshop seal, black on white"><use href="#m3"/></svg></div><figcaption>black on white</figcaption></figure>
+          <figure><div class="tile on-black"><svg role="img" aria-label="The workshop seal, white on black"><use href="#m3"/></svg></div><figcaption>white on black</figcaption></figure>
+        </div>
+        <div class="row">
+          <figure><div class="app on-black"><svg aria-hidden="true"><use href="#m3k"/></svg></div><figcaption>app icon</figcaption></figure>
+          <figure><div class="sizes on-white"><svg width="32" height="32" aria-hidden="true"><use href="#m3s"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#m3s"/></svg></div><figcaption>32 · 16 light</figcaption></figure>
+          <figure><div class="sizes on-black"><svg width="32" height="32" aria-hidden="true"><use href="#m3s"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#m3s"/></svg></div><figcaption>32 · 16 dark</figcaption></figure>
+        </div>
+        <div class="lockups">
+          <div class="lockup on-white"><svg aria-hidden="true"><use href="#m3"/></svg><b>Kobo</b></div>
+          <div class="lockup on-black"><svg aria-hidden="true"><use href="#m3"/></svg><b>Kobo</b></div>
+        </div>
+        <ul class="notes">
+          <li class="plus">The warmest of the four. A maker could stamp it on a finished piece.</li>
+          <li class="plus">A solid shape, so the strongest at 16 px.</li>
+          <li class="minus">It says workshop, not your home. Clients may take Kobo for a tool shop.</li>
+          <li class="minus">Leave kanji out of the seal. The meaning is borrowed, and most people can't read it.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <h3><small>4</small>Dropped in</h3>
+        <p class="idea">A corner of a room, and a piece coming down into it, with a dashed line to the spot where it lands.</p>
+        <div class="row">
+          <figure><div class="tile on-white"><svg role="img" aria-label="Dropped in, black on white"><use href="#m4"/></svg></div><figcaption>black on white</figcaption></figure>
+          <figure><div class="tile on-black"><svg role="img" aria-label="Dropped in, white on black"><use href="#m4"/></svg></div><figcaption>white on black</figcaption></figure>
+        </div>
+        <div class="row">
+          <figure><div class="app on-black"><svg aria-hidden="true"><use href="#m4s"/></svg></div><figcaption>app icon</figcaption></figure>
+          <figure><div class="sizes on-white"><svg width="32" height="32" aria-hidden="true"><use href="#m4s"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#m4s"/></svg></div><figcaption>32 · 16 light</figcaption></figure>
+          <figure><div class="sizes on-black"><svg width="32" height="32" aria-hidden="true"><use href="#m4s"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#m4s"/></svg></div><figcaption>32 · 16 dark</figcaption></figure>
+        </div>
+        <div class="lockups">
+          <div class="lockup on-white"><svg aria-hidden="true"><use href="#m4"/></svg><b>Kobo</b></div>
+          <div class="lockup on-black"><svg aria-hidden="true"><use href="#m4"/></svg><b>Kobo</b></div>
+        </div>
+        <ul class="notes">
+          <li class="plus">The plainest picture of what Kobo does. Something arrives in your room.</li>
+          <li class="minus">Without shading, the cube only reads through thin gaps at its edges, and they close up at 16 px.</li>
+          <li class="minus">A floor and two walls in isometric draw a hexagon, so it reads as a parcel or a 3D-app icon.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+</main>

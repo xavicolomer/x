@@ -21,7 +21,7 @@ const GROUPS = [
   ['wood', 'Wood and tools', ['board', 'moulding', 'tool', 'fixing'], 'hammer'],
 ];
 const KIND_LABEL = { plant: 'Plants and planters', moulding: 'Mouldings', board: 'Boards', tool: 'Tools', fixing: 'Fixings and supplies' };
-/* Not put in rooms: materials go on walls and floors; tools, fixings and supplies are only bought (as Amazon searches, with an icon). */
+/* Not put in rooms: materials go on walls and floors; tools, fixings and supplies are only bought (each one product on Amazon, with an icon). */
 const BOUGHT = new Set(['tool', 'fixing']);
 const placeable = (p) => !MATERIALS[p.kind] && !BOUGHT.has(p.kind);
 const kindName = (k) => KIND_LABEL[k] || KINDS[k] || MATERIALS[k] || k;

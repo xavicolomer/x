@@ -148,6 +148,7 @@ function WallFinish({ f, wall }) {
         {(mixed || (cur && cur.url)) && (
           <>
             <RoomNote>{mixed ? 'Copy the code from the fan deck or the tin; the shop mixes it. Pick below how it looks on screen.' : ''}{mixed && cur.url ? ' ' : ''}<RoomShopLink url={cur.url} itemRef={cur.ref} /></RoomNote>
+            {!mixed && cur.ref && paintStandIn(cur.ref) && <><RalStandIn s={paintStandIn(cur.ref)} /><RoomDisclosure url={paintStandIn(cur.ref).url} itemRef={paintStandIn(cur.ref).ref} /></>}
             <RoomDisclosure url={cur.url} itemRef={cur.ref} />
           </>
         )}

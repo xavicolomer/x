@@ -73,14 +73,28 @@ export class KoboStack extends Stack {
       runtime: lambda.Runtime.NODEJS_22_X,
       architecture: lambda.Architecture.ARM_64,
       memorySize: 256,
-      timeout: Duration.seconds(10),
+      // 29 s: Describe it waits up to 25 s for DeepSeek (lambda/design.mjs); the HTTP API gives up at 30 s, CloudFront too
+      timeout: Duration.seconds(29),
       environment: { TABLE: table.tableName, BUCKET: uploads.bucketName },
-      // bundle the SDK too: no surprises from the runtime's copy. SES's client is the one exception: only emails use it (api.mjs, sendMail)
-      bundling: { minify: true, target: 'node22', sourceMap: false, externalModules: ['@aws-sdk/client-sesv2'] },
+      // bundle the SDK too: no surprises from the runtime's copy. SES's and SSM's clients are the exceptions: only emails use the
+      // first (api.mjs, sendMail), only Describe it's key the second (api.mjs, ssmKey)
+      bundling: { minify: true, target: 'node22', sourceMap: false, externalModules: ['@aws-sdk/client-sesv2', '@aws-sdk/client-ssm'] },
       logGroup: new logs.LogGroup(this, 'ApiLogs', { retention: logs.RetentionDays.ONE_WEEK, removalPolicy: RemovalPolicy.DESTROY }),
     });
     table.grantReadWriteData(fn);
     uploads.grantPut(fn);
+    // Describe it (optional, `design` in cdk.json): the API asks DeepSeek's own API, with a key the owner keeps in Parameter Store as a
+    // SecureString (never in the code or the template; infra/README.md, "Describe it"). Off, the route answers that it's off.
+    if (String(ctx('design', 'false')) === 'true') {
+      const keyParam = '/kobo/deepseek-key';
+      fn.addEnvironment('DESIGN_KEY_PARAM', keyParam);
+      fn.addEnvironment('DESIGN_MODEL', String(ctx('deepseekModel', 'deepseek-flash')));
+      fn.addToRolePolicy(new iam.PolicyStatement({ actions: ['ssm:GetParameter'],
+        resources: [`arn:aws:ssm:${this.region}:${this.account}:parameter${keyParam}`] }));
+      // a SecureString with AWS's own key: decrypting it is allowed only through Parameter Store
+      fn.addToRolePolicy(new iam.PolicyStatement({ actions: ['kms:Decrypt'], resources: ['*'],
+        conditions: { StringEquals: { 'kms:ViaService': `ssm.${this.region}.amazonaws.com` } } }));
+    }
 
     const api = new apigw.HttpApi(this, 'Api', { createDefaultStage: false });
     new apigw.HttpStage(this, 'Stage', { httpApi: api, stageName: '$default', autoDeploy: true,
@@ -221,7 +235,8 @@ export class KoboStack extends Stack {
         s3deploy.Source.jsonData('config.json', { apiBase: '/api', region: this.region, userPoolId: pool.userPoolId, clientId: client.userPoolClientId, authDomain: domain.baseUrl(),
           // Google Analytics 4's measurement id (gaId in cdk.json): the app asks before loading it, and without one it never does
           ...(/^G-[A-Z0-9]{4,16}$/.test(String(ctx('gaId', ''))) ? { gaId: String(ctx('gaId', '')) } : {}),
-          ...(email ? { contact: email } : {}) })],              // Kobo's address, where the app says to write
+          ...(email ? { contact: email } : {}),
+          ...(String(ctx('design', 'false')) === 'true' ? { design: true } : {}) })],     // Describe it is on: the app shows it              // Kobo's address, where the app says to write
       distribution: dist, distributionPaths: ['/*'],
     });
     siteDeploy.node.addDependency(assets);                   // the new page only once the files it fetches are there

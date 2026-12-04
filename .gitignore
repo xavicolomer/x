@@ -9,3 +9,4 @@ dist-*/
 infra/dev/.data*.json
 infra/dev/*.blobs/
 infra/dev/.blobs/
+.impeccable/questions/

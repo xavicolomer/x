@@ -8,7 +8,7 @@
 /* ---------- The list ---------- */
 const listSub = (...parts) => parts.filter(Boolean).join(' · ');
 /* One row: a thumbnail (a picture, a colour or a drawing), a name and a line under it, then the price and the shop's link. */
-function ListRow({ thumb, name, sub, cost, url, refId }) {
+function ListRow({ thumb, name, sub, cost, url, refId, extra }) {
   const onSite = cost === null && priceOnSite(refId, url);
   return (
     <ListItem disableGutters sx={{ gap: 3, alignItems: 'flex-start', py: 2.5, borderBottom: 1, borderColor: 'divider', '&:last-of-type': { borderBottom: 0 } }}>
@@ -18,6 +18,7 @@ function ListRow({ thumb, name, sub, cost, url, refId }) {
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography variant="subtitle1" component="p" sx={{ overflowWrap: 'anywhere' }}>{name}</Typography>
         {sub && <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{sub}</Typography>}
+        {extra}
       </Box>
       <Stack sx={{ alignItems: 'flex-end', flexShrink: 0, gap: 0.5 }}>
         {cost !== null ? <Num sx={{ fontWeight: 600 }}>{euro(cost)}</Num>
@@ -43,7 +44,8 @@ function ListPane() {
   const h = studio.home, s = shopping(h), view = studio.mode === 'view';
   const lk = h.looks && (h.looks.find(l => l.id === h.look) || h.looks[0]);
   const rate = view && !studio.share && !studio.version && studio.owner;
-  const disclosure = catDisclosure([...s.groups.map(g => g.p), ...s.floorRows.map(x => x.fl), ...s.paperRows.map(x => x.img), ...s.paintRows.map(x => x.paint), ...s.mouldRows.map(x => x.m)]);
+  const disclosure = catDisclosure([...s.groups.map(g => g.p), ...s.floorRows.map(x => x.fl), ...s.paperRows.map(x => x.img), ...s.paintRows.map(x => x.paint), ...s.mouldRows.map(x => x.m),
+    ...s.paintRows.map(x => x.paint.ref && paintStandIn(x.paint.ref)).filter(Boolean)]);
   return (
     <>
       {rate && <RateBox type="home" owner={studio.owner} id={studio.id} />}
@@ -77,7 +79,8 @@ function ListPane() {
       {s.paintRows.length > 0 && (
         <ListSection title="Paint">
           {s.paintRows.map(x => <ListRow key={x.paint.ref || x.paint.name + x.paint.color} thumb={listColour(x.paint.color || '#ddd')}
-            name={listSub(x.paint.name, x.paint.code, x.paint.shop)} sub={x.plan.text} cost={x.plan.cost} url={x.paint.url} refId={x.paint.ref} />)}
+            name={listSub(x.paint.name, x.paint.code, x.paint.shop)} sub={x.plan.text} cost={x.plan.cost} url={x.paint.url} refId={x.paint.ref}
+            extra={x.paint.ref && paintStandIn(x.paint.ref) && <RalStandIn s={paintStandIn(x.paint.ref)} />} />)}
         </ListSection>
       )}
       {s.mouldRows.length > 0 && (
@@ -176,6 +179,12 @@ function PickFurnitureDialog({ opts, close }) {
     <Stack spacing={3}>
       <TextField type="search" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PICKF_PAGE); }} placeholder="Search products or shops" fullWidth
         slotProps={{ htmlInput: { 'aria-label': 'Search products or shops', 'data-ga': 'pick-q' }, input: { startAdornment: <InputAdornment position="start"><SearchIcon size={18} /></InputAdornment> } }} />
+      {!space && designOn() && (
+        <Stack direction="row" spacing={3} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+          <Button variant="outlined" startIcon={<MessageSquareTextIcon size={18} />} onClick={() => describeDialog(null, close)} data-ga="describe">Describe a piece to make</Button>
+          <Typography variant="body2" color="text.secondary">Drawers, shelves and holes, cut from boards to your sizes.</Typography>
+        </Stack>
+      )}
       <Box role="group" aria-label="Show" sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
         <CatChip label="Everything" icon={<LayoutGridIcon size={16} />} on={sel.group === 'all'} onClick={() => pick({ group: 'all', kind: 'all' })} data-ga="pk-group" />
         {placed.map(([id, name, , ic]) => {

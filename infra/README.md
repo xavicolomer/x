@@ -56,6 +56,8 @@ Options, passed as `-c name=value`:
 | `googleSignIn` | `false`; `cdk.json` sets `true` | Offers Google on the sign-in page: see [Google sign-in](#google-sign-in) |
 | `email` | none; `cdk.json` sets `hello@kobo.design` | Kobo's own address, at the zone: the API sends from it through SES, and the app shows it. See [Email](#email) |
 | `emailForward` | none | Where mail to `email` is forwarded. Pass it at deploy, like `budgetEmail`, so it stays out of the repository. Without it, Kobo sends but doesn't receive |
+| `design` | `false` | Turns on Describe it: the API asks DeepSeek's own API to draft and change Kobo's cabinets. Needs the key in Parameter Store first: see [Describe it](#describe-it) |
+| `deepseekModel` | `deepseek-flash` | The DeepSeek model Describe it asks |
 
 ## Own address
 
@@ -97,6 +99,31 @@ With `emailForward` as well (`-c emailForward=you@example.com`):
 
 **SES starts in its sandbox.** In the sandbox it sends at most 200 emails a day, and only to verified addresses: Kobo's own domain (so admins' emails work) and the verified forward address. Makers' emails are refused until the account has production access. Ask for it once, in the SES console (Account dashboard, "Request production access"), saying what Kobo sends: emails about each maker's own application, to the address they signed in with, a handful a day. Until then the API logs each refused email and goes on.
 
+## Describe it
+
+People describe a piece of furniture in words ("a nightstand 80 × 30 × 40 cm with three drawers", or "bottom drawer twice as tall, push to open, a cable hole in the top"), and Kobo drafts or changes one of its own cabinets. The app sends what they wrote, the piece's design (`src/design.js`: size, base, boards, rows, runners, how deep the drawers go, knobs or handles, holes) and the boards it can be made from to `POST /api/me/design`. The API builds the prompt (`lambda/design.mjs`), asks DeepSeek with thinking off, a 25-second limit and JSON only, and passes back a patch to the design, what DeepSeek assumed, asked and couldn't do. The model never works out a part, a cut or a hole: the app applies the patch, builds the piece and checks it, and sends the checks that fail back for one or two more rounds.
+
+- What the model is told besides the words: HARDWARE, the parts Kobo builds with (`src/data/hardware.json`, docs/CATALOG.md "Hardware": runner lengths and clearances, castors, handles, the knob); TYPICAL SIZES, what IKEA España sells by kind of piece, from `src/data/ikea-es.json`, for its defaults and the options it offers; and KOBO'S NUMBERS for the piece as it is (`fit` in the request: the app's `designFit` works out its weight, how far the drawers reach and what they leave behind, the legs' and castors' height and the handles' spacing; the API keeps only numbers in range, `readFit`). The model sets `drawerLen` to keep a cable hole clear of the drawers; Kobo picks every part.
+- Signed in only, on the web only, 30 requests a person a day (`DESIGN_DAY` in `lambda/api.mjs`; admins have no limit). Over it, the API answers 429.
+- Each Send costs one AI credit from the person's wallet (`FREE_MONTH` in `lambda/api.mjs`: 50 free a calendar month, UTC, refilled on their first Send of a month and not carried over). The first answer gives an ask id; the app's fix rounds send it back with the same words and cost nothing, up to three answers in all within 30 minutes. No credit left: 402, with the date more come. A failed or unreadable answer gives the credit back. Bought credits (a `bought` count, spent after the free ones and never refilled) are in the data but nobody can buy any yet: payments come later. `GET /api/me/wallet` gives what's left and the last 30 moves; the app shows them in the dialog and under "AI credits…" in the account menu. Admins have no wallet.
+- Asking first (`ASK_FIRST` in `lambda/design.mjs`): when a wrong guess would waste the person's time (a new piece with no sizes, a change that can only be made by changing something they didn't ask to change, words that can be read several ways), the model answers `ask_first` with up to three questions, each with two to four options and its own pick, and no patch. The app shows them as chips; "Draw it" sends `answers` (up to 3, each up to 120 characters) with the same words and the ask id, so it costs nothing, and with answers the model never asks again (`ASK_ROUNDS`: the Send, the answers and two fixes).
+- Pictures: up to three (`DESIGN_PICTURES`), redrawn in the browser as JPEGs at most 1,024 pixels across and under 700 KB as data URLs (`designPicture`, `MAX_PICTURE`), sent with the first round only. The model says how many it could see (`seen`); when there were pictures and it saw none, the API answers 422, gives the credit back and draws nothing, rather than letting the model guess at a picture it can't see. On 3 December 2026 no model on the PC gateway could see pictures (each said so, or made one up): whether DeepSeek's own API can is checked on the first real request.
+- What people write goes to DeepSeek, whose servers are in China. People are never told the model's name: the dialog says an AI service reads it, and the privacy page that it may be handled outside the EU. The API never logs the text, only the model's id, the time it took and how many operations it dropped.
+- The Lambda's timeout is 29 seconds for this route's sake: the HTTP API and CloudFront both stop waiting at 30.
+- DeepSeek's prepaid balance is the only spending cap. The AWS budget alert doesn't see it.
+
+To turn it on:
+
+1. Create an API key for Kobo at platform.deepseek.com (not another project's), and top up its balance.
+2. Keep it in Parameter Store, in the stack's region (eu-west-1 for the live app), typed in your own shell so it never lands in a file:
+
+   ```bash
+   aws ssm put-parameter --name /kobo/deepseek-key --type SecureString --value <the key> --region eu-west-1
+   ```
+
+   A standard parameter with AWS's own key costs nothing. To change the key later, add `--overwrite`; a running Lambda keeps the old one until it next starts cold.
+3. Set `design` to `true` in `cdk.json` (or pass `-c design=true`) and deploy. The Lambda may read that one parameter, and decrypt it only through Parameter Store; `config.json` tells the app to show Describe it.
+
 ## The landing page
 
 `../landing` is the page at the main address (`zone` in `cdk.json`, kobo.design), with www sent on to it. It has a CDK app of its own, `bin/landing.mjs`, and one stack, `KoboLanding`, in us-east-1 (`lib/kobo-landing-stack.mjs`): a private bucket, CloudFront, a certificate and the DNS records. Deploying it never touches the app, and `cdk deploy --all` never touches it.
@@ -126,6 +153,8 @@ npm test           # API tests
 
 The dev server runs the real API code against an in-memory table (saved in `dev/.data.json`), stores uploads in memory, and replaces Cognito with a name prompt. Sign in as `dev-admin` to act as an admin.
 
+Describe it is off in the dev server unless your shell names a model (`devLlm` in `dev/server.mjs`): `DEEPSEEK_API_KEY` asks DeepSeek's API as the live app does (`DEEPSEEK_MODEL` to pick another model), or `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY` ask any OpenAI-style endpoint, such as a gateway on your PC, with no time limit (`LLM_THINKING=on` leaves the model's thinking on). Never put a key in a file in this repository.
+
 ## Data layout
 
 One table, keys `PK` and `SK`, and one index `GSI1`:
@@ -143,6 +172,10 @@ One table, keys `PK` and `SK`, and one index `GSI1`:
 | `SHOP#<sub>` | `SHOP` | A shop and its products | `SHOPS` / id |
 | `SETTING#<id>` | `SETTING` | One of Kobo's settings (`SETTINGS` in `lambda/api.mjs`: `affiliates`, the affiliate programmes; `explore`, Explore's seasons and ads). Everyone reads it, admins write it | |
 | `USER#<sub>` | `RATED#<kind>#<owner>#<id>` | Someone's stars (1 to 5) for a published home or piece (`kind` home or piece) | |
+| `USER#<sub>` | `DESIGN#<yyyy-mm-dd>` | How many times someone asked DeepSeek for a design that day (`n`, at most 30); gone two days later (`expiresAt`) | |
+| `USER#<sub>` | `WALLET` | Their AI credits: the month the free ones belong to, `free`, `bought`, and `rev`, which every change expects as it read it | |
+| `USER#<sub>` | `LEDGER#<time>#<n><rand>` | One move of credits (`kind`: allowance, spend or refund; `n`; `from` free or bought; the Send's `ask`); gone after 400 days (`expiresAt`) | |
+| `USER#<sub>` | `ASK#<id>` | A Send that took a credit: its words' SHA-256 (`h`) and how many answers it has had (`rounds`), so its fix rounds are free; gone after 30 minutes | |
 | `USER#<sub>` | `LIST#<id>` | A list of projects someone saved (`doc`), with `token` while it's shared with a link. At most 100 each | |
 | `LISTLINK#<token>` | `LINK` | A list's share link: whoever has the token reads the list (`GET /api/lists/{token}`). Deleted when sharing is turned off or the list is deleted | |
 | `RATING#<kind>#<owner>#<id>` | `TOTAL` | That project's ratings added up (`sum`, `count`, `ver`), changed in one transaction with the rating; kept after unpublishing | `RATINGS#<kind>` / `<owner>#<id>` |

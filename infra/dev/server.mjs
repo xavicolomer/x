@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeHandler, ROUTES as API_ROUTES } from '../lambda/api.mjs';
+import { chatLlm } from '../lambda/design.mjs';
 import { FakeDb } from './fake-db.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -13,7 +14,19 @@ const here = dirname(fileURLToPath(import.meta.url));
 const WEB = join(here, '..', '..', process.env.KOBO_DIST || 'dist', 'web');
 const ROUTES = API_ROUTES.map(([method, path]) => `${method} ${path}`);
 
-export function devApp({ dataFile = join(here, '.data.json'), blobDir = dataFile ? join(here, '.blobs') : null } = {}) {
+/* Describe it's model here, from your own shell's environment (never a file in the repository): DEEPSEEK_API_KEY asks DeepSeek's
+   API as the live site does (DEEPSEEK_MODEL, default deepseek-flash); LLM_BASE_URL with LLM_API_KEY and LLM_MODEL asks any other
+   OpenAI-style endpoint, such as a gateway on this PC, with no time limit (LLM_THINKING=on leaves its thinking on). Neither: off. */
+export function devLlm(env = process.env) {
+  if (env.DEEPSEEK_API_KEY) return chatLlm({ key: env.DEEPSEEK_API_KEY, model: env.DEEPSEEK_MODEL || 'deepseek-flash' });
+  if (env.LLM_BASE_URL && env.LLM_MODEL) {
+    const thinking = env.LLM_THINKING === 'on';     // thinking spends the answer's budget too: give it room
+    return chatLlm({ base: env.LLM_BASE_URL, key: env.LLM_API_KEY || '', model: env.LLM_MODEL, timeoutMs: 0, thinkingOff: !thinking, maxTokens: thinking ? 16000 : 1200 });
+  }
+  return null;
+}
+
+export function devApp({ dataFile = join(here, '.data.json'), blobDir = dataFile ? join(here, '.blobs') : null, llm = null } = {}) {
   // Uploaded pictures and models: kept in dev/.blobs/ next to the saved homes, so a restart doesn't lose them.
   // With no data file (the browser tests), everything stays in memory.
   const mem = new Map();
@@ -26,7 +39,7 @@ export function devApp({ dataFile = join(here, '.data.json'), blobDir = dataFile
       mem.set(id, b); return b;
     },
   };
-  const api = makeHandler({ db: new FakeDb(dataFile), table: 'dev', presign: async ({ key, type }) => ({ url: '/dev-upload', fields: { key, 'Content-Type': type } }) });
+  const api = makeHandler({ db: new FakeDb(dataFile), table: 'dev', llm, presign: async ({ key, type }) => ({ url: '/dev-upload', fields: { key, 'Content-Type': type } }) });
   const match = (method, path) => {
     for (const r of ROUTES) {
       const [m, pattern] = r.split(' ');
@@ -73,7 +86,7 @@ export function devApp({ dataFile = join(here, '.data.json'), blobDir = dataFile
       return send(204, '');
     }
     if (path.startsWith('/_blob/')) { const b = blobs.get(path.slice(7)); return b ? send(200, b.data, b.type) : send(404, ''); }
-    if (path === '/config.json') return send(200, JSON.stringify({ apiBase: '/api', dev: true }));
+    if (path === '/config.json') return send(200, JSON.stringify({ apiBase: '/api', dev: true, ...(llm ? { design: true } : {}) }));
     // the parts the page fetches only when they're used (build.mjs: dist/web/assets): plain names only, nothing else from the folder
     const asset = /^\/assets\/([\w-]+\.js)$/.exec(path);
     if (asset) { try { return send(200, await readFile(join(WEB, 'assets', asset[1])), 'text/javascript; charset=utf-8'); } catch (e) { return send(404, ''); } }
@@ -86,7 +99,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // 8080 unless PORT says otherwise; if that port is taken by something else, try the next ones
   const first = Number(process.env.PORT || 8080);
   const data = process.env.KOBO_DATA ? join(here, process.env.KOBO_DATA) : undefined;
-  const handler = devApp(data ? { dataFile: data, blobDir: data + '.blobs' } : {});
+  const llm = devLlm();
+  if (llm) console.log('Describe it is on (' + (process.env.DEEPSEEK_API_KEY ? 'DeepSeek’s API' : process.env.LLM_BASE_URL) + ')');
+  const handler = devApp({ ...(data ? { dataFile: data, blobDir: data + '.blobs' } : {}), llm });
   const listen = (port) => {
     const server = createServer(handler);
     server.once('error', (e) => {

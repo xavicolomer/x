@@ -24,6 +24,10 @@
                                              doc, pub, svc (each service's last decision), code, email, account, queued, hidden, checks, note, rev
      MAKER#<id>      REPORT#<sub>            someone's report of a listed maker, kept until an admin has looked   kind, text, by, byName, at
      MAKERQ          MAKER#<id>              a maker waiting for an admin's check              id, at, why (new, changed, reports)
+     USER#<sub>      DESIGN#<yyyy-mm-dd>     how many times they asked DeepSeek for a design that day (Describe it)   n, expiresAt
+     USER#<sub>      WALLET                  their AI credits: this month's free ones and the ones they bought   month, free, bought, rev, updatedAt
+     USER#<sub>      LEDGER#<time>#<rand>    one move of credits: the month's allowance, a Send, a refund   at, kind, n, what, from, ask, month, expiresAt
+     USER#<sub>      ASK#<id>                a Send that took a credit: its fix rounds are free   h (the text's SHA-256), rounds, expiresAt
    Documents are stored as JSON strings: the app validates and cleans everything it reads.
    expiresAt (seconds) is the table's time to live: DynamoDB deletes invites and versions some time after it passes, so the API
    checks it too. An invite's link holds a random token; the table keeps only its SHA-256, so the table alone opens nothing.
@@ -45,6 +49,8 @@ import serveiEstacio from '../../src/data/servei-estacio.json' with { type: 'jso
 import koboPaint from '../../src/data/kobo-paint.json' with { type: 'json' };
 import bruguer from '../../src/data/bruguer.json' with { type: 'json' };
 import titanlux from '../../src/data/titanlux.json' with { type: 'json' };
+import proa from '../../src/data/proa.json' with { type: 'json' };
+import { designPrompt, readDesign, readFit, chatLlm } from './design.mjs';
 
 const MAX_DOC = 350 * 1024;              // DynamoDB items are at most 400 KB
 const MAX_SUMMARY = 4 * 1024;
@@ -55,11 +61,25 @@ const DAY = 864e5;
 export const INVITE_DAYS = 7, VERSION_DAYS = 30, VERSION_GAP = 15 * 60e3, MAX_MEMBERS = 50, MAX_PENDING = 20, MAX_LISTS = 100;
 const MAX_LIST = 64 * 1024;
 const ROLES = new Set(['view', 'edit']);
+export const DESIGN_DAY = 30;            // Describe it: requests a person may send DeepSeek a day (admins: no limit)
+const MAX_DESIGN = 8 * 1024;
+/* The AI wallet: credits on each account, one per Send of Describe it, its later rounds free: the answers to what the model asked
+   first, and the fixes of what didn't fit (at most ASK_ROUNDS answers in all, within ASK_MINUTES, for the same words: asking, the
+   answer, and two fixes). FREE_MONTH free credits a calendar month (UTC), refilled on the first move of a new month and not
+   carried over; bought credits (none yet: payments come later) never run out by date, and are spent after the free ones. Credits
+   only buy Kobo's own AI: never cash, never passed on. A failed answer gives its credit back. Admins have no wallet and no limit. */
+export const FREE_MONTH = 50, ASK_ROUNDS = 4;
+const ASK_MINUTES = 30, LEDGER_DAYS = 400, ASK_ID = /^[0-9a-f]{16}$/;
+/* Pictures with a Send (a piece they like, a sketch with sizes, the space): the app shrinks each to 1024 px and re-encodes it as a
+   JPEG, which also drops its location; they go to the model inline, once, and are never stored or logged. MAX_PICTURE: characters
+   of one data URL (about 525 KB of picture). */
+export const DESIGN_PICTURES = 3, MAX_PICTURE = 700 * 1024;
+const PICTURE_URL = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
 
 /* Catalogues that ship with the app (read-only, so they cost nothing to store). Kobo Paint is provisional: a stand-in
-   brand for wall paint, linking to Amazon. Bruguer and Titanlux are the brands' colour charts, kept compact as ranges of
-   colours (docs/CATALOG.md); the app turns each colour into a product. */
-export const BUILTIN_SHOPS = [['ikea-es', ikea], ['servei-estacio', serveiEstacio], ['kobo-paint', koboPaint], ['bruguer', bruguer], ['titanlux', titanlux]]
+   brand for wall paint, linking to Amazon. Bruguer and Titanlux are the brands' colour charts, and PROA its enamels in RAL
+   colours, kept compact as ranges of colours (docs/CATALOG.md); the app turns each colour into a product. */
+export const BUILTIN_SHOPS = [['ikea-es', ikea], ['servei-estacio', serveiEstacio], ['kobo-paint', koboPaint], ['bruguer', bruguer], ['titanlux', titanlux], ['proa', proa]]
   .map(([id, doc]) => ({ id, doc: JSON.stringify(doc) }));
 /* Kobo's own settings, one document each, which everyone reads and only admins write. affiliates: the affiliate programmes
    whose tracking the app adds to links to each shop's website (Settings, in the app). */
@@ -140,8 +160,9 @@ export function cleanMaker(d, allowed) {
 
 /* db: a DynamoDB document client (anything with send(command)); presign({ key, type }) -> { url, fields }.
    mail({ to, subject, text }): sends one plain-text email (none: Kobo sends none); adminEmail: where admins are told a maker waits;
-   site: the app's address, for the links in emails. */
-export function makeHandler({ db, presign, table, now = () => Date.now(), builtinShops = BUILTIN_SHOPS, mail = null, adminEmail = '', site = '' }) {
+   site: the app's address, for the links in emails. llm(messages) -> { text, model }: asks the model behind Describe it (design.mjs;
+   none: the route says it's off). */
+export function makeHandler({ db, presign, table, now = () => Date.now(), builtinShops = BUILTIN_SHOPS, mail = null, adminEmail = '', site = '', llm = null }) {
   const json = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }, body: JSON.stringify(body) });
   const fail = (statusCode, message) => json(statusCode, { error: message });
   const who = (ev) => {
@@ -179,7 +200,78 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
   const under = (pk, prefix, max = 300) => queryAll({ KeyConditionExpression: 'PK = :p AND begins_with(SK, :s)', ExpressionAttributeValues: { ':p': pk, ':s': prefix } }, max);
   const secs = (ms) => Math.floor(ms / 1000);
   const live = (item) => !!item && !(item.expiresAt && item.expiresAt * 1000 <= now());
+  // one more request to DeepSeek today, if they have one left (the count can't be raced past: each write expects the count it read)
+  const countDesign = async (sub) => {
+    const key = { PK: `USER#${sub}`, SK: `DESIGN#${new Date(now()).toISOString().slice(0, 10)}` };
+    for (let i = 0; i < 4; i++) {
+      const it = await get(key), n = (it && it.n) || 0;
+      if (n >= DESIGN_DAY) return false;
+      try {
+        await put({ ...key, n: n + 1, expiresAt: Math.floor(now() / 1000) + 2 * 86400 }, it
+          ? { ConditionExpression: '#n = :n', ExpressionAttributeNames: { '#n': 'n' }, ExpressionAttributeValues: { ':n': n } }
+          : { ConditionExpression: 'attribute_not_exists(PK)' });
+        return true;
+      } catch (e) { if (!refused(e)) throw e; }
+    }
+    return false;
+  };
   const refused = (e) => e && (e.name === 'ConditionalCheckFailedException' || e.name === 'TransactionCanceledException');
+  /* ----- the AI wallet (FREE_MONTH) ----- */
+  const walletKey = (sub) => ({ PK: `USER#${sub}`, SK: 'WALLET' });
+  const askKey = (sub, id) => ({ PK: `USER#${sub}`, SK: `ASK#${id}` });
+  const monthStart = (t, ahead = 0) => { const d = new Date(t); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + ahead, 1)); };
+  const renewsOn = () => monthStart(now(), 1);
+  const dayWords = (d) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(d);
+  // the wallet as it stands now: a row from an earlier month (or none yet) has this month's free credits in full
+  const walletNow = (it) => {
+    const month = monthStart(now()).toISOString().slice(0, 7), refilled = !it || it.month !== month;
+    return { month, refilled, free: refilled ? FREE_MONTH : Math.max(0, it.free || 0), bought: Math.max(0, (it && it.bought) || 0), rev: (it && it.rev) || 0 };
+  };
+  // one transaction's ledger rows, numbered in their order after a shared time, so the history lists them as they happened
+  const ledgerRows = (sub, moves) => {
+    const t = time(), at = now();
+    return moves.map((m, i) => ({ PK: `USER#${sub}`, SK: `LEDGER#${t}#${i}${randomBytes(3).toString('hex')}`, at, ...m, expiresAt: secs(at + LEDGER_DAYS * DAY) }));
+  };
+  /* One move of credits: change(wallet) gives the new free and bought, the moves for the ledger and any other items to write with
+     them, or false to refuse. The wallet, its ledger rows (the month's allowance first, when this is the month's first move) and the
+     items are written in one transaction, conditional on the wallet as it was read, so two Sends at once can't spend one credit. */
+  const walletMove = async (sub, change) => {
+    for (let i = 0; i < 4; i++) {
+      const it = await get(walletKey(sub)), w = walletNow(it), r = change(w);
+      if (!r) return { refused: true, wallet: w };
+      const wallet = { ...walletKey(sub), month: w.month, free: r.free, bought: r.bought, rev: w.rev + 1, updatedAt: now() };
+      const rows = [...ledgerRows(sub, [...(w.refilled ? [{ kind: 'allowance', n: FREE_MONTH, month: w.month }] : []), ...r.moves]), ...(r.items || [])];
+      try {
+        await db.send(new TransactWriteCommand({ TransactItems: [
+          { Put: { TableName: table, Item: wallet, ...(it ? { ConditionExpression: '#r = :r', ExpressionAttributeNames: { '#r': 'rev' }, ExpressionAttributeValues: { ':r': w.rev } } : { ConditionExpression: 'attribute_not_exists(PK)' }) } },
+          ...rows.map(Item => ({ Put: { TableName: table, Item } })),
+        ] }));
+        return { ...r, wallet };
+      } catch (e) { if (!refused(e)) throw e; }
+    }
+    return { busy: true };
+  };
+  // a Send's credit, the free ones first; the Send's id and its words' hash go in with it, for its fix rounds
+  const spendCredit = (sub, ask, h) => walletMove(sub, (w) => {
+    if (w.free + w.bought < 1) return false;
+    const from = w.free > 0 ? 'free' : 'bought';
+    return { from, free: w.free - (from === 'free' ? 1 : 0), bought: w.bought - (from === 'bought' ? 1 : 0),
+      moves: [{ kind: 'spend', n: -1, what: 'design', from, ask }],
+      items: [{ ...askKey(sub, ask), h, rounds: 1, expiresAt: secs(now() + ASK_MINUTES * 60e3) }] };
+  });
+  // the credit back, to where it came from, when the answer never came or couldn't be read
+  const refundCredit = (sub, from, ask) => walletMove(sub, (w) => ({ free: w.free + (from === 'free' ? 1 : 0), bought: w.bought + (from === 'bought' ? 1 : 0),
+    moves: [{ kind: 'refund', n: 1, what: 'design', from, ask }] }));
+  // a fix round of a Send that already took its credit: the same words, within ASK_MINUTES, at most ASK_ROUNDS answers in all
+  const fixRound = async (sub, id, h) => {
+    const it = await get(askKey(sub, id));
+    if (!live(it) || it.h !== h || !(it.rounds < ASK_ROUNDS)) return false;
+    try {
+      await put({ ...it, rounds: it.rounds + 1 }, { ConditionExpression: '#n = :n', ExpressionAttributeNames: { '#n': 'rounds' }, ExpressionAttributeValues: { ':n': it.rounds } });
+      return true;
+    } catch (e) { if (refused(e)) return false; throw e; }
+  };
+  const credits = (w) => ({ free: w.free, bought: w.bought, allowance: FREE_MONTH, renews: renewsOn().toISOString().slice(0, 10) });
   const draftKey = (owner, id) => ({ PK: `USER#${owner}`, SK: `DRAFT#${id}` });
   const sharedKey = (member, owner, id) => ({ PK: `USER#${member}`, SK: `SHARED#${owner}#${id}` });
   const memberKey = (owner, id, member) => ({ PK: `USER#${owner}`, SK: `MEMBER#${id}#${member}` });
@@ -763,6 +855,65 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
           await put({ ...it, done, ...(done ? { doneBy: u.sub, doneAt: now() } : { doneBy: null, doneAt: null }) });
           return json(200, { ok: true, done });
         }
+        // ----- Describe it: one round with DeepSeek, counted (design.mjs); the app applies and checks what comes back -----
+        case 'POST /api/me/design': {
+          if (!llm) return fail(503, 'Describing a piece isn’t switched on here');
+          const b = readBody(ev), text = b && typeof b.text === 'string' ? b.text.trim() : '';
+          if (!text || text.length > 600) return fail(400, 'Write what you want in 1 to 600 characters');
+          const spec = b.spec && typeof b.spec === 'object' && !Array.isArray(b.spec) && Buffer.byteLength(JSON.stringify(b.spec)) <= MAX_DESIGN ? b.spec : null;
+          if (!spec) return fail(400, 'The piece’s design is missing or too big');
+          const errors = (Array.isArray(b.errors) ? b.errors : []).filter(e => typeof e === 'string').slice(0, 2);
+          const boards = (Array.isArray(b.boards) ? b.boards : []).filter(x => x && typeof x === 'object' && !Array.isArray(x)).slice(0, 40);
+          const images = b.images === undefined ? [] : b.images;
+          if (!Array.isArray(images) || images.length > DESIGN_PICTURES || images.some(x => typeof x !== 'string' || x.length > MAX_PICTURE || !PICTURE_URL.test(x)))
+            return fail(400, `Add up to ${DESIGN_PICTURES} pictures, each a JPEG, PNG or WebP under 500 KB`);
+          // the answers to what the model asked first: they go with the same words and ask id, so they cost nothing (fixRound)
+          const answers = b.answers === undefined ? [] : b.answers;
+          if (!Array.isArray(answers) || answers.length > 3 || answers.some(a => !a || typeof a.ask !== 'string' || a.ask.length > 200
+            || typeof a.answer !== 'string' || !a.answer.trim() || a.answer.length > 120)) return fail(400, 'Answer up to 3 questions, each in up to 120 characters');
+          if (!u.admin && !(await countDesign(u.sub))) return fail(429, `That’s today’s ${DESIGN_DAY}; try again tomorrow`);
+          // a credit from their wallet, unless this is a fix round of a Send that already took one (admins: none)
+          const h = sha(text);
+          let ask = null, from = null;
+          if (!u.admin) {
+            if (typeof b.ask === 'string' && ASK_ID.test(b.ask) && await fixRound(u.sub, b.ask, h)) ask = b.ask;
+            else {
+              ask = randomBytes(8).toString('hex');
+              const paid = await spendCredit(u.sub, ask, h);
+              if (paid.refused) return json(402, { error: `You’ve used this month’s ${FREE_MONTH} free credits; more come on ${dayWords(renewsOn())}`, credits: credits(paid.wallet) });
+              if (paid.busy) return fail(503, 'Couldn’t take a credit just now; try again');
+              from = paid.from;
+            }
+          }
+          // the credit goes back when the answer never comes or can't be read (a failed refund is logged, never shown over the error)
+          const giveBack = async () => { if (from) try { await refundCredit(u.sub, from, ask); } catch (e) { console.error('refund', e && e.message); } };
+          const t0 = Date.now();
+          let out;
+          try { out = await llm(designPrompt({ text, spec, boards, errors, images, answers, fit: readFit(b.fit), mode: b.mode === 'new' ? 'new' : 'change' })); } catch (e) {
+            await giveBack();
+            if (e && e.timeout) return fail(504, 'That took too long; try again');
+            console.error('design', e && e.message);                  // never what the person wrote
+            return fail(502, 'Couldn’t draft it just now; try again');
+          }
+          // the model is never named to people: its id goes to the log (with how long it took, never the text), not to the app
+          let r;
+          try { r = readDesign(out && out.text); } catch (e) { await giveBack(); return fail(502, 'Couldn’t read the answer; try again'); }
+          const ms = Date.now() - t0;
+          console.log(JSON.stringify({ design: { model: out && out.model, ms, dropped: r.dropped, fix: !!ask && !from, pictures: images.length, seen: r.seen, askFirst: r.askFirst } }));
+          // pictures sent and none seen: whatever came back was drawn from the words alone, so it isn't charged and isn't shown
+          if (images.length && r.seen === 0) {
+            await giveBack();
+            return json(422, { error: 'The AI service couldn’t see your pictures. Write their sizes in words, or send it again without them', credits: u.admin ? null : credits(walletNow(await get(walletKey(u.sub)))) });
+          }
+          return json(200, { ...r, ms, ask, credits: u.admin ? null : credits(walletNow(await get(walletKey(u.sub)))) });
+        }
+        // ----- the AI wallet: what's left this month, and the last moves -----
+        case 'GET /api/me/wallet': {
+          if (u.admin) return json(200, { unlimited: true, history: [] });
+          const w = walletNow(await get(walletKey(u.sub)));
+          const rows = await queryAll({ KeyConditionExpression: 'PK = :p AND begins_with(SK, :s)', ExpressionAttributeValues: { ':p': `USER#${u.sub}`, ':s': 'LEDGER#' }, ScanIndexForward: false, Limit: 30 }, 30);
+          return json(200, { ...credits(w), history: rows.filter(live).map(x => ({ at: x.at, kind: x.kind, n: x.n, what: x.what || '', month: x.month || '' })) });
+        }
         case 'POST /api/uploads': {
           const b = readBody(ev);
           if (!b || !UPLOAD_TYPES.has(b.type)) return fail(400, 'That file type isn’t supported');
@@ -801,11 +952,20 @@ export const ROUTES = [
   ['GET', '/api/services'], ['GET', '/api/makers'], ['GET', '/api/makers/{id}'],
   ['GET', '/api/me/maker', true], ['PUT', '/api/me/maker', true], ['DELETE', '/api/me/maker', true], ['POST', '/api/makers/{id}/report', true],
   ['GET', '/api/admin/makers', true], ['PUT', '/api/admin/makers/{id}', true],
+  ['POST', '/api/me/design', true], ['GET', '/api/me/wallet', true],
 ];
 
 /* In Lambda: the real clients, configured from the environment. Email goes through SES when the stack set MAIL_FROM (infra/README.md,
    "Email"); its client is the Lambda runtime's own copy of the SDK, loaded on the first email (the bundle leaves it out). */
-let real = null, sesv2 = null;
+let real = null, sesv2 = null, designKey = null;
+// Describe it's DeepSeek key, read once from Parameter Store (a SecureString the stack names; infra/README.md, "Describe it")
+const ssmKey = async () => {
+  if (!designKey) {
+    const sdk = await import('@aws-sdk/client-ssm');
+    designKey = (await new sdk.SSMClient({}).send(new sdk.GetParameterCommand({ Name: process.env.DESIGN_KEY_PARAM, WithDecryption: true }))).Parameter.Value;
+  }
+  return designKey;
+};
 const sendMail = async ({ to, subject, text }) => {
   if (!sesv2) { const sdk = await import('@aws-sdk/client-sesv2'); sesv2 = { client: new sdk.SESv2Client({}), Send: sdk.SendEmailCommand }; }
   await sesv2.client.send(new sesv2.Send({ FromEmailAddress: process.env.MAIL_FROM, Destination: { ToAddresses: [to] },
@@ -816,6 +976,7 @@ export const handler = async (ev) => {
     const s3 = new S3Client({});
     real = makeHandler({
       mail: process.env.MAIL_FROM ? sendMail : null, adminEmail: process.env.ADMIN_EMAIL || '', site: process.env.SITE_URL || '',
+      llm: process.env.DESIGN_KEY_PARAM ? chatLlm({ key: ssmKey, model: process.env.DESIGN_MODEL || 'deepseek-flash' }) : null,
       db: DynamoDBDocumentClient.from(new DynamoDBClient({})),
       table: process.env.TABLE,
       presign: ({ key, type }) => createPresignedPost(s3, {

@@ -19,7 +19,7 @@ import {
   AppWindowIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, ArrowUpDownIcon, BanIcon, BookmarkIcon, BadgeCheckIcon, BoxIcon, CalendarIcon, CameraIcon,
   CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CircleCheckIcon, CircleHelpIcon, CircleXIcon, ClockIcon,
   CopyIcon, CopyPlusIcon, DoorOpenIcon, DownloadIcon, EllipsisVerticalIcon, ExpandIcon, ExternalLinkIcon, EyeIcon, EyeOffIcon, FileIcon,
-  FilterIcon, FlagIcon, FocusIcon, FolderOpenIcon, FrameIcon, GlobeIcon, Grid2x2Icon, HammerIcon, HistoryIcon, HouseIcon, ImageIcon,
+  FilterIcon, FlagIcon, FocusIcon, FolderOpenIcon, FrameIcon, GlobeIcon, Grid2x2Icon, HammerIcon, HistoryIcon, HouseIcon, ImageIcon, ImagePlusIcon,
   InfoIcon, LampIcon, LayersIcon, LayoutGridIcon, LinkIcon, ListIcon, LockIcon, LockOpenIcon, LogOutIcon, MailIcon, MapPinIcon,
   MaximizeIcon, MegaphoneIcon, MenuIcon, MessageSquareTextIcon, Minimize2Icon, MinusIcon, MoonIcon, MoreHorizontalIcon, MoveIcon,
   PackageIcon, PaintbrushIcon, PaletteIcon, PencilIcon, PlusIcon, ProjectorIcon, Redo2Icon, Rotate3dIcon, RotateCcwIcon, RotateCwIcon,
@@ -31,7 +31,7 @@ import {
 import { BookOpenIcon, CompassIcon } from 'lucide-react';
 // The Catalogue's: its groups and the icons of tools, fixings and supplies (kits.js names them).
 import {
-  BoltIcon, CircleDotIcon, CylinderIcon, DrillIcon, DropletIcon, EraserIcon, Flower2Icon, LampFloorIcon, PaintRollerIcon, PinIcon,
+  BoltIcon, CircleDotIcon, CylinderIcon, DrillIcon, DropletIcon, EraserIcon, Flower2Icon, GripHorizontalIcon, LampFloorIcon, PaintRollerIcon, PinIcon,
   RulerDimensionLineIcon, SliceIcon, StickyNoteIcon, SyringeIcon, TestTubeIcon, TriangleRightIcon, WallpaperIcon,
 } from 'lucide-react';
 // The studio: its Paint tool, and in the Room tab a radiator's and a rail's lines in the tree, a moulding taken out of its link, a

@@ -1,0 +1,206 @@
+/* Describe it: what the API sends DeepSeek and what it takes back (POST /api/me/design, api.mjs). The app sends a person's words and
+   the design of the piece as it is (src/design.js: a Kobo cabinet's size, base, boards, rows, runners, knobs and holes); DeepSeek
+   answers with a patch to that design and what it assumed, asks and couldn't do. It never works out a part, a cut or a hole's
+   place: Kobo's own code builds the piece from the design and checks it, and sends the checks that fail back here (errors) for
+   DeepSeek to fix. The prompt is built here, not in the app, so the route can't be used to ask DeepSeek anything else.
+   Besides the rules it holds the hardware Kobo buys (src/data/hardware.json: HARDWARE), the sizes IKEA España sells each kind of
+   piece in (src/data/ikea-es.json: TYPICAL SIZES, for the sizes it assumes and the options it offers), and Kobo's own numbers for
+   the design as it is (the app's designFit, checked here: KOBO'S NUMBERS), so its sizes are right the first time. */
+import hardware from '../../src/data/hardware.json' with { type: 'json' };
+import ikea from '../../src/data/ikea-es.json' with { type: 'json' };
+
+/* The design's paths a patch may touch: the same as DESIGN_PATHS in src/design.js. */
+const PATHS = [/^\/size(\/(w|d|h))?$/, /^\/base(\/(type|h))?$/, /^\/board(\/(main|back))?$/, /^\/rows(\/(\d+|-)(\/(h|fill))?)?$/,
+  /^\/(runners|pull|drawerLen)$/, /^\/holes(\/(\d+|-)(\/(on|u|v|dia))?)?$/];
+export const RUNNER_KEYS = ['ball', 'soft', 'push', 'hidden', 'hiddenPush', 'rollers'];
+const RUNNER_WORDS = { ball: 'ball-bearing', soft: 'soft-close', push: 'push to open, no knobs', hidden: 'hidden under the drawer, soft-close',
+  hiddenPush: 'hidden under the drawer, push to open, no knobs', rollers: 'rollers, the cheapest' };
+const clip = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').slice(0, n);
+const cm = (m) => `${Math.round(m * 1000) / 10} cm`, mm = (m) => `${Math.round(m * 1000)} mm`;
+
+/* HARDWARE: the parts Kobo picks from, as the model needs them: each kind of runner with its lengths and how much narrower the drawer
+   is than its opening, the legs' heights, the castors' heights and loads, the handles' centres and the knobs. Kobo picks the part; the
+   model only chooses the kind, and the legs' height. With no part of a kind, what Kobo does without one. */
+export function hardwareText(parts = []) {
+  const of = (k) => parts.filter(p => p.kind === k), run = (t) => of('runner').find(p => p.type === t);
+  const range = (a) => (a.length > 1 && a.every((v, i) => !i || Math.abs(v - a[i - 1] - (a[1] - a[0])) < 1e-6) ? `${cm(a[0])} to ${cm(a[a.length - 1])}, every ${cm(a[1] - a[0])}` : a.map(cm).join(', '));
+  const lines = RUNNER_KEYS.map(k => {
+    const p = run(k);
+    if (!p) return `- runners ${k}: any maker's, lengths 20 cm to 60 cm, every 5 cm`;
+    const bits = [`lengths ${range(p.lengths)}`];
+    if (typeof p.gap === 'number') bits.push(`the drawer ${mm(2 * p.gap)} narrower than its opening`);
+    if (typeof p.load === 'number') bits.push(`carry ${p.load} kg`);
+    const [lo, hi] = Array.isArray(p.sides) ? p.sides : [null, null];
+    if (lo !== null || hi !== null) bits.push(`need drawer sides ${lo === hi ? mm(lo) : lo !== null && hi !== null ? `${mm(lo)} to ${mm(hi)}` : lo !== null ? `at least ${mm(lo)}` : `at most ${mm(hi)}`} thick`);
+    return `- runners ${k}: ${bits.join('; ')}`;
+  });
+  const legs = of('leg').map(p => (p.adjust ? `${cm(p.adjust[0])} to ${cm(p.adjust[1])} (adjustable)` : cm(p.h)));
+  lines.push(`- legs: ${legs.length ? `${legs.join(', ')} tall; base.h for legs is one of these` : 'any height from 3 cm to 40 cm'}`);
+  const cas = of('castor').filter(p => typeof p.h === 'number');
+  const hs = [...new Set(cas.map(p => p.h))].sort((a, b) => a - b).map(h => { const c = cas.filter(p => p.h === h), load = Math.min(...c.map(p => p.load ?? Infinity));
+    return `${cm(h)} high${isFinite(load) ? ` carrying ${load} kg each` : ''}`; });
+  lines.push(`- castors: ${hs.length ? hs.join('; ') : 'any maker\'s, 6 cm high'}; Kobo picks the ones that carry the piece and sets base.h`);
+  const hd = [...new Set(of('handle').map(p => p.centres).filter(v => typeof v === 'number'))].sort((a, b) => a - b);
+  lines.push(`- handles: ${hd.length ? `${hd.map(mm).join(', ')} between their two screws` : 'any maker\'s'}; Kobo picks the longest that leaves 2 cm of front each side`);
+  const kn = of('knob')[0];
+  lines.push(`- knobs: ${kn && typeof kn.dia === 'number' ? `${mm(kn.dia)} across` : 'any maker\'s'}`);
+  return lines.join('\n');
+}
+
+/* TYPICAL SIZES: the kinds of piece Kobo can make, with the sizes IKEA España sells them in (src/data/ikea-es.json, the products'
+   own sizes): the 10th to the 90th percentile of each of width, depth and height, and the middle one, by the kind word in the
+   products' names. Facts about what's sold, for the sizes the model assumes and the options it offers; nothing from IKEA's
+   booklets. A kind with fewer than 5 products is left out. */
+const TYPICAL_KINDS = [['bedside table', /mesita de noche/], ['chest of drawers', /c[óo]moda|cajonera/],
+  ['bookcase', /estanter[ií]a(?! de pared)|librer[ií]a/], ['TV bench', /mueble tv/]];
+export function typicalSizes(products = []) {
+  const q = (a, f) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.max(0, Math.round(f * (s.length - 1))))]; };
+  const n = (m) => Math.round(m * 100);
+  return TYPICAL_KINDS.map(([kind, re]) => {
+    const g = products.filter(p => typeof p.name === 'string' && re.test(p.name.toLowerCase()) && [p.w, p.d, p.h].every(v => typeof v === 'number' && v > 0));
+    if (g.length < 5) return null;
+    const [w, d, h] = ['w', 'd', 'h'].map(k => g.map(p => p[k]));
+    return `- ${kind} (${g.length} products): usually ${n(q(w, 0.5))} × ${n(q(d, 0.5))} × ${n(q(h, 0.5))} cm; from ${n(q(w, 0.1))}–${n(q(w, 0.9))} wide, ${n(q(d, 0.1))}–${n(q(d, 0.9))} deep, ${n(q(h, 0.1))}–${n(q(h, 0.9))} high`;
+  }).filter(Boolean).join('\n');
+}
+const HARDWARE_TEXT = hardwareText(Array.isArray(hardware.parts) ? hardware.parts : []);
+const TYPICAL_TEXT = typicalSizes(Array.isArray(ikea.products) ? ikea.products : []);
+
+/* KOBO'S NUMBERS: what the app worked out for the design as it is (src/hardware.js, designFit), kept only as numbers in range. */
+const FIT = { runnerLen: [0.1, 1.5], reach: [0, 1.5], behind: [0, 1.5], legH: [0, 0.5], castorH: [0, 0.3], pullCentres: [0.01, 1], kg: [0, 500] };
+export function readFit(f) {
+  if (!f || typeof f !== 'object' || Array.isArray(f)) return {};
+  return Object.fromEntries(Object.entries(FIT).filter(([k, [lo, hi]]) => typeof f[k] === 'number' && isFinite(f[k]) && f[k] >= lo && f[k] <= hi).map(([k]) => [k, f[k]]));
+}
+function fitText(f) {
+  const out = [];
+  if (f.runnerLen !== undefined) out.push(`- the drawers' runners are ${cm(f.runnerLen)} long${f.reach !== undefined ? `: the drawers reach ${cm(f.reach)} back from the front` : ''}${f.behind !== undefined ? `, leaving ${cm(f.behind)} behind them` : ''}`);
+  if (f.legH !== undefined) out.push(`- legs ${cm(f.legH)} tall`);
+  if (f.castorH !== undefined) out.push(`- castors ${cm(f.castorH)} high`);
+  if (f.pullCentres !== undefined) out.push(`- handles ${mm(f.pullCentres)} between their screws`);
+  if (f.kg !== undefined) out.push(`- it weighs about ${Math.round(f.kg)} kg empty`);
+  return out.join('\n');
+}
+
+/* When the model asks before it draws anything (the owner, 2026-12-03: "ask for missing information before starting, like the depth, to
+   get it right the first time"). Asking costs the person nothing (their answers go back as a free round of the same Send) but it
+   costs them a step, so it is kept for what a wrong guess would waste: sizes, and changes that would undo something they set.
+   Everything with a sensible default (boards, runners, knobs, legs) is chosen and said in assumptions instead. This list is the
+   policy: tune it here, and run the evals after (tests/design-evals.mjs has cases that should ask and cases that shouldn't). */
+export const ASK_FIRST = `ASK FIRST, drawing nothing, only when a wrong guess would waste the person's time: set "ask_first": true, leave the patch empty, and ask (at most 3 questions, each with 2 to 4 short options and the one you'd pick as its default):
+- a NEW piece whose width, depth or height they didn't write or show on a picture: one question for the missing sizes, with typical sizes for that kind of piece as options. A new piece's starting design is only Kobo's placeholder: its sizes are never theirs;
+- a change that can only be made by changing something they didn't ask to change (the piece's size, the other rows, the base): the ways it can be done, as options ("Make it 5 cm taller", "Make the top drawers shorter");
+- a request you can't tell how to read ("make it nicer"): what they mean, with a few likely readings.
+Never ask about what has a sensible default (the board, the runners, the knobs, the legs): choose it and say so in assumptions. When ANSWERS are given, never ask first again: draw it with them.`;
+
+const RULES = `You turn what a person writes about a piece of furniture into changes to a DESIGN for Kobo, a home planner that makes furniture from boards. Kobo, not you, works out every part, cut, hole position, drawer box and price from the design. Never compute those.
+
+THE DESIGN (lengths in metres):
+{
+  "size": {"w": across the front, "d": front to back, "h": floor to top},
+  "base": {"type": "legs" | "plinth" | "castors" | "none", "h": its height},   (legs: a height from HARDWARE; plinth 0.04 to 0.2; castors: Kobo sets h; none 0)
+  "board": {"main": a ref from BOARDS for the box and drawers, "back": a ref from BOARDS for the back and drawer bottoms},   (null: Kobo's default, 18 mm pine and 3 mm hardboard)
+  "rows": [{"h": "1fr" or metres, "fill": "drawer" | "open"}],   (the body from the TOP down, at most 8; "2fr" is twice a "1fr"; rows in metres keep their height and the fr rows share the rest)
+  "runners": a key of RUNNERS,
+  "drawerLen": null or metres,   (how long the drawers are, front to back; null: as long as the piece's depth allows)
+  "pull": "knob" | "handle" | "none",   (none only with push-to-open runners)
+  "holes": [{"on": "top" | "bottom" | "back" | "left" | "right", "u": metres or "center", "v": metres or "center", "dia": metres}]   (at most 6)
+}
+Where a hole is: on the top and the bottom, u from the left side and v from the FRONT edge; on the back, u from the left side as you face the piece and v up from the FLOOR; on the left and right sides, u from the front edge and v up from the floor. "center" is the middle of that board.
+
+ANSWER WITH ONE JSON OBJECT AND NOTHING ELSE:
+{
+  "patch": [RFC 6902 operations on the design, only "add", "replace" and "remove"],
+  "ask_first": false, or true when you ask before drawing (see ASK FIRST),
+  "name": a short name for the piece in the person's language when it's a new piece, else null,
+  "assumptions": [each choice you made that the person didn't state, one short sentence each],
+  "questions": [{"ask": a question, "options": [2 to 4 short answers], "default": the answer the patch already uses, or with ask_first the option you'd pick}],   (only what changes the piece a lot and can't be inferred; at most 3)
+  "unsupported": [what they asked for that the design can't express, one short sentence each],   (doors, columns, curves, a material not in BOARDS, legs of a shape...)
+  "seen": how many of the PICTURES you could actually see (0 if none came through), or null when none were sent
+}
+
+RULES
+- Change only what the person asked for; leave the rest of the design as it is. What they asked for that the design can't express goes in unsupported and changes nothing else: never stand something else in for it.
+- Three sizes given without saying which is which are width × depth × height; say so in assumptions.
+- "Top" is the top face of the piece, "back" the back panel, "middle" across a face is "center".
+- "Wood" with no kind: keep the board as it is and say so. A wood or material not in BOARDS: the nearest board in BOARDS, and say in unsupported what you couldn't do.
+- Drawers need openings 9 to 40 cm high, and runners as long as HARDWARE has. A low piece suits short legs or a plinth.
+- A new piece's sizes they didn't give: TYPICAL SIZES for its kind ("usually"), and their ranges for the options you offer.
+- "No legs" or "on the floor": base type "none", unless they ask for a plinth. "On wheels", "castors", "rolling": base type "castors".
+- "Handles" or "a bar": pull "handle"; "knobs": "knob".
+- A hole in the back behind a drawer would catch the cable: put cable holes in the top near the back, or in the back behind an open row.
+- A hole in the top of a piece whose top row is drawers must clear the drawers, or a cable through it drops in: set drawerLen to at most the hole's v minus its radius minus 0.03 (KOBO'S NUMBERS say how far back the drawers reach now), and say so in assumptions.
+- KOBO'S NUMBERS are worked out by Kobo for the design as it is: use them, never your own sums.
+- Inches and feet: convert to metres.
+- PICTURES may come with the words: a piece they like, a sketch or drawing with its sizes, the space it goes in. Use sizes written on them. Never take a size from a photo alone: keep the size they wrote or the design's, and say so. Say in assumptions what you took from each picture ("From the picture: three drawers with round knobs"). What a picture shows that the design can't express (doors, curves, carving, a colour or finish) goes in unsupported. Say in "seen" how many you could actually see; never guess what is on a picture you can't see.
+- Write assumptions, questions, options and unsupported in the language of WHAT THE PERSON WROTE (English words: English), never in the language of a shop or maker named here.
+- If ERRORS are given, your last change broke Kobo's checks: answer with a patch on the design as it is now that fixes them and still does what was asked, and with the assumptions of the whole request as the piece will now be (they replace your last ones). If the only fixes change something they didn't ask to change, ask first instead.
+
+${ASK_FIRST}`;
+
+/* The messages for one round: the rules, the boards and runners to choose from, the design now, the request, the answers to the
+   questions the model asked first, and the errors of the last round if any. boards: at most 40 { ref, name, material, thick_mm, for }.
+   answers: at most 3 { ask, answer } (the API has checked them). images: the person's pictures as data URLs (the API has checked
+   them), sent as OpenAI-style image parts after the words; with the first round of a Send and of its answer. */
+export function designPrompt({ text, spec, boards = [], errors = [], mode = 'change', images = [], answers = [], fit = {} }) {
+  const list = boards.slice(0, 40).map(b => `- ${clip(b.ref, 140)}: ${clip(b.name, 80)} (${clip(b.material, 20)}, ${Number(b.thick_mm) || '?'} mm, for the ${b.for === 'back' ? 'back' : 'box'})`);
+  const runners = RUNNER_KEYS.map(k => `- ${k}: ${RUNNER_WORDS[k]}`), numbers = fitText(readFit(fit));
+  const system = `${RULES}\n\nRUNNERS\n${runners.join('\n')}\n\nHARDWARE (what Kobo buys; it picks the part, you choose only the kind)\n${HARDWARE_TEXT}`
+    + `\n\nTYPICAL SIZES (width × depth × height, from what IKEA España sells)\n${TYPICAL_TEXT}`
+    + `\n\nBOARDS\n${list.join('\n') || '- (only Kobo’s defaults: leave board.main and board.back null)'}`;
+  const user = [`${mode === 'new' ? 'A NEW PIECE, starting from this design' : 'THE DESIGN NOW'}:`, JSON.stringify(spec),
+    // a new piece's design is Kobo's placeholder until the model's first patch: its numbers go with the fix rounds only
+    ...(numbers && (mode !== 'new' || errors.length) ? ['', "KOBO'S NUMBERS for it:", numbers] : []),
+    '', 'WHAT THE PERSON WROTE:', clip(text, 600),
+    ...(images.length ? ['', `PICTURES: ${images.length}, after these words.`] : []),
+    ...(answers.length ? ['', 'ANSWERS to the questions you asked first:', ...answers.slice(0, 3).map(a => `- ${clip(a.ask, 200)} → ${clip(a.answer, 120)}`)] : []),
+    ...(errors.length ? ['', 'ERRORS from Kobo’s checks of your last change:', ...errors.slice(0, 2).map(e => `- ${clip(e, 300)}`)] : [])].join('\n');
+  return [{ role: 'system', content: system },
+    { role: 'user', content: images.length ? [{ type: 'text', text: user }, ...images.map(url => ({ type: 'image_url', image_url: { url } }))] : user }];
+}
+
+/* DeepSeek's answer, kept only as far as it fits: a patch on the design's own paths (at most 30 operations, values small), how many
+   operations were dropped (dropped: the app tells the person), short lists of strings, whether it asks first (only with a question to
+   ask, and then with no patch: nothing is drawn before the answers) and how many pictures it saw (null: it didn't say). Throws when
+   there's no JSON object in it. */
+export function readDesign(answer) {
+  const s = String(answer || ''), i = s.indexOf('{'), j = s.lastIndexOf('}');
+  if (i < 0 || j <= i) throw new Error('no JSON');
+  const o = JSON.parse(s.slice(i, j + 1));
+  if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('not an object');
+  const small = (v) => v === undefined || JSON.stringify(v).length <= 2000;
+  const sent = Array.isArray(o.patch) ? o.patch : [];
+  const patch = sent.filter(op => op && typeof op === 'object' && ['add', 'replace', 'remove'].includes(op.op)
+    && typeof op.path === 'string' && PATHS.some(re => re.test(op.path)) && small(op.value))
+    .slice(0, 30).map(op => (op.op === 'remove' ? { op: op.op, path: op.path } : { op: op.op, path: op.path, value: op.value }));
+  const words = (a) => (Array.isArray(a) ? a : []).filter(x => typeof x === 'string' && x.trim()).slice(0, 8).map(x => clip(x.trim(), 200));
+  const options = (a) => [...new Set((Array.isArray(a) ? a : []).filter(x => typeof x === 'string' && x.trim()).map(x => clip(x.trim(), 60)))].slice(0, 4);
+  const questions = (Array.isArray(o.questions) ? o.questions : []).filter(q => q && typeof q.ask === 'string' && q.ask.trim()).slice(0, 3)
+    .map(q => ({ ask: clip(q.ask.trim(), 200), options: options(q.options), default: clip(q.default, 120) }));
+  const askFirst = o.ask_first === true && questions.length > 0;
+  const seen = typeof o.seen === 'number' && isFinite(o.seen) ? Math.max(0, Math.min(9, Math.round(o.seen))) : null;
+  return { patch: askFirst ? [] : patch, dropped: askFirst ? 0 : Math.min(30, sent.length) - patch.length,
+    name: typeof o.name === 'string' && o.name.trim() ? clip(o.name.trim(), 60) : null,
+    assumptions: words(o.assumptions), questions, unsupported: words(o.unsupported), askFirst, seen };
+}
+
+/* An OpenAI-style chat endpoint (DeepSeek's, or in development any gateway): llm(messages) -> { text, model }. Thinking is off:
+   reading a request needs none, and with it on DeepSeek took minutes. Gives up after timeoutMs (the HTTP API stops at 30 s; 0: never).
+   maxTokens: the answer's budget, which a model that thinks spends on its thinking too. */
+export function chatLlm({ base = 'https://api.deepseek.com', key, model, timeoutMs = 25000, thinkingOff = true, maxTokens = 1200 }) {
+  return async (messages) => {
+    const ctl = new AbortController(), timer = timeoutMs ? setTimeout(() => ctl.abort(), timeoutMs) : null;
+    try {
+      const r = await fetch(`${base.replace(/\/$/, '')}/chat/completions`, { method: 'POST', signal: ctl.signal,
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${await (typeof key === 'function' ? key() : key)}` },
+        body: JSON.stringify({ model, messages, temperature: 0.1, max_tokens: maxTokens, response_format: { type: 'json_object' },
+          ...(thinkingOff ? { thinking: { type: 'disabled' } } : {}) }) });
+      if (!r.ok) { const e = new Error(`model ${r.status}`); e.status = r.status; throw e; }
+      const j = await r.json();
+      return { text: j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content, model: j.model || model };
+    } catch (e) {
+      if (e.name === 'AbortError') { const t = new Error('timeout'); t.timeout = true; throw t; }
+      throw e;
+    } finally { if (timer) clearTimeout(timer); }
+  };
+}

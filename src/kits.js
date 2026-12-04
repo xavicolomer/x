@@ -13,62 +13,77 @@
    ===================================================================== */
 
 /* Raw materials come from shops' catalogues: a moulding's strips, and boards (wood shops list them; Kobo's basic boards stand in until
-   they do). Fixings and tools come from no shop in Kobo yet: they link to a search on Amazon (amazon.es) through the provisional
-   Kobo Paint vendor, so its affiliate tag and disclosure go on them too, and like it they show no prices (docs/CATALOG.md). */
+   they do). Fixings, supplies and tools come from no shop in Kobo yet: each is one product on Amazon (amazon.es), its own listing,
+   never a search (the owner, 3 December 2026: "only specific items"; a search for wood screws shows whatever Amazon pushes). They go
+   through the provisional Kobo Paint vendor, so its affiliate tag and disclosure go on them too, and like it they show no prices
+   (docs/CATALOG.md, "Fixings, supplies and tools"). Each was read on its own page on 3 December 2026: its size, its count, in stock. */
 const WORKSHOP_REF = 'shop:kobo-paint:workshop';
-const amazonSearch = (q) => 'https://www.amazon.es/s?k=' + q.trim().split(/\s+/).map(encodeURIComponent).join('+');
-/* Each supply: its name, the Amazon search for it, its Lucide icon (ICONS, app-ui.js) and what it's for (the Catalogue says it). */
+const amz = (asin) => 'https://www.amazon.es/dp/' + asin;
+/* A part of the hardware library bought as a supply: its own Amazon listing and what it is, else null (hardware.js). */
+const hwBuy = (id) => {
+  const p = HW_PARTS.find(x => x.id === id);
+  if (!p || typeof p.amazon !== 'string') return null;
+  const size = p.kind === 'handle' && p.centres ? `, ${mm(p.centres)} mm between holes` : p.kind === 'knob' && p.dia ? `, ${mm(p.dia)} mm` : '';
+  return [p.amazon, `${p.maker} ${p.ref}, ${p.name}${size}${p.kind !== 'castor' && p.amazonPack > 1 ? `, ${p.amazonPack} in a pack` : ''}`];
+};
+/* Each supply: its name, what to buy (its Amazon listing and what that product is, or null when there's no one product to buy), its
+   Lucide icon (ICONS, app-ui.js) and what it's for (the Catalogue says it). The legs wait for a leg in the library at the heights
+   Kobo's pieces stand on (BACKLOG, "Legs"): until then, no link. */
 const SUPPLIES = {
-  adhesive: ['Mounting adhesive for mouldings', 'adhesivo montaje molduras', 'test-tube', 'For moulding frames'],
-  pins25: ['Panel pins, 25 mm', 'clavos sin cabeza 25 mm', 'pin', 'For moulding frames'],
-  pins20: ['Panel pins, 20 mm', 'puntas 20 mm', 'pin', 'For the backs of the furniture you make'],
-  filler: ['Wood filler', 'masilla madera', 'cylinder', 'For frames and the furniture you make'],
-  sand: ['Sandpaper, 120 and 180 grit', 'papel lija madera grano 120 180', 'sticky-note', 'For frames and the furniture you make'],
-  glue: ['Wood glue', 'cola blanca carpinteria', 'droplet', 'For the furniture you make'],
-  screws40: ['Wood screws, 4 × 40 mm', 'tornillos madera 4x40', 'bolt', 'For the furniture you make: its box and drawers'],
-  screws25: ['Wood screws, 3.5 × 25 mm', 'tornillos madera 3,5x25', 'bolt', 'For drawer fronts'],
-  screws16: ['Wood screws, 3.5 × 16 mm', 'tornillos madera 3,5x16', 'bolt', 'For drawer runners'],
-  knobs: ['Knobs', 'pomos cajon', 'circle-dot', 'For drawers'],
-  legs: ['Furniture legs with mounting plates', 'patas mueble con placa', 'package', 'For chests of drawers and bedside tables'],
-  finish: ['Paint for furniture, or a wood oil', 'pintura muebles madera', 'paintbrush', 'For the furniture you make'],
-  wall: ['Screws and plugs for your wall', 'tacos y tornillos cabeza redonda pared', 'bolt', 'For fixing furniture to the wall: not in IKEA’s boxes'],
+  adhesive: ['Mounting adhesive for mouldings', [amz('B00CWKFZAQ'), 'Pattex No More Nails mounting adhesive, white, a 370 g cartridge'], 'test-tube', 'For moulding frames'],
+  pins25: ['Panel pins, 25 mm', [amz('B09S9T249J'), 'Keple flat-head panel pins, 1.4 × 25 mm, 500 in a pack'], 'pin', 'For moulding frames'],
+  pins20: ['Panel pins, 20 mm', [amz('B09SB2FJ1V'), 'Keple flat-head panel pins, 1.2 × 20 mm, 500 in a pack'], 'pin', 'For the backs of the furniture you make'],
+  filler: ['Wood filler', [amz('B00W9MIGU8'), 'Bruguer wood filler, pine, 200 g'], 'cylinder', 'For frames and the furniture you make'],
+  sand: ['Sandpaper, 120 and 180 grit', [amz('B085QCYMRY'), 'STEBRUAM sandpaper, 42 sheets from 120 to 3000 grit'], 'sticky-note', 'For frames and the furniture you make'],
+  glue: ['Wood glue', [amz('B00K7Y1BPM'), 'Ceys fast white wood glue, 500 g'], 'droplet', 'For the furniture you make'],
+  screws40: ['Wood screws, 4 × 40 mm', [amz('B084T5WZT5'), 'fischer Power-Fast II wood screws, 4 × 40 mm, 200 in a box'], 'bolt', 'For the furniture you make: its box and drawers'],
+  screws25: ['Wood screws, 3.5 × 25 mm', [amz('B08GM424TX'), 'fischer Power-Fast II wood screws, 3.5 × 25 mm, 90 in a pack'], 'bolt', 'For drawer fronts'],
+  screws16: ['Wood screws, 3.5 × 16 mm', [amz('B084T5FZ6Q'), 'fischer wood screws, 3.5 × 16 mm, 200 in a box'], 'bolt', 'For drawer runners'],
+  knobs: ['Knobs', hwBuy('emuca-9176869'), 'circle-dot', 'For drawers'],
+  handles: ['Drawer handles', hwBuy('emuca-9163551'), 'grip-horizontal', 'For drawers'],
+  castors: ['Furniture castors, two with brakes', hwBuy('emuca-2036221'), 'circle-dot', 'For furniture on wheels'],
+  legs: ['Furniture legs with mounting plates', null, 'package', 'For chests of drawers and bedside tables'],
+  finish: ['Paint for furniture, or a wood oil', [amz('B00XAHZHG2'), 'Bruguer Acrylic Multisuperficie furniture paint, satin, permanent white, 750 ml'], 'paintbrush', 'For the furniture you make'],
+  wall: ['Round-headed screws for the wall', [amz('B00725B2KS'), 'SPAX pan-head screws, 5 × 50 mm, 100 in a pack'], 'bolt', 'For fixing furniture to the wall: not in IKEA’s boxes'],
+  plugs: ['Wall plugs', [amz('B019ETZ2ZU'), 'fischer DuoPower wall plugs, 6 × 30 mm, 100 in a box'], 'bolt', 'For fixing furniture to a wall that needs them'],
 };
-/* Each tool: its name, the Amazon search for it, and its Lucide icon (ICONS, app-ui.js): the nearest Lucide has, the toolbox when it
-   has none near (no saw, caulking gun, filling knife or clamp: a blade, a syringe-like tube, a blade, the toolbox). */
+/* Each tool: its name, what to buy (as a supply's), and its Lucide icon (ICONS, app-ui.js): the nearest Lucide has, the toolbox when
+   it has none near (no saw, caulking gun, filling knife, nail punch or clamp: a blade, a syringe-like tube, a blade, the toolbox). */
 const TOOLS = {
-  tape: ['Tape measure', 'cinta metrica', 'ruler'],
-  pencil: ['Pencil', 'lapiz carpintero', 'pencil'],
-  level: ['Spirit level', 'nivel de burbuja', 'ruler-dimension-line'],
-  mitre: ['Mitre saw, or a mitre box and saw', 'caja ingletes con sierra', 'slice'],
-  gun: ['Caulking gun', 'pistola silicona', 'syringe'],
-  hammer: ['Hammer and a nail punch', 'martillo botador', 'hammer'],
-  knife: ['Filling knife', 'espatula masilla', 'slice'],
-  sander: ['Sanding block', 'taco lijar', 'eraser'],
-  square: ['Try square', 'escuadra carpintero', 'triangle-right'],
-  saw: ['A saw, or have the boards cut to size where you buy them', 'sierra de calar', 'slice'],
-  drill: ['Drill-driver', 'taladro atornillador', 'drill'],
-  bits: ['3 mm drill bit and a countersink', 'broca avellanadora madera', 'drill'],
-  bit6: ['6 mm wood drill bit', 'broca madera 6 mm', 'drill'],
-  clamps: ['Two clamps', 'sargentos carpintero', 'toolbox'],
-  brush: ['Brush', 'brocha', 'paintbrush'],
-  screwdrivers: ['Flat and cross-head screwdrivers', 'juego destornilladores plano estrella', 'toolbox'],
-  claw: ['Hammer', 'martillo carpintero', 'hammer'],
+  tape: ['Tape measure', [amz('B0024QL8MC'), 'Stanley Tylon tape measure, 5 m'], 'ruler'],
+  pencil: ['Pencil', [amz('B09C1QMK4M'), 'Hiboom carpenter’s pencils, 2 with refills'], 'pencil'],
+  level: ['Spirit level', [amz('B06Y48R9SQ'), 'Milwaukee Redstick Slim spirit level, 40 cm'], 'ruler-dimension-line'],
+  mitre: ['Mitre saw, or a mitre box and saw', [amz('B00ESERCFU'), 'kwb mitre box with a fine saw, 250 mm'], 'slice'],
+  gun: ['Caulking gun', [amz('B013SW1EO2'), 'Wolfcraft MG 200 caulking gun'], 'syringe'],
+  hammer: ['Hammer', [amz('B071JS9MCN'), 'Stanley STHT0-51309 claw hammer, 450 g'], 'hammer'],
+  punch: ['Nail punch', [amz('B0001IW748'), 'Stanley Dynagrip nail punches, a set of 3'], 'toolbox'],
+  knife: ['Filling knife', [amz('B07C84S3PF'), 'WORKPRO filling knives, a set of 4'], 'slice'],
+  sander: ['Sanding block', [amz('B00LPGL9IU'), 'Bosch sanding block, 85 × 165 mm'], 'eraser'],
+  square: ['Try square', [amz('B00K6JCIX2'), 'Alyco try square, 250 mm'], 'triangle-right'],
+  saw: ['A saw, or have the boards cut to size where you buy them', [amz('B0CNS2VBF4'), 'BLACK+DECKER BES602 jigsaw, 400 W'], 'slice'],
+  drill: ['Drill-driver', [amz('B09PLLDCG4'), 'Bosch EasyDrill 18V-40 drill-driver, with a battery'], 'drill'],
+  bits: ['3 mm drill bit and a countersink', [amz('B004WO6E5K'), 'Bosch 3 mm drill bit with a countersink'], 'drill'],
+  bit6: ['6 mm wood drill bit', [amz('B000R5K5JO'), 'Bosch 6 mm wood drill bit'], 'drill'],
+  clamps: ['Two clamps', [amz('B0875RW1Y6'), 'WORKPRO bar clamps, 305 mm, a pair'], 'toolbox'],
+  brush: ['Brush', [amz('B0DCV9314N'), 'GRIFEMA paint brushes, a set of 3'], 'paintbrush'],
+  screwdrivers: ['Flat and cross-head screwdrivers', [amz('B01KG2ED04'), 'WIESEMANN screwdrivers, flat and cross-head, a set of 7'], 'toolbox'],
+  holesaw: ['Hole saw the size of the hole', [amz('B07Y1K7L2K'), 'HYCHIKA hole saws, 13 from 19 to 152 mm'], 'drill'],
 };
-/* What each kind of kit needs (a cabinet's 6 mm bit only for hidden runners); IKEA's booklets draw theirs, and the drill is for the
-   wall. */
-const FRAME_TOOLS = ['tape', 'pencil', 'level', 'mitre', 'gun', 'hammer', 'knife', 'sander'];
-const CABINET_TOOLS = ['tape', 'pencil', 'square', 'saw', 'drill', 'bits', 'bit6', 'clamps', 'hammer', 'sander', 'brush'];
-const IKEA_TOOLS = ['screwdrivers', 'claw', 'pencil', 'level', 'drill'];
-/* The tools, and the fixings and supplies, as products for the Catalogue (under Wood and tools): Amazon searches like How it's
-   made's, through Kobo Paint's vendor so they take its Amazon tag and disclosure and show no prices; each with its icon and what
-   it's for. Only bought, never placed in a room. */
-const toolUse = (k) => (k === 'bit6' ? 'For hidden drawer runners' : !FRAME_TOOLS.includes(k) && !CABINET_TOOLS.includes(k) ? 'For flat-pack furniture'
+/* What each kind of kit needs (a cabinet's 6 mm bit only for hidden runners, its hole saw only when it has holes); IKEA's booklets
+   draw theirs, and the drill is for the wall. A frame's pins are punched below the face and filled; a back's needn't be. */
+const FRAME_TOOLS = ['tape', 'pencil', 'level', 'mitre', 'gun', 'hammer', 'punch', 'knife', 'sander'];
+const CABINET_TOOLS = ['tape', 'pencil', 'square', 'saw', 'drill', 'bits', 'bit6', 'holesaw', 'clamps', 'hammer', 'sander', 'brush'];
+const IKEA_TOOLS = ['screwdrivers', 'hammer', 'pencil', 'level', 'drill'];
+/* The tools, and the fixings and supplies, as products for the Catalogue (under Wood and tools): each the product How it's made links
+   to, named as itself, through Kobo Paint's vendor so it takes its Amazon tag and disclosure and shows no price; each with its icon
+   and what it's for. Only bought, never placed in a room. One with nothing to buy (the legs, for now) isn't listed. */
+const toolUse = (k) => (k === 'bit6' ? 'For hidden drawer runners' : k === 'holesaw' ? 'For holes in the furniture you make, for cables' : !FRAME_TOOLS.includes(k) && !CABINET_TOOLS.includes(k) ? 'For flat-pack furniture'
   : FRAME_TOOLS.includes(k) && CABINET_TOOLS.includes(k) ? 'For frames and the furniture you make'
   : FRAME_TOOLS.includes(k) ? 'For moulding frames' : 'For the furniture you make');
-const amazonProduct = (kind, key, [name, q, ic], use) => ({ ref: `shop:kobo-paint:${kind}-${key}`, id: `${kind}-${key}`, kind, name, shop: 'Amazon search',
-  url: amazonSearch(q), price: null, priceOnSite: true, icon: ic, use, color: '#d4dad5', photo: null, model: null, w: 0.1, d: 0.1, h: 0.1 });
-const toolProducts = () => Object.entries(TOOLS).map(([k, t]) => amazonProduct('tool', k, t, toolUse(k)));
-const fixingProducts = () => Object.entries(SUPPLIES).map(([k, s]) => amazonProduct('fixing', k, s, s[3]));
+const amazonProduct = (kind, key, [, [url, item], ic], use) => ({ ref: `shop:kobo-paint:${kind}-${key}`, id: `${kind}-${key}`, kind, name: item, shop: 'Amazon',
+  url, price: null, priceOnSite: true, icon: ic, use, color: '#d4dad5', photo: null, model: null, w: 0.1, d: 0.1, h: 0.1 });
+const toolProducts = () => Object.entries(TOOLS).filter(([, t]) => t[1]).map(([k, t]) => amazonProduct('tool', k, t, toolUse(k)));
+const fixingProducts = () => Object.entries(SUPPLIES).filter(([, s]) => s[1]).map(([k, s]) => amazonProduct('fixing', k, s, s[3]));
 const cm1 = (m) => uLen(m, 'cut');                      // a cut: to the millimetre, or to the sixteenth of an inch
 const fmt1 = (v) => v.toLocaleString(undefined, { maximumFractionDigits: 1 });
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
@@ -144,114 +159,162 @@ const BOARD_DEFAULT = { main: 'basic:board-pine18', back: 'basic:board-hdf3' };
 const boardList = (which) => allProducts().filter(p => p.kind === 'board' && p.board && (which === 'back' ? p.board.thick < 0.008 : p.board.thick >= 0.012));
 const boardOf = (which, ref) => { const list = boardList(which); return list.find(p => p.ref === ref) || list.find(p => p.ref === BOARD_DEFAULT[which]) || list[0] || null; };
 /* A cabinet at the piece's outside size, from its boards (their thickness sets the parts' sizes, their sheets the cut plan and their
-   price the cost) and its runners. A bedside table or a chest of drawers stands on legs with drawers (as the 3D draws it: one drawer
-   about every 25 cm); a bookcase has a shelf about every 36 cm. Pieces sit on the floor's centre (x across, y up, z to the front).
-   choose(change): what the view calls with another board or kind of runner ({ main }, { back } or { runners }); the studio keeps it
-   with the piece when the home is the person's own. */
+   price the cost), its runners and its design (design.js: pieceDesign, solveRows): a box on legs, a plinth or the floor, its body in
+   rows from the top down, drawers (stacked on their runners) and open rows (a shelf board between rows unless both are drawers),
+   and round holes drilled through its boards. A chest of drawers or a bedside table with no design of its own stands on legs with a
+   drawer about every 25 cm, a bookcase on the floor with a shelf about every 36 cm, as they always have. Pieces sit on the floor's
+   centre (x across, y up, z to the front). choose(change): what the view calls with another board or kind of runner ({ main },
+   { back } or { runners }); the studio keeps it with the piece when the home is the person's own. */
 function cabinetKit(p, choose = null) {
   const make = p.make || {}, main = boardOf('main', make.main), back = boardOf('back', make.back);
   const t = main ? main.board.thick : 0.018, tb = back ? back.board.thick : 0.003;
-  const drawers = p.kind === 'dresser', { w, d, h } = p;
-  const legH = drawers ? Math.min(0.14, h * 0.15) : 0, H = h - legH, sd = d - tb, k = Math.max(w, h, d) * 0.45;
-  const pieces = [], parts = new Map(), boards = [], thin = [];
-  const row = (letter, name, size, note) => { const r = parts.get(letter) || { letter, name, size, note, count: 0 }; r.count++; parts.set(letter, r); };
-  const board = (letter, name, sx, sy, sz, cx, cy, cz, mv, step) => {
-    pieces.push({ letter, geo: () => new THREE.BoxGeometry(sx, sy, sz), mat: new THREE.Matrix4().makeTranslation(cx, cy, cz), move: new THREE.Vector3(...mv), step });
+  const s = pieceDesign(p), lay = solveRows(s, t), { w, d, h } = p;
+  const drawerRows = lay.rows.filter(r => r.fill === 'drawer'), n = drawerRows.length, drawers = n > 0;
+  const baseH = lay.baseH, H = h - baseH, sideH = H - t, sd = d - tb, k = Math.max(w, h, d) * 0.45;
+  const pieces = [], parts = new Map(), boards = [], thin = [], drill = {};
+  // a part's row in the list: one for each letter, name, size and note, so parts of a letter that differ are listed apart
+  const row = (letter, name, size, note) => { const key = [letter, name, size, note].join('|'), r = parts.get(key) || { letter, name, size, note, count: 0 }; r.count++; parts.set(key, r); };
+  // the holes through a board, from where they are in the piece (holeAt, design.js): which face each is on
+  const holesOn = (...faces) => s.holes.map(o => ({ o, at: holeAt(s, o, t, tb) })).filter(x => faces.includes(x.o.on));
+  const board = (letter, name, sx, sy, sz, cx, cy, cz, mv, step, cut = []) => {
+    pieces.push({ letter, geo: () => (cut.length ? holedBox(sx, sy, sz, { x: cx, y: cy, z: cz }, cut.map(x => x.at)) : new THREE.BoxGeometry(sx, sy, sz)),
+      mat: new THREE.Matrix4().makeTranslation(cx, cy, cz), move: new THREE.Vector3(...mv), step });
     const [a, b, c] = [sx, sy, sz].sort((x, y) => y - x), hard = c < 0.01;
-    row(letter, name, `${cm1(a)} × ${cm1(b)}`, `${mm(hard ? tb : t)} mm ${hard ? 'back board' : 'board'}`);
+    row(letter, name, `${cm1(a)} × ${cm1(b)}`, `${mm(hard ? tb : t)} mm ${hard ? 'back board' : 'board'}${cut.length === 1 ? `, with a ${mm(cut[0].o.dia)} mm hole` : cut.length ? `, with ${cut.length} holes` : ''}`);
     (hard ? thin : boards).push({ letter, a, b });
+    for (const x of cut) (drill[step] = drill[step] || []).push({ letter, dia: x.o.dia, on: x.o.on });
   };
   const bought = (letter, name, size, geo, cx, cy, cz, mv, step) => {
     pieces.push({ letter, geo, mat: new THREE.Matrix4().makeTranslation(cx, cy, cz), move: new THREE.Vector3(...mv), step });
     row(letter, name, size, 'bought');
   };
-  const run = runnerOf(p);
-  let steps, n = 0, bw = 0, bd = 0, NL = 0;
-  if (drawers) {
-    const sideH = H - t, ih = H - 2 * t;
-    n = Math.max(1, Math.min(5, Math.round(H / 0.25)));
-    const oh = ih / n;
-    // the runners: the longest usual length (20 to 60 cm, every 5 cm) that fits behind the fronts with 5 mm to spare. The drawer
-    // is as long (10 mm less on hidden ones) and narrower than its opening by the runners' gap each side.
-    NL = Math.min(0.6, Math.max(0.2, Math.floor((d - tb - t - 0.005) / 0.05 + 1e-6) * 0.05));
-    bw = w - 2 * t - 2 * run.gap; bd = run.under ? NL - 0.01 : NL;
-    const bh = oh - 0.04, bz = d / 2 - t - bd / 2, lift = run.under ? 0.013 : 0;
-    board('A', 'Sides', t, sideH, sd, -(w / 2 - t / 2), legH + sideH / 2, tb / 2, [-k, 0, 0], 1);
-    board('A', 'Sides', t, sideH, sd, w / 2 - t / 2, legH + sideH / 2, tb / 2, [k, 0, 0], 1);
-    board('C', 'Bottom', w - 2 * t, t, sd, 0, legH + t / 2, tb / 2, [0, 0, 0], 1);
-    board('B', 'Top', w, t, d, 0, legH + H - t / 2, 0, [0, k, 0], 2);
-    board('D', 'Back', w, sideH, tb, 0, legH + sideH / 2, -d / 2 + tb / 2, [0, 0, -k], 3);
+  const run = runnerOf(p), pulls = !run.push && s.pull !== 'none', fw = w - 2 * t - 0.004;
+  // the parts Kobo buys (hardware.js): the runners at their length, what's on the fronts, the legs or castors
+  const hr = hwRunner(s, t, tb), pull = pulls ? hwPull(s.pull, fw) : null, handle = pulls && s.pull === 'handle';
+  const leg = s.base.type === 'legs' ? hwLeg(s.base.h) : null, cas = s.base.type === 'castors' ? hwCastorAt(s.base.h) : null;
+  const shelfL = drawers ? 'J' : 'E', shelfStep = lay.dividers.length || !drawers;
+  let step = 0;
+  const S1 = ++step, S2 = ++step, SS = shelfStep ? ++step : 0, SB = ++step, SL = s.base.type !== 'none' ? ++step : 0;
+  const legName = leg && leg.part ? `Legs, ${leg.part.maker} ${leg.part.ref}` : 'Legs, with their plates';
+  board('A', 'Sides', t, sideH, sd, -(w / 2 - t / 2), baseH + sideH / 2, tb / 2, [-k, 0, 0], S1, holesOn('left'));
+  board('A', 'Sides', t, sideH, sd, w / 2 - t / 2, baseH + sideH / 2, tb / 2, [k, 0, 0], S1, holesOn('right'));
+  board('C', 'Bottom', w - 2 * t, t, sd, 0, baseH + t / 2, tb / 2, [0, 0, 0], S1, holesOn('bottom'));
+  board('B', 'Top', w, t, d, 0, h - t / 2, 0, [0, k, 0], S2, holesOn('top'));
+  for (const dv of [...lay.dividers].reverse()) board(shelfL, 'Shelves', w - 2 * t, t, sd - 0.01, 0, dv.y0 + t / 2, tb / 2 + 0.005, [0, 0, k * 1.2], SS);
+  board('D', 'Back', w, sideH, tb, 0, baseH + sideH / 2, -d / 2 + tb / 2, [0, 0, -k], SB, holesOn('back'));
+  if (s.base.type === 'legs')
     for (const sx of [-1, 1]) for (const sz of [-1, 1])
-      bought('L', 'Legs, with their plates', `${cm1(legH)} high`, () => new THREE.CylinderGeometry(0.02, 0.015, legH, 14), sx * (w / 2 - 0.05), legH / 2, sz * (d / 2 - 0.05), [0, -k * 0.5, 0], 4);
-    for (let i = n - 1; i >= 0; i--) {                 // from the top drawer down: the top one is shown being made, the others alike
-      const y0 = legH + t + i * oh, by = y0 + 0.015, from = pieces.length;
-      board('F', 'Drawer sides', t, bh, bd, -(bw / 2 - t / 2), by + bh / 2, bz, [-k * 0.3, 0, k * 1.1], 5);
-      board('F', 'Drawer sides', t, bh, bd, bw / 2 - t / 2, by + bh / 2, bz, [k * 0.3, 0, k * 1.1], 5);
+      bought('L', legName, `${cm1(baseH)} high`, () => new THREE.CylinderGeometry(0.02, 0.015, baseH, 14), sx * (w / 2 - 0.05), baseH / 2, sz * (d / 2 - 0.05), [0, -k * 0.5, 0], SL);
+  if (cas)                                               // the braked pair at the front: a wheel each, and its fork and plate
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const c = sz > 0 ? cas.braked : cas.plain, x = sx * (w / 2 - 0.06), z = sz * (d / 2 - 0.06), mv = [0, -k * 0.5, 0], [wheel, fork] = castorGeos(baseH, cas.wheel);
+      bought('N', c ? `Castors, ${c.maker} ${c.ref}${c.brake || (sz > 0 && hwKit(c)) ? ', with a brake' : ''}` : 'Castors', `${cm1(baseH)} high`, wheel.geo, x, wheel.y, z, mv, SL);
+      pieces.push({ letter: 'N', geo: fork.geo, mat: new THREE.Matrix4().makeTranslation(x, fork.y, z), move: new THREE.Vector3(...mv), step: SL });
+    }
+  if (s.base.type === 'plinth') {                        // a frame under the bottom, its front 3 cm back so feet don't hit it
+    for (const z of [d / 2 - 0.03 - t / 2, -d / 2 + t / 2]) board('P', 'Plinth, front and back', w, baseH, t, 0, baseH / 2, z, [0, -k * 0.5, 0], SL);
+    for (const sx of [-1, 1]) board('P', 'Plinth, sides', t, baseH, d - 0.03 - 2 * t, sx * (w / 2 - t / 2), baseH / 2, -0.015, [0, -k * 0.5, 0], SL);
+  }
+  // the drawers, from the top down: the first of each height is shown being made, the others like it alike. Drawers of different
+  // heights have their parts numbered by size, 1 the tallest's at the top
+  let bw = 0, bd = 0, NL = 0;
+  const sizes = [];
+  if (drawers) {
+    NL = hr.len;
+    // the drawer is as long as its runners (shorter on hidden ones, by their maker's sheet) and narrower than its opening by the
+    // runners' gap each side
+    bw = w - 2 * t - 2 * hr.gap; bd = hr.box;
+    const bz = d / 2 - t - bd / 2, lift = run.under ? 0.013 : 0;
+    for (const r of drawerRows) if (!sizes.some(x => Math.abs(x - r.h) < 1e-6)) sizes.push(r.h);
+    const SD = step + 1, SR = step + 2, SF = step + 3;
+    for (const r of drawerRows) {
+      const oh = r.h, y0 = r.y0, si = sizes.findIndex(x => Math.abs(x - oh) < 1e-6), num = sizes.length > 1 ? String(si + 1) : '';
+      const bh = oh - 0.04, by = y0 + 0.015, from = pieces.length, rep = drawerRows.indexOf(r) > drawerRows.findIndex(x => Math.abs(x.h - oh) < 1e-6);
+      board('F' + num, 'Drawer sides', t, bh, bd, -(bw / 2 - t / 2), by + bh / 2, bz, [-k * 0.3, 0, k * 1.1], SD);
+      board('F' + num, 'Drawer sides', t, bh, bd, bw / 2 - t / 2, by + bh / 2, bz, [k * 0.3, 0, k * 1.1], SD);
       // the front and back between the sides: on hidden runners they stand on the bottom, cut from the box's board and fixed
       // between the sides 13 mm up, so the runners fit under it; otherwise a thin bottom is pinned underneath
       const gh = bh - (run.under ? lift + t : 0), gy = by + bh - gh / 2;
-      board('G', 'Drawer fronts and backs', bw - 2 * t, gh, t, 0, gy, bz + bd / 2 - t / 2, [0, 0, k * 1.35], 5);
-      board('G', 'Drawer fronts and backs', bw - 2 * t, gh, t, 0, gy, bz - bd / 2 + t / 2, [0, 0, k * 0.85], 5);
-      if (run.under) board('H', 'Drawer bottoms', bw - 2 * t, t, bd, 0, by + lift + t / 2, bz, [0, -k * 0.25, k * 1.1], 5);
-      else board('H', 'Drawer bottoms', bw, tb, bd, 0, by - tb / 2, bz, [0, -k * 0.25, k * 1.1], 5);
-      if (i < n - 1) for (const pc of pieces.slice(from)) pc.rep = true;
+      board('G' + num, 'Drawer fronts and backs', bw - 2 * t, gh, t, 0, gy, bz + bd / 2 - t / 2, [0, 0, k * 1.35], SD);
+      board('G' + num, 'Drawer fronts and backs', bw - 2 * t, gh, t, 0, gy, bz - bd / 2 + t / 2, [0, 0, k * 0.85], SD);
+      if (run.under) board('H' + num, 'Drawer bottoms', bw - 2 * t, t, bd, 0, by + lift + t / 2, bz, [0, -k * 0.25, k * 1.1], SD);
+      else board('H' + num, 'Drawer bottoms', bw, tb, bd, 0, by - tb / 2, bz, [0, -k * 0.25, k * 1.1], SD);
+      if (rep) for (const pc of pieces.slice(from)) pc.rep = true;
       // a runner each side, its front the fronts' thickness back from the box's front edge: in the gap beside the drawer (rollers
       // along its lower edge), or, hidden, under its bottom just inside its sides
       const [rw, rh, rx, ry] = run.under ? [0.022, 0.012, bw / 2 - t - 0.011, by + 0.006]
-        : run.rollers ? [0.0125, 0.03, bw / 2 + 0.00625, by + 0.011] : [0.0127, Math.min(0.045, bh - 0.01), bw / 2 + 0.00635, by + bh / 2];
+        : run.rollers ? [hr.gap, hr.railH || 0.03, bw / 2 + hr.gap / 2, by + 0.011] : [hr.gap, Math.min(hr.railH || 0.045, bh - 0.01), bw / 2 + hr.gap / 2, by + bh / 2];
       for (const sx of [-1, 1])
-        bought('M', 'Runners', `${run.chip}, ${uLen(NL, 'in')}, one each side`, () => new THREE.BoxGeometry(rw, rh, NL), sx * rx, ry, d / 2 - t - NL / 2, [sx * k * 0.45, 0, k * 0.9], 6);
-      board('E', 'Drawer fronts', w - 2 * t - 0.004, oh - 0.004, t, 0, y0 + oh / 2, d / 2 - t / 2, [0, 0, k * 1.6], 7);
-      if (!run.push) bought('K', 'Knobs', 'any', () => new THREE.CylinderGeometry(0.014, 0.014, 0.024, 16).rotateX(Math.PI / 2), 0, y0 + oh / 2, d / 2 + 0.012, [0, 0, k * 2], 7);
+        bought('M', hr.part ? `Runners, ${hr.part.maker} ${hr.ref}` : 'Runners', `${run.chip}, ${uLen(NL, 'in')}, one each side`, () => new THREE.BoxGeometry(rw, rh, NL), sx * rx, ry, d / 2 - t - NL / 2, [sx * k * 0.45, 0, k * 0.9], SR);
+      board('E' + num, 'Drawer fronts', w - 2 * t - 0.004, oh - 0.004, t, 0, y0 + oh / 2, d / 2 - t / 2, [0, 0, k * 1.6], SF);
+      if (pulls && !handle) bought('K', pull.part ? `Knobs, ${pull.part.maker} ${pull.part.ref}` : 'Knobs', pull.part ? `${uMm(pull.dia)} across` : 'any',
+        () => new THREE.CylinderGeometry(pull.dia / 2, pull.dia / 2, pull.proj, 16).rotateX(Math.PI / 2), 0, y0 + oh / 2, d / 2 + pull.proj / 2, [0, 0, k * 2], SF);
+      if (handle) bought('K', pull.part ? `Handles, ${pull.part.maker} ${pull.part.ref}` : 'Handles', `${uMm(pull.centres)} between holes`,
+        () => handleGeo(pull.centres, pull.proj), 0, y0 + oh - HANDLE_DROP, d / 2, [0, 0, k * 2], SF);
     }
-    const each = n > 1, s = each ? 's' : '', make = each ? `the ${n} drawers, each the same way` : 'the drawer', back = mm(t);
-    steps = [
-      { text: 'Glue the bottom C between the sides A, flush at the front, and screw through each side into it. Drill 3 mm pilot holes and countersink them first.' },
-      { text: 'Glue and screw the top B onto the sides, flush at the back and at the sides.' },
-      { text: `Check the box is square (its two diagonals the same), then pin the back D on, a pin every ${uLen(0.15)}.` },
-      { text: 'Lay it on its back and screw a leg L into each corner of the bottom with its plate.' },
-      { text: `Make ${make}: ${run.under
+  }
+  const each = n > 1, sfx = each ? 's' : '', backMm = mm(t);
+  const makeWhat = !each ? 'the drawer' : sizes.length > 1 ? `the ${n} drawers, each the same way from its own parts (numbered by size, 1 at the top)` : `the ${n} drawers, each the same way`;
+  const steps = [
+    { text: 'Glue the bottom C between the sides A, flush at the front, and screw through each side into it. Drill 3 mm pilot holes and countersink them first.' },
+    { text: 'Glue and screw the top B onto the sides, flush at the back and at the sides.' },
+    ...(shelfStep ? [{ text: lay.dividers.length ? `Mark the shelves’ heights on both sides with a square, then glue and screw the shelves ${shelfL} in, two screws through each side.` : 'Check the box is square.' }] : []),
+    { text: `Check the box is square (its two diagonals the same), then pin the back D on, a pin every ${uLen(0.15)}.` },
+    ...(s.base.type === 'legs' ? [{ text: 'Lay it on its back and screw a leg L into each corner of the bottom with its plate.' }] : []),
+    ...(cas ? [{ text: `Lay it on its back and screw a castor N into each corner of the bottom through its plate, ${uLen(0.06)} in from the edges${cas.braked !== cas.plain || (cas.plain && hwKit(cas.plain)) ? ', the two with brakes at the front' : ''}.` }] : []),
+    ...(s.base.type === 'plinth' ? [{ text: 'Glue and screw the plinth P together, square, the sides between the front and the back. Lay the box on its back, set the plinth on the bottom 3 cm in from the front edge and flush at the back and sides, and screw down through the bottom into it.' }] : []),
+    ...(drawers ? [
+      { text: `Make ${makeWhat}: ${run.under
         ? 'glue and screw the bottom H between two sides F, 13 mm up from their lower edges so the runners fit under it, then the front and back G onto it, between the sides. Check it is square, then cut the notches and drill the holes the runners’ sheet shows at the back.'
         : 'glue and screw a front and a back G between two sides F, check it is square, and pin a bottom H underneath.'}` },
       { text: run.under
-        ? `Screw the runners M to the box’s sides at the bottom of ${each ? 'each drawer’s' : 'the drawer’s'} space, level and ${back} mm back from the front edge, and their clips under the front corners of ${each ? 'each drawer’s' : 'the drawer’s'} bottom. Set ${each ? 'each drawer' : 'the drawer'} on its runners and push it in until the clips click.`
+        ? `Screw the runners M to the box’s sides at the bottom of ${each ? 'each drawer’s' : 'the drawer’s'} space, level and ${backMm} mm back from the front edge, and their clips under the front corners of ${each ? 'each drawer’s' : 'the drawer’s'} bottom. Set ${each ? 'each drawer' : 'the drawer'} on its runners and push it in until the clips click.`
         : run.rollers
-        ? `Screw the runners’ box parts M to the box’s sides, level and ${back} mm back from the front edge, the wheel at the front, and their drawer parts along the lower edges of the drawer sides, the wheel at the back. Set the drawer${s} in.`
-        : `Screw the runners M into the box, level, ${each ? 'each at its drawer’s height' : 'at the drawer’s height'} and ${back} mm back from the front edge, and onto the drawer${s}; slide ${each ? 'them' : 'it'} in.` },
+        ? `Screw the runners’ box parts M to the box’s sides, level and ${backMm} mm back from the front edge, the wheel at the front, and their drawer parts along the lower edges of the drawer sides, the wheel at the back. Set the drawer${sfx} in.`
+        : `Screw the runners M into the box, level, ${each ? 'each at its drawer’s height' : 'at the drawer’s height'} and ${backMm} mm back from the front edge, and onto the drawer${sfx}; slide ${each ? 'them' : 'it'} in.` },
       { text: run.push
         ? `Fix the fronts E from inside the drawers with two short screws each, a 2 mm gap all round. Push ${each ? 'each drawer' : 'the drawer'} in and let go: it should spring out (the runners’ catch sets how far).`
-        : 'Fix the fronts E from inside the drawers with two short screws each, a 2 mm gap all round, and fit the knobs K.' },
-      { text: 'Fill the screw holes, sand, and paint or oil it.' },
-    ];
-  } else {
-    const sideH = h - t, sh = Math.max(1, Math.round(h / 0.36)), sp = sideH / sh;
-    board('A', 'Sides', t, sideH, sd, -(w / 2 - t / 2), sideH / 2, tb / 2, [-k, 0, 0], 1);
-    board('A', 'Sides', t, sideH, sd, w / 2 - t / 2, sideH / 2, tb / 2, [k, 0, 0], 1);
-    board('C', 'Bottom', w - 2 * t, t, sd, 0, t / 2, tb / 2, [0, 0, 0], 1);
-    board('B', 'Top', w, t, d, 0, h - t / 2, 0, [0, k, 0], 2);
-    for (let i = 1; i < sh; i++) board('E', 'Shelves', w - 2 * t, t, sd - 0.01, 0, i * sp + t / 2, tb / 2 + 0.005, [0, 0, k * 1.2], 3);
-    board('D', 'Back', w, sideH, tb, 0, sideH / 2, -d / 2 + tb / 2, [0, 0, -k], 4);
-    steps = [
-      { text: 'Glue the bottom C between the sides A, flush at the front, and screw through each side into it. Drill 3 mm pilot holes and countersink them first.' },
-      { text: 'Glue and screw the top B onto the sides, flush at the back and at the sides.' },
-      { text: sh > 1 ? 'Mark the shelves’ heights on both sides with a square, then glue and screw the shelves E in, two screws through each side.' : 'Check the box is square.' },
-      { text: `Check the box is square (its two diagonals the same), then pin the back D on, a pin every ${uLen(0.15)}.` },
-      { text: 'Fill the screw holes, sand, and paint or oil it.' },
-    ];
-  }
+        : handle ? `Drill each front E for its handle: two holes for the handle’s screws, ${mm(pull.centres)} mm apart, centred across the front and ${cm1(HANDLE_DROP)} below its top edge. Fix the fronts from inside the drawers with two short screws each, a 2 mm gap all round, and screw the handles K on from inside.`
+        : pulls ? 'Fix the fronts E from inside the drawers with two short screws each, a 2 mm gap all round, and fit the knobs K.'
+        : 'Fix the fronts E from inside the drawers with two short screws each, a 2 mm gap all round.' },
+    ] : []),
+    { text: 'Fill the screw holes, sand, and paint or oil it.' },
+  ];
+  // a hole is drilled before its board goes on: said at the start of that step
+  const FACE = { top: 'the top', bottom: 'the bottom', back: 'the back', left: 'the left side', right: 'the right side' };
+  for (const [st, list] of Object.entries(drill))
+    steps[st - 1].text = `Drill ${list.map(x => `the ${mm(x.dia)} mm hole in ${FACE[x.on]} ${x.letter}`).join(' and ')} first, with a hole saw, halfway from each face so it doesn’t splinter. ${steps[st - 1].text}`;
   const mb = main ? main.board : { len: 2.44, wid: 1.22 }, bb = back ? back.board : { len: 2.44, wid: 1.22 };
   const sheets = sheetPlan(boards, mb.len, mb.wid), sheets3 = sheetPlan(thin, bb.len, bb.wid);
-  const area = boards.reduce((s, r) => s + r.a * r.b, 0), perJoint = Math.max(2, Math.ceil(sd / 0.25));
-  const joints = 4 + (drawers ? 0 : 2 * Math.max(0, parts.has('E') ? parts.get('E').count : 0));
+  const area = boards.reduce((a, r) => a + r.a * r.b, 0), perJoint = Math.max(2, Math.ceil(sd / 0.25));
+  const joints = 4 + 2 * lay.dividers.length + (s.base.type === 'plinth' ? 4 : 0);
   // the back's pins, and the drawers' bottoms when they're pinned on; the drawers' screws: 8 for each box, and 6 more where the bottom
   // is screwed between the sides; 4 short ones a front; the runners' own, about 4 a part
   const pins = Math.ceil(2 * (w + H) / 0.15) + (run.under ? 0 : n * Math.ceil(2 * (bw + bd) / 0.15));
+  // a part from the hardware library (hardware.js), named by its maker and reference, and bought where that exact part is sold: its own
+  // listing on Amazon when there's one (Kobo's Amazon tag applies), else its maker's page, with how many come in what that link sells
+  // when that's more than are needed (amazonPack on Amazon; pack at the maker's, as Hettich sells to the trade, by the ten or the
+  // hundred). Never a search: a similar part from someone else can be a few millimetres off what Kobo cut the boards for.
+  const partLine = (part, size, icon, amount, count, { ref = part.ref, url = part.url, amazon = part.amazon } = {}) => {
+    const pack = amazon ? part.amazonPack : part.pack;
+    return [[`${part.maker} ${ref}, ${part.name}${size ? `, ${size}` : ''}`, '', icon],
+      pack > count ? `${amount} · sold in packs of ${pack}${part.perSide && !amazon ? ' a side' : ''}` : amount,
+      { url: amazon || url, amazon: !!amazon, maker: part.maker }];
+  };
+  const castorLines = !cas ? [] : cas.plain && cas.braked !== cas.plain ? [partLine(cas.plain, '', 'circle-dot', '2', 2), partLine(cas.braked, '', 'circle-dot', '2, at the front', 2)]
+    : cas.plain ? [partLine(cas.plain, '', 'circle-dot', hwKit(cas.plain) ? 'one kit' : '4', 4)]
+    : [[SUPPLIES.castors, `4, ${cm1(baseH)} high, two with brakes`]];
   const supplies = [
     [SUPPLIES.glue, 'a bottle'],
     [SUPPLIES.screws40, `about ${joints * perJoint + n * (run.under ? 14 : 8)}`],
-    ...(drawers ? [[SUPPLIES.screws25, `about ${n * 4}, for the fronts`], [SUPPLIES.screws16, `about ${n * (run.under ? 12 : 16)}, for the runners`]] : []),
+    ...(drawers ? [[SUPPLIES.screws25, `about ${n * 4}, for the fronts`]] : []),
+    ...(drawers || cas ? [[SUPPLIES.screws16, `about ${n * (run.under ? 12 : 16) + (cas ? 16 : 0)}, for the ${[drawers && 'runners', cas && 'castors'].filter(Boolean).join(' and ')}`]] : []),
     [SUPPLIES.pins20, `about ${pins}`],
-    ...(drawers ? [[[`${run.name}, ${uLen(NL, 'in')}`, `${run.q} ${Math.round(NL * 1000)} mm`, 'package'], plural(n, 'pair')], ...(run.push ? [] : [[SUPPLIES.knobs, String(n)]]), [SUPPLIES.legs, `4, ${cm1(legH)} high`]] : []),
+    ...(drawers ? [hr.part ? partLine(hr.part, uLen(NL, 'in'), 'package', plural(n, 'pair'), n, { ref: hr.ref, url: hr.url, amazon: hr.amazon }) : [[`${run.name}, ${uLen(NL, 'in')}`, null, 'package'], plural(n, 'pair')]] : []),
+    ...(drawers && pulls ? [pull.part ? partLine(pull.part, handle ? `${mm(pull.centres)} mm between holes` : '', handle ? 'grip-horizontal' : 'circle-dot', String(n), n)
+      : [handle ? SUPPLIES.handles : SUPPLIES.knobs, handle ? `${n}, ${mm(pull.centres)} mm between holes` : String(n)]] : []),
+    ...(leg ? [leg.part ? partLine(leg.part, '', 'package', `4, ${cm1(baseH)} high`, 4) : [SUPPLIES.legs, `4, ${cm1(baseH)} high`]] : []),
+    ...castorLines,
     [SUPPLIES.filler, 'a small tub'], [SUPPLIES.sand, 'a sheet or two'], [SUPPLIES.finish, `enough for about ${uArea(area * 2)}`],
   ];
   return {
@@ -262,10 +325,24 @@ function cabinetKit(p, choose = null) {
     pieces, parts: [...parts.values()].sort((a, b) => a.letter.localeCompare(b.letter)), steps,
     stock: { kind: 'sheets', main: mb, back: bb, list: sheets, thin: sheets3,
       text: `${plural(sheets.length, 'sheet')} of ${main ? main.name : 'board'} and ${plural(sheets3.length, 'sheet')} of ${back ? back.name : 'back board'}${(main && main.board.cut) || (back && back.board.cut) ? '; the shop cuts them to size' : ', or have the parts cut to size where you buy them'} · 4 mm lost a cut` },
-    supplies, tools: CABINET_TOOLS.filter(k => k !== 'bit6' || (drawers && run.under)).map(k => TOOLS[k]),
-    cost: [[main, sheets.length], [back, sheets3.length]].filter(([b, n]) => b && n && b.price !== null).map(([b, n]) => ({ text: `${plural(n, 'sheet')} of ${b.name}`, amount: n * b.price, url: b.url, ref: b.ref })),
-    unpriced: [...[main, back].filter(b => b && b.price === null).map(b => `${b.name} (${b.shop}, no price)`), 'the fixings and finish (Amazon shows its prices)'],
+    supplies, tools: CABINET_TOOLS.filter(key => (key !== 'bit6' || (drawers && run.under)) && (key !== 'holesaw' || s.holes.length)).map(key => TOOLS[key]),
+    cost: [[main, sheets.length], [back, sheets3.length]].filter(([b, c]) => b && c && b.price !== null).map(([b, c]) => ({ text: `${plural(c, 'sheet')} of ${b.name}`, amount: c * b.price, url: b.url, ref: b.ref })),
+    unpriced: [...[main, back].filter(b => b && b.price === null).map(b => `${b.name} (${b.shop}, no price)`),
+      ...supplies.filter(x => x[2] && !x[2].amazon).map(([x, , buy]) => `${x[0]} (${buy.maker}’s shop, no price)`), 'the fixings, hardware and finish (Amazon shows their prices)'],
   };
+}
+/* A board with round holes through it: its face as a shape with the holes cut out, pushed out to its thickness and turned to lie as
+   the board does (its thinnest side). c: the board's centre, holes: where they are in the piece, each with its radius. */
+function holedBox(sx, sy, sz, c, holes) {
+  const thin = sx <= sy && sx <= sz ? 'x' : sy <= sz ? 'y' : 'z', T = thin === 'x' ? sx : thin === 'y' ? sy : sz;
+  const [A, B] = thin === 'x' ? [sz, sy] : thin === 'y' ? [sx, sz] : [sx, sy];
+  const shape = new THREE.Shape([new THREE.Vector2(-A / 2, -B / 2), new THREE.Vector2(A / 2, -B / 2), new THREE.Vector2(A / 2, B / 2), new THREE.Vector2(-A / 2, B / 2)]);
+  for (const o of holes) {
+    const [a, b] = thin === 'x' ? [o.z - c.z, o.y - c.y] : thin === 'y' ? [o.x - c.x, o.z - c.z] : [o.x - c.x, o.y - c.y];
+    shape.holes.push(new THREE.Path().absarc(a, b, o.r, 0, Math.PI * 2, true));
+  }
+  const g = new THREE.ExtrudeGeometry(shape, { depth: T, bevelEnabled: false, curveSegments: 24 }).translate(0, 0, -T / 2);
+  return thin === 'y' ? g.rotateX(Math.PI / 2) : thin === 'x' ? g.rotateY(-Math.PI / 2) : g;   // the shape's (a, b) to (x, z), or (z, y)
 }
 
 /* IKEA's KALLAX 77 × 77, on the floor or on its underframe, put together as IKEA's booklets do: AA-2703306 for the shelving unit (the
@@ -338,7 +415,7 @@ function kallaxKitBase(p, boxNames, text) {
     view: new THREE.Vector3(1.1, 0.75, 1.6),           // a three-quarter view from the front right, above it
     apart: 1,                                          // All opens fully apart: only then does nothing cover anything else
     stock: { kind: 'box', boxes, text },
-    supplies: [[SUPPLIES.wall, '2 round-headed screws, and plugs if your wall needs them']], tools: IKEA_TOOLS.map(t => TOOLS[t]),
+    supplies: [[SUPPLIES.wall, '2'], [SUPPLIES.plugs, '2, if your wall needs them']], tools: IKEA_TOOLS.map(t => TOOLS[t]),
     bought: true,                                      // its price is the shop's, not what it costs to make
     cost: p.price !== null && p.price !== undefined ? [{ text: p.name, amount: p.price, url: p.url, ref: p.ref }] : [],
     unpriced: [...(p.price === null || p.price === undefined ? ['the furniture itself (its shop gives no price)'] : []), 'the screws and plugs for your wall (Amazon shows their prices)'],
@@ -481,8 +558,16 @@ function shopLines(kit) {
       price: c ? c.amount : null, url: c ? c.url : null, ref: c ? c.ref : null });
   }
   const fixings = st.kind === 'box' ? (st.boxes.length > 1 ? 'Not in the boxes' : 'Not in the box') : 'Fixings and supplies';
-  for (const [s, amount] of kit.supplies) lines.push({ id: 'fix:' + s[0], group: fixings, icon: s[2], title: s[0], small: amount, price: null, url: amazonSearch(s[1]), ref: WORKSHOP_REF, amazon: true });
-  for (const tl of kit.tools) lines.push({ id: 'tool:' + tl[0], group: 'Tools', icon: tl[2], title: tl[0], small: '', price: null, url: amazonSearch(tl[1]), ref: WORKSHOP_REF, amazon: true });
+  // a part from the hardware library links to where that exact part is sold (its Amazon listing, tagged like the rest, or its maker's
+  // page); a supply or a tool to its one product on Amazon, which the line names; one with nothing to buy (legs, a runner the library
+  // lacks) to nothing. Never a search. None shows a price.
+  for (const [s, amount, part] of kit.supplies) {
+    const buy = part || (s[1] ? { url: s[1][0], amazon: true, item: s[1][1] } : null);
+    lines.push({ id: 'fix:' + s[0], group: fixings, icon: s[2], title: s[0], small: buy && buy.item ? `${amount} · ${buy.item}` : amount, price: null,
+      url: buy ? buy.url : null, ref: buy && buy.amazon ? WORKSHOP_REF : null, amazon: !!(buy && buy.amazon), seller: buy && !buy.amazon ? buy.maker : null });
+  }
+  for (const tl of kit.tools) lines.push({ id: 'tool:' + tl[0], group: 'Tools', icon: tl[2], title: tl[0], small: tl[1] ? tl[1][1] : '', price: null,
+    url: tl[1] ? tl[1][0] : null, ref: tl[1] ? WORKSHOP_REF : null, amazon: !!tl[1] });
   return lines;
 }
 

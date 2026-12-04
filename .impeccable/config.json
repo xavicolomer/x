@@ -77,6 +77,24 @@
         ],
         "createdAt": "2026-11-29T19:47:50.595Z",
         "reason": "agent: same stylesheet as landing/index.html; the 2px borders draw a tick mark, not a side stripe"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "brand/logo-sketches.html"
+        ],
+        "createdAt": "2026-12-01T11:06:50.593Z",
+        "reason": "Agent: static check pairs dark-theme tokens with light grounds; rendered text all above 4.5:1 in both themes"
+      },
+      {
+        "rule": "layout-transition",
+        "value": "height",
+        "files": [
+          "src/ui/studio/studio.jsx"
+        ],
+        "createdAt": "2026-12-03T16:38:46.207Z",
+        "reason": "Phone bottom sheet snaps its height between low, half and full so the panel's scrolling list ends at the visible edge; translateY would hide the list's end"
       }
     ]
   }

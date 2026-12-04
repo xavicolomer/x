@@ -53,7 +53,7 @@ The same `kobo.html` works in all three places. Opened from disk it keeps everyt
 | `infra/` | AWS CDK stack, the API Lambda, a local dev server and API tests |
 | `src/data/ikea-es.json` | The bundled IKEA España catalogue |
 | `src/fonts/` | Bricolage Grotesque, Manrope and JetBrains Mono (Latin subsets) |
-| `tools/fetch_ikea.py` | Refreshes the IKEA data from ikea.com/es: `python3 tools/fetch_ikea.py src/data/ikea-es.json`, then `npm run build` |
+| `tools/fetch_ikea.py` | The IKEA catalogue from ikea.com/es: `python3 tools/fetch_ikea.py src/data/ikea-es.json` rechecks every product's price on its own page and keeps them all; `--search "term"` lists more, `--add <kind> <ids>` adds them. Then `npm run build` |
 | `tools/fetch_fonts.py` | Downloads the fonts again |
 
 The source files share one scope: the build joins the logic and then the screens (`LOGIC` and `UI` in build.mjs) and bundles three.js, React and MUI with esbuild.

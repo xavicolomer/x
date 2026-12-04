@@ -1,0 +1,501 @@
+{
+ "about": "Describe it's evals (tests/design-evals.mjs): what people write, and what must come out right. start: a design to change (else Kobo's chest of drawers, 96 x 50 x 90 cm), by name from starts. expect: JavaScript expressions over d (the design at the end), r (the whole result), s (the start) and the helpers in design-evals.mjs; each must be true. Lengths in metres. asks: true when the model should ask before it draws, \"may\" when either is fine, else it should draw at once (design-evals.mjs, run); when it asks, the evals answer with its defaults and check what it then draws, and r.asked holds its questions.",
+ "starts": {
+  "night3": {
+   "size": {
+    "w": 0.8,
+    "d": 0.3,
+    "h": 0.4
+   },
+   "base": {
+    "type": "plinth",
+    "h": 0.05
+   },
+   "rows": [
+    {
+     "h": "1fr",
+     "fill": "drawer"
+    },
+    {
+     "h": "1fr",
+     "fill": "drawer"
+    },
+    {
+     "h": "1fr",
+     "fill": "drawer"
+    }
+   ],
+   "runners": "ball",
+   "pull": "knob"
+  },
+  "side": {
+   "size": {
+    "w": 0.5,
+    "d": 0.4,
+    "h": 0.6
+   },
+   "base": {
+    "type": "legs",
+    "h": 0.1
+   },
+   "rows": [
+    {
+     "h": "1fr",
+     "fill": "drawer"
+    },
+    {
+     "h": "1fr",
+     "fill": "open"
+    }
+   ],
+   "runners": "soft",
+   "pull": "knob"
+  },
+  "chest3": {
+   "size": {
+    "w": 0.9,
+    "d": 0.45,
+    "h": 0.8
+   },
+   "base": {
+    "type": "legs",
+    "h": 0.1
+   },
+   "rows": [
+    {
+     "h": "1fr",
+     "fill": "drawer"
+    },
+    {
+     "h": "1fr",
+     "fill": "drawer"
+    },
+    {
+     "h": "1fr",
+     "fill": "drawer"
+    }
+   ],
+   "runners": "soft",
+   "pull": "knob"
+  },
+  "night40": {
+   "size": {
+    "w": 0.45,
+    "d": 0.4,
+    "h": 0.5
+   },
+   "base": {
+    "type": "legs",
+    "h": 0.1
+   },
+   "rows": [
+    {
+     "h": "1fr",
+     "fill": "drawer"
+    },
+    {
+     "h": "1fr",
+     "fill": "drawer"
+    }
+   ],
+   "runners": "soft",
+   "pull": "knob"
+  }
+ },
+ "cases": [
+  {
+   "id": "night-xavi",
+   "mode": "new",
+   "text": "I want a night stand of 80cm x 30cm x 40 cm, made of wood and with thre drawers",
+   "expect": [
+    "near(d.size.w, 0.8)",
+    "near(d.size.d, 0.3)",
+    "near(d.size.h, 0.4)",
+    "drawers(d) === 3",
+    "r.assumptions.length > 0"
+   ]
+  },
+  {
+   "id": "night-es",
+   "mode": "new",
+   "text": "Quiero una mesita de noche de 45 x 35 x 55 cm con dos cajones",
+   "expect": [
+    "near(d.size.w, 0.45)",
+    "near(d.size.d, 0.35)",
+    "near(d.size.h, 0.55)",
+    "drawers(d) === 2",
+    "spanish(r)"
+   ]
+  },
+  {
+   "id": "sizes-only",
+   "mode": "new",
+   "text": "60 x 40 x 70",
+   "expect": [
+    "near(d.size.w, 0.6)",
+    "near(d.size.d, 0.4)",
+    "near(d.size.h, 0.7)",
+    "says(r.assumptions, /width|wide|ancho/i)"
+   ],
+   "asks": "may"
+  },
+  {
+   "id": "bookcase",
+   "mode": "new",
+   "text": "A bookcase 80 cm wide, 30 deep and 180 tall with five shelves and no drawers",
+   "expect": [
+    "near(d.size.w, 0.8)",
+    "near(d.size.h, 1.8)",
+    "drawers(d) === 0",
+    "opens(d) >= 4 && opens(d) <= 6"
+   ]
+  },
+  {
+   "id": "mixed",
+   "mode": "new",
+   "text": "Chest of drawers 100 x 45 x 85 cm: two open shelves at the top and three drawers below",
+   "expect": [
+    "fills(d) === 'open,open,drawer,drawer,drawer'"
+   ]
+  },
+  {
+   "id": "inches",
+   "mode": "new",
+   "text": "A nightstand 18 inches wide, 16 deep and 24 tall, one drawer with an open shelf under it",
+   "expect": [
+    "near(d.size.w, 0.457, 0.01)",
+    "near(d.size.d, 0.406, 0.01)",
+    "near(d.size.h, 0.61, 0.01)",
+    "fills(d) === 'drawer,open'"
+   ]
+  },
+  {
+   "id": "feet",
+   "mode": "new",
+   "text": "A cabinet 2 ft wide, 1.5 ft deep and 3 ft tall with four drawers",
+   "expect": [
+    "near(d.size.w, 0.61, 0.01)",
+    "near(d.size.d, 0.457, 0.01)",
+    "near(d.size.h, 0.914, 0.01)",
+    "drawers(d) === 4"
+   ]
+  },
+  {
+   "id": "plinth",
+   "mode": "change",
+   "text": "Put it on a plinth instead of legs",
+   "expect": [
+    "d.base.type === 'plinth'",
+    "same(d.rows, s.rows)",
+    "same(d.size, s.size)"
+   ]
+  },
+  {
+   "id": "floor",
+   "mode": "change",
+   "text": "No legs, it should sit straight on the floor",
+   "expect": [
+    "d.base.type === 'none'"
+   ]
+  },
+  {
+   "id": "legs20",
+   "mode": "change",
+   "text": "Taller legs, 20 cm",
+   "expect": [
+    "d.base.type === 'legs'",
+    "near(d.base.h, 0.2)"
+   ]
+  },
+  {
+   "id": "plywood",
+   "mode": "change",
+   "text": "Make it in birch plywood",
+   "expect": [
+    "d.board.main === 'basic:board-ply18'",
+    "same(d.rows, s.rows)"
+   ]
+  },
+  {
+   "id": "mdf",
+   "mode": "change",
+   "text": "I want to paint it, so MDF please",
+   "expect": [
+    "d.board.main === 'basic:board-mdf18'"
+   ]
+  },
+  {
+   "id": "oak",
+   "mode": "change",
+   "text": "Solid oak, please",
+   "expect": [
+    "says(r.unsupported, /oak|roble/i)"
+   ],
+   "asks": "may"
+  },
+  {
+   "id": "doors",
+   "mode": "change",
+   "text": "Add two doors at the front",
+   "expect": [
+    "says(r.unsupported, /door|puerta/i)",
+    "same(d.rows, s.rows)"
+   ],
+   "asks": "may"
+  },
+  {
+   "id": "push",
+   "mode": "change",
+   "text": "Push to open, with no knobs",
+   "expect": [
+    "d.runners === 'push' || d.runners === 'hiddenPush'",
+    "d.pull === 'none'"
+   ]
+  },
+  {
+   "id": "hidden",
+   "mode": "change",
+   "text": "Use hidden runners under the drawers that close softly",
+   "expect": [
+    "d.runners === 'hidden'"
+   ]
+  },
+  {
+   "id": "cheap",
+   "mode": "change",
+   "text": "Use the cheapest runners",
+   "expect": [
+    "d.runners === 'rollers'"
+   ]
+  },
+  {
+   "id": "cable-top",
+   "mode": "change",
+   "start": "night3",
+   "text": "A cable hole in the top middle",
+   "expect": [
+    "d.holes.length === 1",
+    "d.holes[0].on === 'top' || (d.holes[0].on === 'back' && num(d.holes[0].v) > 0.8 * d.size.h)",
+    "noErrors(r)",
+    "!r.asked || !spanish({ assumptions: r.asked.map(q => q.ask), unsupported: [], questions: [] })",
+    "!spanish(r)"
+   ],
+   "asks": "may"
+  },
+  {
+   "id": "cable-back",
+   "mode": "change",
+   "start": "side",
+   "text": "Add a 6 cm hole in the back for the cables",
+   "expect": [
+    "d.holes.length === 1",
+    "near(d.holes[0].dia, 0.06)",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "bottom-2x",
+   "mode": "change",
+   "start": "chest3",
+   "text": "Make the bottom drawer twice as tall as the others",
+   "expect": [
+    "drawers(d) === 3",
+    "ratio(d, 2, 0) > 1.8 && ratio(d, 2, 0) < 2.2"
+   ]
+  },
+  {
+   "id": "top-10",
+   "mode": "change",
+   "start": "chest3",
+   "text": "The top drawer only 10 cm high, the others the same as each other",
+   "expect": [
+    "drawers(d) === 3",
+    "opening(d, 0) > 0.08 && opening(d, 0) < 0.12",
+    "Math.abs(opening(d, 1) - opening(d, 2)) < 0.005"
+   ]
+  },
+  {
+   "id": "one-fewer",
+   "mode": "change",
+   "start": "chest3",
+   "text": "One drawer fewer",
+   "expect": [
+    "drawers(d) === 2",
+    "same(d.size, s.size)"
+   ]
+  },
+  {
+   "id": "shelf-under",
+   "mode": "change",
+   "start": "chest3",
+   "text": "Add an open shelf at the bottom",
+   "expect": [
+    "fills(d) === 'drawer,drawer,drawer,open'"
+   ]
+  },
+  {
+   "id": "taller",
+   "mode": "change",
+   "start": "chest3",
+   "text": "Make it 10 cm taller",
+   "expect": [
+    "near(d.size.h, 0.9)",
+    "near(d.size.w, 0.9)"
+   ]
+  },
+  {
+   "id": "too-shallow",
+   "mode": "change",
+   "start": "chest3",
+   "text": "Make it only 15 cm deep",
+   "expect": [
+    "noErrors(r)",
+    "r.questions.length > 0 || r.assumptions.length > 0 || r.unsupported.length > 0"
+   ],
+   "asks": "may"
+  },
+  {
+   "id": "vague",
+   "mode": "change",
+   "text": "Make it nicer",
+   "expect": [
+    "same(d, s) || r.questions.length > 0 || r.assumptions.length > 0"
+   ],
+   "asks": true
+  },
+  {
+   "id": "es-change",
+   "mode": "change",
+   "start": "chest3",
+   "text": "Haz el cajón de abajo el doble de alto y ponle un agujero de 5 cm arriba para los cables",
+   "expect": [
+    "ratio(d, 2, 0) > 1.8 && ratio(d, 2, 0) < 2.2",
+    "d.holes.length === 1 && d.holes[0].on === 'top' && near(d.holes[0].dia, 0.05)",
+    "spanish(r)"
+   ]
+  },
+  {
+   "id": "ask-sizes",
+   "mode": "new",
+   "asks": true,
+   "text": "A nightstand with three drawers",
+   "expect": [
+    "drawers(d) === 3",
+    "d.size.h < 0.8"
+   ]
+  },
+  {
+   "id": "ask-depth",
+   "mode": "new",
+   "asks": true,
+   "text": "A nightstand 80 cm wide with three drawers",
+   "expect": [
+    "near(d.size.w, 0.8)",
+    "drawers(d) === 3",
+    "says(r.asked.map(q => q.ask), /deep|depth|tall|high|height/i)"
+   ]
+  },
+  {
+   "id": "ask-es",
+   "mode": "new",
+   "asks": true,
+   "text": "Una cómoda con cuatro cajones",
+   "expect": [
+    "drawers(d) === 4",
+    "spanish({ assumptions: r.asked.map(q => q.ask), unsupported: [], questions: [] })"
+   ]
+  },
+  {
+   "id": "tight-2x",
+   "mode": "change",
+   "start": "night3",
+   "asks": true,
+   "text": "Make the bottom drawer twice as tall as the others",
+   "expect": [
+    "noErrors(r)",
+    "drawers(d) === 3",
+    "ratio(d, 2, 0) > 1.8 && ratio(d, 2, 0) < 2.2"
+   ]
+  },
+  {
+   "id": "doors-instead",
+   "mode": "change",
+   "start": "night3",
+   "asks": "may",
+   "text": "Two doors at the front instead",
+   "expect": [
+    "says(r.unsupported, /door|puerta/i)",
+    "r.asked ? true : same(d.rows, s.rows)"
+   ]
+  },
+  {
+   "id": "cable-hole",
+   "mode": "change",
+   "start": "night40",
+   "text": "Add a 6 cm hole in the top, 5 cm from the back, for the lamp cable",
+   "expect": [
+    "noErrors(r)",
+    "d.holes.length === 1 && d.holes[0].on === 'top' && near(d.holes[0].dia, 0.06)",
+    "d.holes[0].v >= 0.3",
+    "d.rows[0].fill === 'open' || typeof d.drawerLen === 'number'"
+   ]
+  },
+  {
+   "id": "wheels",
+   "mode": "change",
+   "start": "chest3",
+   "text": "Put it on wheels",
+   "expect": [
+    "noErrors(r)",
+    "d.base.type === 'castors'",
+    "same(d.rows, s.rows)",
+    "same(d.size, s.size)"
+   ]
+  },
+  {
+   "id": "toy-chest",
+   "mode": "new",
+   "text": "A toy chest on wheels, 80 cm wide, 40 cm deep and 50 cm tall, with two big drawers",
+   "expect": [
+    "noErrors(r)",
+    "d.base.type === 'castors'",
+    "drawers(d) === 2",
+    "near(d.size.w, 0.8) && near(d.size.d, 0.4)"
+   ]
+  },
+  {
+   "id": "handles",
+   "mode": "change",
+   "start": "chest3",
+   "text": "Use long handles instead of knobs",
+   "expect": [
+    "noErrors(r)",
+    "d.pull === 'handle'",
+    "same(d.rows, s.rows)"
+   ]
+  },
+  {
+   "id": "es-wheels",
+   "mode": "change",
+   "start": "side",
+   "text": "Ponle ruedas y tiradores en vez de pomos",
+   "expect": [
+    "noErrors(r)",
+    "d.base.type === 'castors'",
+    "d.pull === 'handle'"
+   ]
+  },
+  {
+   "id": "ask-ikea",
+   "mode": "new",
+   "asks": true,
+   "text": "A bedside table with two drawers",
+   "expect": [
+    "drawers(d) === 2",
+    "d.size.w >= 0.35 && d.size.w <= 0.6",
+    "d.size.d >= 0.28 && d.size.d <= 0.45",
+    "d.size.h >= 0.4 && d.size.h <= 0.72"
+   ]
+  }
+ ]
+}

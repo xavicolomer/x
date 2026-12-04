@@ -116,7 +116,7 @@ function PickMaterialDialog({ o, close }) {
   const [facet, setFacet] = useState('all'), [q, setQ] = useState(''), [limit, setLimit] = useState(PICK_PAGE), fileRef = useRef(null);
   const query = q.trim().toLowerCase();
   const found = useMemo(() => all.filter(p => (facet === 'all' || facetOf(p)[0] === facet)
-    && (!query || [p.name, p.shop, p.line, p.material, p.paint && p.paint.code].join(' ').toLowerCase().includes(query))), [all, facet, query]);
+    && (!query || [p.name, p.shop, p.line, p.material, p.paint && p.paint.code, ralWords(p)].join(' ').toLowerCase().includes(query))), [all, facet, query]);
   const list = found.slice(0, limit), recent = facet === 'all' && !query ? here : [];
   const pick = (p) => { close(); if (p) pickNoteUsed(p.ref); o.onPick(p); };
   const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 3 };
