@@ -71,7 +71,7 @@ Live since 2026-12-04, late evening:
 - The Catalogue's "How it’s made" filter: a chip in its filter row that shows only what Kobo can take apart (its basic chest of drawers, bedside table and bookcase, and the two KALLAX 77 × 77, alone and on its underframe).
 - The Catalogue's cards: Place in a room, How it's made and the shop's page are round icon buttons, each named in its tooltip.
 
-Built on 2026-12-04, night, not committed or deployed:
+Live since 2026-12-04, night (84fa7a9):
 
 - Flaps and folding doors in Kobo's cabinets, as choices on a door row (not a free joint editor). A flap is one board across the row, hinged along its bottom edge on the row's own concealed hinges and held level by Emuca's NSDX soft-fall stays (one or a pair, from Emuca's load rule: the flap's height in cm times its weight, halved); it makes a drop-down desk or a bar, and must be 16–22 mm thick and at least 30 cm high. A folding door is two leaves, the first hung on the row's hinges and the second on Hettich's 180° centre hinges, so it swings out half as far; one up to 1.2 m across inside, a pair over that. How it's made draws, moves and lists them (the stays and the centre hinges on their own Amazon listings), the room draws them shut with their knobs or handles, and Describe it can ask for them once it is switched on.
 

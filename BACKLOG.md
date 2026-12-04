@@ -52,7 +52,8 @@ Each works today. The comment above each function sets out the options.
   back to day, the room's doors and its glow in the evening, Shopping and the steps. `npm test` 116/116; the evals 43/44 on the
   PC gateway (the miss, `cable-top`, passed on a rerun: it sometimes asks a fair second question). Not checked: a real phone, and
   Describe it live (it's switched off). The dev data has three pieces to try them on (`pc-doors`, `pc-push`, `pc-lit`).
-- **Flaps and folding doors** (built 4 December 2026, night; not committed, built into `dist/` or deployed). Checked on the dev
+- **Flaps and folding doors** (live on 4 December 2026, night, 84fa7a9; the live page matches `dist/web`, and live the sage
+  sideboard's Left door toggle still swung that door alone). Checked on the dev
   server (a check build): the flap desk falling slowly to level with its hinge cups and plates, its Shopping (two X91 hinges, one
   NSDX stay sold as a pair), the folding doors folding back to back seen from above, three toggles at 375 px, both pieces in a
   room with their knobs and handles where they belong, no console errors. `npm test` 122/122. Not checked: the new evals
