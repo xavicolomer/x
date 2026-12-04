@@ -22,8 +22,8 @@ const data = ['SHOP_SEEDS', 'HARDWARE', 'RAL'].map(n => n === 'SHOP_SEEDS'
   ? `const SHOP_SEEDS = { ${['ikea-es', 'servei-estacio', 'kobo-paint', 'bruguer', 'titanlux', 'proa'].map(id => `'${id}': ${src(`data/${id}.json`)}`).join(', ')} };`
   : `const ${n} = ${src(`data/${n === 'HARDWARE' ? 'hardware' : 'ral'}.json`)};`).join('\n');
 vm.runInContext(`${data}\n${src('engine.js').replace('/*@@FINISH@@*/', src('finish.js'))}\n${['app-data.js', 'hardware.js', 'design.js', 'catalog.js', 'kits.js'].map(src).join('\n')}
-this.__k = { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose };`, ctx);
-const { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose } = ctx.__k;
+this.__k = { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose, shopLines };`, ctx);
+const { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose, shopLines } = ctx.__k;
 const plain = (x) => JSON.parse(JSON.stringify(x));             // the vm's arrays and objects are another realm's
 const basic = (id, extra = {}) => ({ ...BASICS.find(b => b.id === id), ...extra });
 const NL = (p) => hwRunner(pieceDesign(p), 0.018, 0.003).len;          // Kobo's basic boards: 18 mm pine, 3 mm hardboard
@@ -196,7 +196,8 @@ test('kits: a drop-down flap across its row, on the row’s hinges along its bot
   const sup = plain(k.supplies);
   assert.deepEqual(sup.find(x => /1011507/.test(x[0][0])).slice(1, 2), ['2 · sold in packs of 20']);
   const stays = sup.find(x => /^Emuca 1275707/.test(x[0][0]));
-  assert.deepEqual(stays.slice(1), ['2', { url: 'https://www.amazon.es/dp/B0772JWJJG', amazon: true, maker: 'Emuca' }]);
+  assert.deepEqual(stays.slice(1), ['2', { url: 'https://www.amazon.es/dp/B0772JWJJG', amazon: true, maker: 'Emuca',
+    page: 'https://www.emuca.com/es/bisagras/retenidas/retenidas-y-enganches/juego-de-compases-para-puertas-abatibles-nsdx-12757', packs: { amazon: 2, maker: 2 } }]);
   assert.match(sup.find(x => /^16 mm|screws/i.test(x[0][0]) && /hinges and stays/.test(x[1]))[1], /^about 16, for the hinges and stays$/);
   const step = k.steps[flap.step - 1].text;
   assert.match(step, /^Mark the hinges’ cups on the back of the flap Q, along its bottom edge, with the template/);
@@ -219,7 +220,8 @@ test('kits: a folding door: its first leaf on the side’s hinges, which carry b
   assert.equal(k.parts.find(r => r.letter === 'Q').count, 2);
   const sup = plain(k.supplies);
   assert.deepEqual(sup.find(x => /1011507/.test(x[0][0])).slice(1, 2), ['2 · sold in packs of 20']);
-  assert.deepEqual(sup.find(x => /^Hettich 46787, Centre hinge/.test(x[0][0])).slice(1), ['2', { url: 'https://www.amazon.es/dp/B009G051AO', amazon: true, maker: 'Hettich' }]);
+  assert.deepEqual(sup.find(x => /^Hettich 46787, Centre hinge/.test(x[0][0])).slice(1), ['2', { url: 'https://www.amazon.es/dp/B009G051AO', amazon: true, maker: 'Hettich',
+    page: 'https://shop.hettich.com/es_ES/p/46787', packs: { amazon: 1, maker: 10 } }]);
   assert.deepEqual(sup.find(x => /knob/i.test(x[0][0])).slice(1, 2), ['1 · sold in packs of 10']);
   assert.match(k.steps.find(s => /centre hinges V/.test(s.text)).text, /on a folding door, the leaf by the side.*join them with the centre hinges V: drill a cup for each in both leaves with the same bit, 12 mm deep, its edge 5 mm from the edges that meet/);
   // folding: the first leaf turns about the side's hinge line; the second turns back as far about the joint at the leaves' backs,
@@ -306,4 +308,24 @@ test('kits: pieces without lights keep their back and their steps', () => {
   assert.ok(!k.moves.some(m => m.kind === 'light')); assert.equal(k.ledTone, null);
   assert.equal(k.parts.find(r => r.letter === 'D').note, '3 mm back board');
   assert.equal(k.steps[k.steps.length - 1].text, 'Fill the screw holes, sand, and paint or oil it.');
+});
+
+test('kits: Shopping: each line has its picture and every place to buy it, Amazon first and then its maker', () => {
+  const lines = plain(shopLines(cabinetKit(cupboard([{ h: '1fr', fill: 'door', opens: 'fold' }]))));
+  const of = (re) => lines.find(l => re.test(l.title));
+  // a board drawn to its proportions, linked to nothing (Kobo's basic boards have no shop)
+  const board = lines.find(l => l.id === 'board:main');
+  assert.deepEqual(Object.keys(board.pic), ['board']); assert.ok(board.pic.board.len > 2 && board.pic.board.material);
+  assert.deepEqual(board.links, []);
+  // a part from the hardware library: its Amazon listing, tagged, then its maker's page, each saying how it's sold there
+  const fold = of(/^Hettich 46787/);
+  assert.deepEqual(fold.links.map(l => [l.url, l.ref !== null, l.note]), [
+    ['https://www.amazon.es/dp/B009G051AO', true, ''], ['https://shop.hettich.com/es_ES/p/46787', false, 'in packs of 10']]);
+  assert.equal(fold.url, fold.links[0].url, 'the PDF keeps the first');
+  // a supply and a tool: their one Amazon listing, and their Lucide icon as the picture
+  const glue = of(/^Wood glue$/), bit = of(/^35 mm Forstner/);
+  for (const l of [glue, bit]) { assert.equal(l.links.length, 1); assert.match(l.links[0].url, /^https:\/\/www\.amazon\.es\/dp\//); }
+  assert.deepEqual(glue.pic, { icon: 'droplet' }); assert.deepEqual(bit.pic, { icon: 'drill' });
+  // every line has a picture
+  assert.ok(lines.every(l => l.pic && (l.pic.icon || l.pic.board || l.pic.profile || l.pic.photo)));
 });

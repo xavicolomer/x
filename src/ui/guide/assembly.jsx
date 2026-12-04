@@ -492,12 +492,55 @@ function AsmRow({ lead, title, small, end, labelFor, dim }) {
     </Stack>
   );
 }
-/* A link out to a shop, with Kobo's affiliate tracking when its website has one (buyLink, catalog.js): marked sponsored then. */
-function AsmBuy({ url, shopRef, label = 'Shop ↗' }) {
-  if (!url) return null;
-  const { href, sponsored } = buyLink(url, shopRef), to = safeUrl(href);
-  if (!to) return null;
-  return <Link href={to} target="_blank" rel={sponsored ? 'sponsored noopener' : 'noopener'} data-ga="shop-link" sx={{ flex: 'none', fontSize: 12.5, fontWeight: 700, py: 2.5, pl: 2 }}>{label}</Link>;
+/* A Shopping line's picture, boxed as the Room tree boxes its own (RoomThumb): a board or a moulding drawn to its proportions, the
+   shop's photo of a piece, else the line's Lucide icon. */
+const ASM_THUMB = { width: 36, height: 36, borderRadius: '6px', flex: 'none', display: 'grid', placeItems: 'center', overflow: 'hidden',
+  bgcolor: 'grey.100', color: 'text.secondary', border: 1, borderColor: 'divider' };
+function AsmThumb({ pic, dim }) {
+  const sx = { ...ASM_THUMB, opacity: dim ? 0.5 : 1 }, Ic = CAT_TOOL_ICONS[pic && pic.icon] || ToolboxIcon;
+  if (pic && pic.photo) return <Box aria-hidden="true" sx={{ ...sx, ...pickImg(assetSrc(pic.photo)) }} />;
+  return (
+    <Box aria-hidden="true" sx={sx}>
+      {pic && pic.board ? <BoardSvg b={pic.board} /> : pic && pic.profile ? <ProfileSvg m={pic.profile} color="#e7e1d6" /> : <Ic size={18} />}
+    </Box>
+  );
+}
+/* Where to buy a line (its links, kits.js shopLines): one place, a cart that opens it; several (Amazon, and the maker's own page),
+   a cart with a menu of them, each with how it's sold there. Each names its site, not a brand, and carries Kobo's affiliate tracking
+   for that site when it has some (buyLink), marked sponsored then. */
+function AsmBuyMenu({ links, title }) {
+  const [at, setAt] = useState(null);
+  const ok = (links || []).map(l => {
+    const { href, sponsored } = buyLink(l.url, l.ref), to = safeUrl(href);
+    return to ? { ...l, to, rel: sponsored ? 'sponsored noopener' : 'noopener', site: hostOf(l.url).replace(/^www\./, '') || 'the shop' } : null;
+  }).filter(Boolean);
+  if (!ok.length) return null;
+  const btn = { width: 44, height: 44, flex: 'none', color: 'primary.main' };
+  if (ok.length === 1) {
+    const l = ok[0];
+    return (
+      <Tooltip title={`Buy it on ${l.site}`}>
+        <IconButton component="a" href={l.to} target="_blank" rel={l.rel} aria-label={`Buy ${title} on ${l.site}`} data-ga="shop-link" sx={btn}><ShoppingCartIcon size={20} /></IconButton>
+      </Tooltip>
+    );
+  }
+  return (
+    <>
+      <Tooltip title="Where to buy it">
+        <IconButton aria-label={`Where to buy ${title}`} aria-haspopup="menu" aria-expanded={at ? 'true' : 'false'} onClick={e => setAt(e.currentTarget)} data-ga="shop-links" sx={btn}>
+          <ShoppingCartIcon size={20} />
+        </IconButton>
+      </Tooltip>
+      <Menu anchorEl={at} open={!!at} onClose={() => setAt(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
+        {ok.map(l => (
+          <MenuItem key={l.to} component="a" href={l.to} target="_blank" rel={l.rel} onClick={() => setAt(null)} data-ga="shop-link" sx={{ gap: 3, minHeight: 48 }}>
+            <ListItemText primary={l.site} secondary={l.note || null} slotProps={{ primary: { sx: { fontWeight: 700 } } }} />
+            <ExternalLinkIcon size={14} aria-hidden="true" />
+          </MenuItem>
+        ))}
+      </Menu>
+    </>
+  );
 }
 /* The kits draw their cut plans as SVG text (kits.js): numbers and their own letters only, never anything from storage. */
 function AsmSvgHtml({ html }) {
@@ -883,7 +926,7 @@ function AsmShopping({ kit }) {
   const on = lines.filter(l => !off.has(l.id)), priced = on.filter(l => l.price !== null), unpriced = on.length - priced.length;
   const total = priced.reduce((t, l) => t + l.price, 0), groups = [];
   for (const l of lines) { const g = groups.find(x => x.name === l.group); if (g) g.lines.push(l); else groups.push({ name: l.group, lines: [l] }); }
-  const disc = catDisclosure(lines.filter(l => l.url).map(l => ({ url: l.url, ref: l.ref })));
+  const disc = catDisclosure(lines.flatMap(l => l.links || []));
   const download = async () => { setBusy(true); try { await shopDownload(kit, on); } finally { setBusy(false); } };
   return (
     <>
@@ -896,8 +939,11 @@ function AsmShopping({ kit }) {
               const id = 'asm-shop-' + lines.indexOf(l);
               return (
                 <AsmRow key={l.id} labelFor={id} dim={off.has(l.id)} title={l.title} small={l.small}
-                  lead={<Checkbox id={id} checked={!off.has(l.id)} onChange={() => flip(l.id)} data-ga="shop-tick" sx={{ p: 1, ml: -1.5 }} />}
-                  end={<>{l.price !== null && <Num sx={{ flex: 'none', fontWeight: 600 }}>{euro(l.price)}</Num>}<AsmBuy url={l.url} shopRef={l.ref} label={`${l.amazon ? 'Amazon' : l.seller || 'Shop'} ↗`} /></>} />
+                  lead={<Stack direction="row" spacing={1} sx={{ alignItems: 'center', flex: 'none' }}>
+                    <Checkbox id={id} checked={!off.has(l.id)} onChange={() => flip(l.id)} data-ga="shop-tick" sx={{ p: 1, ml: -1.5 }} />
+                    <AsmThumb pic={l.pic} dim={off.has(l.id)} />
+                  </Stack>}
+                  end={<>{l.price !== null && <Num sx={{ flex: 'none', fontWeight: 600 }}>{euro(l.price)}</Num>}<AsmBuyMenu links={l.links} title={l.title} /></>} />
               );
             })}
           </AsmList>

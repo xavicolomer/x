@@ -75,6 +75,10 @@ Live since 2026-12-04, night (84fa7a9):
 
 - Flaps and folding doors in Kobo's cabinets, as choices on a door row (not a free joint editor). A flap is one board across the row, hinged along its bottom edge on the row's own concealed hinges and held level by Emuca's NSDX soft-fall stays (one or a pair, from Emuca's load rule: the flap's height in cm times its weight, halved); it makes a drop-down desk or a bar, and must be 16–22 mm thick and at least 30 cm high. A folding door is two leaves, the first hung on the row's hinges and the second on Hettich's 180° centre hinges, so it swings out half as far; one up to 1.2 m across inside, a pair over that. How it's made draws, moves and lists them (the stays and the centre hinges on their own Amazon listings), the room draws them shut with their knobs or handles, and Describe it can ask for them once it is switched on.
 
+Live since 2026-12-04, late night:
+
+- How it's made's Shopping list reads like the Room tree: each line's tick box, then its picture (a board or a moulding drawn to its proportions, the shop's photo of a piece, else its icon), and a cart at the end. With one place to buy it the cart opens it; with several (a part on Amazon and on its maker's own page) it opens a menu of them, each saying how it's sold there.
+
 Not built on 2026-11-29, and never to be described as working:
 
 - The building scale.

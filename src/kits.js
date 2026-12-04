@@ -460,7 +460,7 @@ function cabinetKit(p, choose = null) {
     const pack = amazon ? part.amazonPack : part.pack;
     return [[`${part.maker} ${ref}, ${part.name}${size ? `, ${size}` : ''}`, '', icon],
       pack > count ? `${amount} · sold in packs of ${pack}${part.perSide && !amazon ? ' a side' : ''}` : amount,
-      { url: amazon || url, amazon: !!amazon, maker: part.maker }];
+      { url: amazon || url, amazon: !!amazon, maker: part.maker, page: url, packs: { amazon: part.amazonPack, maker: part.pack } }];
   };
   const castorLines = !cas ? [] : cas.plain && cas.braked !== cas.plain ? [partLine(cas.plain, '', 'circle-dot', '2', 2), partLine(cas.braked, '', 'circle-dot', '2, at the front', 2)]
     : cas.plain ? [partLine(cas.plain, '', 'circle-dot', hwKit(cas.plain) ? 'one kit' : '4', 4)]
@@ -479,7 +479,7 @@ function cabinetKit(p, choose = null) {
     ...(hingeN && hg.part && hg.part.plate === false && hg.part.plateRef ? [[[`${hg.part.maker} ${hg.part.plateRef}, plates for the hinges`, '', 'package'],
       hg.part.pack > hingeN ? `${hingeN} · sold in packs of ${hg.part.pack}` : String(hingeN), { url: hg.part.plateUrl || hg.part.url, amazon: false, maker: hg.part.maker }]] : []),
     // a folding door's centre hinges between its leaves; a flap's stays (hwFold, hwFlap: any maker's when the library has none)
-    ...(foldN ? [fo.part ? partLine(fo.part, `folding ${fo.angle}°`, 'package', String(foldN), foldN) : [['Centre hinges for folding doors, 35 mm cups, joining two inset leaves', null, 'package'], String(foldN)]] : []),
+    ...(foldN ? [fo.part ? partLine(fo.part, '', 'package', String(foldN), foldN) : [['Centre hinges for folding doors, 35 mm cups, joining two inset leaves', null, 'package'], String(foldN)]] : []),
     ...(stayN ? [fh.stay ? partLine(fh.stay, '', 'package', String(stayN), stayN) : [['Flap stays that hold a drop-down flap level and slow its fall', null, 'package'], String(stayN)]] : []),
     ...(doors && hk.push ? [hg.latch ? partLine(hg.latch, '', 'package', String(pullN), pullN) : [['Push latches for doors', null, 'package'], String(pullN)]] : []),
     ...pullBuys.map(x => (x.part ? partLine(x.part, x.handle ? `${mm(x.centres)} mm between holes` : '', x.handle ? 'grip-horizontal' : 'circle-dot', String(x.count), x.count)
@@ -686,6 +686,7 @@ function kallaxKitBase(p, boxNames, text) {
     stock: { kind: 'box', boxes, text },
     supplies: [[SUPPLIES.wall, '2'], [SUPPLIES.plugs, '2, if your wall needs them']], tools: IKEA_TOOLS.map(t => TOOLS[t]),
     bought: true,                                      // its price is the shop's, not what it costs to make
+    photo: p.photo || null,                            // the shop's photo, for its line in Shopping
     cost: p.price !== null && p.price !== undefined ? [{ text: p.name, amount: p.price, url: p.url, ref: p.ref }] : [],
     unpriced: [...(p.price === null || p.price === undefined ? ['the furniture itself (its shop gives no price)'] : []), 'the screws and plugs for your wall (Amazon shows their prices)'],
   };
@@ -802,29 +803,36 @@ function kallaxOnFrameKit(p, kx) {
 
 /* ---------- What to buy ---------- */
 /* How it's made's Shopping tab and its PDF: each thing to buy as a line. Its id stays the same for the same kit, so the lines someone
-   takes off are remembered; group is the heading it goes under, icon a Lucide name (CAT_TOOL_ICONS) for fixings and tools, small its
-   measures or how many, price what a shop asks for all of it (null when Kobo has no price), url and ref its shop's link. A line of
-   boards or strips also says which cut plan is cut from it (cuts: 'main', 'back' or 'strips'), for the PDF's cut list. */
+   takes off are remembered; group is the heading it goes under, icon a Lucide name (CAT_TOOL_ICONS) for fixings and tools, pic its
+   picture (a board or a moulding drawn to its proportions, the shop's photo of a piece, else that icon), small its measures or how
+   many, price what a shop asks for all of it (null when Kobo has no price), url and ref the first place to buy it and links every
+   place, first to last ({url, ref, note}: Amazon first, then its maker's own page, which sells it in its own packs). A line of boards
+   or strips also says which cut plan is cut from it (cuts: 'main', 'back' or 'strips'), for the PDF's cut list. */
 function shopLines(kit) {
   const st = kit.stock, lines = [], priced = (b) => !!b && b.price !== null && b.price !== undefined;
+  const link = (url, ref, note = '') => (url ? [{ url, ref: ref || null, note }] : []);
+  const packNote = (n) => (n > 1 ? `in packs of ${n}` : '');
   if (st.kind === 'sheets') {
     for (const [which, list, size] of [['main', st.list, st.main], ['back', st.thin, st.back]]) {
       if (!list.length) continue;
       const b = kit.boards && kit.boards[which];
       lines.push({ id: 'board:' + which, group: 'Boards', title: b ? b.name : which === 'main' ? 'Board' : 'Back board',
         small: `${plural(list.length, 'sheet')} · ${b ? boardText(b.board) : `${mm(size.len)} × ${mm(size.wid)} mm`}`,
-        price: priced(b) ? list.length * b.price : null, url: b ? b.url : null, ref: b ? b.ref : null, cuts: which });
+        price: priced(b) ? list.length * b.price : null, url: b ? b.url : null, ref: b ? b.ref : null, cuts: which,
+        links: b ? link(b.url, b.ref) : [], pic: b && b.board ? { board: b.board } : { icon: 'package' } });
     }
   }
   if (st.kind === 'strips') {
     const c = kit.cost[0];
     lines.push({ id: 'strips', group: 'Moulding', title: st.name, small: `${plural(st.list.length, 'strip')} of ${uRun(st.len)}`,
-      price: c ? c.amount : null, url: c ? c.url : null, ref: c ? c.ref : null, cuts: 'strips' });
+      price: c ? c.amount : null, url: c ? c.url : null, ref: c ? c.ref : null, cuts: 'strips',
+      links: c ? link(c.url, c.ref) : [], pic: st.prof ? { profile: st.prof } : { icon: 'package' } });
   }
   if (st.kind === 'box') {
     const c = kit.cost[0];
     lines.push({ id: 'item', group: 'Furniture', title: c ? c.text : kit.title, small: st.boxes.map(b => `${b.name}, IKEA article ${b.art}`).join(' + '),
-      price: c ? c.amount : null, url: c ? c.url : null, ref: c ? c.ref : null });
+      price: c ? c.amount : null, url: c ? c.url : null, ref: c ? c.ref : null,
+      links: c ? link(c.url, c.ref) : [], pic: kit.photo ? { photo: kit.photo } : { icon: 'package' } });
   }
   const fixings = st.kind === 'box' ? (st.boxes.length > 1 ? 'Not in the boxes' : 'Not in the box') : 'Fixings and supplies';
   // a part from the hardware library links to where that exact part is sold (its Amazon listing, tagged like the rest, or its maker's
@@ -832,11 +840,14 @@ function shopLines(kit) {
   // lacks) to nothing. Never a search. None shows a price.
   for (const [s, amount, part] of kit.supplies) {
     const buy = part || (s[1] ? { url: s[1][0], amazon: true, item: s[1][1] } : null);
-    lines.push({ id: 'fix:' + s[0], group: fixings, icon: s[2], title: s[0], small: buy && buy.item ? `${amount} · ${buy.item}` : amount, price: null,
-      url: buy ? buy.url : null, ref: buy && buy.amazon ? WORKSHOP_REF : null, amazon: !!(buy && buy.amazon), seller: buy && !buy.amazon ? buy.maker : null });
+    const packs = (buy && buy.packs) || {}, links = !buy ? [] : buy.amazon
+      ? [...link(buy.url, WORKSHOP_REF, packNote(packs.amazon)), ...(buy.page && buy.page !== buy.url ? link(buy.page, null, packNote(packs.maker)) : [])]
+      : link(buy.url, null, packNote(packs.maker));
+    lines.push({ id: 'fix:' + s[0], group: fixings, icon: s[2], pic: { icon: s[2] }, title: s[0], small: buy && buy.item ? `${amount} · ${buy.item}` : amount, price: null,
+      url: buy ? buy.url : null, ref: buy && buy.amazon ? WORKSHOP_REF : null, amazon: !!(buy && buy.amazon), seller: buy && !buy.amazon ? buy.maker : null, links });
   }
-  for (const tl of kit.tools) lines.push({ id: 'tool:' + tl[0], group: 'Tools', icon: tl[2], title: tl[0], small: tl[1] ? tl[1][1] : '', price: null,
-    url: tl[1] ? tl[1][0] : null, ref: tl[1] ? WORKSHOP_REF : null, amazon: !!tl[1] });
+  for (const tl of kit.tools) lines.push({ id: 'tool:' + tl[0], group: 'Tools', icon: tl[2], pic: { icon: tl[2] }, title: tl[0], small: tl[1] ? tl[1][1] : '', price: null,
+    url: tl[1] ? tl[1][0] : null, ref: tl[1] ? WORKSHOP_REF : null, amazon: !!tl[1], links: tl[1] ? link(tl[1][0], WORKSHOP_REF) : [] });
   return lines;
 }
 
