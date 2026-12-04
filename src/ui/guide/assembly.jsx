@@ -15,6 +15,74 @@ const ASM_MAT = {
   dash: new THREE.LineDashedMaterial({ color: 0x141414, dashSize: 0.02, gapSize: 0.014 }),
 };
 let asmNow = null, asmN = 0, asm = null, asmState = null, asmAnim = 0;
+
+/* ---------- The looks ----------
+   Drawing: the booklet's line drawing. Textured: the boards as they're cut (pine's grain, MDF, the hardboard back) with the lines and
+   letters kept, for building it. Real: the piece finished and lit as the room lights it (its environment, a sun and its shadow), no lines
+   or letters. Chosen at the stage's top right (UI_CONTROLS: display options), kept for the next guide on this device. */
+const ASM_LOOKS = [['drawing', 'Drawing'], ['textured', 'Textured'], ['real', 'Real']];
+let asmLook = (() => { try { const v = localStorage.getItem('kobo-guide-look'); return ASM_LOOKS.some(([k]) => k === v) ? v : 'drawing'; } catch (e) { return 'drawing'; } })();
+/* A board's UVs in metres, along its long side: its grain runs the way a board's does, and is the same size on every part. */
+function asmGrainUV(geo) {
+  const p = geo.attributes.position, n = geo.attributes.normal, uv = geo.attributes.uv; if (!p || !n || !uv) return;
+  geo.computeBoundingBox();
+  const s = geo.boundingBox.getSize(new THREE.Vector3()), ext = [s.x, s.y, s.z], at = [i => p.getX(i), i => p.getY(i), i => p.getZ(i)];
+  for (let i = 0; i < p.count; i++) {
+    const ax = [Math.abs(n.getX(i)), Math.abs(n.getY(i)), Math.abs(n.getZ(i))], k = ax.indexOf(Math.max(...ax));
+    const [a, b] = [0, 1, 2].filter(j => j !== k), [u, v] = ext[a] >= ext[b] ? [a, b] : [b, a];
+    uv.setXY(i, at[u](i), at[v](i));
+  }
+  uv.needsUpdate = true;
+}
+/* A piece's materials in Textured and in Real (kits.js gives each piece its role, and thin for what's cut from the back board):
+   - the box, its shelves and the fronts: the board in Textured; in Real the finish (kit.finish), painted on boards that take paint
+     (MDF, melamine, a frame's moulding), stained into the grain on the others, as the room draws furniture (oakLike);
+   - the drawers' boxes and the back: the board as it comes, in both;
+   - the runners and handles or knobs: metal; castors: dark; legs: wood, the finish's in Real; a piece used whole: its finish.
+   Made for each kit (into mats, disposed with it); the board textures are shared (boardTexture, finish.js). */
+function asmLookMats(kit, pc, mats) {
+  const mk = (m) => { mats.push(m); return m; }, fin = kit.finish || '#f3f2ed', role = pc.whole ? 'whole' : pc.role || 'carcass';
+  const main = kit.boards && kit.boards.main ? kit.boards.main.board.material : kit.wall ? 'pine' : 'melamine';
+  const kind = pc.thin ? (kit.boards && kit.boards.back ? kit.boards.back.board.material : 'hardboard') : main;
+  const L = BOARD_LOOK[kind] || BOARD_LOOK.pine, tex = boardTexture(kind);
+  const raw = () => ({ textured: mk(new THREE.MeshLambertMaterial({ color: L.color, map: tex })),
+    real: mk(new THREE.MeshStandardMaterial({ color: L.color, map: tex, roughness: L.rough })) });
+  const finished = () => (kit.wall || main === 'mdf' || main === 'melamine' ? mk(std(fin, 0.5)) : mk(oakLike(fin)));
+  switch (role) {
+    case 'runner': case 'pull': return { textured: mk(new THREE.MeshLambertMaterial({ color: 0xa9a8a3 })),
+      real: mk(new THREE.MeshStandardMaterial({ color: 0xb4b3ae, metalness: 0.75, roughness: 0.32 })) };
+    case 'castor': return { textured: mk(new THREE.MeshLambertMaterial({ color: 0x3d3d3b })), real: mk(std(0x303030, 0.6)) };
+    case 'whole': return { textured: mk(new THREE.MeshLambertMaterial({ color: fin })), real: mk(std(fin, 0.5)) };
+    case 'leg': { const pine = boardTexture('pine');
+      return { textured: mk(new THREE.MeshLambertMaterial({ color: BOARD_LOOK.pine.color, map: pine })), real: mk(oakLike(fin)) }; }
+    case 'box': case 'back': return raw();
+    default: return { textured: raw().textured, real: finished() };
+  }
+}
+function asmPickLook(v) {
+  asmLook = v;
+  try { localStorage.setItem('kobo-guide-look', v); } catch (e) { /* this browser keeps nothing: the look lasts until the page closes */ }
+  asmApplyLook();
+}
+/* Put the chosen look on the scene: the pieces' materials and lines, the light, the shadow and its floor, and the letters (in asmDraw). */
+function asmApplyLook() {
+  const A = asm, st = asmState; if (!A || !st) return;
+  const look = st.look = asmLook, real = look === 'real';
+  A.r.toneMapping = real ? THREE.NeutralToneMapping : THREE.NoToneMapping;
+  if (real && !A.env) A.env = new THREE.PMREMGenerator(A.r).fromScene(new RoomEnvironment(), 0.04).texture;
+  A.s.environment = real ? A.env : null; A.s.environmentIntensity = 0.35;
+  A.hemi.intensity = real ? 1.4 : 2.1; A.hemi.groundColor.set(real ? 0xcdbfa8 : 0xdcd8cf);
+  A.amb.visible = real; A.sun.intensity = real ? 2.4 : 1.1; A.sun.castShadow = real;
+  A.ground.visible = real && !st.kit.wall; A.dashes.visible = !real;
+  A.r.setClearColor(real ? 0xf2f2f0 : 0xffffff, 1);
+  for (const pc of st.pieces) {
+    pc.mesh.material = look === 'drawing' ? (pc.whole ? ASM_MAT.whole : ASM_MAT.face) : pc.looks[look];
+    pc.lines.visible = !real; pc.mesh.castShadow = pc.mesh.receiveShadow = real;
+    for (const sl of pc.slides || []) { sl.m.material = pc.mesh.material; sl.l.visible = !real; sl.m.castShadow = sl.m.receiveShadow = real; }
+  }
+  if (st.wall) { st.wall.material = real ? st.wallReal : ASM_MAT.wall; st.wall.receiveShadow = real; }
+  asmDraw();
+}
 /* The page the guide was opened from: where closing goes back to, and the page drawn under it (PageFor, shell.jsx). */
 let guideFrom = 'explore';
 function guideTrack() { const h = location.hash.replace(/^#/, ''); if (!parseRoute(h).guide) guideFrom = h || 'explore'; }
@@ -28,16 +96,22 @@ function asmKit() {
   const r = new THREE.WebGLRenderer({ antialias: true });
   r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   r.setClearColor(0xffffff, 1);
-  const s = new THREE.Scene(), sun = new THREE.DirectionalLight(0xffffff, 1.1);
+  r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;      // only the Real look casts any (asmApplyLook)
+  const s = new THREE.Scene(), sun = new THREE.DirectionalLight(0xffffff, 1.1), hemi = new THREE.HemisphereLight(0xffffff, 0xdcd8cf, 2.1);
+  const amb = new THREE.AmbientLight(0xffffff, 0.3), ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.16, depthWrite: false }));
   sun.position.set(1, 2, 3);
-  s.add(new THREE.HemisphereLight(0xffffff, 0xdcd8cf, 2.1), sun);
+  const map = matchMedia('(max-width: 760px)').matches ? 1024 : 2048;      // a phone's sharper shadow isn't worth its time
+  sun.shadow.mapSize.set(map, map); sun.shadow.radius = 4; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.visible = false; amb.visible = false;
+  s.add(hemi, amb, sun, sun.target, ground);
   const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100), ctl = new OrbitControls(cam, r.domElement);
   ctl.enableDamping = false;
   ctl.addEventListener('change', asmDraw);
   r.domElement.addEventListener('dblclick', asmDouble);
+  r.domElement.addEventListener('pointerdown', asmDown); r.domElement.addEventListener('pointerup', asmUp);
   const root = new THREE.Group(), dashes = new THREE.LineSegments(new THREE.BufferGeometry(), ASM_MAT.dash);
   s.add(root, dashes);
-  asm = { r, s, cam, ctl, root, dashes, el: null, ctrl: null, pad: 0 };
+  asm = { r, s, cam, ctl, root, dashes, sun, hemi, amb, ground, env: null, el: null, ctrl: null, pad: 0 };
   return asm;
 }
 function asmResize() {
@@ -69,6 +143,14 @@ function asmDraw() {
     pc.obj.position.copy(pc.base).addScaledVector(mv, e);
     pc.lines.material = how === 'fixed' ? ASM_MAT.faint : ASM_MAT.edge;
     pc.at.copy(pc.home).addScaledVector(mv, e);
+    // an open drawer: its box, front and knob out towards the front (z) as far as it's open, its letters with it; its runners'
+    // moving rails out with it (the middle one half as far)
+    const out = pc.drawer !== undefined ? (st.open[pc.drawer] || 0) * st.kit.drawers[pc.drawer].dist : 0;
+    if (out) { pc.obj.position.z += out; pc.at.z += out; }
+    if (pc.slides) {
+      const o = st.open[pc.rail] || 0;
+      for (const sl of pc.slides) { sl.o.visible = o > 0.002; sl.o.position.z = sl.z + o * st.kit.drawers[pc.rail].dist * sl.f; sl.l.material = pc.lines.material; }
+    }
     const from = !st.step && pc.from ? pc.home.clone().addScaledVector(pc.from, e) : pc.home.clone();      // in All, from its panel's hole
     if (how === 'apart' && e > 0.03 && pc.move.lengthSq() > 1e-6 && from.distanceToSquared(pc.at) > 1e-6) dash.push(from, pc.at.clone());
   }
@@ -83,7 +165,7 @@ function asmDraw() {
     const tag = st.tags[i]; if (!tag) return;
     v.copy(pc.at).project(A.cam);
     tag.hidden = true;
-    if (pc.how !== 'apart' || v.z > 1) return;
+    if (pc.how !== 'apart' || v.z > 1 || st.look === 'real') return;       // Real is the finished piece: no letters
     const best = near.get(pc.letter);
     if (!best || v.z < best.z) near.set(pc.letter, { tag, z: v.z, x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H });
   });
@@ -151,27 +233,95 @@ function asmGoStep(s, e) {
 /* Build the scene for a kit in the shared renderer. Returns the state the drawing works from. */
 function asmBuild(kit, tags, setStep, setX) {
   const A = asm;
+  asmDisposeLooks();
   disposeTree(A.root); A.root.clear();
   const size = kit.wall ? Math.max(kit.wall.w, kit.wall.h) : Math.max(...kit.pieces.map(pc => pc.move.length()), 0.3);
   ASM_MAT.dash.dashSize = size * 0.025; ASM_MAT.dash.gapSize = size * 0.018;
+  const mats = [];
+  let wall = null;
   if (kit.wall) {                                    // the wall, and the frame's outline pencilled on it
-    const { w, h } = kit.wall, wall = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.5, h + 0.5), ASM_MAT.wall);
+    const { w, h } = kit.wall;
+    wall = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.5, h + 0.5), ASM_MAT.wall);
     wall.position.z = -0.001; A.root.add(wall);
     const ol = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([x, y]) => new THREE.Vector3(x, y, 0.0005))),
       new THREE.LineDashedMaterial({ color: 0x6a6a66, dashSize: 0.02, gapSize: 0.012 }));
     ol.material.userData.own = true; ol.computeLineDistances(); A.root.add(ol);
   }
+  const hardware = new Set(['runner', 'pull', 'castor']);
   const pieces = kit.pieces.map(pc => {
     const geo = pc.geo(), obj = new THREE.Group(), lines = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), ASM_MAT.edge);
-    obj.add(new THREE.Mesh(geo, pc.whole ? ASM_MAT.whole : ASM_MAT.face), lines);
+    if (!pc.whole && !hardware.has(pc.role)) asmGrainUV(geo);
+    const mesh = new THREE.Mesh(geo, pc.whole ? ASM_MAT.whole : ASM_MAT.face);
+    obj.add(mesh, lines);
+    // a runner's moving rails, drawn only when its drawer opens (not parts: the list counts the runner once): the inner one goes
+    // with the drawer; full-extension runners have a middle one that goes half as far
+    let slides = null;
+    if (pc.rail !== undefined && kit.drawers && kit.drawers[pc.rail]) {
+      geo.computeBoundingBox();
+      const s = geo.boundingBox.getSize(new THREE.Vector3()), c = geo.boundingBox.getCenter(new THREE.Vector3());
+      const slide = (kx, ky, f) => {
+        const g = new THREE.BoxGeometry(s.x * kx, s.y * ky, s.z), o = new THREE.Group(), m = new THREE.Mesh(g, mesh.material), l = new THREE.LineSegments(new THREE.EdgesGeometry(g), ASM_MAT.edge);
+        o.add(m, l); o.position.copy(c); o.visible = false; obj.add(o);
+        return { o, m, l, f, z: c.z };
+      };
+      slides = [slide(0.55, 0.7, 1), ...(kit.drawers[pc.rail].partial ? [] : [slide(0.8, 0.85, 0.5)])];
+    }
     const base = new THREE.Vector3(), quat = new THREE.Quaternion(), scale = new THREE.Vector3();
     pc.mat.decompose(base, quat, scale); obj.quaternion.copy(quat);
     geo.computeBoundingBox();
     const home = geo.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(pc.mat);
     A.root.add(obj);
-    return { ...pc, obj, lines, base, home, at: home.clone() };
+    return { ...pc, obj, mesh, lines, slides, looks: asmLookMats(kit, pc, mats), base, home, at: home.clone() };
   });
-  return { kit, step: 0, e: 0, pieces, tags, setStep, setX };
+  // the Real look's sun and its shadow: aimed at the piece, wide enough for it all the way apart; on the floor, or on the wall for a frame
+  A.root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(A.root), c = box.getCenter(new THREE.Vector3()), R = Math.max(0.3, box.getSize(new THREE.Vector3()).length() / 2) + size;
+  A.sun.target.position.copy(c);
+  A.sun.position.copy(c).add(new THREE.Vector3(kit.wall ? 0.5 : 1, kit.wall ? 1.1 : 2.2, kit.wall ? 3 : 1.6).normalize().multiplyScalar(R * 3));
+  Object.assign(A.sun.shadow.camera, { left: -R * 1.6, right: R * 1.6, top: R * 1.6, bottom: -R * 1.6, near: R * 0.5, far: R * 6 });
+  A.sun.shadow.camera.updateProjectionMatrix();
+  A.ground.scale.set(R * 8, R * 8, 1); A.ground.position.set(c.x, 0, c.z);
+  const wallReal = wall ? std(0xeceae4, 0.95) : null;
+  if (wallReal) mats.push(wallReal);
+  const n = kit.drawers ? kit.drawers.length : 0;
+  return { kit, step: 0, e: 0, pieces, tags, setStep, setX, mats, wall, wallReal, look: asmLook, open: Array(n).fill(0), openTo: Array(n).fill(0), setOpened: null };
+}
+/* Open or shut drawers (which: their indices; to: 1 open, 0 shut), each gliding on its runners while the slider's glide goes on (its own
+   frame, not asmAnim). The switch shows on when every drawer is heading open. */
+let asmDrawerAnim = 0;
+function asmOpen(which, to) {
+  const st = asmState; if (!st || !st.open.length) return;
+  for (const i of which) if (i >= 0 && i < st.open.length) st.openTo[i] = to;
+  if (st.setOpened) st.setOpened(st.openTo.filter(v => v === 1).length);
+  cancelAnimationFrame(asmDrawerAnim);
+  let last = performance.now();
+  const tick = (now) => {
+    if (asmState !== st) return;
+    const k = Math.min(1, Math.max(0, now - last) / 90); last = now;
+    let moving = false;
+    st.open = st.open.map((v, i) => { const d = st.openTo[i] - v; if (Math.abs(d) < 0.002) return st.openTo[i]; moving = true; return v + d * k; });
+    asmDraw();
+    if (moving) asmDrawerAnim = requestAnimationFrame(tick);
+  };
+  asmDrawerAnim = requestAnimationFrame(tick);
+}
+/* A tap (not a drag that turns the view) on a drawer opens or shuts it. */
+let asmPress = null;
+function asmDown(e) { asmPress = e.button === 0 ? { x: e.clientX, y: e.clientY } : null; }
+function asmUp(e) {
+  const A = asm, st = asmState, p = asmPress; asmPress = null;
+  if (!A || !st || !p || !st.open.length || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5) return;
+  const b = A.r.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1), A.cam);
+  const objs = st.pieces.filter(pc => pc.drawer !== undefined && pc.obj.visible).map(pc => pc.mesh), hit = ray.intersectObjects(objs, false)[0];
+  const pc = hit && st.pieces.find(x => x.mesh === hit.object);
+  if (pc) asmOpen([pc.drawer], st.openTo[pc.drawer] === 1 ? 0 : 1);
+}
+/* The materials the last kit's looks were made of (asmLookMats): the scene's own go with disposeTree. */
+function asmDisposeLooks() {
+  const st = asmState; if (!st || !st.mats) return;
+  for (const m of st.mats) m.dispose();
+  st.mats = [];
 }
 /* Double-click a whole piece (a KALLAX in a project made from one): its own guide. */
 function asmDouble(e) {
@@ -226,7 +376,7 @@ async function guideLoadPiece(g) {
   const kit = pieceKit(pc.p), by = str(r.ownerName, 60) || 'someone', route = `piece=${g.owner}/${g.id}`;
   kit.title = pc.name; kit.sub = `By ${by}`;
   kit.route = route;
-  kit.piece = { owner: g.owner, id: g.id, pc, by, url: `${location.origin}${location.pathname}#${route}` };
+  kit.piece = { owner: g.owner, id: g.id, pc, by, house: r.house === true, pictures: asmPics(r.pictures), url: `${location.origin}${location.pathname}#${route}` };
   return kit;
 }
 /* How it's made for a product in the catalogue, at its own address: Place in a room, its shop, its link, and the projects published
@@ -369,11 +519,145 @@ function AsmSummary({ kit }) {
 /* Whether a guide has an About tab: a published piece always (its maker's words and its stars); a catalogue product when its shop
    or the projects made with it have something to say. */
 const asmAboutOn = (kit) => { const P = kit.piece; return !!P && (!!P.owner || !!(P.made && P.made.length) || !!(P.pc.p.url && catDisclosure([P.pc.p]))); };
-function AsmAbout({ kit }) {
+function AsmAbout({ kit, onPhoto }) {
   const P = kit.piece;
-  return P.owner ? <AsmPieceAbout P={P} /> : <AsmMakeAbout P={P} />;
+  return P.owner ? <AsmPieceAbout P={P} onPhoto={onPhoto} /> : <AsmMakeAbout P={P} />;
 }
-function AsmPieceAbout({ P }) {
+/* A published piece's pictures as the API lists them ([{ id, at }]; infra/lambda/pictures.mjs): its maker's, each checked before
+   anyone sees it. Only blob ids go on the page. */
+const ASM_PICS = 6;
+const asmPics = (list) => (Array.isArray(list) ? list : []).filter(x => x && typeof x.id === 'string' && /^[0-9a-f]{32}$/.test(x.id)).slice(0, ASM_PICS).map(x => ({ id: x.id }));
+const asmPicError = (er) => (er && er.body && typeof er.body.error === 'string' ? er.body.error
+  : er && er.code === 'unsupported_type' ? 'Kobo can’t read that file. Try a JPEG or PNG photo.'
+  : er && er.code === 'too_large' ? 'That picture is too big.'
+  : 'Couldn’t add it just now. Try again in a moment.');
+/* The About tab's pictures: everyone sees them (a tap shows one big, under Photos); the piece's maker adds and removes them (any
+   admin adds to Kobo's own and removes any). Each one is checked on the server before it's added, and refused with people in it. */
+function AsmPictures({ P, onPhoto }) {
+  const pics = P.pictures || [], adds = !!S.uid && (P.owner === S.uid || (P.house && S.isAdmin)), removes = !!S.uid && (P.owner === S.uid || S.isAdmin);
+  const [line, setLine] = useState(null), [busy, setBusy] = useState(false), [armed, setArmed] = useState('');
+  // the pictures the check refused, each shown beside what it saw and how to take it again, until it's dismissed or another goes up
+  const [refused, setRefused] = useState([]), urls = useRef(new Set());
+  useEffect(() => { if (!armed) return undefined; const t = setTimeout(() => setArmed(''), 4000); return () => clearTimeout(t); }, [armed]);
+  useEffect(() => () => { for (const u of urls.current) URL.revokeObjectURL(u); }, []);
+  if (!pics.length && !adds) return null;
+  const set = (list) => { P.pictures = asmPics(list); render(); };
+  const forget = (url) => { URL.revokeObjectURL(url); urls.current.delete(url); };
+  const dismiss = (url) => { forget(url); setRefused(list => list.filter(r => r.url !== url)); };
+  const add = async (e) => {
+    const files = [...e.target.files], room = ASM_PICS - pics.length; e.target.value = '';
+    if (!files.length) return;
+    if (room <= 0) { setLine({ text: `That’s ${ASM_PICS} pictures already. Remove one first.`, error: true }); return; }
+    const take = files.slice(0, room);
+    for (const r of refused) forget(r.url);
+    setRefused([]);
+    let added = 0;
+    setBusy(true);
+    for (const [i, file] of take.entries()) {
+      setLine({ text: take.length > 1 ? `Checking picture ${i + 1} of ${take.length}…` : 'Checking your picture…' });
+      let jpeg = null;
+      try { jpeg = await makerSmallerPhoto(file); set(await S.cloud.pieces.addPicture(P.owner, P.id, jpeg)); added++; }
+      catch (er) {
+        if (er && er.body && er.body.refused && jpeg) {
+          const url = URL.createObjectURL(jpeg); urls.current.add(url);
+          setRefused(list => [...list, { url, headline: str(er.body.headline, 200) || 'The check flagged something in this picture that Kobo can’t show.', tip: str(er.body.tip, 300) }]);
+          continue;
+        }
+        setBusy(false); setLine({ text: asmPicError(er), error: true }); return;
+      }
+    }
+    setBusy(false);
+    const said = [added === 1 ? 'Added: everyone sees it now.' : added ? `${added} added: everyone sees them now.` : '',
+      files.length > room ? `There was room for ${room} more.` : ''].filter(Boolean).join(' ');
+    setLine(said ? { text: said } : null);
+  };
+  const remove = async (id) => {
+    if (armed !== id) { setArmed(id); return; }
+    setArmed(''); setBusy(true);
+    try { set(await S.cloud.pieces.removePicture(P.owner, P.id, id)); setLine({ text: 'Removed.' }); }
+    catch (er) { setLine({ text: 'Couldn’t remove it just now. Try again.', error: true }); }
+    setBusy(false);
+  };
+  return (
+    <Box>
+      <AsmH>Pictures</AsmH>
+      {pics.length > 0 && (
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 2, mt: 2 }}>
+          {pics.map((x, i) => (
+            <Box key={x.id} sx={{ position: 'relative' }}>
+              <ButtonBase onClick={() => onPhoto(i)} aria-label={`Show picture ${i + 1} of ${pics.length}`} data-ga="piece-pic"
+                sx={{ display: 'block', width: '100%', borderRadius: 2, overflow: 'hidden', border: 1, borderColor: 'divider' }}>
+                <Box component="img" alt="" loading="lazy" src={assetSrc(x.id)} sx={{ width: '100%', aspectRatio: '1', objectFit: 'cover', display: 'block' }} />
+              </ButtonBase>
+              {removes && (armed === x.id
+                ? <Button size="small" variant="outlined" color="error" disabled={busy} onClick={() => remove(x.id)} data-ga="piece-pic-remove"
+                    sx={{ position: 'absolute', top: 4, right: 4, minHeight: 28, px: 2, bgcolor: 'background.paper', '&:hover': { bgcolor: 'background.paper' } }}>Remove</Button>
+                : <IconButton size="small" disabled={busy} onClick={() => remove(x.id)} aria-label={`Remove picture ${i + 1}`} title="Remove (tap again to confirm)" data-ga="piece-pic-x"
+                    sx={{ position: 'absolute', top: 4, right: 4, width: 32, height: 32, bgcolor: 'background.paper', border: 1, borderColor: 'divider', '&:hover': { bgcolor: 'background.paper' } }}><XIcon size={14} /></IconButton>)}
+            </Box>
+          ))}
+        </Box>
+      )}
+      {adds && (
+        <Stack direction="row" spacing={3} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 2, mt: 2 }}>
+          <Button component="label" size="small" variant="outlined" startIcon={busy ? <CircularProgress size={14} /> : <ImagePlusIcon size={16} />} disabled={busy || pics.length >= ASM_PICS} data-ga="piece-pic-add">
+            {busy ? 'Checking…' : 'Add pictures'}<input type="file" hidden accept="image/*" multiple onChange={add} />
+          </Button>
+          <AsmNote sx={{ flex: 1, minWidth: 180 }}>Up to {ASM_PICS} photos of the piece as you made it. Kobo checks each one before it shows, and adds none with people in them. They go up smaller, without where they were taken.</AsmNote>
+        </Stack>
+      )}
+      <Typography variant="body2" role="status" color={line && line.error ? 'error' : 'text.primary'} sx={{ mt: line ? 2 : 0 }}>{line ? line.text : ''}</Typography>
+      {refused.map(r => (
+        <Notice key={r.url} icon={false} sx={{ mt: 2 }}
+          action={<IconButton size="small" color="inherit" aria-label="Dismiss" onClick={() => dismiss(r.url)} data-ga="piece-pic-ok"><XIcon size={16} /></IconButton>}>
+          <Stack direction="row" spacing={3} sx={{ alignItems: 'flex-start' }}>
+            <Box component="img" src={r.url} alt="The picture that wasn’t added" sx={{ flex: 'none', width: 56, height: 56, objectFit: 'cover', borderRadius: 1.5 }} />
+            <Box role="status" sx={{ minWidth: 0 }}>
+              <Typography variant="body2" sx={{ fontWeight: 700 }}>Not added. {r.headline}</Typography>
+              {r.tip && <Typography variant="body2" sx={{ mt: 0.5 }}>{r.tip}</Typography>}
+              <Typography variant="caption" component="p" color="text.secondary" sx={{ mt: 1.5 }}>
+                Nobody saw it, and it’s been deleted. The check is automatic and can get it wrong:{' '}
+                <Link component="button" type="button" variant="caption" onClick={() => feedbackDialog('problem')} data-ga="piece-pic-wrong" sx={{ verticalAlign: 'baseline' }}>tell us if it did</Link>.
+              </Typography>
+            </Box>
+          </Stack>
+        </Notice>
+      ))}
+    </Box>
+  );
+}
+/* Photos, in the stage: the piece's pictures one at a time, with arrows, dots and a swipe; the steps and the slider wait. */
+function AsmPhotos({ pics, at, setAt, name, phone }) {
+  const n = pics.length, i = Math.min(at, n - 1), swipe = useRef(null);
+  const go = (d) => setAt((i + d + n) % n);
+  const round = { bgcolor: 'background.paper', border: 1, borderColor: 'divider', '&:hover': { bgcolor: 'background.paper' } };
+  return (
+    <Box role="group" aria-roledescription="carousel" aria-label={`Pictures of ${name}`} data-area="asm-photos"
+      onKeyDown={(e) => { if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); }}
+      onPointerDown={(e) => { swipe.current = e.clientX; }}
+      onPointerUp={(e) => { const dx = swipe.current === null ? 0 : e.clientX - swipe.current; swipe.current = null; if (n > 1 && Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); }}
+      sx={{ position: 'absolute', inset: 0, zIndex: 1, bgcolor: 'background.default', display: 'grid', gridTemplate: 'minmax(0, 1fr) / minmax(0, 1fr)', placeItems: 'center', touchAction: 'pan-y',
+        pt: '60px', pb: n > 1 ? 'calc(60px + env(safe-area-inset-bottom, 0px))' : 3, px: phone ? 1 : '68px' }}>
+      <Box component="img" key={pics[i].id} src={assetSrc(pics[i].id)} alt={`${name}: picture ${i + 1} of ${n}, by its maker`} draggable={false}
+        sx={{ maxWidth: '100%', maxHeight: '100%', minHeight: 0, objectFit: 'contain', display: 'block', borderRadius: 2, userSelect: 'none' }} />
+      {n > 1 && (
+        <>
+          <IconButton aria-label="Previous picture" onClick={() => go(-1)} data-ga="asm-photo-prev" sx={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', width: 44, height: 44, ...round }}><ChevronLeftIcon size={20} /></IconButton>
+          <IconButton aria-label="Next picture" onClick={() => go(1)} data-ga="asm-photo-next" sx={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', width: 44, height: 44, ...round }}><ChevronRightIcon size={20} /></IconButton>
+          <Stack direction="row" sx={{ position: 'absolute', left: '50%', bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', transform: 'translateX(-50%)', gap: 0.5, px: 1, borderRadius: 999, ...round }}>
+            {pics.map((x, j) => (
+              <ButtonBase key={x.id} onClick={() => setAt(j)} aria-label={`Picture ${j + 1}`} aria-current={j === i ? 'true' : undefined} data-ga="asm-photo-dot"
+                sx={{ width: 28, height: 36, display: 'grid', placeItems: 'center', borderRadius: 999 }}>
+                <Box component="span" sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: j === i ? 'primary.main' : 'text.disabled' }} />
+              </ButtonBase>
+            ))}
+          </Stack>
+        </>
+      )}
+    </Box>
+  );
+}
+function AsmPieceAbout({ P, onPhoto }) {
   const { pc, owner, id, by } = P, [armed, setArmed] = useState(false), [busy, setBusy] = useState(false);
   useEffect(() => { if (!armed) return undefined; const t = setTimeout(() => setArmed(false), 4000); return () => clearTimeout(t); }, [armed]);
   const off = async () => {
@@ -385,6 +669,7 @@ function AsmPieceAbout({ P }) {
   return (
     <>
       {pc.notes && <Typography variant="body2" sx={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{pc.notes}</Typography>}
+      <AsmPictures key={`${owner}/${id}`} P={P} onPhoto={onPhoto} />
       <RateBox type="piece" owner={owner} id={id} />
       {pc.offers.length > 0 && (
         <>
@@ -398,7 +683,7 @@ function AsmPieceAbout({ P }) {
       {(S.isAdmin || owner === S.uid) && (
         <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 2, pt: 3, borderTop: 1, borderColor: 'divider' }}>
           {S.isAdmin && <Button size="small" variant="outlined" data-pc="feature" onClick={() => featureDialog({ kind: 'piece', owner, id, name: pc.name })}>Feature on Explore…</Button>}
-          <Button size="small" variant="outlined" color="error" data-pc="off" disabled={busy} onClick={off}>{armed ? 'Click again to take it out' : 'Take out of Explore'}</Button>
+          <Button size="small" variant="outlined" color="error" data-pc="off" disabled={busy} onClick={off}>{armed ? ((P.pictures || []).length ? 'Click again: its pictures go too' : 'Click again to take it out') : 'Take out of Explore'}</Button>
         </Stack>
       )}
     </>
@@ -645,7 +930,11 @@ function AsmBody({ now, phone, page }) {
   useKobo();
   const kit = now.kit;
   const stage = useRef(null), ctrl = useRef(null), labels = useRef(null), info = useRef(null), closeBtn = useRef(null), tabsRef = useRef(null);
-  const [step, setStep] = useState(0), [x, setX] = useState(0), [tab, setTab] = useState('parts');
+  const [step, setStep] = useState(0), [x, setX] = useState(0), [tab, setTab] = useState('parts'), [look, setLook] = useState(asmLook);
+  const [opened, setOpened] = useState(0), nDrawers = kit.drawers ? kit.drawers.length : 0;
+  // Photos: the maker's pictures in the stage, in place of the 3D (a published piece's, when it has some)
+  const pics = (kit.piece && kit.piece.pictures) || [], [photos, setPhotos] = useState(false), [photoAt, setPhotoAt] = useState(0), showPhotos = photos && pics.length > 0;
+  const looks = pics.length ? [...ASM_LOOKS, ['photos', 'Photos']] : ASM_LOOKS;
   // the panel's tabs (UI_CONTROLS: the page's one row of tabs): About for a published piece or a product with something to say
   const tabs = [...(asmAboutOn(kit) ? [['about', 'About']] : []), ['parts', 'Parts'], ['shop', 'Shopping']];
   const shown = tabs.some(([k]) => k === tab) ? tab : tabs[0][0];
@@ -662,8 +951,8 @@ function AsmBody({ now, phone, page }) {
     const was = gaScreenNow; gaScreenNow = 'guide';
     closeBtn.current && closeBtn.current.focus();
     return () => {
-      ro.disconnect(); cancelAnimationFrame(asmAnim);
-      disposeTree(A.root); A.root.clear(); asmState = null; A.el = A.ctrl = null;
+      ro.disconnect(); cancelAnimationFrame(asmAnim); cancelAnimationFrame(asmDrawerAnim);
+      asmDisposeLooks(); disposeTree(A.root); A.root.clear(); asmState = null; A.el = A.ctrl = null;
       pauseRoom(false); gaScreenNow = was;
     };
   }, []);
@@ -671,11 +960,14 @@ function AsmBody({ now, phone, page }) {
   useLayoutEffect(() => {
     const was = now.keep && asmState ? { step: asmState.step, e: asmState.target ?? asmState.e, scroll: info.current.scrollTop } : null;
     cancelAnimationFrame(asmAnim);
+    cancelAnimationFrame(asmDrawerAnim);
     asmState = asmBuild(kit, [...labels.current.children], setStep, setX);
-    setStep(0); setX(0);
+    asmState.setOpened = setOpened;
+    asmApplyLook();
+    setStep(0); setX(0); setOpened(0);
     asmResize();
     if (was) { asmState.e = was.e; setX(Math.round(was.e * 100)); asmGoStep(Math.min(was.step, kit.steps.length), was.e); info.current.scrollTop = was.scroll; return; }
-    info.current.scrollTop = 0; setTab(asmAboutOn(kit) ? 'about' : 'parts'); asmFit(); asmGoStep(0);
+    info.current.scrollTop = 0; setTab(asmAboutOn(kit) ? 'about' : 'parts'); setPhotos(false); setPhotoAt(0); asmFit(); asmGoStep(0);
   }, [now.n]);
   return (
     <>
@@ -697,7 +989,16 @@ function AsmBody({ now, phone, page }) {
         <Box ref={labels} aria-hidden="true" sx={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
           {kit.pieces.map((pc, i) => <AsmTag key={i} hidden sx={{ position: 'absolute', transform: 'translate(-50%, -50%)' }}>{pc.letter}</AsmTag>)}
         </Box>
-        <Stack ref={ctrl} direction="row" sx={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', flexWrap: 'wrap', gap: 2, justifyContent: 'center', alignItems: 'center', pointerEvents: 'none', '& > *': { pointerEvents: 'auto' } }}>
+        {showPhotos && <AsmPhotos pics={pics} at={photoAt} setAt={setPhotoAt} name={kit.title} phone={phone} />}
+        {/* how it's shown (UI_CONTROLS: display options, the stage's top right, as the projector's Guide · Result): three ways of
+            drawing it, and the maker's pictures when there are some */}
+        <ToggleButtonGroup exclusive size="small" value={showPhotos ? 'photos' : look} aria-label="Look"
+          onChange={(e, v) => { if (!v) return; if (v === 'photos') { setPhotos(true); return; } setPhotos(false); asmPickLook(v); setLook(v); }}
+          sx={{ position: 'absolute', top: 12, right: 12, zIndex: 2, bgcolor: 'background.paper', borderRadius: 999 }}>
+          {looks.map(([k, label]) => <ToggleButton key={k} value={k} data-ga={`asm-look:${k}`} sx={{ minHeight: 36, px: phone ? 2 : 3 }}>{label}</ToggleButton>)}
+        </ToggleButtonGroup>
+        {/* hidden, not removed, under Photos: the stage keeps its measure of them (asmResize) */}
+        <Stack ref={ctrl} direction="row" aria-hidden={showPhotos || undefined} sx={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', flexWrap: 'wrap', gap: 2, justifyContent: 'center', alignItems: 'center', pointerEvents: 'none', visibility: showPhotos ? 'hidden' : 'visible', '& > *': { pointerEvents: 'auto' } }}>
           {/* what the step says, over the 3D it describes (on a phone only in a step: All needs no words there) */}
           <Paper variant="outlined" aria-live="polite" hidden={!step && phone} sx={{ flexBasis: '100%', maxWidth: 560, px: 3, py: 2, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
             <Typography component="b" variant="caption" sx={{ fontWeight: 700, color: 'primary.main' }}>{step ? `Step ${step} of ${kit.steps.length}` : 'All the parts'}</Typography>
@@ -713,6 +1014,13 @@ function AsmBody({ now, phone, page }) {
               onChange={(e, v) => { if (!asmState) return; cancelAnimationFrame(asmAnim); asmState.e = asmState.target = v / 100; setX(v); asmDraw(); }} />
             <span>Apart</span>
           </Stack>
+          {/* the drawers out on their runners (UI_CONTROLS: a setting, so a switch); a tap on one opens or shuts just that one */}
+          {nDrawers > 0 && (
+            <FormControlLabel label="Open the drawers" title="Or tap a drawer to open or shut it"
+              control={<Switch size="small" checked={opened === nDrawers} data-ga="asm-drawers" onChange={(e, on) => asmOpen(kit.drawers.map((_, i) => i), on ? 1 : 0)} />}
+              sx={{ m: 0, pl: 2, pr: 4, minHeight: 44, gap: 1, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 999,
+                '& .MuiFormControlLabel-label': { fontSize: 12, fontWeight: 700, color: 'text.secondary' } }} />
+          )}
         </Stack>
       </Box>
       {/* the panel: the summary stays and the tab scrolls; on a phone all of it scrolls, the tabs sticking at its top */}
@@ -725,7 +1033,7 @@ function AsmBody({ now, phone, page }) {
         </Tabs>
         <Box ref={phone ? null : info} role="tabpanel" id="asm-tabpanel" aria-labelledby={`asm-tab-${shown}`}
           sx={{ ...(phone ? {} : { flex: 1, minHeight: 0, overflow: 'auto' }), p: 4, display: 'flex', flexDirection: 'column', gap: 3 }}>
-          {shown === 'about' ? <AsmAbout kit={kit} /> : shown === 'shop' ? <AsmShopping kit={kit} /> : <AsmParts kit={kit} />}
+          {shown === 'about' ? <AsmAbout kit={kit} onPhoto={(i) => { setPhotoAt(i); setPhotos(true); }} /> : shown === 'shop' ? <AsmShopping kit={kit} /> : <AsmParts kit={kit} />}
         </Box>
       </Box>
     </>

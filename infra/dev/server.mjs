@@ -2,7 +2,7 @@
    Sign-in is simulated: the app shows a name prompt instead of Cognito. Usage: npm run dev, then open http://localhost:8080 */
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeHandler, ROUTES as API_ROUTES } from '../lambda/api.mjs';
@@ -26,7 +26,10 @@ export function devLlm(env = process.env) {
   return null;
 }
 
-export function devApp({ dataFile = join(here, '.data.json'), blobDir = dataFile ? join(here, '.blobs') : null, llm = null } = {}) {
+/* A piece's pictures here: every picture passes its check, or, with refuse (KOBO_MODERATE), every one is refused, to try how the
+   page says so: 'face' as if there were a person in it, a category of Rekognition's ('Alcohol', 'Swimwear or Underwear', 'Explicit',
+   'Violence'…) as if it saw that, anything else as something unnamed. No picture leaves this PC. */
+export function devApp({ dataFile = join(here, '.data.json'), blobDir = dataFile ? join(here, '.blobs') : null, llm = null, refuse = '' } = {}) {
   // Uploaded pictures and models: kept in dev/.blobs/ next to the saved homes, so a restart doesn't lose them.
   // With no data file (the browser tests), everything stays in memory.
   const mem = new Map();
@@ -38,8 +41,24 @@ export function devApp({ dataFile = join(here, '.data.json'), blobDir = dataFile
       const b = { data: readFileSync(join(blobDir, id)), type: readFileSync(join(blobDir, id + '.type'), 'utf8') };
       mem.set(id, b); return b;
     },
+    del: (id) => { mem.delete(id); if (blobDir && /^[0-9a-f]{32}$/.test(id)) for (const f of [id, id + '.type']) rmSync(join(blobDir, f), { force: true }); },
   };
-  const api = makeHandler({ db: new FakeDb(dataFile), table: 'dev', llm, presign: async ({ key, type }) => ({ url: '/dev-upload', fields: { key, 'Content-Type': type } }) });
+  const pending = new Map();                // pictures waiting for their check (_pending/ on AWS): in memory only
+  const pendingId = (key) => (/^_pending\/([0-9a-f]{32})$/.exec(key) || [])[1];
+  const blobId = (key) => (/^_blob\/([0-9a-f]{32})$/.exec(key) || [])[1];
+  const moderate = async (key) => {
+    if (!pending.has(pendingId(key))) throw Object.assign(new Error('not uploaded'), { name: 'InvalidS3ObjectException' });
+    if (!refuse) return { labels: [], faces: [] };
+    if (refuse === 'face') return { labels: [], faces: [{ confidence: 99.5, area: 0.08 }] };
+    const top = refuse === 'refuse' ? 'Refused here' : refuse;
+    return { labels: [{ name: top, top, confidence: 99 }], faces: [] };
+  };
+  const store = {
+    copy: async (from, to) => { const b = pending.get(pendingId(from)); if (!b || !blobId(to)) throw new Error('nothing to copy'); blobs.set(blobId(to), b); },
+    del: async (key) => { if (pendingId(key)) pending.delete(pendingId(key)); else if (blobId(key)) blobs.del(blobId(key)); },
+  };
+  const api = makeHandler({ db: new FakeDb(dataFile), table: 'dev', llm, moderate, store,
+    presign: async ({ key, type }) => ({ url: '/dev-upload', fields: { key, 'Content-Type': type } }) });
   const match = (method, path) => {
     for (const r of ROUTES) {
       const [m, pattern] = r.split(' ');
@@ -80,9 +99,11 @@ export function devApp({ dataFile = join(here, '.data.json'), blobDir = dataFile
     }
     if (path === '/dev-upload' && req.method === 'POST') {
       const f = multipart(await body(req), req.headers['content-type']);
-      const id = /^_blob\/([0-9a-f]{32})$/.exec(f.key || '');      // only ids the API hands out: no paths from the browser
-      if (!id || !f.file) return send(400, '{}');
-      blobs.set(id[1], { data: f.file, type: f['Content-Type'] });
+      // only keys the API hands out: no paths from the browser
+      const id = blobId(f.key || ''), wait = pendingId(f.key || '');
+      if (!(id || wait) || !f.file) return send(400, '{}');
+      if (wait) pending.set(wait, { data: f.file, type: f['Content-Type'] });
+      else blobs.set(id, { data: f.file, type: f['Content-Type'] });
       return send(204, '');
     }
     if (path.startsWith('/_blob/')) { const b = blobs.get(path.slice(7)); return b ? send(200, b.data, b.type) : send(404, ''); }
@@ -101,7 +122,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const data = process.env.KOBO_DATA ? join(here, process.env.KOBO_DATA) : undefined;
   const llm = devLlm();
   if (llm) console.log('Describe it is on (' + (process.env.DEEPSEEK_API_KEY ? 'DeepSeek’s API' : process.env.LLM_BASE_URL) + ')');
-  const handler = devApp({ ...(data ? { dataFile: data, blobDir: data + '.blobs' } : {}), llm });
+  const refuse = String(process.env.KOBO_MODERATE || '').slice(0, 80);
+  if (refuse) console.log(`Every picture added to a piece is refused (KOBO_MODERATE=${refuse})`);
+  const handler = devApp({ ...(data ? { dataFile: data, blobDir: data + '.blobs' } : {}), llm, refuse });
   const listen = (port) => {
     const server = createServer(handler);
     server.once('error', (e) => {

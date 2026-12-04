@@ -8,6 +8,7 @@ A proof-of-concept setup where everything is paid per use. Nothing runs, or bill
 | Data | DynamoDB, one table, on-demand | Pay per read and write, no capacity reserved. With `keepData` (set for the live app) point-in-time recovery is on: any second of the last 35 days can be restored, billed per GB stored (about $0.20 a GB a month, cents for Kobo). Invites and old versions carry a time to live (`expiresAt`), so DynamoDB deletes them itself, at no charge. |
 | API | HTTP API (the cheaper API Gateway type) + one Lambda on ARM, 256 MB | Pay per request. Throttled to 10 requests a second (bursts of 20) so a bug or a bot can't run up a bill. |
 | Pictures and 3D models | S3, uploaded straight from the browser, served through CloudFront at `/_blob/` | At most 10 MB per file. With `keepData` the bucket keeps a replaced or deleted file for 30 days, then drops it. |
+| A piece's pictures | Rekognition (`DetectModerationLabels` and `DetectFaces`), in the stack's region | Pay per picture: two calls, about $0.002 together (check your region's prices). Nothing when nobody adds one. At most 20 checks a person a day. See [A piece's pictures](#a-pieces-pictures). |
 | Sign-in | Cognito, Lite plan, its hosted sign-in page | Free allowance of monthly users. |
 | Logs | CloudWatch | Kept for one week. |
 | IKEA catalogue | Bundled in the Lambda | Stores nothing, needs no seeding. |
@@ -124,6 +125,19 @@ To turn it on:
    A standard parameter with AWS's own key costs nothing. To change the key later, add `--overwrite`; a running Lambda keeps the old one until it next starts cold.
 3. Set `design` to `true` in `cdk.json` (or pass `-c design=true`) and deploy. The Lambda may read that one parameter, and decrypt it only through Parameter Store; `config.json` tells the app to show Describe it.
 
+## A piece's pictures
+
+A published piece's maker adds up to six photos of it (`lambda/pictures.mjs`; tests in `test/pictures.test.mjs`). How it's made shows them under Photos and in the piece's About tab. Nothing is shown before an automatic check:
+
+1. The app redraws the photo as a JPEG at most 1,600 pixels across, which also drops its location, and asks `POST /api/uploads` with `purpose: "picture"` where to post it. It may only post a JPEG of at most 5 MB, to `_pending/<id>`, which CloudFront doesn't serve.
+2. `POST /api/pieces/{owner}/{id}/pictures` with `{ blob }` asks for the check. Only the piece's maker may (any admin, on Kobo's own pieces), 20 a day each (`PICTURE_DAY`; admins have no limit), and a piece with six already checks nothing (409).
+3. The API asks Rekognition what's in the picture, where it waits (`moderate` in `lambda/api.mjs`): its moderation labels from 30% confidence and its faces. `pictureVerdict` decides. A picture that passes is copied to `_blob/<id>` and added to the piece's `PICS#` row; one that doesn't is deleted and the app hears 422 with `refused: true`, a `reason` (`face`, `nudity`, `underwear`, `alcohol`, `tobacco`, `violence`, `gambling`, `gesture`, `hate`, `disturbing` or `other`), a `headline` saying what the check saw and a `tip` saying how to take the picture again (`refusalFor` in `lambda/pictures.mjs`; never how sure the check was). The app shows them beside the refused picture. Either way `_pending/` keeps nothing, and the log keeps only the labels' names and confidences and how many faces there were, never the picture or whose it is.
+
+- The policy is `pictureVerdict` in `lambda/pictures.mjs`. The owner chose to ship it strict (4 December 2026) and tune it from the log's findings once real pictures come in: any moderation label at 50% or more refuses the picture, and so does a face Rekognition is 90% sure of that covers more than 1% of it.
+- The pictures have a row of their own (`PICS#`), so publishing the piece again keeps them. `DELETE /api/pieces/{owner}/{id}/pictures/{blob}` (its maker or an admin) removes one; taking the piece out of Explore deletes them all. CloudFront keeps its copy of a removed picture for up to a day: the API doesn't clear it, as the Lambda naming its own distribution would make the stack depend on itself.
+- `_pending/` empties itself: a lifecycle rule deletes anything there after a day (an upload never checked), and with `keepData` its old versions too, a refused picture's included.
+- Without `moderate` and `store` (`makeHandler`), adding a picture answers 503. The dev server passes every picture, or refuses every one with `KOBO_MODERATE`: `face` as if a person were in it, a Rekognition category (`Alcohol`, `Swimwear or Underwear`, `Explicit`…) as if it saw that, `refuse` as something unnamed. No picture leaves the PC.
+
 ## The landing page
 
 `../landing` is the page at the main address (`zone` in `cdk.json`, kobo.design), with www sent on to it. It has a CDK app of its own, `bin/landing.mjs`, and one stack, `KoboLanding`, in us-east-1 (`lib/kobo-landing-stack.mjs`): a private bucket, CloudFront, a certificate and the DNS records. Deploying it never touches the app, and `cdk deploy --all` never touches it.
@@ -151,7 +165,7 @@ npm run dev        # http://localhost:8080, or the next free port if 8080 is tak
 npm test           # API tests
 ```
 
-The dev server runs the real API code against an in-memory table (saved in `dev/.data.json`), stores uploads in memory, and replaces Cognito with a name prompt. Sign in as `dev-admin` to act as an admin.
+The dev server runs the real API code against an in-memory table (saved in `dev/.data.json`), stores uploads in memory, and replaces Cognito with a name prompt. Sign in as `dev-admin` to act as an admin. A piece's pictures pass their check here, unless `KOBO_MODERATE` makes every one fail (`face`, a category such as `Alcohol`, or `refuse`; see [A piece's pictures](#a-pieces-pictures)).
 
 Describe it is off in the dev server unless your shell names a model (`devLlm` in `dev/server.mjs`): `DEEPSEEK_API_KEY` asks DeepSeek's API as the live app does (`DEEPSEEK_MODEL` to pick another model), or `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY` ask any OpenAI-style endpoint, such as a gateway on your PC, with no time limit (`LLM_THINKING=on` leaves the model's thinking on). Never put a key in a file in this repository.
 
@@ -163,6 +177,9 @@ One table, keys `PK` and `SK`, and one index `GSI1`:
 | --- | --- | --- | --- |
 | `USER#<sub>` | `DRAFT#<id>` | A person's home: theirs, and whoever they share it with. `rev` counts its saves | |
 | `USER#<sub>` | `HOME#<id>` | A published home and its summary | `PUBLISHED` / time, newest first |
+| `USER#<sub>` | `PIECE#<id>` | A piece of furniture published as a project, its summary, and `house` when an admin published it as Kobo | `PIECES` / time, newest first |
+| `USER#<owner>` | `PICS#<id>` | That piece's pictures (`pictures`: each one's blob id and when it was added, at most six) and `rev`, which every change expects as it read it. Deleted with the piece | |
+| `USER#<sub>` | `PICDAY#<yyyy-mm-dd>` | How many pictures someone had checked that day (`n`, at most 20); gone two days later (`expiresAt`) | |
 | `USER#<member>` | `SHARED#<owner>#<id>` | A home shared with someone (their side): what they can do, whose it is | |
 | `USER#<owner>` | `MEMBER#<id>#<member>` | The same share (the owner's side) | |
 | `USER#<owner>` | `PENDING#<id>#<hash>` | An invite not used yet (the owner's side) | |

@@ -19,7 +19,7 @@
 <main>
   <p><a href="./#explore">← Back to Kobo</a></p>
   <h1>Privacy</h1>
-  <p class="muted">Kobo (kobo.design), a 3D home planner. This version: 3 December 2026.</p>
+  <p class="muted">Kobo (kobo.design), a 3D home planner. This version: 4 December 2026.</p>
 
   <h2>What Kobo keeps, and where</h2>
   <ul>
@@ -27,6 +27,13 @@
     <li><b>What you make:</b> your homes, your looks, your lists and anything you upload, kept in Kobo's database and storage on Amazon Web Services in Ireland (eu-west-1). Only you, and the people you share a home with, see your homes, until you publish one.</li>
     <li><b>What you publish</b> (a home, a piece of furniture as a project, a rating) is public, with the name on your account, on a page of your projects. Kobo shows how many people saved a project in their lists, never who; your lists stay yours unless you share one.</li>
     <li><b>In your browser:</b> your choice of units, your answer about analytics, and, before you sign in or in the offline app, your homes themselves.</li>
+  </ul>
+
+  <h2>Pictures of a piece you published</h2>
+  <ul>
+    <li><b>Up to six photos</b> of a piece you published, which anyone can then see on its page. Kobo makes each one smaller in your browser before it goes up, which also leaves behind its metadata, the place it was taken included.</li>
+    <li><b>Each one is checked first</b>, automatically, by Amazon Rekognition in Ireland (eu-west-1): it looks for nudity, violence and other things Kobo won't show, and for people's faces. A picture it flags, or one with a person in it, is never shown: it's deleted at once, and the storage's backup copy of it within two days. Kobo keeps only a note of what the check found (words like “Alcohol”, never the picture or whose it was) in a log kept for a week, and how many pictures you had checked that day (20 at most), deleted after two days.</li>
+    <li>Remove a picture at any time from the piece's page; taking the piece out of Explore removes them all. Amazon CloudFront's cache can still show a removed picture for up to a day, and the storage keeps a backup copy for 30 days, as it does with anything deleted.</li>
   </ul>
 
   <h2>If you list your services as a maker</h2>

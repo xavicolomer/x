@@ -4,6 +4,8 @@
      USER#<sub>      DRAFT#<id>              a person's home: theirs, and the people they share it with   doc, rev, savedBy, savedByName, lastVer
      USER#<sub>      HOME#<id>               a published home; GSI1 = PUBLISHED / time     doc, summary, owner, ownerName
      USER#<sub>      PIECE#<id>              a piece of furniture published as a project; GSI1 = PIECES / time   doc, summary, owner, ownerName, house
+     USER#<owner>    PICS#<id>               that piece's pictures, its maker's, each checked before it's shown (pictures.mjs)   owner, id, pictures [{ id, at }], rev
+     USER#<sub>      PICDAY#<yyyy-mm-dd>     how many pictures they had checked that day   n, expiresAt
      USER#<member>   SHARED#<owner>#<id>     a home shared with someone (their side)       owner, id, role, ownerName, addedAt
      USER#<owner>    MEMBER#<id>#<member>    the same share (the owner's side)             member, name, role, addedAt
      USER#<owner>    PENDING#<id>#<hash>     an invite not used yet (the owner's side)     hash, role, createdAt, expiresAt
@@ -41,7 +43,7 @@
    the list read-only; turning sharing off deletes it, and turning it on again makes a new one, so an old link opens nothing. */
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, DeleteCommand, QueryCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
-import { S3Client } from '@aws-sdk/client-s3';
+import { S3Client, CopyObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
 import { randomBytes, createHash } from 'node:crypto';
 import ikea from '../../src/data/ikea-es.json' with { type: 'json' };
@@ -51,6 +53,7 @@ import bruguer from '../../src/data/bruguer.json' with { type: 'json' };
 import titanlux from '../../src/data/titanlux.json' with { type: 'json' };
 import proa from '../../src/data/proa.json' with { type: 'json' };
 import { designPrompt, readDesign, readFit, chatLlm } from './design.mjs';
+import { MAX_PIECE_PICTURES, PICTURE_DAY, PICTURE_BYTES, pictureVerdict, readCheck, refusalFor } from './pictures.mjs';
 
 const MAX_DOC = 350 * 1024;              // DynamoDB items are at most 400 KB
 const MAX_SUMMARY = 4 * 1024;
@@ -158,11 +161,14 @@ export function cleanMaker(d, allowed) {
   return { doc, missing };
 }
 
-/* db: a DynamoDB document client (anything with send(command)); presign({ key, type }) -> { url, fields }.
+/* db: a DynamoDB document client (anything with send(command)); presign({ key, type, max }) -> { url, fields } (max: bytes, else
+   MAX_UPLOAD).
    mail({ to, subject, text }): sends one plain-text email (none: Kobo sends none); adminEmail: where admins are told a maker waits;
    site: the app's address, for the links in emails. llm(messages) -> { text, model }: asks the model behind Describe it (design.mjs;
-   none: the route says it's off). */
-export function makeHandler({ db, presign, table, now = () => Date.now(), builtinShops = BUILTIN_SHOPS, mail = null, adminEmail = '', site = '', llm = null }) {
+   none: the route says it's off). A piece's pictures (pictures.mjs; either missing: adding one says it's off): moderate(key) ->
+   { labels, faces } as readCheck gives them, for the upload at key; store: { copy(from, to), del(key) } on the uploads' keys. */
+export function makeHandler({ db, presign, table, now = () => Date.now(), builtinShops = BUILTIN_SHOPS, mail = null, adminEmail = '', site = '', llm = null,
+  moderate = null, store = null }) {
   const json = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }, body: JSON.stringify(body) });
   const fail = (statusCode, message) => json(statusCode, { error: message });
   const who = (ev) => {
@@ -200,12 +206,13 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
   const under = (pk, prefix, max = 300) => queryAll({ KeyConditionExpression: 'PK = :p AND begins_with(SK, :s)', ExpressionAttributeValues: { ':p': pk, ':s': prefix } }, max);
   const secs = (ms) => Math.floor(ms / 1000);
   const live = (item) => !!item && !(item.expiresAt && item.expiresAt * 1000 <= now());
-  // one more request to DeepSeek today, if they have one left (the count can't be raced past: each write expects the count it read)
-  const countDesign = async (sub) => {
-    const key = { PK: `USER#${sub}`, SK: `DESIGN#${new Date(now()).toISOString().slice(0, 10)}` };
+  // one more of something a person may do max times a day (DESIGN#: asking DeepSeek; PICDAY#: a picture's check), if they have one
+  // left (the count can't be raced past: each write expects the count it read)
+  const countDay = async (sub, prefix, max) => {
+    const key = { PK: `USER#${sub}`, SK: `${prefix}${new Date(now()).toISOString().slice(0, 10)}` };
     for (let i = 0; i < 4; i++) {
       const it = await get(key), n = (it && it.n) || 0;
-      if (n >= DESIGN_DAY) return false;
+      if (n >= max) return false;
       try {
         await put({ ...key, n: n + 1, expiresAt: Math.floor(now() / 1000) + 2 * 86400 }, it
           ? { ConditionExpression: '#n = :n', ExpressionAttributeNames: { '#n': 'n' }, ExpressionAttributeValues: { ':n': n } }
@@ -215,6 +222,7 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
     }
     return false;
   };
+  const countDesign = (sub) => countDay(sub, 'DESIGN#', DESIGN_DAY);
   const refused = (e) => e && (e.name === 'ConditionalCheckFailedException' || e.name === 'TransactionCanceledException');
   /* ----- the AI wallet (FREE_MONTH) ----- */
   const walletKey = (sub) => ({ PK: `USER#${sub}`, SK: 'WALLET' });
@@ -419,6 +427,26 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
     .map(t => [`${t.owner}#${t.id}`, t.count || 0]));
   const nameList = (ids, names) => ids.map(s => names.get(s) || s).join(', ');
 
+  /* ----- a piece's pictures (pictures.mjs): a row of their own, so publishing the piece again keeps them ----- */
+  const pieceKey = (owner, id) => ({ PK: `USER#${owner}`, SK: `PIECE#${id}` });
+  const picsKey = (owner, id) => ({ PK: `USER#${owner}`, SK: `PICS#${id}` });
+  const picsOf = (it) => (it && Array.isArray(it.pictures) ? it.pictures : []).map(x => ({ id: x.id, at: x.at }));
+  // change(pictures) -> the new list, or false to leave it as it is; written conditional on the row as it was read
+  const changePics = async (owner, id, change) => {
+    for (let i = 0; i < 4; i++) {
+      const it = await get(picsKey(owner, id)), before = picsOf(it), after = change(before);
+      if (after === false) return { pictures: before, changed: false };
+      try {
+        await put({ ...picsKey(owner, id), owner, id, pictures: after, rev: ((it && it.rev) || 0) + 1, updatedAt: now() }, it
+          ? { ConditionExpression: '#r = :r', ExpressionAttributeNames: { '#r': 'rev' }, ExpressionAttributeValues: { ':r': it.rev || 0 } }
+          : { ConditionExpression: 'attribute_not_exists(PK)' });
+        return { pictures: after, changed: true };
+      } catch (e) { if (!refused(e)) throw e; }
+    }
+    throw new Error('the pictures changed too often at once');
+  };
+  const dropObject = (key) => store.del(key).catch(e => console.error('upload not deleted:', key.split('/')[0], e && (e.name || e.message)));
+
   return async (ev) => {
     const route = ev.routeKey, p = ev.pathParameters || {}, u = who(ev);
     if (p.id !== undefined && !ID.test(p.id)) return fail(400, 'Bad id');
@@ -428,6 +456,7 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
     if (p.invite !== undefined && !HASH.test(p.invite)) return fail(400, 'Bad invite');
     if (p.kind !== undefined && !Object.hasOwn(KINDS, p.kind)) return fail(400, 'Bad kind');
     if (p.token !== undefined && !TOKEN.test(p.token)) return fail(400, 'Bad link');
+    if (p.blob !== undefined && !BLOB_ID.test(p.blob)) return fail(400, 'Bad picture');
     try {
       switch (route) {
         // ----- public reads -----
@@ -444,8 +473,8 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
           return json(200, { pieces: items.map(i => ({ owner: i.owner, id: i.id, ownerName: i.ownerName, house: !!i.house, summary: i.summary, updatedAt: i.updatedAt, rating: t.get(`${i.owner}#${i.id}`) || null, saves: sv.get(`${i.owner}#${i.id}`) || 0 })) });
         }
         case 'GET /api/pieces/{owner}/{id}': {
-          const it = await get({ PK: `USER#${p.owner}`, SK: `PIECE#${p.id}` });
-          return it ? json(200, { doc: it.doc, ownerName: it.ownerName, house: !!it.house }) : fail(404, 'Not published');
+          const [it, pics] = await Promise.all([get(pieceKey(p.owner, p.id)), get(picsKey(p.owner, p.id))]);
+          return it ? json(200, { doc: it.doc, ownerName: it.ownerName, house: !!it.house, pictures: picsOf(pics) }) : fail(404, 'Not published');
         }
         case 'GET /api/shops': {
           const items = await queryAll({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :p', ExpressionAttributeValues: { ':p': 'SHOPS' } });
@@ -506,8 +535,53 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
         }
         case 'DELETE /api/pieces/{owner}/{id}': {
           if (p.owner !== u.sub && !u.admin) return fail(403, 'Only its owner can take this piece out of Explore');
-          await del({ PK: `USER#${p.owner}`, SK: `PIECE#${p.id}` });
+          const pics = picsOf(await get(picsKey(p.owner, p.id)));
+          await del(pieceKey(p.owner, p.id));
+          if (pics.length) {                       // its pictures go with it (CloudFront's copies expire within a day)
+            await del(picsKey(p.owner, p.id));
+            if (store) for (const x of pics) await dropObject(`_blob/${x.id}`);
+          }
           return json(200, { ok: true });
+        }
+        // ----- a piece's pictures: its maker adds them (any admin, on Kobo's own), each checked before anyone sees it -----
+        case 'POST /api/pieces/{owner}/{id}/pictures': {
+          const b = readBody(ev), blob = b && b.blob;
+          if (typeof blob !== 'string' || !BLOB_ID.test(blob)) return fail(400, 'Bad picture');
+          const piece = await get(pieceKey(p.owner, p.id));
+          if (!piece) return fail(404, 'Not published');
+          if (p.owner !== u.sub && !(piece.house && u.admin)) return fail(403, 'Only its maker adds pictures to this piece');
+          if (!moderate || !store) return fail(503, 'Adding pictures isn’t switched on here');
+          const full = `A piece has at most ${MAX_PIECE_PICTURES} pictures: remove one first`;
+          if (picsOf(await get(picsKey(p.owner, p.id))).length >= MAX_PIECE_PICTURES) return fail(409, full);
+          if (!u.admin && !(await countDay(u.sub, 'PICDAY#', PICTURE_DAY))) return fail(429, `That’s today’s ${PICTURE_DAY} pictures; try again tomorrow`);
+          const pending = `_pending/${blob}`;
+          let seen;
+          try { seen = await moderate(pending); } catch (e) {
+            await dropObject(pending);
+            if (e && /InvalidS3Object|NoSuchKey|InvalidImageFormat|ImageTooLarge/.test(e.name || '')) return fail(400, 'Kobo couldn’t read that picture. Try a JPEG photo');
+            throw e;
+          }
+          const v = pictureVerdict(seen);
+          // what the check saw, never the picture or whose it is
+          console.log('picture check', JSON.stringify({ ok: v.ok, why: v.why, labels: seen.labels.map(l => `${l.top}/${l.name} ${Math.round(l.confidence)}`), faces: seen.faces.length }));
+          if (!v.ok) {                              // what was seen, and what to do: the maker reads it beside the picture
+            await dropObject(pending);
+            const r = refusalFor(v.why);
+            return json(422, { error: `${r.headline} ${r.tip}`, refused: true, ...r });
+          }
+          await store.copy(pending, `_blob/${blob}`);
+          await dropObject(pending);
+          const r = await changePics(p.owner, p.id, (pics) => pics.some(x => x.id === blob) ? pics
+            : pics.length >= MAX_PIECE_PICTURES ? false : [...pics, { id: blob, at: now() }]);
+          if (!r.changed) { await dropObject(`_blob/${blob}`); return fail(409, full); }
+          return json(200, { pictures: r.pictures });
+        }
+        case 'DELETE /api/pieces/{owner}/{id}/pictures/{blob}': {
+          if (p.owner !== u.sub && !u.admin) return fail(403, 'Only its maker removes pictures from this piece');
+          if (!store) return fail(503, 'Removing pictures isn’t switched on here');
+          const r = await changePics(p.owner, p.id, (pics) => pics.some(x => x.id === p.blob) ? pics.filter(x => x.id !== p.blob) : false);
+          if (r.changed) await dropObject(`_blob/${p.blob}`);
+          return json(200, { pictures: r.pictures });
         }
         // ----- ratings: yours, and rating someone's home or piece -----
         case 'GET /api/me/ratings': {
@@ -916,6 +990,12 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
         }
         case 'POST /api/uploads': {
           const b = readBody(ev);
+          if (b && b.purpose === 'picture') {       // a piece's picture: it waits in _pending/, unseen, for its check (pictures.mjs)
+            if (b.type !== 'image/jpeg') return fail(400, 'Pictures go up as JPEG photos');
+            if (!(b.size > 0 && b.size <= PICTURE_BYTES)) return fail(413, 'That picture is too big');
+            const id = randomBytes(16).toString('hex');
+            return json(200, { id, ...(await presign({ key: `_pending/${id}`, type: b.type, max: PICTURE_BYTES })) });
+          }
           if (!b || !UPLOAD_TYPES.has(b.type)) return fail(400, 'That file type isn’t supported');
           if (!(b.size > 0 && b.size <= MAX_UPLOAD)) return fail(413, 'Files can be at most 10 MB');
           const id = randomBytes(16).toString('hex');
@@ -937,6 +1017,7 @@ export const ROUTES = [
   ['GET', '/api/pieces'], ['GET', '/api/pieces/{owner}/{id}'],
   ['PUT', '/api/homes/{id}', true], ['DELETE', '/api/homes/{owner}/{id}', true],
   ['PUT', '/api/pieces/{id}', true], ['DELETE', '/api/pieces/{owner}/{id}', true],
+  ['POST', '/api/pieces/{owner}/{id}/pictures', true], ['DELETE', '/api/pieces/{owner}/{id}/pictures/{blob}', true],
   ['GET', '/api/me/ratings', true], ['PUT', '/api/me/ratings/{kind}/{owner}/{id}', true],
   ['GET', '/api/lists/{token}'], ['GET', '/api/me/lists', true], ['PUT', '/api/me/lists/{id}', true], ['DELETE', '/api/me/lists/{id}', true],
   ['POST', '/api/me/lists/{id}/link', true], ['DELETE', '/api/me/lists/{id}/link', true],
@@ -957,7 +1038,7 @@ export const ROUTES = [
 
 /* In Lambda: the real clients, configured from the environment. Email goes through SES when the stack set MAIL_FROM (infra/README.md,
    "Email"); its client is the Lambda runtime's own copy of the SDK, loaded on the first email (the bundle leaves it out). */
-let real = null, sesv2 = null, designKey = null;
+let real = null, sesv2 = null, designKey = null, rekognition = null;
 // Describe it's DeepSeek key, read once from Parameter Store (a SecureString the stack names; infra/README.md, "Describe it")
 const ssmKey = async () => {
   if (!designKey) {
@@ -971,17 +1052,31 @@ const sendMail = async ({ to, subject, text }) => {
   await sesv2.client.send(new sesv2.Send({ FromEmailAddress: process.env.MAIL_FROM, Destination: { ToAddresses: [to] },
     Content: { Simple: { Subject: { Data: subject, Charset: 'UTF-8' }, Body: { Text: { Data: text, Charset: 'UTF-8' } } } } }));
 };
+/* A piece's picture where it waits for its check (pictures.mjs): Rekognition reads it from the bucket with the Lambda's own
+   permissions, in the stack's region. Its client is the runtime's copy, like SES's, loaded on the first picture. MinConfidence 30:
+   pictureVerdict sees everything from 30%, and decides. */
+const moderate = async (key) => {
+  if (!rekognition) { const sdk = await import('@aws-sdk/client-rekognition'); rekognition = { client: new sdk.RekognitionClient({}), Labels: sdk.DetectModerationLabelsCommand, Faces: sdk.DetectFacesCommand }; }
+  const Image = { S3Object: { Bucket: process.env.BUCKET, Name: key } };
+  const [labels, faces] = await Promise.all([rekognition.client.send(new rekognition.Labels({ Image, MinConfidence: 30 })), rekognition.client.send(new rekognition.Faces({ Image }))]);
+  return readCheck(labels, faces);
+};
 export const handler = async (ev) => {
   if (!real) {
-    const s3 = new S3Client({});
+    const s3 = new S3Client({}), Bucket = process.env.BUCKET;
     real = makeHandler({
+      moderate,
+      store: {
+        copy: (from, to) => s3.send(new CopyObjectCommand({ Bucket, CopySource: `${Bucket}/${from}`, Key: to })),
+        del: (key) => s3.send(new DeleteObjectCommand({ Bucket, Key: key })),
+      },
       mail: process.env.MAIL_FROM ? sendMail : null, adminEmail: process.env.ADMIN_EMAIL || '', site: process.env.SITE_URL || '',
       llm: process.env.DESIGN_KEY_PARAM ? chatLlm({ key: ssmKey, model: process.env.DESIGN_MODEL || 'deepseek-flash' }) : null,
       db: DynamoDBDocumentClient.from(new DynamoDBClient({})),
       table: process.env.TABLE,
-      presign: ({ key, type }) => createPresignedPost(s3, {
-        Bucket: process.env.BUCKET, Key: key, Expires: 300, Fields: { 'Content-Type': type },
-        Conditions: [['content-length-range', 1, MAX_UPLOAD], ['eq', '$Content-Type', type]],
+      presign: ({ key, type, max = MAX_UPLOAD }) => createPresignedPost(s3, {
+        Bucket, Key: key, Expires: 300, Fields: { 'Content-Type': type },
+        Conditions: [['content-length-range', 1, max], ['eq', '$Content-Type', type]],
       }),
     });
   }

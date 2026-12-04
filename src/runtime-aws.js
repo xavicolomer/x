@@ -186,15 +186,19 @@ function awsRuntime(cfg) {
     profiles: async (ids) => Object.fromEntries([].concat(ids).map(i => { const n = i === me() ? myName() : names.get(i) || ''; return [i, { id: i, name: n, avatarUrl: initials(n), color: '#9aa69f', email: null, isMe: i === me(), guest: false }]; })),
     search: async () => [],
   };
+  // a file posted straight to the uploads bucket, with the signed policy the API gave (p: { id, url, fields })
+  const postFile = async (p, blob) => {
+    const form = new FormData();
+    for (const [k, v] of Object.entries(p.fields || {})) form.append(k, v);
+    form.append('file', blob);
+    const r = await fetch(p.url, { method: 'POST', body: form });
+    if (!r.ok) throw { code: 'upstream_error', status: r.status };
+  };
   const assets = {
     async upload(blob, opts) {
       const type = (opts && opts.type) || blob.type;
       const p = await api('POST', '/uploads', { type, size: blob.size });
-      const form = new FormData();
-      for (const [k, v] of Object.entries(p.fields || {})) form.append(k, v);
-      form.append('file', blob);
-      const r = await fetch(p.url, { method: 'POST', body: form });
-      if (!r.ok) throw { code: 'upstream_error', status: r.status };
+      await postFile(p, blob);
       return { id: p.id, url: '/_blob/' + p.id, sizeBytes: blob.size, contentType: type };
     },
     list: async () => ({ assets: [], usage: {} }), delete: async () => ({ deleted: false }),
@@ -245,6 +249,14 @@ function awsRuntime(cfg) {
     async open(owner, id) { const r = await api('GET', `/pieces/${enc(owner)}/${enc(id)}`); return { ...r, doc: parse(r.doc) }; },
     publish: (id, piece, summary, asKobo = false) => api('PUT', `/pieces/${enc(id)}`, { piece, summary, ...(asKobo ? { asKobo: true } : {}) }),   // as Kobo: admins only
     remove: (owner, id) => api('DELETE', `/pieces/${enc(owner)}/${enc(id)}`),
+    /* its maker's pictures (infra/lambda/pictures.mjs): a JPEG goes up where nobody sees it, then the API checks it and adds it to
+       the piece, or refuses it (422, with body.refused). Both give the piece's pictures as they are now, [{ id, at }]. */
+    async addPicture(owner, id, jpeg) {
+      const p = await api('POST', '/uploads', { type: 'image/jpeg', size: jpeg.size, purpose: 'picture' });
+      await postFile(p, jpeg);
+      return (await api('POST', `/pieces/${enc(owner)}/${enc(id)}/pictures`, { blob: p.id })).pictures || [];
+    },
+    async removePicture(owner, id, blob) { return (await api('DELETE', `/pieces/${enc(owner)}/${enc(id)}/pictures/${enc(blob)}`)).pictures || []; },
   };
   /* ----- ratings (only here): the lists of homes and pieces carry each one's total; signed in, you rate others' ----- */
   const ratings = {

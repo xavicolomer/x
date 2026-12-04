@@ -30,13 +30,13 @@ function fbWhere() {
   const r = parseRoute(location.hash);
   return '/' + r.page + (r.guide ? ' · How it’s made' : '');
 }
-function feedbackDialog() {
+function feedbackDialog(start = 'idea') {             // start: the kind it opens on (a refused picture's "tell us": problem)
   if (!S.cloud || !S.cloud.feedback) { toast('Feedback is sent from Kobo on the web.'); return; }
-  showDialog(({ close }) => <FeedbackForm close={close} />);
+  showDialog(({ close }) => <FeedbackForm close={close} start={Object.hasOwn(FB_KINDS, start) ? start : 'idea'} />);
 }
-function FeedbackForm({ close }) {
+function FeedbackForm({ close, start = 'idea' }) {
   useKobo();
-  const [kind, setKind] = useState('idea'), [text, setText] = useState(''), [sending, setSending] = useState(false);
+  const [kind, setKind] = useState(start), [text, setText] = useState(''), [sending, setSending] = useState(false);
   const send = async () => {
     const t = text.trim();
     if (!t) { acctFocus('fb-text'); return; }

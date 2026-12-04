@@ -81,6 +81,65 @@ const rattanTex = (() => {
 const cloth = (color, extra = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.95, sheen: 0.6, sheenRoughness: 0.7, sheenColor: 0xffffff,
   normalMap: weaveNormal, normalScale: new THREE.Vector2(0.55, 0.55), ...extra });
 const oakLike = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, map: woodGrain, bumpMap: woodGrain, bumpScale: 0.5, roughness: 0.62, ...extra });
+/* Boards as they come from the shop (BOARD_MATERIALS), for How it's made's Textured and Real looks: a colour, and a white canvas the
+   colour tints, laid along each board's long side in metres (asmGrainUV, assembly.jsx; one repeat = 50 cm). Pine and plywood have
+   grain (pine stronger, with a few knots), MDF and hardboard a fine fleck, OSB its flakes, melamine none. Made once, on first use,
+   never disposed: they're shared by every guide. */
+const BOARD_LOOK = {
+  pine: { color: 0xe7c895, rough: 0.7, grain: [26, 0.07, 0.2, 'rgba(150, 96, 44, A)'], knots: 3 },
+  plywood: { color: 0xecdab8, rough: 0.66, grain: [31, 0.04, 0.12, 'rgba(140, 100, 60, A)'] },
+  mdf: { color: 0xbe9f7c, rough: 0.85, fleck: [7, 0.09] },
+  hardboard: { color: 0x8e6c4c, rough: 0.8, fleck: [9, 0.07] },
+  osb: { color: 0xcfa86d, rough: 0.9, flakes: 11 },
+  melamine: { color: 0xf1f0ec, rough: 0.35 },
+};
+const boardTexCache = new Map();
+function boardTexture(kind) {
+  if (boardTexCache.has(kind)) return boardTexCache.get(kind);
+  const L = BOARD_LOOK[kind] || BOARD_LOOK.pine, N = 512;
+  let t = null;
+  if (L.grain || L.fleck || L.flakes) {
+    const c = document.createElement('canvas'); c.width = c.height = N;
+    const x = c.getContext('2d');
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, N, N);
+    if (L.grain) {                                     // streaks along the board, drawn twice where they cross the seam so it tiles
+      const [seed, a0, a1, ink] = L.grain, rnd = seeded(seed);
+      for (let i = 0; i < 170; i++) {
+        const y0 = rnd() * N, a = a0 + rnd() * (a1 - a0), w = 0.5 + rnd() * 2.6;
+        x.strokeStyle = ink.replace('A', a.toFixed(3)); x.lineWidth = w;
+        for (const dy of [0, -N, N]) {
+          x.beginPath();
+          for (let px = -10; px <= N + 10; px += 12) x.lineTo(px, y0 + dy + Math.sin(px / 70 + i) * 4 + Math.sin(px / 19 + i * 3) * 1.4);
+          x.stroke();
+        }
+      }
+      const rk = seeded(seed + 1);
+      for (let i = 0; i < (L.knots || 0); i++) {
+        const kx = 40 + rk() * (N - 80), ky = 40 + rk() * (N - 80), r = 5 + rk() * 7;
+        const g = x.createRadialGradient(kx, ky, 0, kx, ky, r * 2.2);
+        g.addColorStop(0, 'rgba(110, 62, 24, 0.55)'); g.addColorStop(0.45, 'rgba(130, 80, 36, 0.25)'); g.addColorStop(1, 'rgba(130, 80, 36, 0)');
+        x.fillStyle = g; x.beginPath(); x.ellipse(kx, ky, r * 2.6, r * 1.3, 0, 0, Math.PI * 2); x.fill();
+      }
+    }
+    if (L.fleck) {                                     // pressed fibres: a fine, even fleck
+      const [seed, a] = L.fleck, rnd = seeded(seed);
+      for (let i = 0; i < 14000; i++) { x.fillStyle = `rgba(60, 40, 20, ${(rnd() * a).toFixed(3)})`; x.fillRect(rnd() * N, rnd() * N, 1 + rnd() * 1.5, 1 + rnd() * 1.5); }
+    }
+    if (L.flakes) {                                    // OSB: long chips of wood pressed flat, every which way
+      const rnd = seeded(L.flakes);
+      for (let i = 0; i < 520; i++) {
+        x.save(); x.translate(rnd() * N, rnd() * N); x.rotate(rnd() * Math.PI);
+        x.fillStyle = `rgba(${rnd() < 0.5 ? '120, 76, 32' : '255, 236, 200'}, ${(0.08 + rnd() * 0.22).toFixed(3)})`;
+        x.fillRect(-(14 + rnd() * 26), -(4 + rnd() * 7), 28 + rnd() * 52, 8 + rnd() * 14);
+        x.restore();
+      }
+    }
+    t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(2, 2);
+  }
+  boardTexCache.set(kind, t);
+  return t;
+}
 
 /* ---------- Wall finish textures and surfaces ---------- */
 const texCache = new Map();

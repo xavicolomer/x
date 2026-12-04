@@ -63,7 +63,10 @@ export class KoboStack extends Stack {
       // the browser posts files straight here with a short-lived signed policy from the API
       cors: [{ allowedMethods: [s3.HttpMethods.POST], allowedOrigins: ['*'], allowedHeaders: ['*'], maxAge: 3000 }],
       versioned: keep,                                          // a replaced or deleted file can be got back for 30 days
-      lifecycleRules: [{ abortIncompleteMultipartUploadAfter: Duration.days(1), ...(keep ? { noncurrentVersionExpiration: Duration.days(30) } : {}) }],
+      lifecycleRules: [{ abortIncompleteMultipartUploadAfter: Duration.days(1), ...(keep ? { noncurrentVersionExpiration: Duration.days(30) } : {}) },
+        // a piece's picture waits in _pending/ for its check (lambda/pictures.mjs), and the API moves or deletes it within seconds:
+        // anything left there (an upload never checked) goes after a day, old versions too, a refused picture's included
+        { prefix: '_pending/', expiration: Duration.days(1), ...(keep ? { noncurrentVersionExpiration: Duration.days(1) } : {}) }],
     });
 
     // ----- API: one small ARM Lambda behind an HTTP API (the cheaper API Gateway type) -----
@@ -77,12 +80,18 @@ export class KoboStack extends Stack {
       timeout: Duration.seconds(29),
       environment: { TABLE: table.tableName, BUCKET: uploads.bucketName },
       // bundle the SDK too: no surprises from the runtime's copy. SES's and SSM's clients are the exceptions: only emails use the
-      // first (api.mjs, sendMail), only Describe it's key the second (api.mjs, ssmKey)
-      bundling: { minify: true, target: 'node22', sourceMap: false, externalModules: ['@aws-sdk/client-sesv2', '@aws-sdk/client-ssm'] },
+      // first (api.mjs, sendMail), only Describe it's key the second (api.mjs, ssmKey), only a piece's pictures the third (api.mjs, moderate)
+      bundling: { minify: true, target: 'node22', sourceMap: false, externalModules: ['@aws-sdk/client-sesv2', '@aws-sdk/client-ssm', '@aws-sdk/client-rekognition'] },
       logGroup: new logs.LogGroup(this, 'ApiLogs', { retention: logs.RetentionDays.ONE_WEEK, removalPolicy: RemovalPolicy.DESTROY }),
     });
     table.grantReadWriteData(fn);
     uploads.grantPut(fn);
+    // a piece's pictures (lambda/pictures.mjs): Rekognition reads one where it waits with the Lambda's permissions, the API copies it
+    // to _blob/ when it passes and deletes it either way, and deletes a picture its maker removes. Pay per picture checked.
+    uploads.grantRead(fn, '_pending/*');
+    uploads.grantDelete(fn, '_pending/*');
+    uploads.grantDelete(fn, '_blob/*');
+    fn.addToRolePolicy(new iam.PolicyStatement({ actions: ['rekognition:DetectModerationLabels', 'rekognition:DetectFaces'], resources: ['*'] }));
     // Describe it (optional, `design` in cdk.json): the API asks DeepSeek's own API, with a key the owner keeps in Parameter Store as a
     // SecureString (never in the code or the template; infra/README.md, "Describe it"). Off, the route answers that it's off.
     if (String(ctx('design', 'false')) === 'true') {

@@ -26,8 +26,8 @@ function PageHeader({ title, intro, action, children }) {
   );
 }
 /* A notice (DESIGN.md, Notices): clay, Lucide's info icon, its words in deep clay. */
-function Notice({ children, action, sx }) {
-  return <Alert severity="info" icon={<InfoIcon size={20} />} action={action} sx={sx}>{children}</Alert>;
+function Notice({ children, action, sx, icon }) {          // icon: false when something of its own leads (a picture)
+  return <Alert severity="info" icon={icon === undefined ? <InfoIcon size={20} /> : icon} action={action} sx={sx}>{children}</Alert>;
 }
 /* A number that must line up: sizes, prices, counts (Geist Mono). */
 function Num({ children, sx, ...rest }) { return <Typography component="span" variant="num" sx={{ fontSize: 'inherit', ...sx }} {...rest}>{children}</Typography>; }

@@ -119,6 +119,7 @@ function frameKit(f, n = 1, title = 'Frame') {
   const name = m ? m.name : 'Any moulding, 35 × 16 mm', two = n > 1 ? `two a frame, ${2 * n} in all` : 'two';
   return {
     title, copies: n > 1 ? n : 0,                       // shown beside the title, centred at the top: "Frame 1 × 3"
+    finish: f.color || null,                           // its paint, for the guide's Real look
     dims: `${cm1(lw)} × ${cm1(lh)}`,
     sub: n > 1 ? `Made with its ${plural(n - 1, 'linked copy', 'linked copies')}: the parts, strips and cost are for all ${n}` : 'A frame of moulding',
     // said where the numbers are: one piece per side, and with linked copies, why there are more
@@ -177,9 +178,10 @@ function cabinetKit(p, choose = null) {
   // the holes through a board, from where they are in the piece (holeAt, design.js): which face each is on
   const holesOn = (...faces) => s.holes.map(o => ({ o, at: holeAt(s, o, t, tb) })).filter(x => faces.includes(x.o.on));
   const board = (letter, name, sx, sy, sz, cx, cy, cz, mv, step, cut = []) => {
-    pieces.push({ letter, geo: () => (cut.length ? holedBox(sx, sy, sz, { x: cx, y: cy, z: cz }, cut.map(x => x.at)) : new THREE.BoxGeometry(sx, sy, sz)),
-      mat: new THREE.Matrix4().makeTranslation(cx, cy, cz), move: new THREE.Vector3(...mv), step });
     const [a, b, c] = [sx, sy, sz].sort((x, y) => y - x), hard = c < 0.01;
+    // thin: cut from the back board (the guide's Textured look shows it as that board)
+    pieces.push({ letter, geo: () => (cut.length ? holedBox(sx, sy, sz, { x: cx, y: cy, z: cz }, cut.map(x => x.at)) : new THREE.BoxGeometry(sx, sy, sz)),
+      mat: new THREE.Matrix4().makeTranslation(cx, cy, cz), move: new THREE.Vector3(...mv), step, thin: hard });
     row(letter, name, `${cm1(a)} × ${cm1(b)}`, `${mm(hard ? tb : t)} mm ${hard ? 'back board' : 'board'}${cut.length === 1 ? `, with a ${mm(cut[0].o.dia)} mm hole` : cut.length ? `, with ${cut.length} holes` : ''}`);
     (hard ? thin : boards).push({ letter, a, b });
     for (const x of cut) (drill[step] = drill[step] || []).push({ letter, dia: x.o.dia, on: x.o.on });
@@ -251,6 +253,10 @@ function cabinetKit(p, choose = null) {
         () => new THREE.CylinderGeometry(pull.dia / 2, pull.dia / 2, pull.proj, 16).rotateX(Math.PI / 2), 0, y0 + oh / 2, d / 2 + pull.proj / 2, [0, 0, k * 2], SF);
       if (handle) bought('K', pull.part ? `Handles, ${pull.part.maker} ${pull.part.ref}` : 'Handles', `${uMm(pull.centres)} between holes`,
         () => handleGeo(pull.centres, pull.proj), 0, y0 + oh - HANDLE_DROP, d / 2, [0, 0, k * 2], SF);
+      // which drawer each of its parts belongs to, so the guide can open it: the box, front and knob slide out together; the runners'
+      // box parts (M) stay, and the guide draws their moving rails with the drawer
+      const di = drawerRows.indexOf(r);
+      for (const pc of pieces.slice(from)) if (pc.letter === 'M') pc.rail = di; else pc.drawer = di;
     }
   }
   const each = n > 1, sfx = each ? 's' : '', backMm = mm(t);
@@ -291,6 +297,12 @@ function cabinetKit(p, choose = null) {
   // the back's pins, and the drawers' bottoms when they're pinned on; the drawers' screws: 8 for each box, and 6 more where the bottom
   // is screwed between the sides; 4 short ones a front; the runners' own, about 4 a part
   const pins = Math.ceil(2 * (w + H) / 0.15) + (run.under ? 0 : n * Math.ceil(2 * (bw + bd) / 0.15));
+  // what each piece is, for the guide's looks (assembly.jsx): the box and shelves, the drawers' fronts, their boxes, the back, the hardware
+  const ROLE = { A: 'carcass', B: 'carcass', C: 'carcass', J: 'carcass', P: 'carcass', D: 'back', E: drawers ? 'front' : 'carcass',
+    F: 'box', G: 'box', H: 'box', M: 'runner', K: 'pull', L: 'leg', N: 'castor' };
+  for (const pc of pieces) pc.role = ROLE[pc.letter[0]] || 'carcass';
+  // how far each drawer pulls out on its runners: the runner's length on full-extension ones, three quarters of it on the rollers
+  const partial = !!run.rollers || !!(hr.part && hr.part.extension === 'partial');
   // a part from the hardware library (hardware.js), named by its maker and reference, and bought where that exact part is sold: its own
   // listing on Amazon when there's one (Kobo's Amazon tag applies), else its maker's page, with how many come in what that link sells
   // when that's more than are needed (amazonPack on Amazon; pack at the maker's, as Hettich sells to the trade, by the ten or the
@@ -320,6 +332,7 @@ function cabinetKit(p, choose = null) {
   return {
     title: p.name, sub: `${uDims(w, d, h)}, made from ${mm(t)} mm boards`, dims: uDims(w, d, h),
     source: () => cabinetKit(p, choose), choose, runners: drawers ? Object.keys(RUNNERS).find(key => RUNNERS[key] === run) : null,
+    finish: p.color || null, drawers: drawerRows.map(() => ({ dist: NL * (partial ? 0.75 : 1), partial, under: !!run.under })),
     boards: { main, back, labels: !drawers ? { main: 'Box and shelves', back: 'Back' } : run.under ? { main: 'Box and drawers', back: 'Back' } : { main: 'Box and drawers', back: 'Back and drawer bottoms' } },
     view: new THREE.Vector3(1.1, 0.75, 1.6),           // a three-quarter view from the front right, above it
     pieces, parts: [...parts.values()].sort((a, b) => a.letter.localeCompare(b.letter)), steps,
@@ -412,6 +425,7 @@ function kallaxKitBase(p, boxNames, text) {
   const boxes = boxNames.map(b => { const [name, art, booklet] = KALLAX_BOOKLETS[b]; return { name, art, booklet, items: KALLAX_FIXINGS[b] }; });
   return {
     title: p.name, sub: `${uDims(p.w, p.d, p.h)}, from IKEA’s booklets`, dims: uDims(p.w, p.d, p.h),
+    finish: p.color || null,
     view: new THREE.Vector3(1.1, 0.75, 1.6),           // a three-quarter view from the front right, above it
     apart: 1,                                          // All opens fully apart: only then does nothing cover anything else
     stock: { kind: 'box', boxes, text },

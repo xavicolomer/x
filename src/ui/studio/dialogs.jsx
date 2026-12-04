@@ -272,11 +272,11 @@ async function restoreVersion(st, at) {
    again updates it. Its picture is the piece alone, as the catalogue draws it. Selling it needs a vendor account. An admin can
    publish it as Kobo: shown by Kobo instead of their name (Kobo's own projects), still theirs to update or take out. */
 async function pieceDialog(it) {
-  let was = null, house = false;
-  if (it.piece) { try { const r = await S.cloud.pieces.open(S.uid, it.piece); was = r && r.doc ? cleanPiece(r.doc) : null; house = !!(was && r.house === true); } catch (e) { was = null; } }
-  showDialog(({ close }) => <SdPiece it={it} was={was} house={house} close={close} />);
+  let was = null, house = false, pics = 0;
+  if (it.piece) { try { const r = await S.cloud.pieces.open(S.uid, it.piece); was = r && r.doc ? cleanPiece(r.doc) : null; house = !!(was && r.house === true); pics = asmPics(r.pictures).length; } catch (e) { was = null; } }
+  showDialog(({ close }) => <SdPiece it={it} was={was} house={house} pics={pics} close={close} />);
 }
-function SdPiece({ it, was, house, close }) {
+function SdPiece({ it, was, house, pics, close }) {
   const vendor = !!S.isVendor, offer = (type) => (was && was.offers.find(o => o.type === type)) || null;
   const [f, setF] = useState(() => ({ name: was ? was.name : it.p.name, notes: was ? was.notes : '', kobo: house,
     'made-price': offer('made') && offer('made').price !== null ? String(offer('made').price) : '', 'made-url': offer('made') ? offer('made').url : '',
@@ -308,7 +308,7 @@ function SdPiece({ it, was, house, close }) {
   );
   return (
     <KoboDialog title={was ? 'Update the project' : 'Publish as a project'} onClose={close} area="publish-piece"
-      actions={was ? <Button color="error" onClick={takeOut} disabled={busy} data-ga="pf-off">{armed ? 'Click again to take it out' : 'Take out of Explore'}</Button> : undefined}
+      actions={was ? <Button color="error" onClick={takeOut} disabled={busy} data-ga="pf-off">{armed ? (pics ? 'Click again: its pictures go too' : 'Click again to take it out') : 'Take out of Explore'}</Button> : undefined}
       primary={<Button variant="contained" onClick={go} disabled={busy || !f.name.trim()} data-ga="pf-go">{was ? 'Update' : 'Publish'}</Button>}>
       <Typography variant="body2" color="text.secondary">It goes in Explore under Furniture with its parts, steps, fixings and cost, as How it’s made shows them. Anyone can place it in their rooms.</Typography>
       <TextField label="Name" value={f.name} onChange={set('name')} slotProps={{ htmlInput: { maxLength: 60, 'data-ga': 'pf-name' } }} />

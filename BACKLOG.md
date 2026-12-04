@@ -32,8 +32,17 @@ Each works today. The comment above each function sets out the options.
 | Where a projected light settles | `pjSnap`, `src/ui/guide/projector.jsx` | Whole centimetres, no snapping to edges |
 | How much of a piece gets painted | `furnitureArea`, `src/ui/studio/props.jsx` | The top and four sides, even a back against a wall |
 | How close a paint is to a RAL to say "≈ RAL" | `RAL_NEAR`, `src/catalog.js` | Up to ΔE00 5 (the Amazon stand-in is the owner's: 3; docs/CATALOG.md, "RAL") |
+| Which pictures of a piece are refused | `pictureVerdict`, `infra/lambda/pictures.mjs` | Strict: any moderation label at 50% or more, any face Rekognition is 90% sure of covering over 1% of the picture. The owner's call (4 December 2026): ship it strict, then tune it from the `picture check` log lines and the Feedback about wrong refusals |
 
 ## 4. Built, not yet checked for real
+
+- **How it's made's looks, drawers and a piece's pictures** (4 December 2026: in the code and a check build only, not built into
+  `dist/`, not committed, not deployed). Checked on the dev server at 1280 and 375 px: the three looks with Apart, the drawers'
+  switch and tapping one, adding pictures that pass and one refused (`KOBO_MODERATE=refuse`), Photos, removing one, someone
+  else's piece. Not checked: Real on a real phone (it should still turn smoothly; the shadow map is 1024 px there), and the first
+  real picture through Rekognition on the live site (its log line, `picture check`, and that Rekognition can read `_pending/` with
+  the Lambda's permissions). The deploy changes the stack (Rekognition, the bucket's lifecycle rule) and the privacy page's version,
+  so everyone is asked about analytics again.
 
 - **Describe it** (3 December 2026; deployed 4 December 2026, switched off: the live `config.json` has no `design`). Before it goes
   live: the owner creates a DeepSeek key for Kobo and stores it in Parameter Store from their own shell (`infra/README.md`,
@@ -91,6 +100,8 @@ Roughly in the order the product needs them:
 - The providers' widget for their own websites (the landing page shows it as a preview).
 - Makers earning from affiliate links (the programmes are Kobo's own today).
 - Looks, phase 3: published looks a viewer can switch between, "3 looks" on Explore's cards.
+- A piece's pictures, what's next: Explore's furniture cards showing the first photo instead of the drawing; "Report this picture"
+  for what the automatic check lets through; photos from people who built a piece ("I made it"), checked the same way.
 - The building scale.
 - Ideas: salvaged parts, a project builder, search for "what's made from…".
 - Selling inside Kobo (checkout, orders, shipping) isn't built: a maker's offer links out to their own shop, and Kobo takes no
