@@ -112,8 +112,14 @@ function cleanPaint(m) {
   if (!m || typeof m !== 'object' || typeof m.ref !== 'string' || !m.ref) return null;
   return { ref: str(m.ref, 140), name: str(m.name, 80, 'Paint'), shop: str(m.shop, 60), url: safeUrl(m.url), price: num(m.price, 0, 100000, null),
     color: HEX.test(m.color || '') ? m.color : null, code: str(m.code, 40), tinL: num(m.tinL, 0.1, 30, 4), coverage: num(m.coverage, 2, 25, 10), coats: num(m.coats, 1, 4, 2),
-    mix: !!m.mix };                       // mixed to order: a shop's base paint tinted to the code the person typed
+    mix: !!m.mix,                         // mixed to order: a shop's base paint tinted to the code the person typed
+    ...(m.wood ? { wood: true } : {}),    // sold for wood (an enamel), not for walls: kept only when it is (catalog.js, the paint type's surfaces)
+    ...(num(m.recoat, 0.5, 336, null) ? { recoat: num(m.recoat, 0.5, 336, null) } : {}),   // hours before its next coat (a finish's steps)
+    ...(m.solvent ? { solvent: true } : {}) };   // a synthetic enamel: a week over a water-based primer (kits.js, finishSteps)
 }
+/* Whole tins of a paint, oil or varnish for an area: litres = area × coats ÷ coverage (m² a litre a coat), in tins of tinL litres;
+   none for next to no area. A wall's paint (plans.js, paintPlan) and a piece's finish (kits.js) count them alike. */
+const tinsFor = (area, coats, coverage, tinL) => { const litres = area * coats / coverage; return { litres, tins: area > 0.01 ? Math.ceil(litres / tinL - 1e-6) : 0 }; };
 /* Paints that are the same purchase: the same product, and for a mixed one the same colour code. */
 const paintKey = (m) => m.ref + (m.mix ? '|' + String(m.code || '').trim().toLowerCase() : '');
 const defaultZone = (over) => ({ f: defaultFinish(), ...over });       // a wall, or one part of a split wall: its finish (mouldings are the room's own objects)
@@ -231,6 +237,57 @@ const HINGES = {
   plain: { chip: 'Standard', about: 'Hidden inside, on a 35 mm cup, with a spring that pulls the door shut once it’s nearly closed.', name: 'Concealed hinges', gap: 0.002, angle: 110 },
   push: { chip: 'Push to open', about: 'Hidden inside, with no spring and a catch instead of knobs: push the door and it springs open.', name: 'Concealed hinges without a spring, with push latches', gap: 0.002, angle: 110, push: true },
 };
+/* A cabinet's finish, chosen in How it's made and kept with the piece (make.finish): its layers in the order they go on. Sanding at
+   each grit in turn (the grits of the sandpaper Kobo links to, kits.js), a primer, a paint (one of the library's paints for wood as
+   cleanPaint keeps it, or null for any furniture paint, in its colour), an oil and a varnish, each with its coats. Kobo keeps one of
+   each kind of coat and puts them in the only order that works: sanding coarse to fine, then primer, paint, oil, varnish. Whether
+   two of them go together (paint over oil doesn't) is advice, not a rule: kits.js, finishNotes. */
+const FINISH_GRITS = [120, 180, 240];
+const FINISH_KINDS = {
+  sand: { name: 'Sanding', icon: 'eraser' },
+  primer: { name: 'Primer', icon: 'paint-roller', coats: [1, 2, 1] },
+  paint: { name: 'Paint', icon: 'paintbrush', coats: [1, 4, 2] },
+  oil: { name: 'Oil', icon: 'droplet', coats: [1, 4, 2] },
+  varnish: { name: 'Varnish', icon: 'sparkles', coats: [1, 4, 3] },
+};
+const FINISH_ORDER = Object.keys(FINISH_KINDS);
+const sandTo = (...grits) => grits.map(grit => ({ kind: 'sand', grit }));
+/* Where most people start; each fills in the layers, which can then be changed one by one. */
+const FINISH_PRESETS = {
+  painted: { chip: 'Painted', about: 'Sanded, primed and painted in a colour: it hides the grain, and suits MDF.', layers: [...sandTo(120, 180), { kind: 'primer', coats: 1 }, { kind: 'paint', coats: 2 }] },
+  oiled: { chip: 'Oiled', about: 'Sanded smooth and oiled: the grain shows, a little darker, with a soft sheen. For pine and plywood, not MDF.', layers: [...sandTo(120, 180, 240), { kind: 'oil', coats: 2 }] },
+  varnished: { chip: 'Varnished', about: 'Sanded and varnished clear: the grain shows as it is, under a hard satin coat. For pine and plywood, not MDF.', layers: [...sandTo(120, 180), { kind: 'varnish', coats: 3 }] },
+  bare: { chip: 'Bare', about: 'Only sanded smooth: nothing on it, so it marks and stains easily.', layers: sandTo(120, 180) },
+};
+function cleanFinishLayers(f) {
+  if (!f || typeof f !== 'object' || !Array.isArray(f.layers)) return null;
+  const out = [];
+  for (const l of f.layers.slice(0, 20)) {
+    if (!l || typeof l !== 'object' || !hasKey(FINISH_KINDS, l.kind)) continue;
+    if (l.kind === 'sand') {
+      if (FINISH_GRITS.includes(l.grit) && !out.some(x => x.kind === 'sand' && x.grit === l.grit)) out.push({ kind: 'sand', grit: l.grit });
+      continue;
+    }
+    if (out.some(x => x.kind === l.kind)) continue;
+    const [lo, hi, d] = FINISH_KINDS[l.kind].coats, layer = { kind: l.kind, coats: typeof l.coats === 'number' && isFinite(l.coats) ? clamp(Math.round(l.coats), lo, hi) : d };
+    if (l.kind === 'paint') { layer.paint = cleanPaint(l.paint); layer.color = (layer.paint && layer.paint.color) || (HEX.test(l.color || '') ? l.color : '#f6f5f1'); }
+    out.push(layer);
+  }
+  out.sort((a, b) => FINISH_ORDER.indexOf(a.kind) - FINISH_ORDER.indexOf(b.kind) || (a.grit || 0) - (b.grit || 0));
+  return out.length ? { layers: out } : null;
+}
+/* A preset's layers. Its paint keeps the paint the finish had, else any furniture paint in the piece's colour. */
+function finishPreset(key, prev, color) {
+  const P = hasKey(FINISH_PRESETS, key) ? FINISH_PRESETS[key] : null, was = prev && prev.layers ? prev.layers.find(l => l.kind === 'paint') : null;
+  return P ? cleanFinishLayers({ layers: P.layers.map(l => (l.kind === 'paint' ? { ...l, paint: was ? was.paint : null, color: was ? was.color : color } : l)) }) : null;
+}
+/* Which preset a finish is by what goes on it (whatever its grits and coats): painted with or without a primer, oiled, varnished, or
+   only sanded; null for anything else (paint and a varnish over it, say). */
+function finishPresetOf(f) {
+  if (!f || !f.layers) return null;
+  const on = f.layers.filter(l => l.kind !== 'sand').map(l => l.kind).join(',');
+  return on === 'paint' || on === 'primer,paint' ? 'painted' : on === 'oil' ? 'oiled' : on === 'varnish' ? 'varnished' : on === '' ? 'bare' : null;
+}
 const runnerOf = (p) => { const k = p && p.make && p.make.runners; return Object.prototype.hasOwnProperty.call(RUNNERS, k) ? RUNNERS[k] : RUNNERS.soft; };
 const hingeOf = (p) => { const k = p && p.make && p.make.hinges; return Object.prototype.hasOwnProperty.call(HINGES, k) ? HINGES[k] : HINGES.soft; };
 /* A shop's flooring laid in a room: its picture and the width it shows, how much a pack covers, the price (per pack, or per m² when
@@ -247,16 +304,18 @@ function cleanMoulding(m) {
   if (!m || typeof m !== 'object' || typeof m.ref !== 'string' || !m.ref) return null;
   return { ref: str(m.ref, 140), name: str(m.name, 80, 'Moulding'), shop: str(m.shop, 60), url: safeUrl(m.url), price: num(m.price, 0, 100000, null), ...mouldSize(m) };
 }
-/* How a piece Kobo can take apart is made, as chosen in How it's made: its drawers' runners, and the boards for its box and its back
-   by their catalogue refs (only ever looked up among the boards, never shown as they are); and, for one described or changed in
-   words, its layout (spec: rows, base, holes; design.js, cleanLayout). Null when nothing was chosen. */
+/* How a piece Kobo can take apart is made, as chosen in How it's made: its drawers' runners, its doors' hinges, its finish
+   (cleanFinishLayers), and the boards for its box and its back by their catalogue refs (only ever looked up among the boards, never
+   shown as they are); and, for one described or changed in words, its layout (spec: rows, base, holes; design.js, cleanLayout). Null
+   when nothing was chosen. */
 function cleanMake(m) {
   if (!m || typeof m !== 'object') return null;
   const out = { runners: Object.prototype.hasOwnProperty.call(RUNNERS, m.runners) ? m.runners : null, main: str(m.main, 140) || null, back: str(m.back, 140) || null,
-    hinges: Object.prototype.hasOwnProperty.call(HINGES, m.hinges) ? m.hinges : null, spec: cleanLayout(m.spec) };
+    hinges: Object.prototype.hasOwnProperty.call(HINGES, m.hinges) ? m.hinges : null, spec: cleanLayout(m.spec), finish: cleanFinishLayers(m.finish) };
   if (!out.spec) delete out.spec;
   if (!out.hinges) delete out.hinges;
-  return out.runners || out.main || out.back || out.hinges || out.spec ? out : null;
+  if (!out.finish) delete out.finish;
+  return out.runners || out.main || out.back || out.hinges || out.spec || out.finish ? out : null;
 }
 /* A lamp's light (engine.js: LAMP_TONES, LAMP_LEVELS): kept only when it isn't the usual warm, normal one, as { light }. */
 function cleanLight(l) {

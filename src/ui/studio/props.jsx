@@ -106,7 +106,11 @@ function propsSetSize(it, room, k, v) {
 }
 function propsSetColor(it, color) {
   if (it.locked) return;
-  it.p.color = color; buildItem(it); syncLamps(); changed(false);
+  it.p.color = color;
+  // a cabinet painted in How it's made: a colour picked here makes its paint any furniture paint in that colour
+  const f = it.p.make && it.p.make.finish;
+  if (f && f.layers.some(l => l.kind === 'paint')) it.p.make = cleanMake({ ...it.p.make, finish: { layers: f.layers.map(l => (l.kind === 'paint' ? { ...l, paint: null, color } : l)) } });
+  buildItem(it); syncLamps(); changed(false);
 }
 function propsSetLight(it, change) {
   if (it.locked) return;
@@ -114,12 +118,14 @@ function propsSetLight(it, change) {
   if (c.light) it.light = c.light; else delete it.light;
   syncLamps(); changed(false);
 }
-/* How it's made (guide/assembly.jsx). A locked piece's choices there aren't kept. */
+/* How it's made (guide/assembly.jsx). A locked piece's choices there aren't kept. A finish chosen there gives the piece its colour
+   (its paint's, or its board's own: finishColor), so the room shows it as it'll be. */
 function propsHow(it) {
   const mine = studio.mode === 'edit' && !it.locked, piece = mine ? it.p : JSON.parse(JSON.stringify(it.p));
   openAssembly(pieceKit(piece, (change) => {
     const make = cleanMake({ ...piece.make, ...change });
     if (make) piece.make = make; else delete piece.make;
+    if ('finish' in change) { const c = finishColor(piece); if (c) piece.color = c; }
     if (mine) { buildItem(it); changed(false); }
   }));
 }

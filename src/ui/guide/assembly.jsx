@@ -35,8 +35,10 @@ function asmGrainUV(geo) {
   uv.needsUpdate = true;
 }
 /* A piece's materials in Textured and in Real (kits.js gives each piece its role, and thin for what's cut from the back board):
-   - the box, its shelves and the fronts: the board in Textured; in Real the finish (kit.finish), painted on boards that take paint
-     (MDF, melamine, a frame's moulding), stained into the grain on the others, as the room draws furniture (oakLike);
+   - the box, its shelves and the fronts: the board in Textured; in Real the finish chosen in the Parts tab (kit.finishing.look:
+     painted flat in its colour, or the board oiled, a little darker with a soft sheen, varnished, with a harder one, or bare), else
+     the colour (kit.finish), painted on boards that take paint (MDF, melamine, a frame's moulding), stained into the grain on the
+     others, as the room draws furniture (oakLike);
    - the drawers' boxes and the back: the board as it comes, in both;
    - the doors: as the fronts; the runners, hinges, latches and handles or knobs: metal; castors: dark; legs: wood, the finish's in Real; a piece used whole: its finish;
    - a light (an LED strip in its profile): its own in every look, Drawing's too, since it takes its light's colour as it comes on (asmDraw).
@@ -48,7 +50,11 @@ function asmLookMats(kit, pc, mats) {
   const L = BOARD_LOOK[kind] || BOARD_LOOK.pine, tex = boardTexture(kind);
   const raw = () => ({ textured: mk(new THREE.MeshLambertMaterial({ color: L.color, map: tex })),
     real: mk(new THREE.MeshStandardMaterial({ color: L.color, map: tex, roughness: L.rough })) });
-  const finished = () => (kit.wall || main === 'mdf' || main === 'melamine' ? mk(std(fin, 0.5)) : mk(oakLike(fin)));
+  const look = kit.finishing && kit.finishing.look;
+  const finished = () => (look && look.kind === 'paint' ? mk(std(look.color, 0.5))
+    : look ? mk(new THREE.MeshStandardMaterial({ color: look.kind === 'oil' ? new THREE.Color(L.color).multiplyScalar(0.88) : L.color, map: tex,
+      roughness: look.kind === 'varnish' ? 0.3 : look.kind === 'oil' ? 0.5 : L.rough }))
+    : kit.wall || main === 'mdf' || main === 'melamine' ? mk(std(fin, 0.5)) : mk(oakLike(fin)));
   switch (role) {
     case 'runner': case 'pull': case 'hinge': case 'latch': case 'stay': return { textured: mk(new THREE.MeshLambertMaterial({ color: 0xa9a8a3 })),
       real: mk(new THREE.MeshStandardMaterial({ color: 0xb4b3ae, metalness: 0.75, roughness: 0.32 })) };
@@ -58,8 +64,10 @@ function asmLookMats(kit, pc, mats) {
         real: own(new THREE.MeshStandardMaterial({ color: 0xf1f0ec, roughness: 0.35, emissiveIntensity: 2.4 })) }; }
     case 'whole': return { textured: mk(new THREE.MeshLambertMaterial({ color: fin })), real: mk(std(fin, 0.5)) };
     case 'leg': { const pine = boardTexture('pine');
-      return { textured: mk(new THREE.MeshLambertMaterial({ color: BOARD_LOOK.pine.color, map: pine })), real: mk(oakLike(fin)) }; }
-    case 'box': case 'back': return raw();
+      return { textured: mk(new THREE.MeshLambertMaterial({ color: BOARD_LOOK.pine.color, map: pine })),
+        real: look && look.kind === 'paint' ? mk(std(look.color, 0.5)) : look ? mk(new THREE.MeshStandardMaterial({ color: BOARD_LOOK.pine.color, map: pine, roughness: 0.55 })) : mk(oakLike(fin)) }; }
+    // the back and the drawers' boxes are drawn finished only when the finish's own rule counts them (finishFaces, kits.js)
+    case 'box': case 'back': return look && finishFaces({ role, a: 1, b: 1, t: 0.018 }) > 0 ? { textured: raw().textured, real: finished() } : raw();
     default: return { textured: raw().textured, real: finished() };
   }
 }
@@ -499,6 +507,7 @@ const ASM_THUMB = { width: 36, height: 36, borderRadius: '6px', flex: 'none', di
 function AsmThumb({ pic, dim }) {
   const sx = { ...ASM_THUMB, opacity: dim ? 0.5 : 1 }, Ic = CAT_TOOL_ICONS[pic && pic.icon] || ToolboxIcon;
   if (pic && pic.photo) return <Box aria-hidden="true" sx={{ ...sx, ...pickImg(assetSrc(pic.photo)) }} />;
+  if (pic && pic.swatch) return <Box aria-hidden="true" sx={{ ...sx, bgcolor: pic.swatch }} />;
   return (
     <Box aria-hidden="true" sx={sx}>
       {pic && pic.board ? <BoardSvg b={pic.board} /> : pic && pic.profile ? <ProfileSvg m={pic.profile} color="#e7e1d6" /> : <Ic size={18} />}
@@ -835,6 +844,115 @@ function AsmKindChips({ kit, which, title, kinds }) {
     </>
   );
 }
+/* A cabinet's finish (kit.finishing, kits.js): its presets as chips (UI_CONTROLS: an input), each layer as a row (its picture, what
+   it is and how much it takes, its coats as a select, and a button to take it off), the paint as a field like the boards' (the
+   library's paints for wood, or any furniture paint in a colour), a button to add a layer, and advice on what goes together. Each
+   change goes through kit.choose like the runners, and rebuilds the guide: the steps, Shopping and the Real look follow, and the
+   studio gives the piece the finish's colour in the room. Someone else's piece shows its finish as it is, with nothing to change. */
+function asmFinishSet(kit, layers) {
+  if (!kit.choose || !asmNow || asmNow.kit !== kit) return;
+  kit.choose({ finish: layers ? cleanFinishLayers({ layers }) : null });
+  openAssembly(kit.source(), true);
+}
+// the line goes in the paint's name ("Dux enamel, gloss, Rojo Inglés", as the steps say it), so the shop is the maker's name alone
+const asmFinishPaint = (p) => (p ? { ...shopPaint(p), shop: p.shop || '', name: [p.line, p.name].filter(Boolean).join(', ').slice(0, 80) } : null);
+function asmPickFinishPaint(kit, layers, l) {
+  pickMaterial({ kind: 'paint', title: 'Paint for the piece', list: readyPaints().filter(p => p.paint.wood), cur: l.paint ? l.paint.ref : null,
+    none: ['Any furniture paint', 'An enamel for wood in the colour you choose: Kobo counts the tins, any brand'],
+    onPick: (p) => { const paint = asmFinishPaint(p); asmFinishSet(kit, layers.map(x => (x.kind === 'paint' ? { ...x, paint, color: (paint && paint.color) || x.color } : x))); } });
+}
+function AsmFinishPaint({ kit, layers, l }) {
+  const can = !!kit.choose, timer = useRef(0);
+  const body = (
+    <>
+      <Box sx={{ ...ASM_THUMB, width: 40, height: 40, bgcolor: l.color }} aria-hidden="true" />
+      <Box sx={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
+        <Typography variant="body2" sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{l.paint ? l.paint.name : 'Any furniture paint'}</Typography>
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, overflowWrap: 'anywhere' }}>{l.paint ? [l.paint.shop, l.paint.code].filter(Boolean).join(' · ') : 'An enamel for wood, in your colour'}</Typography>
+      </Box>
+    </>
+  );
+  // the colour of any furniture paint, kept once the picker settles (each change rebuilds the guide)
+  const colour = (c) => { clearTimeout(timer.current); timer.current = setTimeout(() => asmFinishSet(kit, layers.map(x => (x.kind === 'paint' ? { ...x, color: c } : x))), 300); };
+  return (
+    <Box>
+      <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, mb: 1, fontWeight: 700 }}>Paint</Typography>
+      <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+        {can
+          ? <ButtonBase onClick={() => asmPickFinishPaint(kit, layers, l)} data-ga="finish-paint" aria-haspopup="dialog" sx={{ flex: 1, minWidth: 0, display: 'flex', gap: 3, alignItems: 'center', p: 2, border: 1, borderColor: 'divider', borderRadius: 2.5, '&:hover': { bgcolor: 'grey.100' } }}>
+            {body}<ChevronRightIcon size={18} aria-hidden="true" />
+          </ButtonBase>
+          : <Box sx={{ flex: 1, minWidth: 0, display: 'flex', gap: 3, alignItems: 'center', p: 2, border: 1, borderColor: 'divider', borderRadius: 2.5 }}>{body}</Box>}
+        {can && !l.paint && (
+          <Box component="input" type="color" aria-label="The paint’s colour" defaultValue={l.color} onChange={(e) => colour(e.target.value)} data-ga="finish-colour"
+            sx={{ width: 44, height: 44, p: 0.5, flex: 'none', border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper', cursor: 'pointer' }} />
+        )}
+      </Stack>
+    </Box>
+  );
+}
+function AsmFinish({ kit }) {
+  const F = kit.finishing, can = !!kit.choose, layers = F.layers ? F.layers.layers : [], [addAt, setAddAt] = useState(null);
+  if (!can && !layers.length) return null;
+  const paint = layers.find(l => l.kind === 'paint');
+  // what can still go on: a grit not yet there, and a coat of each kind not yet there
+  const more = [...FINISH_GRITS.filter(g => !layers.some(l => l.kind === 'sand' && l.grit === g)).map(grit => ({ kind: 'sand', grit, label: `Sanding, ${grit} grit` })),
+    ...FINISH_ORDER.filter(k => k !== 'sand' && !layers.some(l => l.kind === k)).map(kind => ({ kind, label: FINISH_KINDS[kind].name }))];
+  const add = (x) => { setAddAt(null); asmFinishSet(kit, [...layers, x.kind === 'paint' ? { kind: 'paint', paint: null, color: kit.finish || '#f6f5f1' } : { kind: x.kind, grit: x.grit }]); };
+  return (
+    <>
+      <AsmH id="asm-finish-h">Finish</AsmH>
+      <Stack direction="row" role="group" aria-labelledby="asm-finish-h" sx={{ flexWrap: 'wrap', gap: 2 }}>
+        {Object.entries(FINISH_PRESETS).map(([key, P]) => (
+          <Chip key={key} label={P.chip} clickable={can} aria-pressed={key === F.preset} data-finish={key} data-ga="finish-preset"
+            color={key === F.preset ? 'primary' : 'default'} variant={key === F.preset ? 'filled' : 'outlined'}
+            onClick={() => { if (can && key !== F.preset) asmFinishSet(kit, finishPreset(key, F.layers, kit.finish || '#f6f5f1').layers); }} />
+        ))}
+      </Stack>
+      <AsmNote>{F.preset ? FINISH_PRESETS[F.preset].about : layers.length ? 'Layers of your own, in the order they go on.' : 'Choose how it’s finished: the steps say how, and Shopping counts the tins from the parts’ faces.'}</AsmNote>
+      {layers.length > 0 && (
+        <AsmList>
+          {layers.map((l, i) => {
+            const row = F.rows[i], K = FINISH_KINDS[l.kind], name = row.title;
+            return (
+              <AsmRow key={l.kind + (l.grit || '')} title={name} small={row.small}
+                lead={<AsmThumb pic={l.kind === 'paint' ? { swatch: l.color } : { icon: K.icon }} />}
+                end={<>
+                  {K.coats && (can
+                    ? <TextField select size="small" value={l.coats} onChange={(e) => asmFinishSet(kit, layers.map(x => (x === l ? { ...x, coats: Number(e.target.value) } : x)))}
+                      slotProps={{ htmlInput: { 'aria-label': `Coats of ${K.name.toLowerCase()}`, 'data-ga': 'finish-coats' } }} sx={{ width: 108, flex: 'none' }}>
+                      {Array.from({ length: K.coats[1] - K.coats[0] + 1 }, (_, j) => K.coats[0] + j).map(c => <MenuItem key={c} value={c}>{plural(c, 'coat')}</MenuItem>)}
+                    </TextField>
+                    : <Num sx={{ flex: 'none' }}>{plural(l.coats, 'coat')}</Num>)}
+                  {can && (
+                    <Tooltip title="Take it off">
+                      <IconButton aria-label={`Take off: ${name}`} onClick={() => asmFinishSet(kit, layers.filter(x => x !== l))} data-ga="finish-remove" sx={{ width: 44, height: 44, flex: 'none' }}>
+                        <TrashIcon size={18} />
+                      </IconButton>
+                    </Tooltip>
+                  )}
+                </>} />
+            );
+          })}
+        </AsmList>
+      )}
+      {paint && <AsmFinishPaint kit={kit} layers={layers} l={paint} />}
+      {can && more.length > 0 && (
+        <Box>
+          <Button variant="outlined" size="small" startIcon={<PlusIcon size={16} />} aria-haspopup="menu" aria-expanded={addAt ? 'true' : 'false'} onClick={(e) => setAddAt(e.currentTarget)} data-ga="finish-add">Add a layer</Button>
+          <Menu anchorEl={addAt} open={!!addAt} onClose={() => setAddAt(null)}>
+            {more.map(x => (
+              <MenuItem key={x.label} onClick={() => add(x)} sx={{ gap: 3, minHeight: 44 }}>
+                <AsmIcon name={FINISH_KINDS[x.kind].icon} />{x.label}
+              </MenuItem>
+            ))}
+          </Menu>
+        </Box>
+      )}
+      {F.notes.map((t, i) => <AsmNote key={i}>{t}</AsmNote>)}
+    </>
+  );
+}
 function AsmParts({ kit }) {
   const st = kit.stock, boxed = st.kind === 'box', many = boxed && st.boxes.length > 1, strips = st.kind === 'strips';
   const wholeBy = (letter) => { const pc = asmState && asmState.pieces.find(x => x.whole && x.letter === letter); if (pc) asmWhole(pc.whole); };
@@ -858,6 +976,7 @@ function AsmParts({ kit }) {
       )}
       {kit.runners && <AsmKindChips kit={kit} which="runners" title="Runners" kinds={RUNNERS} />}
       {kit.hinges && <AsmKindChips kit={kit} which="hinges" title="Hinges" kinds={HINGES} />}
+      {kit.finishing && <AsmFinish kit={kit} />}
       <AsmH>{strips ? 'Cut from strips' : boxed ? (many ? 'In the boxes' : 'In the box') : 'Cut from boards'}</AsmH>
       {strips && (
         <>

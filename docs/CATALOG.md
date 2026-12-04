@@ -54,7 +54,7 @@ On the API: `GET /api/settings/{id}` (anyone) and `PUT /api/settings/{id}` (admi
 - `label` and `group` (`furniture` goes in rooms; `floor` is laid in a room; `wall` goes on walls)
 - `sold`: the units it can be sold by, the first being the default
 - `specs`: the rows the editor starts with (`key`, `label`, `unit`, `need`, `options` for a choice)
-- `view(product, price)`: turns specs into the shape the 3D and the sums use (`w`, `d`, `h` for furniture, `moulding: { face, depth, len, shape }`, `paint: { tinL, coverage, coats }`, `flooring: { tile, width, pack, surface }`…)
+- `view(product, price)`: turns specs into the shape the 3D and the sums use (`w`, `d`, `h` for furniture, `moulding: { face, depth, len, shape }`, `paint: { tinL, coverage, coats, wood, recoat, solvent }`, `flooring: { tile, width, pack, surface }`…)
 
 The rest of the app never reads specs directly: it asks `allProducts()`, which goes through each type's `view`. To add a type (boards, tools, tiles), add an entry to `TYPES`, and only add 3D or sums if the type needs them.
 
@@ -66,6 +66,7 @@ A brand's whole colour chart would be thousands of products, too many to send as
 - `link`: where each colour's link goes, a pattern with `{id}`, `{code}`, `{slug}` (the name as a page address: "Rojo Inglés" is `rojo-ingles`) and `{q}` (the name as search words).
 - `links` (optional): a colour's own link, by colour id, the page of that very product (Bruguer's ready-made colours: their Amazon listings). It wins over `link`, which is then the fallback for the colours without one.
 - `colours`: rows of `[id, name, code, hex]`, and a tin size (L) fifth when that colour comes in another (Acrylic's white in 4 L).
+- For a piece's finish (optional): `wood: true` when its maker sells it for wood (an enamel; How it's made's paint picker offers only these), `recoat`, the hours before the next coat from the maker's own page, and `solvent: true` for a synthetic enamel, which goes on a week after the water-based primer. A shop's own paint says the same with its specs For (walls and ceilings, or wood and furniture), Next coat after (h) and Base (water, or solvent).
 
 A colour's product is `shop:<vendor>:<range id>-<colour id>` (`shop:bruguer:mix-1659923`, `shop:titanlux:tp-18`). Saving the vendor writes its ranges back, not the products. At most 30 ranges and 4,000 colours a vendor. The paint pickers and the Catalogue sort paints into colour families from their colours (`paintFamily` in `src/fits.js`), so every brand's chart filters the same way, and draw them 48 at a time.
 
@@ -122,6 +123,24 @@ Specs are converted between units of the same kind (`mm`, `cm`, `m`; `ml`, `L`),
 What How it's made says to buy besides boards and the hardware library's parts (`SUPPLIES` and `TOOLS` in `src/kits.js`): the screws, pins, glue, filler, sandpaper, finish, wall screws and plugs, and the tools. Each is one product, its own amazon.es listing (`/dp/<ASIN>`), never a search (the owner, 3 December 2026): a search for wood screws 4 × 40 shows whatever Amazon pushes, 4.5 × 40 among them. Each entry holds the listing and what that product is ("fischer Power-Fast II wood screws, 4 × 40 mm, 200 in a box"): How it's made shows it under the line's own name ("Wood screws, 4 × 40 mm · about 24 · fischer…"), and the Catalogue (Wood and tools) names its card after it. Knobs, handles and castors are the library's own parts and listings (`hwBuy`). The legs have none yet (BACKLOG, "Legs"), so their line has no link and the Catalogue no card; a runner of a kind the library lacks has no link either.
 
 To pick one: on amazon.es, a product whose own details (Size, Number of Pieces) say the size the line asks for, in stock, well reviewed, sold or sent by Amazon where there's a choice, read on its own page rather than in the search results. All were read so on 3 December 2026. Recheck them now and then, as listings come and go (the 3.5 × 25 mm screws were down to their last five that day), and change the ASIN and the description together.
+
+## Finishes
+
+A cabinet's finish (How it's made, Parts: sanding, primer, paint, oil, varnish) buys its paint from the charts (above: a line marked `wood`) and everything else from `SUPPLIES` and `TOOLS`, with the numbers Shopping counts by in `FINISH_STUFF` (`src/kits.js`). Each was read on its own amazon.es listing and its maker's page on 4 December 2026; where a maker gives a range, Kobo counts the low end of the coverage and waits the long end, so nobody runs short or paints too soon.
+
+| Line | Product | Amazon | Numbers (maker's page) |
+| --- | --- | --- | --- |
+| Primer | Bruguer Preparación Universal Acrylic, white, 750 ml (water-based) | B010VHYW1O | 12-14 m²/L; the next coat 2-5 h after with Bruguer's Acrylic enamels, at least 7 days before a synthetic one; one or two coats on sanded wood. MDF isn't named ("all porous surfaces") |
+| Oil | PROA Aceite para Teca, clear, 750 ml (solvent; indoors and out, hard woods too) | B01F8YI4BY | 7-12 m²/L a coat; dry in 2 h, the next coat in 24 h. When to wipe it off is only in its data sheet |
+| Varnish | Xylazel Barniz Interior al Agua, satin, clear, 750 ml (water-based polyurethane, for furniture) | B0CBVHN4SV | Dry in under 30 min, the next coat in about 1 h. Its page's coverage is broken ("\|23\| m²/L") and its coats field says 1; Kobo counts 12 m²/L and 3 coats |
+| Cloths | Furniture Clinic lint-free cloths, 30 × 30 cm, 6 in a pack | B0DGGGTWK1 | For an oil |
+| Roller | ProDec PRRT016: five 10 cm foam rollers, a frame and a tray | B07B4RPG3H | For primer, paint and varnish, water- or solvent-based |
+
+The sandpaper is the pack Kobo already links (STEBRUAM, B085QCYMRY): 3 sheets of each of 14 grits, 120 to 3000, so `FINISH_GRITS` are 120, 180 and 240 and Shopping counts packs (`SAND_EACH`). It has no 80 grit.
+
+The enamels for wood, from their makers' pages: Bruguer Dux gloss, satin and matt (synthetic, so `solvent`; no time between coats on the page), Bruguer Acrylic Multisuperficie gloss, satin and matt (water-based; none either), PROA Proalux satin, gloss and matt (water-based, the next coat in 4 h; satin and matt name furniture), PROA's synthetic enamel (24 h) and Proarapid (synthetic, "industrial naval", for iron and wood on an undercoat; 24 h). Bruguer's Acrylic pages name Preparación Universal Acrylic as the primer for new wood; Dux and PROA say only "on a suitable primer", and none names MDF.
+
+Still only in the makers' data sheets (PDFs, not opened): the oil's wipe-off (pinturasproa.com/es/documento/1423), the varnish's coverage and coats (msp.images.akzonobel.com, `ficha_tecnica_xylazel_barniz_interior_agua.pdf`), and the Dux and Acrylic lines' time between coats (Bruguer's `ft_bruguer_dux_brillante_2023.pdf`, `i313_esmalte_dux_satinado_es_2023.pdf`, `i314_esmalte_dux_mate_es_2023.pdf` and the Acrylic ones beside them). Alternatives read the same day: Titanlux Selladora al Agua (B0DQTQFL8P, names MDF, numbers only in its PDF), Xylazel Selladora para Madera (B00NIX4YNA, solvent, the next coat in 12-24 h: no week's wait under a synthetic enamel), Rustins Danish Oil 1 L (B0B64WF6W7, made for indoor furniture, numbers only in its PDF).
 
 ## Built-in catalogues
 

@@ -164,7 +164,7 @@ function paintPlan(rooms, paint) {
       if (same(f.paint)) area += framePaintArea(f);                    // the moulding itself, or a painted panel
     }
   }
-  const litres = area * paint.coats / paint.coverage, tins = area > 0.01 ? Math.ceil(litres / paint.tinL - 1e-6) : 0;
+  const { litres, tins } = tinsFor(area, paint.coats, paint.coverage, paint.tinL);
   const fmt = (v) => v.toLocaleString(undefined, { maximumFractionDigits: 1 });       // a tin's size as the shop labels it: 0.75 L, not 0.8
   return { area, litres, tins, cost: paint.price !== null ? tins * paint.price : null,
     text: `${tins} tin${tins === 1 ? '' : 's'} of ${uVol(paint.tinL)} · ${uVol(litres, 1)} for ${uArea(area)}, ${paint.coats} coat${paint.coats === 1 ? '' : 's'}` };

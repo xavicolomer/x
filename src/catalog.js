@@ -12,6 +12,7 @@ const UNITS = {
   ml: { dim: 'volume', to: 0.001, label: 'ml' }, L: { dim: 'volume', to: 1, label: 'L' },
   g: { dim: 'mass', to: 0.001, label: 'g' }, kg: { dim: 'mass', to: 1, label: 'kg' },
   'm2/L': { dim: 'coverage', to: 1, label: 'm²/L' },
+  h: { dim: 'time', to: 1, label: 'h' },
   piece: { dim: 'count', to: 1, label: 'piece' }, strip: { dim: 'count', to: 1, label: 'strip' }, tin: { dim: 'count', to: 1, label: 'tin' },
   roll: { dim: 'count', to: 1, label: 'roll' }, pack: { dim: 'count', to: 1, label: 'pack' }, sheet: { dim: 'count', to: 1, label: 'sheet' },
 };
@@ -48,12 +49,18 @@ const TYPES = {
   paint: { label: 'Paint', group: 'wall', sold: ['tin', 'L'],
     specs: [{ key: 'tin', label: 'Tin size', unit: 'L', need: true }, { key: 'coverage', label: 'Covers', unit: 'm2/L', need: true }, { key: 'coats', label: 'Coats', unit: '' },
       { key: 'code', label: 'Colour code', unit: '' }, { key: 'finish', label: 'Finish', unit: '' },
-      { key: 'mix', label: 'Colours', options: { no: 'One colour', yes: 'Any colour, mixed in the shop' } }],
+      { key: 'mix', label: 'Colours', options: { no: 'One colour', yes: 'Any colour, mixed in the shop' } },
+      // an enamel for wood (and metal) is what a piece of furniture's finish offers (How it's made, kits.js); a wall paint isn't
+      { key: 'surfaces', label: 'For', options: { walls: 'Walls and ceilings', wood: 'Wood and furniture' } },
+      // for a finish's steps: the hours before the next coat, and a synthetic enamel's week's wait over a water-based primer
+      { key: 'recoat', label: 'Next coat after', unit: 'h' },
+      { key: 'base', label: 'Base', options: { water: 'Water', solvent: 'Solvent (a synthetic enamel)' } }],
     view: (p, per) => {
       const tinL = num(specOf(p, 'tin', 'L', 4), 0.1, 30, 4), perL = per('L');
       return { price: per('tin') ?? (perL !== null ? perL * tinL : null),
         paint: { tinL, coverage: num(specOf(p, 'coverage', 'm2/L', 10), 2, 25, 10), coats: num(Math.round(specOf(p, 'coats', '', 2)), 1, 4, 2),
-          code: str(String(specOf(p, 'code', undefined, '')), 40), finish: str(String(specOf(p, 'finish', undefined, '')), 30), mix: specOf(p, 'mix') === 'yes' } };
+          code: str(String(specOf(p, 'code', undefined, '')), 40), finish: str(String(specOf(p, 'finish', undefined, '')), 30), mix: specOf(p, 'mix') === 'yes',
+          wood: specOf(p, 'surfaces') === 'wood', recoat: num(specOf(p, 'recoat', 'h', null), 0.5, 336, null), solvent: specOf(p, 'base') === 'solvent' } };
     } },
   moulding: { label: 'Moulding', group: 'wall', sold: ['strip', 'm'],
     specs: [{ key: 'width', label: 'Face width', unit: 'mm', need: true }, { key: 'thickness', label: 'Thickness', unit: 'mm', need: true }, { key: 'length', label: 'Strip length', unit: 'm', need: true },
@@ -173,7 +180,10 @@ function cleanRange(r) {
   const okLink = (u) => typeof u === 'string' && LINK.test(u) && u.length <= 300;
   const links = Object.fromEntries(colours.map(c => [c[0], ownLink(r.links, c[0])]).filter(([, u]) => okLink(u)));
   return { id: r.id, line: str(r.line, 60), about: str(r.about, 600), finish: str(r.finish, 30), tin: num(r.tin, 0.1, 30, 4), coverage: num(r.coverage, 2, 25, 10),
-    coats: num(Math.round(r.coats), 1, 4, 2), link: okLink(r.link) ? r.link : null, links, colours };
+    coats: num(Math.round(r.coats), 1, 4, 2), link: okLink(r.link) ? r.link : null, links, colours,
+    ...(r.wood === true ? { wood: true } : {}),             // its maker sells it for wood (an enamel), not for walls
+    ...(num(r.recoat, 0.5, 336, null) ? { recoat: num(r.recoat, 0.5, 336, null) } : {}),   // hours before the next coat, from its maker's page
+    ...(r.solvent === true ? { solvent: true } : {}) };     // a synthetic (solvent) enamel, not a water-based one
 }
 const rangeLink = (r, c) => (ownLink(r.links, c[0]) ? safeUrl(ownLink(r.links, c[0])) : r.link ? safeUrl(r.link.split('{id}').join(encodeURIComponent(c[0])).split('{code}').join(encodeURIComponent(c[2]))
   .split('{slug}').join(slugOf(c[1])).split('{q}').join(searchWords(c[1] || c[2]))) : null);
@@ -184,7 +194,9 @@ function rangeProducts(ranges) {
     const id = `${r.id}-${c[0]}`.slice(0, 40);
     products.push({ id, type: 'paint', name: c[1] || c[2] || 'Colour', about: r.about, material: '', unit: 'tin', price: null, currency: 'EUR', color: c[3],
       image: null, imageAspect: 1, model: null, line: r.line, range: r.id,
-      specs: [row('tin', 'Tin size', c[4] || r.tin, 'L'), row('coverage', 'Covers', r.coverage, 'm2/L'), row('coats', 'Coats', r.coats, ''), row('code', 'Colour code', c[2], ''), row('finish', 'Finish', r.finish, '')] });
+      specs: [row('tin', 'Tin size', c[4] || r.tin, 'L'), row('coverage', 'Covers', r.coverage, 'm2/L'), row('coats', 'Coats', r.coats, ''), row('code', 'Colour code', c[2], ''), row('finish', 'Finish', r.finish, ''),
+        ...(r.wood ? [row('surfaces', 'For', 'wood', '')] : []), ...(r.recoat ? [row('recoat', 'Next coat after', r.recoat, 'h')] : []),
+        ...(r.solvent ? [row('base', 'Base', 'solvent', '')] : [])] });
     offers.push({ id: 'o-' + id, productId: id, url: rangeLink(r, c), sku: '', price: null, currency: null, unit: null });
   }
   return { products, offers };

@@ -34,6 +34,7 @@ Each works today. The comment above each function sets out the options.
 | How close a paint is to a RAL to say "≈ RAL" | `RAL_NEAR`, `src/catalog.js` | Up to ΔE00 5 (the Amazon stand-in is the owner's: 3; docs/CATALOG.md, "RAL") |
 | How many hinges a door gets | `hingeCount`, `src/hardware.js` | Emuca's chart: 2 up to 90 cm and 8 kg, 3 to 1.6 m and 13 kg, 4 to 2 m and 17 kg, 5 to 2.4 m and 20 kg, the more of the two; past that, the door can't be hung (`hinge-count`). The owner's rule to write |
 | How many stays a flap gets | `flapStays`, `src/hardware.js` | Emuca's sheet alone: one stay up to 70 kg·cm (the flap's height in cm times its kg, halved), a pair up to 140; past that the flap is too heavy (`flap-heavy`). The sheet says nothing on width (one stay holds a flap from one side, so a wide one can twist as it falls) or below 20 kg·cm (`flap-light` only warns). The owner's rule to write |
+| Which faces of a cabinet its finish covers | `finishFaces`, `src/kits.js` | Both faces of the box's boards and their front edge, both faces and every edge of the fronts and doors, the back's front face, the drawers' boxes bare. It sets every tin Shopping counts, and Real draws a back or a box finished only when it counts. The owner's rule to write |
 | Which pictures of a piece are refused | `pictureVerdict`, `infra/lambda/pictures.mjs` | Strict: any moderation label at 50% or more, any face Rekognition is 90% sure of covering over 1% of the picture. The owner's call (4 December 2026): ship it strict, then tune it from the `picture check` log lines and the Feedback about wrong refusals |
 
 ## 4. Built, not yet checked for real
@@ -58,6 +59,14 @@ Each works today. The comment above each function sets out the options.
   NSDX stay sold as a pair), the folding doors folding back to back seen from above, three toggles at 375 px, both pieces in a
   room with their knobs and handles where they belong, no console errors. `npm test` 122/122. Not checked: the new evals
   (`drop-desk`, `bi-fold`, `lift-up`; they cost money), a real phone. The dev data has `pc-flap` and `pc-fold`.
+- **Finish layers** (4 December 2026: not committed, not built into `dist/`, not deployed). Checked on the dev server (a check
+  build) at 1280 and 375 px: the four presets on the MDF sideboard, the steps (14, the light still last), coats and removing a
+  layer, the paint picker's wood enamels (Bruguer Dux, a synthetic one: the primer waits a week and the note says so; PROA
+  Proalux: 4 hours between coats, no note), a room swatch turning the paint into any furniture paint, the room and Real following
+  the paint, Shopping (the swatch, the primer, roller and cloth links, sandpaper in packs), no console errors. `npm test` 132/132.
+  Not checked: the PDF opened (its lines come from `shopLines`, which the tests cover), a published piece that has a finish (the
+  read-only chips and coats), a real phone. Deploying needs the API stack too: it reads the charts' new `wood`, `recoat` and
+  `solvent` flags once, at start-up (`BUILTIN_SHOPS` in `infra/lambda/api.mjs`), as the dev server does.
 - **Describe it** (3 December 2026; deployed 4 December 2026, switched off: the live `config.json` has no `design`). Before it goes
   live: the owner creates a DeepSeek key for Kobo and stores it in Parameter Store from their own shell (`infra/README.md`,
   "Describe it"; on 4 December there was no `/kobo/deepseek-key`); then a look at the dialog on the dev server
@@ -175,6 +184,16 @@ Roughly in the order the product needs them:
   - Doors that lift up (gas struts or lift systems), sliding and rolling doors: Describe it puts them in unsupported.
   - Makers' own mechanisms: a joint editor (a pivot or a hinge between any two parts, with its limits), once makers ask for
     one. Flaps and folding doors are choices on a door row until then.
+- **Finishes, what's next** (after finish layers, 4 December 2026):
+  - Two colours on one piece (fronts in one paint, the box in another), stains, and finishing the boards flat before they're
+    put together.
+  - Describe it choosing a finish, and finishes for frames and the KALLAX.
+  - Numbers only in the makers' data sheets (PDFs, not opened; URLs in docs/CATALOG.md, "Finishes"): when to wipe PROA's teak
+    oil off (the step says "as long as its tin says"), the Xylazel varnish's coverage and coats (Kobo counts 12 m²/L and 3 coats),
+    the Bruguer Dux and Acrylic Multisuperficie lines' time between coats, and whether Bruguer's primer suits MDF.
+  - A primer that doesn't make a synthetic enamel wait a week: Xylazel Selladora para Madera (solvent, the next coat in 12-24 h)
+    is the candidate, if people mostly choose Dux or PROA's synthetic enamel.
+  - On a phone, a finish step's text covers most of the model (a long step always did; the finish steps are among the longest).
 
 Still open from the 21 November handoff:
 

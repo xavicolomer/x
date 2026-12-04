@@ -337,6 +337,14 @@ const wood = (c) => own(oakLike(c));
 const paintM = (c, r = 0.55) => own(std(c, r));
 const fabricM = (c) => own(cloth(c));
 const shade = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
+/* A Kobo piece's boards in the room: with a finish chosen in How it's made (kits.js, finishLook), flat paint when it's painted or its
+   board has no grain (MDF, melamine), else wood in the colour its finish gave it (finishColor); without one, as it always was (plain). */
+function pieceSurface(p, plain) {
+  const look = p.make && p.make.finish ? finishLook(cleanFinishLayers(p.make.finish)) : null;
+  if (!look) return plain(p.color);
+  const b = boardOf('main', p.make.main), mat = b ? b.board.material : 'pine';
+  return look.kind === 'paint' || mat === 'mdf' || mat === 'melamine' ? paintM(p.color, 0.5) : wood(p.color);
+}
 function buildSofa(p) {
   const { w, d, h } = p, g = new THREE.Group(), fab = fabricM(p.color), dark = fabricM(shade(p.color, 0.92));
   const leg = 0.07, armW = Math.min(0.17, w * 0.12), armH = Math.min(0.64, h * 0.76), seatTop = Math.min(0.46, h * 0.56), backD = Math.min(0.24, d * 0.26);
@@ -400,7 +408,7 @@ function buildWardrobe(p) {
    it's made opens them. */
 function buildCabinet(p) {
   const s = pieceDesign(p), t = designCtx(s).t, lay = solveRows(s, t), { w, d, h } = p, b = lay.baseH, H = h - b;
-  const g = new THREE.Group(), m = wood(p.color), inside = paintM(shade(p.color, 0.78), 0.9), dark = paintM(shade(p.color, 0.45), 0.8);
+  const g = new THREE.Group(), m = pieceSurface(p, wood), inside = paintM(shade(p.color, 0.78), 0.9), dark = paintM(shade(p.color, 0.45), 0.8);
   put(g, box(w, t, d, m), 0, h - t / 2, 0);
   for (const sx of [-1, 1]) put(g, box(t, H - t, d, m), sx * (w / 2 - t / 2), b + (H - t) / 2, 0);
   put(g, box(w - 2 * t, t, d, m), 0, b + t / 2, 0);
@@ -463,7 +471,7 @@ function buildCabinet(p) {
 }
 function buildDresser(p) {
   if (p.make && p.make.spec) return buildCabinet(p);
-  const { w, d, h } = p, g = new THREE.Group(), m = wood(p.color), groove = paintM(shade(p.color, 0.45), 0.8);
+  const { w, d, h } = p, g = new THREE.Group(), m = pieceSurface(p, wood), groove = paintM(shade(p.color, 0.45), 0.8);
   const legH = Math.min(0.14, h * 0.15);
   put(g, rbox(w, h - legH, d, 0.02, m), 0, legH + (h - legH) / 2, 0);
   const n = Math.max(1, Math.min(5, Math.round((h - legH) / 0.25))), bot = legH + 0.02, top = h - 0.03, fh = (top - bot) / n;
@@ -529,7 +537,7 @@ function buildKallax(p, k) {
 function buildBookcase(p) {
   const kx = kallaxOf(p); if (kx) return buildKallax(p, kx);
   if (p.make && p.make.spec) return buildCabinet(p);
-  const { w, d, h } = p, g = new THREE.Group(), m = paintM(p.color), t = 0.02, rnd = seeded(Math.round(w * 1000 + h * 10));
+  const { w, d, h } = p, g = new THREE.Group(), m = pieceSurface(p, paintM), t = 0.02, rnd = seeded(Math.round(w * 1000 + h * 10));
   for (const s of [-1, 1]) put(g, box(t, h, d, m), s * (w / 2 - t / 2), h / 2, 0);
   put(g, box(w, t, d, m), 0, h - t / 2, 0);
   put(g, box(w - 2 * t, h - t, 0.008, m), 0, (h - t) / 2, -d / 2 + 0.004);

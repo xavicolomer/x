@@ -32,7 +32,7 @@ import { BookOpenIcon, CompassIcon } from 'lucide-react';
 // The Catalogue's: its groups and the icons of tools, fixings and supplies (kits.js names them).
 import {
   BoltIcon, CircleDotIcon, CylinderIcon, DrillIcon, DropletIcon, EraserIcon, Flower2Icon, GripHorizontalIcon, LampFloorIcon, PaintRollerIcon, PinIcon,
-  RulerDimensionLineIcon, SliceIcon, StickyNoteIcon, SyringeIcon, TestTubeIcon, TriangleRightIcon, WallpaperIcon, PlugIcon, ToggleRightIcon,
+  RulerDimensionLineIcon, SliceIcon, StickyNoteIcon, SyringeIcon, TestTubeIcon, TriangleRightIcon, WallpaperIcon, PlugIcon, ToggleRightIcon, SparklesIcon,
 } from 'lucide-react';
 // The studio: its Paint tool, and in the Room tab a radiator's and a rail's lines in the tree, a moulding taken out of its link, a
 // wall's view buttons, and the icons of its pages' sections and choices (a wall's layout, the kinds of finish, the kinds of moulding).

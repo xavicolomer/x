@@ -44,6 +44,11 @@ const SUPPLIES = {
   castors: ['Furniture castors, two with brakes', hwBuy('emuca-2036221'), 'circle-dot', 'For furniture on wheels'],
   legs: ['Furniture legs with mounting plates', null, 'package', 'For chests of drawers and bedside tables'],
   finish: ['Paint for furniture, or a wood oil', [amz('B00XAHZHG2'), 'Bruguer Acrylic Multisuperficie furniture paint, satin, permanent white, 750 ml'], 'paintbrush', 'For the furniture you make'],
+  // a finish's own (FINISH_STUFF below has their tins, how far they go and how long they dry; docs/CATALOG.md, "Finishes")
+  primer: ['Water-based primer for wood', [amz('B010VHYW1O'), 'Bruguer Preparación Universal Acrylic primer, white, 750 ml'], 'paint-roller', 'For painting the furniture you make'],
+  oil: ['Oil for wooden furniture', [amz('B01F8YI4BY'), 'PROA teak oil, clear, 750 ml: for indoor and outdoor wood'], 'droplet', 'For oiling the furniture you make'],
+  varnish: ['Clear varnish for furniture', [amz('B0CBVHN4SV'), 'Xylazel Barniz Interior al Agua, a water-based varnish, satin, clear, 750 ml'], 'sparkles', 'For varnishing the furniture you make'],
+  cloth: ['Lint-free cotton cloths', [amz('B0DGGGTWK1'), 'Furniture Clinic lint-free cloths, 30 × 30 cm, 6 in a pack'], 'package', 'For wiping on oil'],
   wall: ['Round-headed screws for the wall', [amz('B00725B2KS'), 'SPAX pan-head screws, 5 × 50 mm, 100 in a pack'], 'bolt', 'For fixing furniture to the wall: not in IKEA’s boxes'],
   plugs: ['Wall plugs', [amz('B019ETZ2ZU'), 'fischer DuoPower wall plugs, 6 × 30 mm, 100 in a box'], 'bolt', 'For fixing furniture to a wall that needs them'],
 };
@@ -68,14 +73,15 @@ const TOOLS = {
   bit35: ['35 mm Forstner bit, and a template to mark the hinges', [amz('B000P3BU2Y'), 'wolfcraft 8728000 hinge set: a 35 mm Forstner bit and a marking template'], 'drill'],
   clamps: ['Two clamps', [amz('B0875RW1Y6'), 'WORKPRO bar clamps, 305 mm, a pair'], 'toolbox'],
   brush: ['Brush', [amz('B0DCV9314N'), 'GRIFEMA paint brushes, a set of 3'], 'paintbrush'],
+  roller: ['Small foam roller and tray', [amz('B07B4RPG3H'), 'ProDec foam mini rollers, 10 cm: 5 rollers, a frame and a tray'], 'paint-roller'],
   screwdrivers: ['Flat and cross-head screwdrivers', [amz('B01KG2ED04'), 'WIESEMANN screwdrivers, flat and cross-head, a set of 7'], 'toolbox'],
   holesaw: ['Hole saw the size of the hole', [amz('B07Y1K7L2K'), 'HYCHIKA hole saws, 13 from 19 to 152 mm'], 'drill'],
 };
 /* What each kind of kit needs (a cabinet's 6 mm bit only for hidden runners, its 8 mm bit only for lights, its 35 mm bit only for
-   doors, its hole saw only when it has holes); IKEA's booklets
+   doors, its hole saw only when it has holes, its roller only for a finish with a primer, paint or varnish); IKEA's booklets
    draw theirs, and the drill is for the wall. A frame's pins are punched below the face and filled; a back's needn't be. */
 const FRAME_TOOLS = ['tape', 'pencil', 'level', 'mitre', 'gun', 'hammer', 'punch', 'knife', 'sander'];
-const CABINET_TOOLS = ['tape', 'pencil', 'square', 'saw', 'drill', 'bits', 'bit6', 'bit8', 'bit35', 'holesaw', 'clamps', 'hammer', 'sander', 'brush'];
+const CABINET_TOOLS = ['tape', 'pencil', 'square', 'saw', 'drill', 'bits', 'bit6', 'bit8', 'bit35', 'holesaw', 'clamps', 'hammer', 'sander', 'roller', 'brush'];
 const IKEA_TOOLS = ['screwdrivers', 'hammer', 'pencil', 'level', 'drill'];
 /* The tools, and the fixings and supplies, as products for the Catalogue (under Wood and tools): each the product How it's made links
    to, named as itself, through Kobo Paint's vendor so it takes its Amazon tag and disclosure and shows no price; each with its icon
@@ -177,7 +183,9 @@ function cabinetKit(p, choose = null) {
   const doorRows = lay.rows.filter(r => r.fill === 'door'), doors = doorRows.length > 0, inner = doorRows.some(r => r.shelves);
   const ledRows = lay.rows.filter(r => r.led), led = ledRows.length ? hwLed(s, t) : null, leds = !!led && led.len > 0;
   const baseH = lay.baseH, H = h - baseH, sideH = H - t, sd = d - tb, k = Math.max(w, h, d) * 0.45;
-  const pieces = [], parts = new Map(), boards = [], thin = [], drill = {};
+  const pieces = [], parts = new Map(), boards = [], thin = [], drill = {}, every = [];      // every: each board cut, for the finish's area
+  // its finish (make.finish, cleanFinishLayers): the steps it takes (finishSteps), and what it goes on, from its main board's material
+  const fin = cleanFinishLayers(make.finish), mat = main ? main.board.material : 'pine', finishN = fin ? finishStepCount(fin) : 1;
   // a part's row in the list: one for each letter, name, size and note, so parts of a letter that differ are listed apart
   const row = (letter, name, size, note) => { const key = [letter, name, size, note].join('|'), r = parts.get(key) || { letter, name, size, note, count: 0 }; r.count++; parts.set(key, r); };
   // the holes through a board, from where they are in the piece (holeAt, design.js): which face each is on
@@ -189,6 +197,7 @@ function cabinetKit(p, choose = null) {
       mat: new THREE.Matrix4().makeTranslation(cx, cy, cz), move: new THREE.Vector3(...mv), step, thin: hard });
     row(letter, name, `${cm1(a)} × ${cm1(b)}`, `${mm(hard ? tb : t)} mm ${hard ? 'back board' : 'board'}${cut.length === 1 ? `, with ${anMm(mm(cut[0].o.dia))} mm hole` : cut.length ? `, with ${cut.length} holes` : ''}`);
     (hard ? thin : boards).push({ letter, a, b });
+    every.push({ letter, a, b, t: c });
     for (const x of cut) if (!x.cable) (drill[step] = drill[step] || []).push({ letter, dia: x.o.dia, on: x.o.on });
   };
   const bought = (letter, name, size, geo, cx, cy, cz, mv, step) => {
@@ -386,7 +395,7 @@ function cabinetKit(p, choose = null) {
   const onlyFlaps = flapLeaves > 0 && flapLeaves === hingeLeaves, leafW = onlyFlaps ? 'flap' : 'door';
   // the lights, fitted once it's finished: a strip in its profile under the board above each lit row, its front 2 cm behind the
   // front edge (behind the doors' backs on a door row), each its own move so the guide can switch it on (act)
-  const SU = leds ? lastStep(step, drawers, doors) + 1 : 0;
+  const SU = leds ? lastStep(step, drawers, doors, finishN) + 1 : 0;
   if (leds) {
     const pw = (led.profile && hwNum(led.profile.w)) || 0.018, ph = (led.profile && hwNum(led.profile.h)) || 0.011;
     const name = led.stripRef ? `LED strips, ${led.strip.maker} ${led.stripRef}` : 'LED strips';
@@ -433,7 +442,8 @@ function cabinetKit(p, choose = null) {
         : dhandle ? ` Drill ${pullN > 1 ? `each ${leafW}` : `the ${leafW}`} for its handle K: two holes ${mm(dpull.centres)} mm apart, ${onlyFlaps ? `side by side, centred ${cm1(HANDLE_DROP)} below its top edge` : `one above the other, ${cm1(0.035)} in from the free edge${flapLeaves ? ' (on a flap, side by side under its top edge)' : ''}`}, and screw it on from inside.`
         : dpulls ? ` Fit the knob${pullN > 1 ? 's' : ''} K, ${onlyFlaps ? `in the middle, ${cm1(0.04)} below the top edge` : `${cm1(0.04)} in from the free edge${flapLeaves ? ' (on a flap, in the middle of its top edge)' : ''}`}.` : ''}` },
     ] : []),
-    { text: 'Fill the screw holes, sand, and paint or oil it.' },
+    ...(fin ? finishSteps(fin, { mat, drawers: n, leaves: hingeLeaves, leafW, knobs: (pulls && drawers && !handle) || (dpulls && !dhandle), handles: (handle && drawers) || dhandle })
+      : [{ text: 'Fill the screw holes, sand, and paint or oil it.' }]),
     ...(leds ? [{ text: `Fit the light${ledRows.length > 1 ? 's' : ''}: cut ${ledRows.length > 1 ? 'each strip' : 'the strip'} to ${uLen(led.len, 'cut')} at its cut marks and ${ledRows.length > 1 ? 'each' : 'its'} profile U to the same length, press the strip into its profile, and fix it under the board above ${ledRows.length > 1 ? 'its' : 'the'} row, ${uLen(0.02, 'in')} back from the front edge${ledRows.some(r => r.fill === 'door') ? ' (behind the doors there)' : ''}, with the clips its maker gives. Run ${ledRows.length > 1 ? 'each strip’s' : 'its'} cable along the board and out through ${ledRows.length > 1 ? 'its' : 'the'} hole in the back D to the switch and the driver behind the piece, with the strip maker’s connectors. Plug the driver in last.` }] : []),
   ];
   // a hole is drilled before its board goes on: said at the start of that step; the lights' first, with the 8 mm bit
@@ -452,6 +462,8 @@ function cabinetKit(p, choose = null) {
   const ROLE = { A: 'carcass', B: 'carcass', C: 'carcass', J: 'carcass', P: 'carcass', S: 'carcass', D: 'back', E: drawers ? 'front' : 'carcass',
     F: 'box', G: 'box', H: 'box', M: 'runner', K: 'pull', L: 'leg', N: 'castor', Q: 'door', R: 'hinge', T: 'latch', U: 'light', V: 'hinge', X: 'stay' };
   for (const pc of pieces) pc.role = ROLE[pc.letter[0]] || 'carcass';
+  // the area each coat of the finish covers, from the faces of each board that get it (finishFaces)
+  const farea = fin ? every.reduce((sum, b) => sum + finishFaces({ ...b, role: ROLE[b.letter[0]] || 'carcass' }), 0) : 0;
   // a part from the hardware library (hardware.js), named by its maker and reference, and bought where that exact part is sold: its own
   // listing on Amazon when there's one (Kobo's Amazon tag applies), else its maker's page, with how many come in what that link sells
   // when that's more than are needed (amazonPack on Amazon; pack at the maker's, as Hettich sells to the trade, by the ten or the
@@ -487,22 +499,28 @@ function cabinetKit(p, choose = null) {
     ...ledLines(led, leds, partLine),
     ...(leg ? [leg.part ? partLine(leg.part, '', 'package', `4, ${cm1(baseH)} high`, 4) : [SUPPLIES.legs, `4, ${cm1(baseH)} high`]] : []),
     ...castorLines,
-    [SUPPLIES.filler, 'a small tub'], [SUPPLIES.sand, 'a sheet or two'], [SUPPLIES.finish, `enough for about ${uArea(area * 2)}`],
+    ...(fin ? finishLines(fin, farea) : [[SUPPLIES.filler, 'a small tub'], [SUPPLIES.sand, 'a sheet or two'], [SUPPLIES.finish, `enough for about ${uArea(area * 2)}`]]),
   ];
+  const roller = !!fin && fin.layers.some(l => l.kind === 'primer' || l.kind === 'paint' || l.kind === 'varnish');
   return {
     title: p.name, sub: `${uDims(w, d, h)}, made from ${mm(t)} mm boards`, dims: uDims(w, d, h),
     source: () => cabinetKit(p, choose), choose, runners: drawers ? Object.keys(RUNNERS).find(key => RUNNERS[key] === run) : null, hinges: doors ? hg.key : null, ledTone: leds ? led.tone : null,
     finish: p.color || null, moves,
+    // its finish as chosen (null: none chosen, the one step and line it always had), the area a coat covers, its layers as the Parts
+    // tab lists them, advice on them, and how the guide's Real look draws it (finishLook)
+    finishing: { layers: fin, area: farea, rows: fin ? fin.layers.map(l => finishRow(l, farea, mat)) : [], notes: finishNotes(fin, mat), material: mat,
+      look: finishLook(fin), preset: finishPresetOf(fin) },
     boards: { main, back, labels: { main: doors ? (drawers ? 'Box, drawers and doors' : 'Box, shelves and doors') : drawers ? 'Box and drawers' : 'Box and shelves',
       back: !drawers || run.under ? 'Back' : 'Back and drawer bottoms' } },
     view: new THREE.Vector3(1.1, 0.75, 1.6),           // a three-quarter view from the front right, above it
     pieces, parts: [...parts.values()].sort((a, b) => a.letter.localeCompare(b.letter)), steps,
     stock: { kind: 'sheets', main: mb, back: bb, list: sheets, thin: sheets3,
       text: `${plural(sheets.length, 'sheet')} of ${main ? main.name : 'board'} and ${plural(sheets3.length, 'sheet')} of ${back ? back.name : 'back board'}${(main && main.board.cut) || (back && back.board.cut) ? '; the shop cuts them to size' : ', or have the parts cut to size where you buy them'} · 4 mm lost a cut` },
-    supplies, tools: CABINET_TOOLS.filter(key => (key !== 'bit6' || (drawers && run.under)) && (key !== 'bit8' || leds) && (key !== 'bit35' || doors) && (key !== 'holesaw' || s.holes.length)).map(key => TOOLS[key]),
+    supplies, tools: CABINET_TOOLS.filter(key => (key !== 'bit6' || (drawers && run.under)) && (key !== 'bit8' || leds) && (key !== 'bit35' || doors) && (key !== 'holesaw' || s.holes.length)
+      && (key !== 'roller' || roller)).map(key => TOOLS[key]),
     cost: [[main, sheets.length], [back, sheets3.length]].filter(([b, c]) => b && c && b.price !== null).map(([b, c]) => ({ text: `${plural(c, 'sheet')} of ${b.name}`, amount: c * b.price, url: b.url, ref: b.ref })),
     unpriced: [...[main, back].filter(b => b && b.price === null).map(b => `${b.name} (${b.shop}, no price)`),
-      ...supplies.filter(x => x[2] && !x[2].amazon).map(([x, , buy]) => `${x[0]} (${buy.maker}’s shop, no price)`), 'the fixings, hardware and finish (Amazon shows their prices)'],
+      ...supplies.filter(x => x[2] && !x[2].amazon && x[2].url).map(([x, , buy]) => `${x[0]} (${buy.maker}’s shop, no price)`), 'the fixings, hardware and finish (Amazon shows their prices)'],
   };
 }
 /* What the guide calls a door (or a flap, or a folding door: noun): "The door", or "Left door" and "Right door" of a pair, in a row
@@ -513,8 +531,141 @@ function doorName(ri, nr, side, pair, noun = 'door') {
   const name = where === null ? `${pair ? `${side} ${noun}` : noun}, row ${ri + 1}` : [where, pair && side, noun].filter(Boolean).join(' ');
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
-/* The step a cabinet's lights are fitted in: after its box (step), its drawers' three, its doors' two and the finish. */
-const lastStep = (step, drawers, doors) => step + (drawers ? 3 : 0) + (doors ? 2 : 0) + 1;
+/* The step a cabinet's lights are fitted in: after its box (step), its drawers' three, its doors' two and its finish's (one when
+   none was chosen; finishStepCount). */
+const lastStep = (step, drawers, doors, finish = 1) => step + (drawers ? 3 : 0) + (doors ? 2 : 0) + finish;
+
+/* ---------- The finish ---------- */
+/* How much of one board each coat of the finish covers, in m². part is a board as cabinetKit cuts it: { letter, role, a, b, t }, a and
+   b its faces' long and short sides and t its thickness, in metres; role as the guide's looks read it ('carcass' the box's sides,
+   top, bottom, shelves and plinth; 'front' a drawer's front; 'door' a door or a flap; 'box' a drawer's sides, front, back and bottom;
+   'back' the back). It sets every tin Shopping counts.
+   TODO(owner): which faces get the finish. As it stands: both faces of the box's boards and their front edge (the inside shows in an
+   open row, and doing it all is simpler than masking), both faces and every edge of the fronts and doors, the back's front face (it
+   shows in an open row), and the drawers' boxes left bare, as most makers leave them. Should the back count only behind open rows?
+   The box's inside only where it shows? */
+function finishFaces(part) {
+  const face = part.a * part.b, edges = 2 * (part.a + part.b) * part.t;
+  if (part.role === 'door' || part.role === 'front') return 2 * face + edges;
+  if (part.role === 'carcass') return 2 * face + part.a * part.t;
+  if (part.role === 'back') return face;
+  return 0;
+}
+/* What a coat of each kind needs when no product of the library is chosen for it: the tin Kobo counts, how far a litre goes a coat
+   (m²), the hours before the next coat, and an oil's minutes before the excess is wiped off. A library paint has its own (cleanPaint);
+   the primer, oil and varnish are SUPPLIES' own, read on their makers' pages (docs/CATALOG.md, "Finishes"); where a range is given,
+   the coverage is its low end and the wait its long end, so nobody runs short or paints too soon. null: as its tin says.
+   - primer: Bruguer Preparación Universal Acrylic, 12-14 m²/L, the next coat after 2-5 h with a water-based enamel, but a week
+     before a synthetic one (solventWait);
+   - paint: any furniture paint, with no numbers of its own;
+   - oil: PROA's teak oil, 7-12 m²/L, a coat a day; when to wipe the excess off is only in its data sheet;
+   - varnish: Xylazel Barniz Interior al Agua, the next coat after about an hour; its page's coverage is broken and the listings
+     disagree (10-18, 15-23 m²/L), so the generic 12. */
+const FINISH_STUFF = {
+  primer: { tinL: 0.75, coverage: 12, recoat: 5, solventWait: 168 },
+  paint: { tinL: 0.75, coverage: 12, recoat: null },
+  oil: { tinL: 0.75, coverage: 7, recoat: 24, wipe: null },
+  varnish: { tinL: 0.75, coverage: 12, recoat: 1 },
+};
+const finishStuff = (l) => (l.kind === 'paint' && l.paint ? { ...FINISH_STUFF.paint, tinL: l.paint.tinL, coverage: l.paint.coverage, recoat: l.paint.recoat || null } : FINISH_STUFF[l.kind]);
+const COATS = ['', 'one', 'two', 'three', 'four'];
+/* Sheets of each grit in the sandpaper pack SUPPLIES.sand links (STEBRUAM: 3 of each of 14 grits, 120 to 3000; its listing, 2026-12-04). */
+const SAND_EACH = 3;
+/* How many steps a finish takes: one for the sanding, one for each coat. */
+const finishStepCount = (fin) => Math.max(1, (fin.layers.some(l => l.kind === 'sand') ? 1 : 0) + fin.layers.filter(l => l.kind !== 'sand').length);
+/* How much of a coat to buy: tins of its size, the litres for the area and its coats. */
+function finishAmount(l, area) {
+  const st = finishStuff(l), { litres, tins } = tinsFor(area, l.coats, st.coverage, st.tinL);
+  return `${plural(tins, 'tin')} of ${uVol(st.tinL)} · ${uVol(litres, 1)} for ${uArea(area)}, ${plural(l.coats, 'coat')}`;
+}
+/* The grits to buy: the sanding's own, and 240 for a light sanding between coats of primer, paint or varnish. */
+const finishGrits = (fin) => [...new Set([...fin.layers.filter(l => l.kind === 'sand').map(l => l.grit),
+  ...(fin.layers.some(l => l.kind === 'primer' || ((l.kind === 'paint' || l.kind === 'varnish') && l.coats > 1)) ? [240] : [])])].sort((a, b) => a - b);
+/* A finish's steps, after the piece is made: the sanding, then one step a coat, each after the last has dried. The drawers come out,
+   the doors and flaps unclip from their plates and the knobs or handles come off first, so each is finished laid flat; they go back
+   at the end of the last step. o: the board's material (mat), how many drawers and leaves on hinges, what the leaves are called
+   (leafW), and whether there are knobs or handles. */
+function finishSteps(fin, o) {
+  const grain = o.mat === 'pine' || o.mat === 'plywood' || o.mat === 'osb', grits = fin.layers.filter(l => l.kind === 'sand').map(l => l.grit);
+  const off = [o.drawers && `take the drawer${o.drawers > 1 ? 's' : ''} out`, o.leaves && `unclip the ${o.leaves > 1 ? `${o.leafW}s` : o.leafW} from ${o.leaves > 1 ? 'their' : 'its'} plates`,
+    (o.knobs || o.handles) && `unscrew the ${o.knobs && o.handles ? 'knobs and handles' : o.knobs ? 'knobs' : 'handles'}`].filter(Boolean);
+  const first = `${off.length ? `${andList(off).replace(/^./, c => c.toUpperCase())}, so each is finished laid flat. ` : ''}Fill the screw holes with wood filler, a little proud of the surface, and let it dry.`;
+  const along = grain ? ', along the grain' : '';
+  const wait = (h) => (!h ? 'as long as its tin says' : h === 168 ? 'a week' : h === 24 ? 'a day' : h > 24 && h % 24 === 0 ? `${h / 24} days` : h === 1 ? 'an hour' : `${h} hours`);
+  const spaced = (h) => (h ? `${wait(h)} apart` : 'as far apart as its tin says');
+  // the primer's wait before the paint: a synthetic (solvent) enamel needs it a week; with any paint, the reader's tin decides which
+  const paintL = fin.layers.find(l => l.kind === 'paint'), primed = (st) => (!paintL ? wait(st.recoat)
+    : paintL.paint ? wait(paintL.paint.solvent ? st.solventWait : st.recoat) : `${wait(st.recoat)} (a week if the paint is a synthetic enamel)`);
+  const steps = [];
+  if (grits.length) steps.push(`${first} Sand everything with the paper on the sanding block${along}: ${grits.length > 1 ? `${grits[0]} grit first, then ${andList(grits.slice(1).map(String))}` : `${grits[0]} grit`}, and round the sharp corners off a touch. Wipe the dust off with a damp cloth and let it dry.`);
+  for (const l of fin.layers) {
+    if (l.kind === 'sand') continue;
+    const st = finishStuff(l), n = COATS[l.coats], many = l.coats > 1, pre = steps.length ? '' : `${first} `;
+    const apart = many ? `, ${spaced(st.recoat)}` : '';
+    if (l.kind === 'primer') steps.push(`${pre}Prime it: ${n} coat${many ? 's' : ''} of the primer, with the roller on the flat faces and the brush on the edges and in the corners${apart}${o.mat === 'mdf' && !many ? ', and a second on the cut edges, which soak it up' : ''}. Let it dry ${primed(st)}, then sand it lightly with 240 grit and wipe the dust off.`);
+    if (l.kind === 'paint') steps.push(`${pre}Paint it: ${n} thin coat${many ? 's' : ''} of ${l.paint ? l.paint.name : 'the paint'}, with the roller on the flat faces and the brush on the edges and in the corners${apart}${many ? ', sanding lightly with 240 grit between coats and wiping the dust off' : ''}. Thin coats dry smooth; thick ones run.`);
+    if (l.kind === 'oil') steps.push(`${pre}Oil it: wipe the oil on${along ? `${along},` : ''} with a lint-free cloth, leave it ${st.wipe ? `${st.wipe} minutes` : 'as long as its tin says'} to soak in, then wipe off what’s left on the surface${many ? `. ${n.replace(/^./, c => c.toUpperCase())} coats, ${spaced(st.recoat)}` : ''}. Lay the oily cloths out flat outdoors to dry before throwing them away: screwed up, they can catch fire on their own.`);
+    if (l.kind === 'varnish') steps.push(`${pre}Varnish it: ${n} thin coat${many ? 's' : ''} of the varnish with the brush${along}${apart}${many ? ', sanding lightly with 240 grit between coats and wiping the dust off' : ''}.`);
+  }
+  const back = [o.drawers && `put the drawer${o.drawers > 1 ? 's' : ''} back`, o.leaves && `clip the ${o.leaves > 1 ? `${o.leafW}s` : o.leafW} back on`,
+    (o.knobs || o.handles) && `screw the ${o.knobs && o.handles ? 'knobs and handles' : o.knobs ? 'knobs' : 'handles'} back on`].filter(Boolean);
+  if (back.length) steps[steps.length - 1] += ` When it’s dry, ${andList(back)}.`;
+  return steps.map(text => ({ text }));
+}
+/* What a finish needs in Shopping, in the place of the one paint-or-oil line: the filler, the sandpaper in its grits, then each coat's
+   tins (a library paint by its own name and link, any furniture paint with none), and cloths for an oil. */
+function finishLines(fin, area) {
+  const grits = finishGrits(fin), out = [[SUPPLIES.filler, 'a small tub']];
+  // a sheet for about 1.5 m² of each grit; the pack SUPPLIES.sand links has SAND_EACH of each of its grits, so more than that is packs
+  const sheets = Math.max(1, Math.ceil(area / 1.5)), packs = Math.ceil(sheets / SAND_EACH);
+  if (grits.length) out.push([[`Sandpaper, ${andList(grits.map(String))} grit`, ...SUPPLIES.sand.slice(1)], `${plural(sheets, 'sheet')} of each${packs > 1 ? `: ${packs} packs` : ''}`]);
+  for (const l of fin.layers) {
+    if (l.kind === 'sand') continue;
+    const amount = finishAmount(l, area);
+    if (l.kind === 'paint') out.push(l.paint
+      ? [['Furniture paint', null, 'paintbrush'], amount, { url: l.paint.url, amazon: onAmazon(l.paint.url), maker: l.paint.shop || 'its shop', ref: l.paint.ref, item: [l.paint.shop, l.paint.name].filter(Boolean).join(' '), swatch: l.color }]
+      : [['Furniture paint (an enamel), in your colour', null, 'paintbrush'], amount, { url: null, amazon: false, maker: null, swatch: l.color }]);
+    else out.push([SUPPLIES[l.kind], amount]);
+    if (l.kind === 'oil') out.push([SUPPLIES.cloth, 'a pack']);
+  }
+  return out;
+}
+/* A layer as the Parts tab lists it: its name, and how much it takes or how it's done. */
+function finishRow(l, area, mat) {
+  if (l.kind === 'sand') return { title: `Sanding, ${l.grit} grit`, small: `On the sanding block${mat === 'pine' || mat === 'plywood' || mat === 'osb' ? ', along the grain' : ''}` };
+  if (l.kind === 'paint') return { title: `Paint: ${l.paint ? l.paint.name : 'any furniture paint'}`, small: [l.paint && l.paint.shop, finishAmount(l, area)].filter(Boolean).join(' · ') };
+  return { title: FINISH_KINDS[l.kind].name, small: finishAmount(l, area) };
+}
+/* Plain advice on a finish for the board it goes on, shown under its layers: what won't work, and what to do instead. */
+function finishNotes(fin, mat) {
+  if (!fin) return [];
+  const has = (k) => fin.layers.some(l => l.kind === k), out = [];
+  if (mat === 'melamine') out.push('Melamine-faced board comes finished: sanding, oil and varnish do nothing for it. To paint it, sand it lightly and use a primer made for melamine.');
+  else if (mat === 'mdf' && !has('paint')) out.push('MDF has no grain to show, and it soaks oil and varnish up unevenly: paint it, over a primer.');
+  else if (mat === 'mdf' && !has('primer')) out.push('Prime MDF before painting it: its cut edges soak paint up and dry rough.');
+  if (!has('sand') && fin.layers.length) out.push('Sand it before the first coat: the finish shows every mark left on the boards.');
+  if (has('paint') && has('oil')) out.push('Paint doesn’t stick to oiled wood, and oil can’t soak in through paint: keep one of them.');
+  const paint = fin.layers.find(l => l.kind === 'paint');
+  if (has('primer') && paint && paint.paint && paint.paint.solvent) out.push(`This paint is a synthetic enamel: it goes on a week after the water-based primer in Shopping, as the primer’s maker asks. A water-based enamel goes on ${FINISH_STUFF.primer.recoat} hours after it.`);
+  if (has('oil') && has('varnish')) out.push('Most varnishes don’t grip oiled wood: keep one of them, or check the varnish’s tin says it goes over oil and let the oil cure a week first.');
+  return out;
+}
+/* How a finish looks, for the guide's Real look and the room: painted in its colour, else the board itself, oiled (a little darker,
+   with a soft sheen), varnished (a harder sheen) or bare; null with none chosen, as it always was. */
+function finishLook(fin) {
+  if (!fin) return null;
+  const paint = fin.layers.find(l => l.kind === 'paint');
+  return paint ? { kind: 'paint', color: paint.color } : { kind: fin.layers.some(l => l.kind === 'varnish') ? 'varnish' : fin.layers.some(l => l.kind === 'oil') ? 'oil' : 'bare', color: null };
+}
+/* The colour a cabinet's finish gives it in the room: its paint's, else its board's own (an oil darkens it a little); null without a
+   finish, when the piece keeps the colour it has. */
+function finishColor(p) {
+  const look = finishLook(cleanFinishLayers(p && p.make && p.make.finish));
+  if (!look) return null;
+  if (look.kind === 'paint') return look.color;
+  const b = boardOf('main', p.make.main), c = (BOARD_LOOK[b ? b.board.material : 'pine'] || BOARD_LOOK.pine).color, k = look.kind === 'oil' ? 0.88 : 1;
+  return '#' + [16, 8, 0].map(s => Math.round(((c >> s) & 255) * k).toString(16).padStart(2, '0')).join('');
+}
 /* How wide the hole in the back is for a light's cable (the 8 mm bit, TOOLS.bit8). */
 const LED_HOLE = 0.008;
 /* "a 19" or "an 8": the article for a number of millimetres read out. */
@@ -804,7 +955,7 @@ function kallaxOnFrameKit(p, kx) {
 /* ---------- What to buy ---------- */
 /* How it's made's Shopping tab and its PDF: each thing to buy as a line. Its id stays the same for the same kit, so the lines someone
    takes off are remembered; group is the heading it goes under, icon a Lucide name (CAT_TOOL_ICONS) for fixings and tools, pic its
-   picture (a board or a moulding drawn to its proportions, the shop's photo of a piece, else that icon), small its measures or how
+   picture (a board or a moulding drawn to its proportions, the shop's photo of a piece, a paint's colour, else that icon), small its measures or how
    many, price what a shop asks for all of it (null when Kobo has no price), url and ref the first place to buy it and links every
    place, first to last ({url, ref, note}: Amazon first, then its maker's own page, which sells it in its own packs). A line of boards
    or strips also says which cut plan is cut from it (cuts: 'main', 'back' or 'strips'), for the PDF's cut list. */
@@ -838,13 +989,14 @@ function shopLines(kit) {
   // a part from the hardware library links to where that exact part is sold (its Amazon listing, tagged like the rest, or its maker's
   // page); a supply or a tool to its one product on Amazon, which the line names; one with nothing to buy (legs, a runner the library
   // lacks) to nothing. Never a search. None shows a price.
+  // A shop's own product (a finish's paint from the library) carries its own ref, so its shop's affiliate tag applies.
   for (const [s, amount, part] of kit.supplies) {
-    const buy = part || (s[1] ? { url: s[1][0], amazon: true, item: s[1][1] } : null);
+    const buy = part || (s[1] ? { url: s[1][0], amazon: true, item: s[1][1] } : null), ref = buy ? buy.ref || (buy.amazon ? WORKSHOP_REF : null) : null;
     const packs = (buy && buy.packs) || {}, links = !buy ? [] : buy.amazon
-      ? [...link(buy.url, WORKSHOP_REF, packNote(packs.amazon)), ...(buy.page && buy.page !== buy.url ? link(buy.page, null, packNote(packs.maker)) : [])]
-      : link(buy.url, null, packNote(packs.maker));
-    lines.push({ id: 'fix:' + s[0], group: fixings, icon: s[2], pic: { icon: s[2] }, title: s[0], small: buy && buy.item ? `${amount} · ${buy.item}` : amount, price: null,
-      url: buy ? buy.url : null, ref: buy && buy.amazon ? WORKSHOP_REF : null, amazon: !!(buy && buy.amazon), seller: buy && !buy.amazon ? buy.maker : null, links });
+      ? [...link(buy.url, ref, packNote(packs.amazon)), ...(buy.page && buy.page !== buy.url ? link(buy.page, null, packNote(packs.maker)) : [])]
+      : link(buy.url, ref, packNote(packs.maker));
+    lines.push({ id: 'fix:' + s[0], group: fixings, icon: s[2], pic: buy && buy.swatch ? { swatch: buy.swatch } : { icon: s[2] }, title: s[0], small: buy && buy.item ? `${amount} · ${buy.item}` : amount, price: null,
+      url: buy ? buy.url : null, ref, amazon: !!(buy && buy.amazon), seller: buy && !buy.amazon ? buy.maker : null, links });
   }
   for (const tl of kit.tools) lines.push({ id: 'tool:' + tl[0], group: 'Tools', icon: tl[2], pic: { icon: tl[2] }, title: tl[0], small: tl[1] ? tl[1][1] : '', price: null,
     url: tl[1] ? tl[1][0] : null, ref: tl[1] ? WORKSHOP_REF : null, amazon: !!tl[1], links: tl[1] ? link(tl[1][0], WORKSHOP_REF) : [] });

@@ -22,8 +22,10 @@ const data = ['SHOP_SEEDS', 'HARDWARE', 'RAL'].map(n => n === 'SHOP_SEEDS'
   ? `const SHOP_SEEDS = { ${['ikea-es', 'servei-estacio', 'kobo-paint', 'bruguer', 'titanlux', 'proa'].map(id => `'${id}': ${src(`data/${id}.json`)}`).join(', ')} };`
   : `const ${n} = ${src(`data/${n === 'HARDWARE' ? 'hardware' : 'ral'}.json`)};`).join('\n');
 vm.runInContext(`${data}\n${src('engine.js').replace('/*@@FINISH@@*/', src('finish.js'))}\n${['app-data.js', 'hardware.js', 'design.js', 'catalog.js', 'kits.js'].map(src).join('\n')}
-this.__k = { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose, shopLines };`, ctx);
+this.__k = { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose, shopLines,
+  cleanFinishLayers, finishPreset, finishPresetOf, finishColor, cleanMake, tinsFor, cleanRange, rangeProducts, TYPES, SHOP_SEEDS, finishLines };`, ctx);
 const { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose, shopLines } = ctx.__k;
+const { cleanFinishLayers, finishPreset, finishPresetOf, finishColor, cleanMake, tinsFor, cleanRange, rangeProducts, TYPES, SHOP_SEEDS, finishLines } = ctx.__k;
 const plain = (x) => JSON.parse(JSON.stringify(x));             // the vm's arrays and objects are another realm's
 const basic = (id, extra = {}) => ({ ...BASICS.find(b => b.id === id), ...extra });
 const NL = (p) => hwRunner(pieceDesign(p), 0.018, 0.003).len;          // Kobo's basic boards: 18 mm pine, 3 mm hardboard
@@ -328,4 +330,181 @@ test('kits: Shopping: each line has its picture and every place to buy it, Amazo
   assert.deepEqual(glue.pic, { icon: 'droplet' }); assert.deepEqual(bit.pic, { icon: 'drill' });
   // every line has a picture
   assert.ok(lines.every(l => l.pic && (l.pic.icon || l.pic.board || l.pic.profile || l.pic.photo)));
+});
+
+/* ---------- Finish layers (make.finish) ---------- */
+const withFinish = (p, layers) => ({ ...p, make: { ...(p.make || {}), finish: layers === null ? null : { layers } } });
+const preset = (key, color = '#2f4f4f') => plain(finishPreset(key, null, color).layers);
+// a Bruguer Dux colour sold on Amazon, as the guide's picker keeps it (shopPaint, the line's name before the colour's)
+const dux = (() => {
+  const r = SHOP_SEEDS.bruguer.ranges.find(x => x.id === 'dux-s'), c = r.colours.find(x => r.links[x[0]]);
+  return { ref: `shop:bruguer:dux-s-${c[0]}`, name: `${r.line}, ${c[1]}`, shop: 'Bruguer', url: r.links[c[0]], color: c[3], tinL: r.tin, coverage: r.coverage, coats: r.coats, wood: true, solvent: r.solvent === true };
+})();
+
+test('finish: the cleaner keeps known layers, one of each coat, in the only order that works', () => {
+  assert.equal(cleanFinishLayers(null), null); assert.equal(cleanFinishLayers({ layers: 'x' }), null);
+  assert.equal(cleanFinishLayers({ layers: [{ kind: 'glitter' }, { kind: 'sand', grit: 60 }, null] }), null, 'nothing known is left: no finish');
+  const f = plain(cleanFinishLayers({ layers: [{ kind: 'varnish', coats: 9 }, { kind: 'sand', grit: 180 }, { kind: 'paint', coats: 0, color: '#123456' },
+    { kind: 'sand', grit: 120 }, { kind: 'sand', grit: 180 }, { kind: 'primer', coats: 'two' }, { kind: 'paint', coats: 3 }, { kind: 'oil', coats: 2.4 }] }));
+  assert.deepEqual(f.layers.map(l => l.kind + (l.grit || '')), ['sand120', 'sand180', 'primer', 'paint', 'oil', 'varnish']);
+  assert.deepEqual(f.layers.map(l => l.coats || 0), [0, 0, 1, 1, 2, 4], 'coats rounded and kept within each kind’s range; junk gets its default');
+  assert.deepEqual([f.layers[3].paint, f.layers[3].color], [null, '#123456'], 'the first paint wins: any furniture paint in its colour');
+  // a library paint is kept as a wall's is, and its colour is the paint's
+  const lib = plain(cleanFinishLayers({ layers: [{ kind: 'paint', paint: { ...dux, onclick: 'x' }, color: '#000000' }] })).layers[0];
+  assert.equal(lib.paint.ref, dux.ref); assert.equal(lib.paint.wood, true); assert.equal(lib.paint.onclick, undefined); assert.equal(lib.color, dux.color);
+  // kept with the piece (cleanMake), and a piece without one is as it was
+  assert.deepEqual(plain(cleanMake({ runners: 'soft', finish: { layers: [{ kind: 'oil' }] } })), { runners: 'soft', main: null, back: null, finish: { layers: [{ kind: 'oil', coats: 2 }] } });
+  assert.deepEqual(plain(cleanMake({ runners: 'soft' })), { runners: 'soft', main: null, back: null });
+  assert.deepEqual(plain(cleanMake({ finish: { layers: [{ kind: 'sand', grit: 120 }] } })), { runners: null, main: null, back: null, finish: { layers: [{ kind: 'sand', grit: 120 }] } });
+});
+
+test('finish: the presets fill in the layers, the paint keeps its paint, and each finish says which preset it is', () => {
+  assert.deepEqual(preset('painted').map(l => l.kind + (l.grit || '') + (l.coats ? '×' + l.coats : '')), ['sand120', 'sand180', 'primer×1', 'paint×2']);
+  assert.equal(preset('painted')[3].color, '#2f4f4f', 'any furniture paint in the piece’s colour');
+  assert.deepEqual(preset('oiled').map(l => l.kind + (l.grit || '')), ['sand120', 'sand180', 'sand240', 'oil']);
+  assert.deepEqual(preset('varnished').map(l => l.kind + (l.grit || '')), ['sand120', 'sand180', 'varnish']);
+  assert.deepEqual(preset('bare').map(l => l.kind + (l.grit || '')), ['sand120', 'sand180']);
+  const was = cleanFinishLayers({ layers: [{ kind: 'paint', paint: dux }] });
+  assert.equal(plain(finishPreset('painted', was, '#ffffff')).layers[3].paint.ref, dux.ref, 'back to Painted keeps the paint chosen');
+  for (const k of ['painted', 'oiled', 'varnished', 'bare']) assert.equal(finishPresetOf(finishPreset(k, null, '#fff')), k);
+  assert.equal(finishPresetOf(cleanFinishLayers({ layers: [{ kind: 'paint' }] })), 'painted', 'painted with no primer is still painted');
+  assert.equal(finishPresetOf(cleanFinishLayers({ layers: [{ kind: 'paint' }, { kind: 'varnish' }] })), null);
+  assert.equal(finishPresetOf(null), null);
+});
+
+test('finish: tins are the area times the coats over how far a litre goes, in whole tins', () => {
+  assert.deepEqual(plain(tinsFor(3.6, 2, 12, 0.75)), { litres: 0.6, tins: 1 });
+  const big = tinsFor(10, 2, 12, 0.75); assert.equal(big.tins, 3); assert.ok(Math.abs(big.litres - 5 / 3) < 1e-9);       // 1.67 L: 2.2 tins
+  assert.equal(tinsFor(9, 1, 12, 0.75).tins, 1, '0.75 L in a 0.75 L tin is one tin, not two');
+  assert.equal(tinsFor(0, 2, 12, 0.75).tins, 0);
+  // the kit's lines say the same as the formula, for the area its parts give
+  const k = cabinetKit(withFinish(basic('night'), [{ kind: 'paint', paint: dux, coats: 2 }]));
+  const a = k.finishing.area, t = tinsFor(a, 2, dux.coverage, dux.tinL), line = plain(k.supplies).find(x => x[0][0] === 'Furniture paint');
+  assert.ok(a > 0.5 && a < 3, `a bedside table's finish covers ${a} m²`);
+  assert.match(line[1], new RegExp(`^${t.tins} tins? of 0\\.75 L · `));
+});
+
+test('finish: none chosen keeps the one step, the three lines and the tools it always had', () => {
+  for (const p of [basic('night'), basic('bookcase'), cupboard([{ h: 0.25, fill: 'open' }, { h: '1fr', fill: 'door' }])]) {
+    const k = cabinetKit(p), k0 = cabinetKit(withFinish(p, null));
+    assert.deepEqual(plain(k0.supplies), plain(k.supplies)); assert.deepEqual(plain(k0.steps), plain(k.steps));
+    assert.equal(k.steps.filter(s => s.text === 'Fill the screw holes, sand, and paint or oil it.').length, 1);
+    assert.deepEqual(plain(k.supplies.slice(-3).map(x => [x[0][0], x[1]])).map(x => x[0]), ['Wood filler', 'Sandpaper, 120 and 180 grit', 'Paint for furniture, or a wood oil']);
+    assert.ok(!k.tools.some(t => /roller/i.test(t[0])));
+    assert.equal(k.finishing.layers, null); assert.equal(k.finishing.look, null); assert.equal(k.finishing.preset, null);
+  }
+});
+
+test('finish: each layer is a step after the piece is made, the drawers out first and back at the end; the lights still come last', () => {
+  const night = basic('night'), k0 = cabinetKit(night);
+  const k = cabinetKit(withFinish(night, preset('painted')));
+  assert.equal(k.steps.length, k0.steps.length - 1 + 3, 'sanding, primer, paint');
+  const [sand, prime, paint] = k.steps.slice(-3).map(s => s.text);
+  assert.match(sand, /^Take the drawers out and unscrew the knobs, so each is finished laid flat\. Fill the screw holes/);
+  assert.match(sand, /along the grain: 120 grit first, then 180,/);
+  assert.match(prime, /^Prime it: one coat of the primer, with the roller.*Let it dry 5 hours \(a week if the paint is a synthetic enamel\), then sand/);
+  // the paint's own wait: a synthetic enamel a week over the water-based primer, a water-based one its own hours between coats
+  const proalux = (() => { const r = SHOP_SEEDS.proa.ranges.find(x => x.id === 'lux-s'), c = r.colours[0];
+    return { ref: `shop:proa:lux-s-${c[0]}`, name: `${r.line}, ${c[1]}`, shop: 'PROA', url: r.links[c[0]], color: c[3], tinL: r.tin, coverage: r.coverage, coats: r.coats, wood: true, recoat: r.recoat }; })();
+  const coatsOf = (p) => cabinetKit(withFinish(night, [...preset('painted').slice(0, 3), { kind: 'paint', paint: p, coats: 2 }])).steps.slice(-2).map(s => s.text);
+  assert.match(coatsOf(dux)[0], /Let it dry a week, then sand/);
+  assert.match(coatsOf(dux)[1], /two thin coats of Dux enamel, satin, .*, as far apart as its tin says,/);
+  assert.match(coatsOf(proalux)[0], /Let it dry 5 hours, then sand/);
+  assert.match(coatsOf(proalux)[1], /two thin coats of Proalux enamel, satin, [^,]+, with the roller .*, 4 hours apart,/);
+  assert.match(cabinetKit(withFinish(night, preset('varnished'))).steps.slice(-1)[0].text, /three thin coats of the varnish with the brush, along the grain, an hour apart,/);
+  assert.match(paint, /^Paint it: two thin coats of the paint.*sanding lightly with 240 grit between coats.* When it’s dry, put the drawers back and screw the knobs back on\.$/);
+  const oiled = cabinetKit(withFinish(night, preset('oiled'))).steps.slice(-2).map(s => s.text);
+  assert.match(oiled[0], /120 grit first, then 180 and 240/);
+  assert.match(oiled[1], /^Oil it: wipe the oil on, along the grain, with a lint-free cloth, leave it as long as its tin says to soak in.*Two coats, a day apart\..*can catch fire on their own\./);
+  // MDF: no grain to sand along, and its edges primed twice
+  const mdf = cabinetKit(withFinish({ ...night, make: { main: 'basic:board-mdf18' } }, preset('painted'))).steps.map(s => s.text);
+  assert.ok(mdf.some(t => /^Prime it: .*and a second on the cut edges/.test(t)));
+  assert.ok(!mdf.some(t => /along the grain/.test(t)));
+  // a finish with no sanding: the first coat's step starts by taking it apart and filling
+  const quick = cabinetKit(withFinish(night, [{ kind: 'varnish', coats: 1 }])).steps.slice(-1)[0].text;
+  assert.match(quick, /^Take the drawers out.*Fill the screw holes.*Varnish it: one thin coat of the varnish with the brush, along the grain\. When it’s dry/);
+  // doors unclip from their plates; the lights are fitted after the last coat
+  const lit = cabinetKit(withFinish(litCupboard(), preset('varnished'))), U = lit.pieces.find(pc => pc.letter === 'U');
+  assert.equal(U.step, lit.steps.length);
+  assert.match(lit.steps[lit.steps.length - 1].text, /^Fit the lights/);
+  assert.match(lit.steps[lit.steps.length - 3].text, /^Unclip the doors from their plates and unscrew the knobs/);
+  assert.match(lit.steps[lit.steps.length - 2].text, /When it’s dry, clip the doors back on and screw the knobs back on\.$/);
+});
+
+test('finish: Shopping has the grits, each coat’s tins, the paint chosen by its own link, cloths for oil, and the roller', () => {
+  const night = basic('night'), sup = (layers) => plain(cabinetKit(withFinish(night, layers)).supplies), names = (s) => s.map(x => x[0][0]);
+  const painted = sup([...preset('painted').slice(0, 3), { kind: 'paint', paint: dux, coats: 2 }]);
+  assert.deepEqual(names(painted).slice(-4), ['Wood filler', 'Sandpaper, 120, 180 and 240 grit', 'Water-based primer for wood', 'Furniture paint']);
+  assert.match(painted.find(x => /^Sandpaper/.test(x[0][0]))[1], /^\d+ sheets? of each$/);
+  // the pack has 3 sheets of each grit: a big piece needs more than one
+  assert.match(plain(finishLines(plain(finishPreset('bare', null, '#ffffff')), 9)).find(x => /^Sandpaper/.test(x[0][0]))[1], /^6 sheets of each: 2 packs$/);
+  const paint = painted.find(x => x[0][0] === 'Furniture paint');
+  assert.deepEqual([paint[2].url, paint[2].amazon, paint[2].ref, paint[2].swatch], [dux.url, true, dux.ref, dux.color]);
+  assert.equal(paint[2].item, `Bruguer ${dux.name}`);
+  // in Shopping: the paint's own listing, with its shop's ref so its tag applies, and its colour as the picture
+  const lines = plain(shopLines(cabinetKit(withFinish(night, [{ kind: 'paint', paint: dux }]))));
+  const pl = lines.find(l => l.title === 'Furniture paint');
+  assert.deepEqual(pl.links, [{ url: dux.url, ref: dux.ref, note: '' }]); assert.deepEqual(pl.pic, { swatch: dux.color });
+  assert.match(pl.small, new RegExp(`· Bruguer ${dux.name}$`));
+  // any furniture paint: a line in its colour with nowhere to buy it
+  const any = plain(shopLines(cabinetKit(withFinish(night, preset('painted'))))).find(l => /^Furniture paint \(an enamel\)/.test(l.title));
+  assert.deepEqual([any.links, any.url, any.pic], [[], null, { swatch: '#2f4f4f' }]);
+  assert.ok(!cabinetKit(withFinish(night, preset('painted'))).unpriced.some(u => /null/.test(u)));
+  // oil: the cloths, and no roller; varnish: the roller, no cloths; bare: only the sandpaper and the filler
+  const oiled = cabinetKit(withFinish(night, preset('oiled')));
+  assert.deepEqual(names(plain(oiled.supplies)).slice(-4), ['Wood filler', 'Sandpaper, 120, 180 and 240 grit', 'Oil for wooden furniture', 'Lint-free cotton cloths']);
+  assert.ok(!oiled.tools.some(t => /roller/i.test(t[0])));
+  assert.ok(cabinetKit(withFinish(night, preset('varnished'))).tools.some(t => /roller/i.test(t[0])));
+  assert.deepEqual(names(sup(preset('bare'))).slice(-2), ['Wood filler', 'Sandpaper, 120 and 180 grit']);
+  assert.ok(!names(sup(preset('bare'))).some(n => /^Paint for furniture/.test(n)), 'the generic paint-or-oil line goes');
+});
+
+test('finish: advice for what won’t work on the board it goes on', () => {
+  const notes = (layers, main) => plain(cabinetKit(withFinish({ ...basic('night'), make: main ? { main } : {} }, layers)).finishing.notes);
+  assert.deepEqual(notes(preset('painted')), []);
+  assert.match(notes(preset('oiled'), 'basic:board-mdf18')[0], /^MDF has no grain/);
+  assert.match(notes([{ kind: 'sand', grit: 120 }, { kind: 'paint' }], 'basic:board-mdf18')[0], /^Prime MDF/);
+  assert.deepEqual(notes(preset('painted'), 'basic:board-mdf18'), []);
+  assert.ok(notes([{ kind: 'sand', grit: 120 }, { kind: 'paint' }, { kind: 'oil' }]).some(n => /^Paint doesn’t stick to oiled wood/.test(n)));
+  assert.ok(notes([{ kind: 'sand', grit: 120 }, { kind: 'oil' }, { kind: 'varnish' }]).some(n => /^Most varnishes don’t grip oiled wood/.test(n)));
+  assert.ok(notes([{ kind: 'varnish' }]).some(n => /^Sand it before the first coat/.test(n)));
+  // a synthetic enamel over the water-based primer waits a week; a water-based one, or any paint, gets no note
+  const synth = [...preset('painted').slice(0, 3), { kind: 'paint', paint: dux }];
+  assert.ok(notes(synth).some(n => /^This paint is a synthetic enamel: it goes on a week after the water-based primer.* 5 hours after it\.$/.test(n)));
+  assert.ok(!notes(synth.filter(l => l.kind !== 'primer')).some(n => /synthetic enamel/.test(n)), 'no primer, no wait');
+});
+
+test('finish: how it looks: its paint’s colour, else the board’s own, a little darker oiled', () => {
+  const night = basic('night');
+  const look = (layers) => plain(cabinetKit(withFinish(night, layers)).finishing.look);
+  assert.deepEqual(look(preset('painted', '#123456')), { kind: 'paint', color: '#123456' });
+  assert.deepEqual(look(preset('oiled')), { kind: 'oil', color: null });
+  assert.deepEqual(look(preset('varnished')), { kind: 'varnish', color: null });
+  assert.deepEqual(look(preset('bare')), { kind: 'bare', color: null });
+  // the room's colour for it: the paint's; pine's own (0xe7c895), oiled a little darker; none without a finish
+  assert.equal(finishColor(withFinish(night, preset('painted', '#123456'))), '#123456');
+  assert.equal(finishColor(withFinish(night, preset('bare'))), '#e7c895');
+  assert.equal(finishColor(withFinish(night, preset('oiled'))), '#cbb083');
+  assert.equal(finishColor(night), null);
+});
+
+test('paints for wood: a chart line its maker sells for wood says so, through to the paint the guide keeps', () => {
+  assert.equal(cleanRange({ id: 'x', colours: [], wood: true }).wood, true);
+  assert.equal(cleanRange({ id: 'x', colours: [], wood: 'yes' }).wood, undefined);
+  assert.equal('wood' in cleanRange({ id: 'x', colours: [] }), false, 'a wall paint’s range is as it was');
+  const lines = SHOP_SEEDS.bruguer.ranges.map(cleanRange), wood = lines.filter(r => r.wood).map(r => r.id);
+  assert.deepEqual(plain(wood), ['dux-b', 'dux-s', 'dux-m', 'acr-b', 'acr-s', 'acr-m']);
+  const { products } = rangeProducts(lines);
+  const view = (p) => plain(TYPES.paint.view({ ...p, specs: p.specs }, () => null)).paint;
+  assert.equal(view(products.find(p => p.range === 'dux-s')).wood, true);
+  assert.equal(view(products.find(p => p.range === 'elegance')).wood, false);
+  assert.ok(!products.find(p => p.range === 'mix').specs.some(s => s.key === 'surfaces'), 'no new row on a wall paint');
+  assert.deepEqual(plain(SHOP_SEEDS.proa.ranges.filter(r => r.wood).map(r => r.id)), ['lux-s', 'lux-b', 'lux-m', 'synth', 'rapid']);
+  // the hours before the next coat and a synthetic enamel, from the makers' pages, through to the paint the guide keeps
+  assert.deepEqual(plain(cleanRange({ id: 'x', colours: [], recoat: 4, solvent: true })), { id: 'x', line: '', about: '', finish: '', tin: 4, coverage: 10, coats: 2, link: null, links: {}, colours: [], recoat: 4, solvent: true });
+  assert.deepEqual(['recoat', 'solvent'].map(k => k in cleanRange({ id: 'x', colours: [], recoat: 'soon', solvent: 'yes' })), [false, false]);
+  const proa = rangeProducts(SHOP_SEEDS.proa.ranges.map(cleanRange)).products;
+  assert.deepEqual(['lux-s', 'synth', 'rapid'].map(id => { const v = view(proa.find(p => p.range === id)); return [v.recoat, v.solvent]; }), [[4, false], [24, true], [24, true]]);
+  assert.deepEqual([view(products.find(p => p.range === 'dux-s')).solvent, view(products.find(p => p.range === 'dux-s')).recoat], [true, null], 'Bruguer gives no recoat on its pages');
+  assert.deepEqual([view(products.find(p => p.range === 'acr-s')).solvent, view(products.find(p => p.range === 'elegance')).solvent], [false, false]);
 });
