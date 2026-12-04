@@ -59,14 +59,14 @@ Each works today. The comment above each function sets out the options.
   NSDX stay sold as a pair), the folding doors folding back to back seen from above, three toggles at 375 px, both pieces in a
   room with their knobs and handles where they belong, no console errors. `npm test` 122/122. Not checked: the new evals
   (`drop-desk`, `bi-fold`, `lift-up`; they cost money), a real phone. The dev data has `pc-flap` and `pc-fold`.
-- **Finish layers** (4 December 2026: not committed, not built into `dist/`, not deployed). Checked on the dev server (a check
-  build) at 1280 and 375 px: the four presets on the MDF sideboard, the steps (14, the light still last), coats and removing a
+- **Finish layers** (live on 4 December 2026, late night, a617c1d; the live page matches `dist/web`, and the live API serves the
+  charts' `wood`, `recoat` and `solvent` flags). Checked on the dev server (a check build) at 1280 and 375 px: the four presets on the MDF sideboard, the steps (14, the light still last), coats and removing a
   layer, the paint picker's wood enamels (Bruguer Dux, a synthetic one: the primer waits a week and the note says so; PROA
   Proalux: 4 hours between coats, no note), a room swatch turning the paint into any furniture paint, the room and Real following
   the paint, Shopping (the swatch, the primer, roller and cloth links, sandpaper in packs), no console errors. `npm test` 132/132.
   Not checked: the PDF opened (its lines come from `shopLines`, which the tests cover), a published piece that has a finish (the
-  read-only chips and coats), a real phone. Deploying needs the API stack too: it reads the charts' new `wood`, `recoat` and
-  `solvent` flags once, at start-up (`BUILTIN_SHOPS` in `infra/lambda/api.mjs`), as the dev server does.
+  read-only chips and coats), a real phone, the Finish on a piece in a signed-in home on the live site. A chart change needs the API stack deployed too: it
+  reads the charts once, at start-up (`BUILTIN_SHOPS` in `infra/lambda/api.mjs`), as the dev server does.
 - **Describe it** (3 December 2026; deployed 4 December 2026, switched off: the live `config.json` has no `design`). Before it goes
   live: the owner creates a DeepSeek key for Kobo and stores it in Parameter Store from their own shell (`infra/README.md`,
   "Describe it"; on 4 December there was no `/kobo/deepseek-key`); then a look at the dialog on the dev server

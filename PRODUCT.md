@@ -79,7 +79,7 @@ Live since 2026-12-04, late night:
 
 - How it's made's Shopping list reads like the Room tree: each line's tick box, then its picture (a board or a moulding drawn to its proportions, the shop's photo of a piece, else its icon), and a cart at the end. With one place to buy it the cart opens it; with several (a part on Amazon and on its maker's own page) it opens a menu of them, each saying how it's sold there.
 
-In the code on 2026-12-04, not built into `dist/` or deployed:
+Live since 2026-12-04, late night (a617c1d):
 
 - A cabinet's finish in How it's made: Painted, Oiled, Varnished or Bare, or layers of its own (sanding at 120, 180 and 240 grit, primer, paint, oil, varnish, each with its coats). The paint is one of the library's enamels for wood (Bruguer Dux and Acrylic Multisuperficie, PROA Proalux, synthetic and Proarapid) or any furniture paint in a colour. It becomes steps after the piece is made (the drawers out and the doors unclipped first, each coat's drying time from its maker), the tins in Shopping from the parts' faces (the primer, oil, varnish, cloths and roller each on its own Amazon listing; the paint on its own listing where Amazon sells that colour), plain advice for the board (MDF oiled, a synthetic enamel's week over the primer), and the look in Real and the room. Pieces with no finish chosen are as they were.
 
