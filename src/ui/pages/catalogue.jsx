@@ -243,8 +243,9 @@ function CatPlaceDialog({ product, close }) {
             </ListItemButton>
           ))}
         </List>
-      ) : <Typography color="text.secondary">You have no homes yet. Start one, then place it.</Typography>}
-      <Box><Button variant="outlined" startIcon={<PlusIcon size={18} />} onClick={() => { close(); newHomeDialog(); }} data-ga="place-new">New home</Button></Box>
+      ) : <Typography color="text.secondary">You have no homes yet. Start one and it goes straight in.</Typography>}
+      {/* a new home gets the piece too: once it's made and open, it's placed as in any other home */}
+      <Box><Button variant="outlined" startIcon={<PlusIcon size={18} />} onClick={() => { close(); newHomeDialog((id) => placeInRoom(id, product)); }} data-ga="place-new">New home</Button></Box>
     </KoboDialog>
   );
 }

@@ -130,8 +130,8 @@ function freeSpot(r, it) {
   }
   return best || clampItem(r, it);
 }
-/* The Catalogue's Place in a room, after a home is picked: open it in the studio and put the product in. A home of several rooms
-   asks which room first. */
+/* The Catalogue's Place in a room, after a home is picked or a new one made: open it in the studio and put the product in. A home
+   of several rooms (a new two-bedroom flat too) asks which room first. */
 function placeInRoom(homeId, product) {
   const h = S.drafts.get(homeId); if (!h) { toast('That home isn’t here any more.'); return; }
   if (h.rooms.length === 1) { openEditor(homeId, h.rooms[0].id); addProduct(product.ref, product); return; }
