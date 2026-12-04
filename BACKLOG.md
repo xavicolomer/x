@@ -6,16 +6,11 @@ its line here in the same commit.
 
 ## 1. Bugs
 
-- **Copy a room can land on another room.** `placeCopy` (`src/ui/studio/studio.jsx`) always puts the copy on the original's right,
-  so in a flat it can overlap the room next door. Try the four sides in turn and keep the first where the copy overlaps nothing,
-  or fall back to the far edge of the whole home.
+None known (4 December 2026).
 
 ## 2. Housekeeping
 
-- Commit the landing page work still in the folder: comments in `landing/landing.css` and `src/ui/theme.jsx`, `K.accent` in
-  `src/ui/shell.jsx`, and DESIGN.md's landing page and logo sections. The committed `dist/web/index.html` already has the shell.jsx
-  edit, so the source catches up when it's committed.
-- Delete the `kobo-mui` worktree next to this checkout (`git worktree remove ../kobo-mui`): the rewrite was merged as 76762e6.
+Nothing open (4 December 2026). The `kobo-mui` worktree is gone; its branch, `mui-rewrite`, is merged (76762e6) and kept locally.
 
 ## 3. Choices with a default in place
 

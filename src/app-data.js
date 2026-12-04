@@ -565,6 +565,19 @@ function placeBeside(o, r, side) {
   else { r.z = o.z + (side === 'front' ? 1 : -1) * (o.l / 2 + gap + r.l / 2); r.x = o.x - o.w / 2 + r.w / 2; }
   r.x = Math.round(r.x * 100) / 100; r.z = Math.round(r.z * 100) / 100;
 }
+/* Where a duplicated room goes: against the original's right, else its left, front or back, the first side where the copy overlaps
+   no room. Rooms closer than the 10 cm wall count as overlapping, as their walls would meet. With every side taken, it goes past the
+   right edge of the whole home, its back lined up with the original's. Gives back the side, or null for the far edge. */
+const COPY_SIDES = ['right', 'left', 'front', 'back'];
+function placeCopy(home, src, copy) {
+  const gap = 0.1, slack = 0.011;                       // positions are rounded to the centimetre
+  const apart = (o) => o === copy || copy.x - copy.w / 2 >= o.x + o.w / 2 + gap - slack || o.x - o.w / 2 >= copy.x + copy.w / 2 + gap - slack
+    || copy.z - copy.l / 2 >= o.z + o.l / 2 + gap - slack || o.z - o.l / 2 >= copy.z + copy.l / 2 + gap - slack;
+  for (const side of COPY_SIDES) { placeBeside(src, copy, side); if (home.rooms.every(apart)) return side; }
+  const b = homeBox(home);
+  copy.x = Math.round((b.x1 + gap + copy.w / 2) * 100) / 100; copy.z = Math.round((src.z - src.l / 2 + copy.l / 2) * 100) / 100;
+  return null;
+}
 /* A door in the new room's wall that faces its neighbour, in the middle of the stretch they share. */
 function doorBetween(o, r, side) {
   const wall = FACING[side], horiz = side === 'back' || side === 'front';

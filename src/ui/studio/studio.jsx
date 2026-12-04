@@ -733,14 +733,6 @@ function LenField({ label, value, onChange, min, max, style, ga, autoFocus, erro
         input: imperial() ? undefined : { endAdornment: <InputAdornment position="end">cm</InputAdornment> } }} />
   );
 }
-/* Where a duplicated room goes in the home's plan. placeBeside(o, r, side) sets r.x and r.z so r sits against
-   that side of o with a 10 cm wall between; homeBox(home) and each room's x, z, w, l (centre and size) describe the plan.
-   TODO: this always puts the copy on the original's right, so in a flat it can land on top of another room.
-   Pick a free spot instead: for example, try the sides in turn and keep the first one where the copy overlaps no room,
-   or fall back to the far edge of the whole home. */
-function placeCopy(home, src, copy) {
-  placeBeside(src, copy, 'right');
-}
 function addRoomDialog() {
   const h = studio.home;
   showDialog(({ close }) => <AddRoomDialog home={h} close={close} />);
