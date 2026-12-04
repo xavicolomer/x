@@ -36,13 +36,12 @@ Each works today. The comment above each function sets out the options.
 
 ## 4. Built, not yet checked for real
 
-- **How it's made's looks, drawers and a piece's pictures** (4 December 2026: in the code and a check build only, not built into
-  `dist/`, not committed, not deployed). Checked on the dev server at 1280 and 375 px: the three looks with Apart, the drawers'
+- **How it's made's looks, drawers and a piece's pictures** (live on 4 December 2026, 8d7e30d; the live page matches `dist/web`,
+  and the Lambda has Rekognition's rights and the 1-day `_pending/` expiry). Checked on the dev server at 1280 and 375 px: the three looks with Apart, the drawers'
   switch and tapping one, adding pictures that pass and one refused (`KOBO_MODERATE=refuse`), Photos, removing one, someone
   else's piece. Not checked: Real on a real phone (it should still turn smoothly; the shadow map is 1024 px there), and the first
   real picture through Rekognition on the live site (its log line, `picture check`, and that Rekognition can read `_pending/` with
-  the Lambda's permissions). The deploy changes the stack (Rekognition, the bucket's lifecycle rule) and the privacy page's version,
-  so everyone is asked about analytics again.
+  the Lambda's permissions). The privacy page's new version asks everyone about analytics again.
 
 - **Describe it** (3 December 2026; deployed 4 December 2026, switched off: the live `config.json` has no `design`). Before it goes
   live: the owner creates a DeepSeek key for Kobo and stores it in Parameter Store from their own shell (`infra/README.md`,
