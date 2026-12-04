@@ -35,8 +35,9 @@ Each works today. The comment above each function sets out the options.
 
 ## 4. Built, not yet checked for real
 
-- **Describe it** (3 December 2026, not built into `dist/`, not deployed). Before it goes live: the owner creates a DeepSeek key for Kobo
-  and stores it in Parameter Store himself (`infra/README.md`, "Describe it"); then a build, a look at the dialog on the dev server
+- **Describe it** (3 December 2026; deployed 4 December 2026, switched off: the live `config.json` has no `design`). Before it goes
+  live: the owner creates a DeepSeek key for Kobo and stores it in Parameter Store from their own shell (`infra/README.md`,
+  "Describe it"; on 4 December there was no `/kobo/deepseek-key`); then a look at the dialog on the dev server
   at 1280 and 375 px (describe the nightstand, add it, How it's made; change it; ask for doors), and `design: true` at deploy. Then
   one real request on the live site, with its time and the model id DeepSeek gives back, and the 429 after 30.
   On the dev server with the PC gateway (3 December 2026, a check build): asking first, the answers costing nothing, the credits
@@ -47,7 +48,7 @@ Each works today. The comment above each function sets out the options.
   works; `seen: 0` means every picture costs people a wait and a refused answer, so hide "Add a picture" until Kobo asks a model
   that sees (the request's shape is OpenAI's, so it's a change of `DESIGN_MODEL` and maybe the address). The gateway took 35 s to
   refuse one, over the live 25-second limit.
-- **The landing page's Describe it** (3 December 2026, not deployed): four recorded chats, tagged "Coming". When Describe it
+- **The landing page's Describe it** (3 December 2026, live on kobo.design since 4 December 2026): four recorded chats, tagged "Coming". When Describe it
   goes live, change the tag to "Today" and the line under it, in both languages. Add a fifth example from a sketch once the
   live model can see pictures, recorded for real like the others (the harness that recorded them is in the session's scratchpad,
   not the repo: record again through `designAsk` and `cabinetKit`, never write the answers by hand).
