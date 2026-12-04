@@ -44,7 +44,8 @@ Each works today. The comment above each function sets out the options.
   real picture through Rekognition on the live site (its log line, `picture check`, and that Rekognition can read `_pending/` with
   the Lambda's permissions). The privacy page's new version asks everyone about analytics again.
 
-- **Moves, doors and LED strips** (4 December 2026; not committed, not built into `dist/`, not deployed). Checked on the dev
+- **Moves, doors and LED strips** (live on 4 December 2026, d9b4801; the live page matches `dist/web`, and live the charcoal
+  sideboard's Top drawer toggle opened that drawer alone with no console errors). Checked on the dev
   server (a check build) at 1280 and 375 px: each drawer, door and light by tap and by toggle, "Open it all", soft-close and push
   to open, a door swinging on its side with Apart, a runner or hinge chip keeping them open, Real's evening with the warm pools and
   back to day, the room's doors and its glow in the evening, Shopping and the steps. `npm test` 116/116; the evals 43/44 on the
