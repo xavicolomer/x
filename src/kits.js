@@ -275,58 +275,115 @@ function cabinetKit(p, choose = null) {
       for (const pc of pieces.slice(from)) if (pc.letter === 'M') pc.rail = mi; else pc.act = mi;
     }
   }
-  // the doors, from the top down, inset in their rows on concealed hinges (hwHinge), each its own move so the guide can swing it about
-  // its hinges: the leaf with its hinges' cups, latch-free pull and all swing (act); the hinges' plates stay on the sides. Doors of
-  // different sizes are numbered by size, 1 the first from the top
+  // the doors, from the top down, inset in their rows (doorLeaves), each its own move so the guide can open it the way it opens:
+  // - to the side on concealed hinges (hwHinge): the leaf with its hinges' cups and pull turns about its hinges' line (swing); the
+  //   hinges' plates stay on the side;
+  // - down (a flap, hwFlap): it hangs along its bottom edge on the same hinges, their plates on the board below, and turns about that
+  //   edge to level, held by its stays (X) on the sides;
+  // - fold (a folding door, hwFold): its first leaf hangs on the side's concealed hinges, which carry both leaves, and turns like a
+  //   door; its second (leaf 1), joined to it by the centre hinges (V: a cup in each leaf), turns back the other way as it goes
+  //   (movePose), its pull or latch by its free edge.
+  // Doors of different sizes are numbered by size, 1 the first from the top
   const hk = HINGES[s.hinges] || HINGES.soft, hg = doors ? hwHinge(s) : null, dpulls = doors && !hk.push && s.pull !== 'none', dhandle = dpulls && s.pull === 'handle';
+  const fh = doorRows.some(r => r.opens === 'down') ? hwFlap() : null, fo = doorRows.some(r => r.opens === 'fold') ? hwFold() : null;
   const bore = hg && hg.part && Array.isArray(hg.part.boring) ? hg.part.boring : null;
   const SQ = step + (drawers ? 3 : 0) + 1, SH = SQ + 1, dsizes = [], pullBuys = [];
-  let hingeN = 0, leafN = 0, hingeMost = 0, dpull = null;
+  // hingeLeaves: leaves on the hinges (side doors, folding doors' first leaves, flaps); flapLeaves: the flaps
+  let hingeN = 0, leafN = 0, pullN = 0, hingeMost = 0, foldN = 0, stayN = 0, hingeLeaves = 0, flapLeaves = 0, dpull = null;
   // what goes on the fronts, counted for Shopping: knobs alike are one line, handles one a size
   const addPull = (pl, isHandle, count) => {
     const same = pullBuys.find(x => x.handle === isHandle && x.part === pl.part && (!isHandle || Math.abs(x.centres - pl.centres) < 1e-6));
     if (same) same.count += count; else pullBuys.push({ part: pl.part, handle: isHandle, centres: pl.centres, count });
   };
   if (drawers && pulls) addPull(pull, handle, n);
+  // a hinge's cup: its edge b in from the leaf's edge (4 mm unless the hinge's sheet says)
+  const motion = hk.push ? 'push' : hk.soft ? 'soft' : 'plain', cupAt = (edge, inward, cup, b = 0.004) => edge + inward * (b + cup / 2);
+  const foldB = fo && fo.part && Array.isArray(fo.part.boring) && hwNum(fo.part.boring[0]) !== null ? fo.part.boring[0] : 0.004;
+  const disc = (dia) => () => new THREE.CylinderGeometry(dia / 2, dia / 2, 0.004, 20).rotateX(Math.PI / 2);
   doorRows.forEach((r, ri) => {
-    const ls = doorLeaves(s, r, t);
-    for (const lf of ls) {
-      let si = dsizes.findIndex(x => Math.abs(x.w - lf.w) < 1e-6 && Math.abs(x.h - lf.h) < 1e-6);
-      if (si < 0) si = dsizes.push({ w: lf.w, h: lf.h }) - 1;
-      leafN++;
-      const L = lf.side === 'left', free = L ? lf.x1 - 0.04 : lf.x0 + 0.04, hx = L ? lf.x0 : lf.x1, from = pieces.length;
-      const mv = [(L ? -1 : 1) * k * 0.3, 0, k * 1.6], mi = moves.push({ kind: 'swing', name: doorName(ri, doorRows.length, lf.side, ls.length > 1),
-        motion: hk.push ? 'push' : hk.soft ? 'soft' : 'plain', angle: hg.angle, x: hx, z: d / 2, dir: L ? -1 : 1 }) - 1;
-      board('Q', 'Doors', lf.w, lf.h, t, (lf.x0 + lf.x1) / 2, (lf.y0 + lf.y1) / 2, d / 2 - t / 2, mv, SQ);
-      pieces[pieces.length - 1].size = si;
-      // its hinges: the cup sunk in the door's back, its edge 4 mm from the hinged edge; the plate on the side, behind the door
-      const count = hingeCount(lf.h, doorKg(lf, t, main ? main.board.material : 'pine')) || 2, plates = [];
-      hingeN += count; hingeMost = Math.max(hingeMost, count);
-      for (const y of hingeYs(lf, count)) {
-        bought('R', hg.part ? `Hinges, ${hg.part.maker} ${hg.part.ref}` : 'Hinges', `${hk.chip}, opening ${hg.angle}°, with their plates`,
-          () => new THREE.CylinderGeometry(hg.cup / 2, hg.cup / 2, 0.004, 20).rotateX(Math.PI / 2), hx + (L ? 1 : -1) * (0.004 + hg.cup / 2), y, d / 2 - t - 0.002, mv, SQ);
-        plates.push({ letter: 'R', geo: () => new THREE.BoxGeometry(0.012, 0.04, 0.05), mat: new THREE.Matrix4().makeTranslation((L ? -1 : 1) * (w / 2 - t - 0.006), y, d / 2 - t - 0.035),
-          move: new THREE.Vector3((L ? -1 : 1) * k, 0, 0), step: SQ, role: 'hinge' });
+    const ls = doorLeaves(s, r, t), opens = ls[0].opens;
+    // the doors of the row: each side-hung leaf, the flap, or each folding door's two leaves (its first, then its second)
+    const groups = opens === 'fold' ? [0, 1].slice(0, ls.length / 2).map(j => [ls[2 * j], ls[2 * j + 1]].sort((a, b) => a.fold - b.fold)) : ls.map(lf => [lf]);
+    for (const grp of groups) {
+      const lf0 = grp[0], L = lf0.side === 'left', dir = L ? -1 : 1, from = pieces.length, pair = opens === 'fold' ? groups.length > 1 : ls.length > 1;
+      const name = doorName(ri, doorRows.length, lf0.side, pair, opens === 'down' ? 'flap' : opens === 'fold' ? 'folding door' : 'door');
+      const mv = opens === 'down' ? [0, -k * 0.2, k * 1.6] : [dir * k * 0.3, 0, k * 1.6];
+      const mi = moves.push(opens === 'down' ? { kind: 'flap', name, motion, angle: 90, y: lf0.y0, z: d / 2 }
+        : opens === 'fold' ? { kind: 'fold', name, motion, angle: 88, x: L ? lf0.x0 : lf0.x1, z: d / 2, dir, jx: L ? (lf0.x1 + grp[1].x0) / 2 : (lf0.x0 + grp[1].x1) / 2, jz: d / 2 - t }
+        : { kind: 'swing', name, motion, angle: hg.angle, x: L ? lf0.x0 : lf0.x1, z: d / 2, dir }) - 1;
+      const plates = [];
+      for (const lf of grp) {
+        let si = dsizes.findIndex(x => Math.abs(x.w - lf.w) < 1e-6 && Math.abs(x.h - lf.h) < 1e-6);
+        if (si < 0) si = dsizes.push({ w: lf.w, h: lf.h }) - 1;
+        leafN++;
+        const kg = doorKg(lf, t, main ? main.board.material : 'pine'), at = pieces.length, free = L ? lf.x1 - 0.04 : lf.x0 + 0.04;
+        board('Q', opens === 'down' ? 'Flaps' : opens === 'fold' ? 'Folding doors, two leaves each' : 'Doors', lf.w, lf.h, t, (lf.x0 + lf.x1) / 2, (lf.y0 + lf.y1) / 2, d / 2 - t / 2, mv, SQ);
+        pieces[pieces.length - 1].size = si;
+        if (opens === 'down') {
+          // the flap's hinges along its bottom edge (as many as a door as high as it is wide), their cups in its back and their plates on
+          // the board below, as far back as a door's; the stays on the sides, inside, low by the hinges, as their sheet places them
+          const count = hingeCount(lf.w, kg) || 2, ns = flapStays(fh, flapLoad(lf.h, kg), lf.w) || 2;
+          hingeN += count; hingeMost = Math.max(hingeMost, count); hingeLeaves++; flapLeaves++; stayN += ns;
+          for (const x of hingeYs({ y0: lf.x0, y1: lf.x1, h: lf.w }, count)) {
+            bought('R', hg.part ? `Hinges, ${hg.part.maker} ${hg.part.ref}` : 'Hinges', `${hk.chip}, opening ${hg.angle}°, with their plates`, disc(hg.cup), x, cupAt(lf.y0, 1, hg.cup), d / 2 - t - 0.002, mv, SQ);
+            plates.push({ letter: 'R', geo: () => new THREE.BoxGeometry(0.04, 0.012, 0.05), mat: new THREE.Matrix4().makeTranslation(x, r.y0 + 0.006, d / 2 - t - 0.035),
+              move: new THREE.Vector3(0, -k, 0), step: SQ, role: 'hinge' });
+          }
+          for (let q = 0; q < ns; q++) {
+            const sx = ns === 1 || q ? 1 : -1;
+            plates.push({ letter: 'X', geo: () => new THREE.BoxGeometry(0.013, 0.03, 0.15), mat: new THREE.Matrix4().makeTranslation(sx * (w / 2 - t - 0.0065), lf.y0 + 0.107, d / 2 - t - 0.1),
+              move: new THREE.Vector3(sx * k, 0, 0), step: SH, role: 'stay' });
+            row('X', fh.stay ? `Flap stays, ${fh.stay.maker} ${fh.stay.ref}` : 'Flap stays', 'inside the sides, by the flap’s hinges', 'bought');
+          }
+        } else if (!lf.fold) {
+          // a leaf hung on the side: its hinges' cups in its back, 4 mm from the hinged edge, the plates on the side behind it; a
+          // folding door's first leaf carries its second too
+          const count = hingeCount(lf.h, kg * (opens === 'fold' ? 2 : 1)) || 2, hx = L ? lf.x0 : lf.x1;
+          hingeN += count; hingeMost = Math.max(hingeMost, count); hingeLeaves++;
+          for (const y of hingeYs(lf, count)) {
+            bought('R', hg.part ? `Hinges, ${hg.part.maker} ${hg.part.ref}` : 'Hinges', `${hk.chip}, opening ${hg.angle}°, with their plates`, disc(hg.cup), cupAt(hx, -dir, hg.cup), y, d / 2 - t - 0.002, mv, SQ);
+            plates.push({ letter: 'R', geo: () => new THREE.BoxGeometry(0.012, 0.04, 0.05), mat: new THREE.Matrix4().makeTranslation(dir * (w / 2 - t - 0.006), y, d / 2 - t - 0.035),
+              move: new THREE.Vector3(dir * k, 0, 0), step: SQ, role: 'hinge' });
+          }
+        } else {
+          // the second leaf of a folding door, on as many centre hinges as its own weight needs: each a cup in its back by the joint and
+          // one in the first leaf's back facing it (counted once)
+          const count = hingeCount(lf.h, kg) || 2, jx = L ? lf.x0 : lf.x1, ax = L ? grp[0].x1 : grp[0].x0;
+          foldN += count;
+          for (const y of hingeYs(lf, count)) {
+            bought('V', fo.part ? `Centre hinges, ${fo.part.maker} ${fo.part.ref}` : 'Centre hinges', `joining the leaves, folding ${fo.angle}°`, disc(fo.cup), cupAt(jx, -dir, fo.cup, foldB), y, d / 2 - t - 0.002, mv, SQ);
+            pieces[pieces.length - 1].leaf = 1;
+            pieces.push({ letter: 'V', geo: disc(fo.cup), mat: new THREE.Matrix4().makeTranslation(cupAt(ax, dir, fo.cup, foldB), y, d / 2 - t - 0.002),
+              move: new THREE.Vector3(...mv), step: SQ, act: mi, leaf: 0 });
+          }
+        }
+        // its pull or latch: by a door's free edge, at a flap's top; push to open: a latch under the board above that it rests on
+        if (lf.pull) {
+          pullN++;
+          const fx = opens === 'down' ? 0 : free;
+          if (hk.push) bought('T', hg.latch ? `Push latches, ${hg.latch.maker} ${hg.latch.ref}` : 'Push latches', opens === 'down' ? 'one a flap' : 'one a door',
+            () => new THREE.CylinderGeometry(0.006, 0.006, 0.05, 12).rotateX(Math.PI / 2), fx, lf.y1 - 0.008, d / 2 - t - 0.027, [0, k * 0.5, k * 0.6], SH);
+          else if (dpulls) {
+            const across = opens === 'down', pl = dhandle ? hwPull('handle', across ? lf.w : lf.h) : hwPull('knob', lf.w);
+            dpull = dpull || pl;
+            addPull(pl, dhandle, 1);
+            if (dhandle) bought('K', pl.part ? `Handles, ${pl.part.maker} ${pl.part.ref}` : 'Handles', `${uMm(pl.centres)} between holes`,
+              () => (across ? handleGeo(pl.centres, pl.proj) : handleGeo(pl.centres, pl.proj).rotateZ(Math.PI / 2)),
+              across ? 0 : L ? lf.x1 - 0.035 : lf.x0 + 0.035, across ? lf.y1 - HANDLE_DROP : lf.y1 - 0.04 - pl.centres / 2, d / 2, [mv[0], 0, k * 2], SH);
+            else bought('K', pl.part ? `Knobs, ${pl.part.maker} ${pl.part.ref}` : 'Knobs', pl.part ? `${uMm(pl.dia)} across` : 'any',
+              () => new THREE.CylinderGeometry(pl.dia / 2, pl.dia / 2, pl.proj, 16).rotateX(Math.PI / 2), fx, across ? lf.y1 - 0.04 : lf.y1 - Math.min(lf.h / 3, 0.07), d / 2 + pl.proj / 2, [mv[0], 0, k * 2], SH);
+          }
+        }
+        // what's on this leaf moves with it (its leaf of a folding door); the latch stays
+        for (const pc of pieces.slice(at)) if (pc.letter !== 'T' && pc.act === undefined) { pc.act = mi; pc.leaf = lf.fold || 0; }
       }
-      // push to open: a latch under the board above, by the free edge, that the shut door rests on; else its knob or handle there
-      if (hk.push) bought('T', hg.latch ? `Push latches, ${hg.latch.maker} ${hg.latch.ref}` : 'Push latches', 'one a door',
-        () => new THREE.CylinderGeometry(0.006, 0.006, 0.05, 12).rotateX(Math.PI / 2), free, lf.y1 - 0.008, d / 2 - t - 0.027, [0, k * 0.5, k * 0.6], SH);
-      else if (dpulls) {
-        const pl = dhandle ? hwPull('handle', lf.h) : hwPull('knob', lf.w);
-        dpull = dpull || pl;
-        addPull(pl, dhandle, 1);
-        if (dhandle) bought('K', pl.part ? `Handles, ${pl.part.maker} ${pl.part.ref}` : 'Handles', `${uMm(pl.centres)} between holes`,
-          () => handleGeo(pl.centres, pl.proj).rotateZ(Math.PI / 2), L ? lf.x1 - 0.035 : lf.x0 + 0.035, lf.y1 - 0.04 - pl.centres / 2, d / 2, [mv[0], 0, k * 2], SH);
-        else bought('K', pl.part ? `Knobs, ${pl.part.maker} ${pl.part.ref}` : 'Knobs', pl.part ? `${uMm(pl.dia)} across` : 'any',
-          () => new THREE.CylinderGeometry(pl.dia / 2, pl.dia / 2, pl.proj, 16).rotateX(Math.PI / 2), free, lf.y1 - Math.min(lf.h / 3, 0.07), d / 2 + pl.proj / 2, [mv[0], 0, k * 2], SH);
-      }
-      // the door, its cups and its pull swing together; the latch and the plates (on the sides, not counted again) stay
-      for (const pc of pieces.slice(from)) if (pc.letter !== 'T') pc.act = mi;
       pieces.push(...plates);
     }
   });
   // doors of different sizes: numbered, 1 the first from the top
   if (dsizes.length > 1) for (const pc of pieces) if (pc.letter === 'Q') pc.letter = 'Q' + (pc.size + 1);
+  // the steps call the leaves on hinges flaps when that's all they are
+  const onlyFlaps = flapLeaves > 0 && flapLeaves === hingeLeaves, leafW = onlyFlaps ? 'flap' : 'door';
   // the lights, fitted once it's finished: a strip in its profile under the board above each lit row, its front 2 cm behind the
   // front edge (behind the doors' backs on a door row), each its own move so the guide can switch it on (act)
   const SU = leds ? lastStep(step, drawers, doors) + 1 : 0;
@@ -367,11 +424,14 @@ function cabinetKit(p, choose = null) {
         : 'Fix the fronts E from inside the drawers with two short screws each, a 2 mm gap all round.' },
     ] : []),
     ...(doors ? [
-      { text: `Mark the hinges’ cups on the back of ${leafN > 1 ? 'each door' : 'the door'} Q with the template and drill them with the 35 mm bit, ${hg.part && hwNum(hg.part.cupDepth) ? `${uMm(hg.part.cupDepth)} deep` : 'as deep as the hinges’ sheet says (a strip of tape round the bit marks the depth)'}: each cup’s edge ${bore ? `${uMm(bore[0])} to ${uMm(bore[1])}` : 'as far as the hinges’ sheet says'} from the door’s hinged edge, the first and last ${uLen(HINGE_IN, 'in')} from its top and bottom edges${hingeMost > 2 ? ', the others evenly between' : ''}. Press a hinge R into each cup and screw it in, then screw the hinges’ plates to the side at the same heights, as far back from the front edge as the hinges’ sheet gives for inset doors.` },
-      { text: `Clip ${leafN > 1 ? 'each door' : 'the door'} onto its plates and turn the hinges’ adjusting screws until there’s a ${uMm(hk.gap)} gap all round and ${leafN > 1 ? 'each' : 'it'} sits flush with the front.${hk.push
-        ? ` Screw a push latch T under the board above ${leafN > 1 ? 'each door' : 'the door'}, near its free edge, so the shut door rests against it: push the door and it springs open.`
-        : dhandle ? ` Drill ${leafN > 1 ? 'each door' : 'the door'} for its handle K: two holes ${mm(dpull.centres)} mm apart, one above the other, ${cm1(0.035)} in from the free edge, and screw it on from inside.`
-        : dpulls ? ` Fit the knob${leafN > 1 ? 's' : ''} K, ${cm1(0.04)} in from the free edge.` : ''}` },
+      { text: [hingeN && `Mark the hinges’ cups on the back of ${hingeLeaves > 1 ? `each ${leafW}` : `the ${leafW}`} Q${onlyFlaps ? ', along its bottom edge,' : `${fo ? ' (on a folding door, the leaf by the side)' : ''}${flapLeaves ? ' (on a flap, along its bottom edge)' : ''}`} with the template and drill them with the 35 mm bit, ${hg.part && hwNum(hg.part.cupDepth) ? `${uMm(hg.part.cupDepth)} deep` : 'as deep as the hinges’ sheet says (a strip of tape round the bit marks the depth)'}: each cup’s edge ${bore ? `${uMm(bore[0])} to ${uMm(bore[1])}` : 'as far as the hinges’ sheet says'} from the ${leafW}’s hinged edge, the first and last ${uLen(HINGE_IN, 'in')} from its ${onlyFlaps ? 'ends' : 'top and bottom edges'}${hingeMost > 2 ? ', the others evenly between' : ''}. Press a hinge R into each cup and screw it in, then screw the hinges’ plates to ${onlyFlaps ? 'the board under it, in line with the cups' : `the side at the same heights${flapLeaves ? ' (a flap’s to the board under it, in line with its cups)' : ''}`}, as far back from the front edge as the hinges’ sheet gives for inset doors.`,
+        foldN && `Lay each folding door’s two leaves face down, edge to edge with a ${uMm(hk.gap)} gap, and join them with the centre hinges V: drill a cup for each in both leaves with the same bit${fo.part && hwNum(fo.part.cupDepth) ? `, ${uMm(fo.part.cupDepth)} deep` : ''}, its edge ${uMm(foldB)} from the edges that meet, then press the hinges in and screw them on.`].filter(Boolean).join(' ') },
+      { text: `${[hingeN && `Clip ${hingeLeaves > 1 ? `each ${leafW}` : `the ${leafW}`} onto its plates and turn the hinges’ adjusting screws until there’s a ${uMm(hk.gap)} gap all round and ${hingeLeaves > 1 ? 'each' : 'it'} sits flush with the front.`,
+        foldN && 'Fold each folding door shut and open to check its leaves clear each other and the side.',
+        stayN && `Screw the stays X inside the sides, low by the ${flapLeaves > 1 ? 'flaps’' : 'flap’s'} hinges, and their brackets to the flap${flapLeaves > 1 ? 's' : ''}, with the template they come with; set their speed screws so ${flapLeaves > 1 ? 'each flap' : 'the flap'} comes down slowly and stops level.`].filter(Boolean).join(' ')}${hk.push
+        ? ` Screw a push latch T under the board above ${pullN > 1 ? `each ${leafW}` : `the ${leafW}`}, ${onlyFlaps ? 'in the middle' : `near its free edge${flapLeaves ? ' (a flap’s in the middle)' : ''}`}, so the shut ${leafW} rests against it: push it and it springs open.`
+        : dhandle ? ` Drill ${pullN > 1 ? `each ${leafW}` : `the ${leafW}`} for its handle K: two holes ${mm(dpull.centres)} mm apart, ${onlyFlaps ? `side by side, centred ${cm1(HANDLE_DROP)} below its top edge` : `one above the other, ${cm1(0.035)} in from the free edge${flapLeaves ? ' (on a flap, side by side under its top edge)' : ''}`}, and screw it on from inside.`
+        : dpulls ? ` Fit the knob${pullN > 1 ? 's' : ''} K, ${onlyFlaps ? `in the middle, ${cm1(0.04)} below the top edge` : `${cm1(0.04)} in from the free edge${flapLeaves ? ' (on a flap, in the middle of its top edge)' : ''}`}.` : ''}` },
     ] : []),
     { text: 'Fill the screw holes, sand, and paint or oil it.' },
     ...(leds ? [{ text: `Fit the light${ledRows.length > 1 ? 's' : ''}: cut ${ledRows.length > 1 ? 'each strip' : 'the strip'} to ${uLen(led.len, 'cut')} at its cut marks and ${ledRows.length > 1 ? 'each' : 'its'} profile U to the same length, press the strip into its profile, and fix it under the board above ${ledRows.length > 1 ? 'its' : 'the'} row, ${uLen(0.02, 'in')} back from the front edge${ledRows.some(r => r.fill === 'door') ? ' (behind the doors there)' : ''}, with the clips its maker gives. Run ${ledRows.length > 1 ? 'each strip’s' : 'its'} cable along the board and out through ${ledRows.length > 1 ? 'its' : 'the'} hole in the back D to the switch and the driver behind the piece, with the strip maker’s connectors. Plug the driver in last.` }] : []),
@@ -390,7 +450,7 @@ function cabinetKit(p, choose = null) {
   const pins = Math.ceil(2 * (w + H) / 0.15) + (run.under ? 0 : n * Math.ceil(2 * (bw + bd) / 0.15));
   // what each piece is, for the guide's looks (assembly.jsx): the box and shelves, the drawers' fronts, their boxes, the back, the hardware
   const ROLE = { A: 'carcass', B: 'carcass', C: 'carcass', J: 'carcass', P: 'carcass', S: 'carcass', D: 'back', E: drawers ? 'front' : 'carcass',
-    F: 'box', G: 'box', H: 'box', M: 'runner', K: 'pull', L: 'leg', N: 'castor', Q: 'door', R: 'hinge', T: 'latch', U: 'light' };
+    F: 'box', G: 'box', H: 'box', M: 'runner', K: 'pull', L: 'leg', N: 'castor', Q: 'door', R: 'hinge', T: 'latch', U: 'light', V: 'hinge', X: 'stay' };
   for (const pc of pieces) pc.role = ROLE[pc.letter[0]] || 'carcass';
   // a part from the hardware library (hardware.js), named by its maker and reference, and bought where that exact part is sold: its own
   // listing on Amazon when there's one (Kobo's Amazon tag applies), else its maker's page, with how many come in what that link sells
@@ -409,16 +469,19 @@ function cabinetKit(p, choose = null) {
     [SUPPLIES.glue, 'a bottle'],
     [SUPPLIES.screws40, `about ${joints * perJoint + n * (run.under ? 14 : 8)}`],
     ...(drawers ? [[SUPPLIES.screws25, `about ${n * 4}, for the fronts`]] : []),
-    ...(drawers || cas || doors ? [[SUPPLIES.screws16, `about ${n * (run.under ? 12 : 16) + (cas ? 16 : 0) + (doors ? hingeN * 4 + (hk.push ? leafN * 2 : 0) : 0)}, for the ${
-      andList([drawers && 'runners', cas && 'castors', doors && (hk.push ? 'hinges and latches' : 'hinges')].filter(Boolean))}`]] : []),
+    ...(drawers || cas || doors ? [[SUPPLIES.screws16, `about ${n * (run.under ? 12 : 16) + (cas ? 16 : 0) + (doors ? (hingeN + foldN + stayN) * 4 + (hk.push ? pullN * 2 : 0) : 0)}, for the ${
+      andList([drawers && 'runners', cas && 'castors', doors && 'hinges', stayN && 'stays', doors && hk.push && 'latches'].filter(Boolean))}`]] : []),
     [SUPPLIES.pins20, `about ${pins}`],
     ...(drawers ? [hr.part ? partLine(hr.part, uLen(NL, 'in'), 'package', plural(n, 'pair'), n, { ref: hr.ref, url: hr.url, amazon: hr.amazon }) : [[`${run.name}, ${uLen(NL, 'in')}`, null, 'package'], plural(n, 'pair')]] : []),
     // the hinges (with their plates, or the plates their maker sells apart) and push latches; then the knobs or handles for all
-    ...(doors ? [hg.part ? partLine(hg.part, `opening ${hg.angle}°`, 'package', String(hingeN), hingeN)
+    ...(hingeN ? [hg.part ? partLine(hg.part, `opening ${hg.angle}°`, 'package', String(hingeN), hingeN)
       : [[`${hk.name}, inset, with their plates`, null, 'package'], String(hingeN)]] : []),
-    ...(doors && hg.part && hg.part.plate === false && hg.part.plateRef ? [[[`${hg.part.maker} ${hg.part.plateRef}, plates for the hinges`, '', 'package'],
+    ...(hingeN && hg.part && hg.part.plate === false && hg.part.plateRef ? [[[`${hg.part.maker} ${hg.part.plateRef}, plates for the hinges`, '', 'package'],
       hg.part.pack > hingeN ? `${hingeN} · sold in packs of ${hg.part.pack}` : String(hingeN), { url: hg.part.plateUrl || hg.part.url, amazon: false, maker: hg.part.maker }]] : []),
-    ...(doors && hk.push ? [hg.latch ? partLine(hg.latch, '', 'package', String(leafN), leafN) : [['Push latches for doors', null, 'package'], String(leafN)]] : []),
+    // a folding door's centre hinges between its leaves; a flap's stays (hwFold, hwFlap: any maker's when the library has none)
+    ...(foldN ? [fo.part ? partLine(fo.part, `folding ${fo.angle}°`, 'package', String(foldN), foldN) : [['Centre hinges for folding doors, 35 mm cups, joining two inset leaves', null, 'package'], String(foldN)]] : []),
+    ...(stayN ? [fh.stay ? partLine(fh.stay, '', 'package', String(stayN), stayN) : [['Flap stays that hold a drop-down flap level and slow its fall', null, 'package'], String(stayN)]] : []),
+    ...(doors && hk.push ? [hg.latch ? partLine(hg.latch, '', 'package', String(pullN), pullN) : [['Push latches for doors', null, 'package'], String(pullN)]] : []),
     ...pullBuys.map(x => (x.part ? partLine(x.part, x.handle ? `${mm(x.centres)} mm between holes` : '', x.handle ? 'grip-horizontal' : 'circle-dot', String(x.count), x.count)
       : [x.handle ? SUPPLIES.handles : SUPPLIES.knobs, x.handle ? `${x.count}, ${mm(x.centres)} mm between holes` : String(x.count)])),
     ...ledLines(led, leds, partLine),
@@ -442,12 +505,12 @@ function cabinetKit(p, choose = null) {
       ...supplies.filter(x => x[2] && !x[2].amazon).map(([x, , buy]) => `${x[0]} (${buy.maker}’s shop, no price)`), 'the fixings, hardware and finish (Amazon shows their prices)'],
   };
 }
-/* What the guide calls a door: "The door", or "Left door" and "Right door" of a pair, in a row named from the top down when there
-   are more ("Top left door", "Bottom door", "Door, row 4") */
-function doorName(ri, nr, side, pair) {
-  if (nr === 1 && !pair) return 'The door';
+/* What the guide calls a door (or a flap, or a folding door: noun): "The door", or "Left door" and "Right door" of a pair, in a row
+   named from the top down when there are more ("Top left door", "Bottom flap", "Door, row 4") */
+function doorName(ri, nr, side, pair, noun = 'door') {
+  if (nr === 1 && !pair) return `The ${noun}`;
   const where = nr === 1 ? '' : ri === 0 ? 'top' : ri === nr - 1 ? 'bottom' : nr === 3 ? 'middle' : null;
-  const name = where === null ? `${pair ? `${side} door` : 'door'}, row ${ri + 1}` : [where, pair && side, 'door'].filter(Boolean).join(' ');
+  const name = where === null ? `${pair ? `${side} ${noun}` : noun}, row ${ri + 1}` : [where, pair && side, noun].filter(Boolean).join(' ');
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 /* The step a cabinet's lights are fitted in: after its box (step), its drawers' three, its doors' two and the finish. */
@@ -488,6 +551,7 @@ const drawerName = (i, n) => n === 1 ? 'The drawer' : i === 0 ? 'Top drawer' : i
    - soft (soft-close): opening is plain; shutting, it runs in until the damper catches it 15 % from shut, then glides the rest slowly;
    - push (push to open): opening from shut, it's pressed 4 mm in (2° for a door), springs out to 15 % and is pulled the rest of the way;
      shutting, it's pushed 4 mm past shut until the catch clicks, and comes back flush;
+   - a flap comes down slowly on its stays, about a second, easing to level; it goes up as a door;
    - a light fades in a sixth of a second.
    A move stopped halfway and sent back goes plainly. moveAt(move, from, to, ms, still): where it is ms after it set off, and whether
    it's there; still (the reader asked for less motion) puts it there at once. */
@@ -496,9 +560,10 @@ function movePath(mv, from, to) {
   const span = Math.abs(to - from), opening = to > from;
   if (span < 1e-6) return [];
   if (mv.kind === 'light') return [[to, 150 * span, 'out']];
-  const dip = mv.kind === 'swing' ? 2 / (mv.angle || 100) : Math.min(0.1, 0.004 / Math.max(0.1, mv.dist || 0.4));
+  const dip = mv.kind !== 'slide' ? 2 / (mv.angle || 100) : Math.min(0.1, 0.004 / Math.max(0.1, mv.dist || 0.4));
   if (mv.motion === 'push' && opening && from <= 0 && to >= 1) return [[-dip, 120, 'out'], [0.15, 180, 'out'], [to, 520, 'inOut']];
   if (mv.motion === 'push' && !opening && to <= 0 && from >= 1) return [[-dip, 420, 'inOut'], [0, 160, 'out']];
+  if (mv.kind === 'flap' && opening && mv.motion !== 'push') return [[to, Math.max(250, 1000 * span), 'out']];
   if (mv.motion === 'soft' && !opening && to <= 0) return from > 0.15 ? [[0.15, Math.max(120, 300 * (from - 0.15) / 0.85), 'in'], [0, 600, 'out']] : [[0, 600 * from / 0.15, 'out']];
   return [[to, Math.max(150, 450 * span), 'inOut']];
 }
@@ -510,6 +575,29 @@ function moveAt(mv, from, to, ms, still = false) {
     t -= len; at = end;
   }
   return { at: to, done: true };
+}
+/* Where a moving piece is when its move is at o (moveAt; 0 shut, 1 open, below 0 pushed past shut): a turn about an axis (x across,
+   y up) through the point from, which then goes to to. The piece's place p goes to to + R(p − from), and it turns by R. Pure numbers,
+   so the tests can follow each leaf:
+   - a drawer (slide) goes out along z, as far as its runners let it;
+   - a door (swing) turns about its hinges' line (x, z) out of the front, dir -1 hung on the left, 1 on the right;
+   - a flap turns about its bottom edge's line (y, z), its top coming out and down to level;
+   - a folding door's first leaf turns like a door; its second (pc.leaf 1) turns as far the other way about the joint between the
+     leaves (jx, jz: the middle of the gap, at their backs, where the centre hinges turn), which goes round with the first leaf. Its
+     free edge runs along the front, and the leaves fold back to back, the joint coming out towards you. (About their front edges
+     instead, the leaves' back corners would meet a few degrees in and the leaves pass through each other.)
+   A light doesn't move. */
+function movePose(mv, pc, o) {
+  const at = (x, y, z) => [x, y, z], still = { axis: 'y', angle: 0, from: at(0, 0, 0), to: at(0, 0, 0) };
+  if (!mv || !o || mv.kind === 'light') return still;
+  if (mv.kind === 'slide') return { ...still, to: at(0, 0, o * mv.dist) };
+  const a = o * (mv.angle || 0) * Math.PI / 180;
+  if (mv.kind === 'flap') return { axis: 'x', angle: a, from: at(0, mv.y, mv.z), to: at(0, mv.y, mv.z) };
+  const turn = mv.dir * a, hinge = at(mv.x, 0, mv.z);
+  if (mv.kind !== 'fold' || !pc || pc.leaf !== 1) return { axis: 'y', angle: turn, from: hinge, to: hinge };
+  // the joint, carried round the first leaf's hinges: turning (dx, 0, dz) about y by turn gives (c dx + s dz, 0, −s dx + c dz)
+  const dx = mv.jx - mv.x, dz = mv.jz - mv.z, c = Math.cos(turn), s = Math.sin(turn);
+  return { axis: 'y', angle: -turn, from: at(mv.jx, 0, mv.jz), to: at(mv.x + c * dx + s * dz, 0, mv.z - s * dx + c * dz) };
 }
 /* A board with round holes through it: its face as a shape with the holes cut out, pushed out to its thickness and turned to lie as
    the board does (its thinnest side). c: the board's centre, holes: where they are in the piece, each with its radius. */

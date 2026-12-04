@@ -50,7 +50,7 @@ function asmLookMats(kit, pc, mats) {
     real: mk(new THREE.MeshStandardMaterial({ color: L.color, map: tex, roughness: L.rough })) });
   const finished = () => (kit.wall || main === 'mdf' || main === 'melamine' ? mk(std(fin, 0.5)) : mk(oakLike(fin)));
   switch (role) {
-    case 'runner': case 'pull': case 'hinge': case 'latch': return { textured: mk(new THREE.MeshLambertMaterial({ color: 0xa9a8a3 })),
+    case 'runner': case 'pull': case 'hinge': case 'latch': case 'stay': return { textured: mk(new THREE.MeshLambertMaterial({ color: 0xa9a8a3 })),
       real: mk(new THREE.MeshStandardMaterial({ color: 0xb4b3ae, metalness: 0.75, roughness: 0.32 })) };
     case 'castor': return { textured: mk(new THREE.MeshLambertMaterial({ color: 0x3d3d3b })), real: mk(std(0x303030, 0.6)) };
     case 'light': { const own = (m) => { m.userData.base = m.color.clone(); return mk(m); };
@@ -161,17 +161,17 @@ function asmDraw() {
     pc.obj.position.copy(pc.base).addScaledVector(mv, e);
     pc.lines.material = how === 'fixed' ? ASM_MAT.faint : ASM_MAT.edge;
     pc.at.copy(pc.home).addScaledVector(mv, e);
-    // a drawer that's open (its move, kit.moves): its box, front and knob out towards the front (z) as far as it's open, its letters
-    // with it, and pressed a little in past shut on push-to-open runners; its runners' moving rails out with it (the middle one half as far).
-    // A door: turned about its hinges' line (the outer front edge of its leaf, x and z) by its share of the hinges' angle, out of the
-    // front (dir: -1 hung on the left, 1 on the right), with its cups and knob; pressed a degree or two in on push-to-open hinges
+    // a part that moves (its move, kit.moves), where it is as far as it's open (movePose, kits.js): a drawer's box, front and knob out
+    // towards the front, pressed a little in past shut on push-to-open runners, its runners' moving rails out with it (the middle one
+    // half as far); a door turned about its hinges' line with its cups and knob, a flap about its bottom edge, a folding door's second
+    // leaf the other way about the hinges joining it to the first; its letters with it
     const act = pc.act !== undefined ? st.kit.moves[pc.act] : null, o = act ? st.open[pc.act] || 0 : 0;
-    if (act && act.kind === 'slide' && o) { pc.obj.position.z += o * act.dist; pc.at.z += o * act.dist; }
-    if (act && act.kind === 'swing') {
-      const q = ASM_TURN.setFromAxisAngle(ASM_UP, act.dir * o * act.angle * Math.PI / 180), h = ASM_HINGE.set(act.x, 0, act.z);
-      pc.obj.position.copy(pc.base).sub(h).applyQuaternion(q).add(h).addScaledVector(mv, e);
+    if (act && act.kind !== 'light') {
+      const P = movePose(act, pc, o), q = ASM_TURN.setFromAxisAngle(P.axis === 'x' ? ASM_ACROSS : ASM_UP, P.angle);
+      const from = ASM_HINGE.set(...P.from), to = ASM_TO.set(...P.to);
+      pc.obj.position.copy(pc.base).sub(from).applyQuaternion(q).add(to).addScaledVector(mv, e);
       pc.obj.quaternion.copy(q).multiply(pc.quat);
-      pc.at.copy(pc.home).sub(h).applyQuaternion(q).add(h).addScaledVector(mv, e);
+      pc.at.copy(pc.home).sub(from).applyQuaternion(q).add(to).addScaledVector(mv, e);
     }
     // a light: its strip takes its light's colour as it comes on (and glows, in Real); its spot light goes where the strip is
     if (act && act.kind === 'light') {
@@ -219,7 +219,7 @@ function asmDraw() {
     p.tag.style.left = p.x + 'px'; p.tag.style.top = p.y + 'px'; p.tag.hidden = false;
   });
 }
-const ASM_UP = new THREE.Vector3(0, 1, 0), ASM_TURN = new THREE.Quaternion(), ASM_HINGE = new THREE.Vector3();
+const ASM_UP = new THREE.Vector3(0, 1, 0), ASM_ACROSS = new THREE.Vector3(1, 0, 0), ASM_TURN = new THREE.Quaternion(), ASM_HINGE = new THREE.Vector3(), ASM_TO = new THREE.Vector3();
 /* Glide the pieces apart (e: 0 together, 1 apart). */
 function asmTo(e) {
   const st = asmState, from = st.e, t0 = performance.now();
@@ -282,7 +282,7 @@ function asmBuild(kit, tags, setStep, setX) {
       new THREE.LineDashedMaterial({ color: 0x6a6a66, dashSize: 0.02, gapSize: 0.012 }));
     ol.material.userData.own = true; ol.computeLineDistances(); A.root.add(ol);
   }
-  const hardware = new Set(['runner', 'pull', 'castor', 'hinge', 'latch', 'light']);
+  const hardware = new Set(['runner', 'pull', 'castor', 'hinge', 'latch', 'light', 'stay']);
   const pieces = kit.pieces.map(pc => {
     const geo = pc.geo(), obj = new THREE.Group(), lines = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), ASM_MAT.edge);
     if (!pc.whole && !hardware.has(pc.role)) asmGrainUV(geo);
@@ -356,7 +356,8 @@ function asmPlay(which, to) {
   asmMoveAnim = requestAnimationFrame(tick);
 }
 /* Each kind of move's icons, shut and open (or off and on). */
-const ASM_MOVE_ICONS = { slide: [PanelBottomCloseIcon, PanelBottomOpenIcon], swing: [DoorClosedIcon, DoorOpenIcon], light: [LightbulbOffIcon, LightbulbIcon] };
+const ASM_MOVE_ICONS = { slide: [PanelBottomCloseIcon, PanelBottomOpenIcon], swing: [DoorClosedIcon, DoorOpenIcon], fold: [DoorClosedIcon, DoorOpenIcon],
+  flap: [PanelTopCloseIcon, PanelTopOpenIcon], light: [LightbulbOffIcon, LightbulbIcon] };
 /* The piece under the pointer: the nearest one it meets, so a drawer behind a side panel isn't reached through it. */
 function asmPick(e) {
   const A = asm, st = asmState; if (!A || !st) return null;

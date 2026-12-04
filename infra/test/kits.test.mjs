@@ -22,8 +22,8 @@ const data = ['SHOP_SEEDS', 'HARDWARE', 'RAL'].map(n => n === 'SHOP_SEEDS'
   ? `const SHOP_SEEDS = { ${['ikea-es', 'servei-estacio', 'kobo-paint', 'bruguer', 'titanlux', 'proa'].map(id => `'${id}': ${src(`data/${id}.json`)}`).join(', ')} };`
   : `const ${n} = ${src(`data/${n === 'HARDWARE' ? 'hardware' : 'ral'}.json`)};`).join('\n');
 vm.runInContext(`${data}\n${src('engine.js').replace('/*@@FINISH@@*/', src('finish.js'))}\n${['app-data.js', 'hardware.js', 'design.js', 'catalog.js', 'kits.js'].map(src).join('\n')}
-this.__k = { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath };`, ctx);
-const { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath } = ctx.__k;
+this.__k = { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose };`, ctx);
+const { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose } = ctx.__k;
 const plain = (x) => JSON.parse(JSON.stringify(x));             // the vm's arrays and objects are another realm's
 const basic = (id, extra = {}) => ({ ...BASICS.find(b => b.id === id), ...extra });
 const NL = (p) => hwRunner(pieceDesign(p), 0.018, 0.003).len;          // Kobo's basic boards: 18 mm pine, 3 mm hardboard
@@ -166,6 +166,99 @@ test('kits: doors of two sizes are numbered, rows of pairs named from the top, s
   assert.equal(S.length, 1); assert.equal(S[0].role, 'carcass');
   assert.ok(S[0].mat.t[2] < k.pieces.find(pc => pc.letter === 'E').mat.t[2], 'set back behind the doors');
   assert.match(k.steps.find(s => /shelves/.test(s.text)).text, /S \(behind the doors, 23 mm back/);
+});
+
+/* Where a point of a piece goes in a pose (movePose): turned about x or y as THREE turns it (the guide's asmDraw), from the pose's
+   from to its to. */
+const posed = (P, [x, y, z]) => {
+  const c = Math.cos(P.angle), s = Math.sin(P.angle), a = x - P.from[0], b = y - P.from[1], e = z - P.from[2];
+  return P.axis === 'x' ? [P.to[0] + a, P.to[1] + c * b - s * e, P.to[2] + s * b + c * e] : [P.to[0] + c * a + s * e, P.to[1] + b, P.to[2] - s * a + c * e];
+};
+const close = (a, b, e, what) => assert.ok(a.every((v, i) => Math.abs(v - b[i]) < e), `${what}: [${a.map(v => v.toFixed(4))}] ≠ [${b.map(v => v.toFixed(4))}]`);
+
+test('kits: a drop-down flap across its row, on the row’s hinges along its bottom edge and the stays its weight needs, its knob at its top', () => {
+  const k = cabinetKit(cupboard([{ h: 0.25, fill: 'open' }, { h: '1fr', fill: 'door', opens: 'down' }]));
+  assert.deepEqual(plain(k.moves.map(m => [m.kind, m.name, m.motion, m.angle])), [['flap', 'The flap', 'soft', 90]]);
+  assert.equal(lettersOf(k, 0), 'KQRR', 'the flap, its two hinges’ cups and its knob');
+  const flap = k.pieces.find(pc => pc.letter === 'Q'), knob = k.pieces.find(pc => pc.letter === 'K');
+  assert.equal(flap.role, 'door'); assert.equal(knob.mat.t[0], 0, 'the knob in the middle'); assert.ok(knob.mat.t[1] > flap.mat.t[1], 'by its top edge');
+  // the cups along its bottom edge, 9 cm from its ends; the plates on the board below, staying
+  const R = k.pieces.filter(pc => pc.letter === 'R'), cups = R.filter(pc => pc.act === 0), plates = R.filter(pc => pc.act === undefined);
+  assert.deepEqual(plain(cups.map(pc => Math.round(pc.mat.t[0] * 1000))), [-290, 290]);
+  assert.ok(cups.every(pc => pc.mat.t[1] < flap.mat.t[1]), 'cups low on the flap');
+  assert.ok(plates.every(pc => Math.abs(pc.mat.t[1] - 0.006 - (k.moves[0].y - 0.002)) < 1e-9), 'plates lying on the board under it, 2 mm below the flap');
+  // 52 cm high and 3.6 kg of pine, 93 kg·cm on its stays: a pair (Emuca’s sheet), one each side, staying
+  const X = k.pieces.filter(pc => pc.letter === 'X');
+  assert.equal(X.length, 2); assert.ok(X.every(pc => pc.role === 'stay' && pc.act === undefined));
+  assert.deepEqual(plain(X.map(pc => Math.sign(pc.mat.t[0])).sort()), [-1, 1]);
+  assert.deepEqual(plain(k.parts.filter(r => /[RX]/.test(r.letter)).map(r => [r.letter, r.count])), [['R', 2], ['X', 2]]);
+  // Shopping: the hinges by their reference, the pair of stays on their own listing
+  const sup = plain(k.supplies);
+  assert.deepEqual(sup.find(x => /1011507/.test(x[0][0])).slice(1, 2), ['2 · sold in packs of 20']);
+  const stays = sup.find(x => /^Emuca 1275707/.test(x[0][0]));
+  assert.deepEqual(stays.slice(1), ['2', { url: 'https://www.amazon.es/dp/B0772JWJJG', amazon: true, maker: 'Emuca' }]);
+  assert.match(sup.find(x => /^16 mm|screws/i.test(x[0][0]) && /hinges and stays/.test(x[1]))[1], /^about 16, for the hinges and stays$/);
+  const step = k.steps[flap.step - 1].text;
+  assert.match(step, /^Mark the hinges’ cups on the back of the flap Q, along its bottom edge, with the template/);
+  assert.match(step, /from the flap’s hinged edge, the first and last 9 cm from its ends\. .*plates to the board under it, in line with the cups/);
+  assert.match(k.steps[flap.step].text, /^Clip the flap onto its plates.*Screw the stays X inside the sides.*Fit the knob K, in the middle, 4\.0 cm below the top edge\.$/);
+  // it opens about its bottom edge's line, falling to level: its top front corner ends in front, at the hinge's height
+  const mv = k.moves[0], h = 2 * (flap.mat.t[1] - mv.y), top = [0, mv.y + h, mv.z];
+  close(posed(plain(movePose(mv, flap, 0)), top), top, 1e-9, 'shut');
+  close(posed(plain(movePose(mv, flap, 1)), top), [0, mv.y, mv.z + h], 1e-9, 'level');
+  assert.ok(plain(movePath(mv, 0, 1))[0][1] >= 1000 * 0.99, 'it comes down slowly');
+});
+
+test('kits: a folding door: its first leaf on the side’s hinges, which carry both, its second on folding hinges, with the knob', () => {
+  const k = cabinetKit(cupboard([{ h: '1fr', fill: 'door', opens: 'fold' }]));
+  assert.deepEqual(plain(k.moves.map(m => [m.kind, m.name, m.motion, m.dir, m.angle])), [['fold', 'The folding door', 'soft', -1, 88]]);
+  const of = (leaf) => k.pieces.filter(pc => pc.act === 0 && pc.leaf === leaf).map(pc => pc.letter[0]).sort().join('');
+  assert.equal(of(0), 'QRRVV', 'the first leaf: its hinges’ cups and the centre hinges’ cups facing the second');
+  assert.equal(of(1), 'KQVV', 'the second: the centre hinges’ cups and the knob');
+  assert.ok(k.pieces.filter(pc => pc.letter === 'V').every(pc => pc.role === 'hinge'));
+  assert.equal(k.parts.find(r => r.letter === 'Q').count, 2);
+  const sup = plain(k.supplies);
+  assert.deepEqual(sup.find(x => /1011507/.test(x[0][0])).slice(1, 2), ['2 · sold in packs of 20']);
+  assert.deepEqual(sup.find(x => /^Hettich 46787, Centre hinge/.test(x[0][0])).slice(1), ['2', { url: 'https://www.amazon.es/dp/B009G051AO', amazon: true, maker: 'Hettich' }]);
+  assert.deepEqual(sup.find(x => /knob/i.test(x[0][0])).slice(1, 2), ['1 · sold in packs of 10']);
+  assert.match(k.steps.find(s => /centre hinges V/.test(s.text)).text, /on a folding door, the leaf by the side.*join them with the centre hinges V: drill a cup for each in both leaves with the same bit, 12 mm deep, its edge 5 mm from the edges that meet/);
+  // folding: the first leaf turns about the side's hinge line; the second turns back as far about the joint at the leaves' backs,
+  // which goes round with the first. Its free edge runs along the front, the leaves meet at the joint, and never pass through each
+  // other: every point round the second leaf, taken back into the first leaf's own place, stays outside it
+  const mv = k.moves[0], [q0, q1] = k.pieces.filter(pc => pc.letter === 'Q').sort((a, b) => a.mat.t[0] - b.mat.t[0]);
+  assert.equal(q0.leaf, 0); assert.equal(q1.leaf, 1);
+  const lw = 2 * (q0.mat.t[0] - mv.x), z1 = mv.z, z0 = mv.jz, a1 = mv.x + lw, b0 = q1.mat.t[0] - lw / 2, b1 = b0 + lw, e = 1e-6;
+  const unposed = (P, q) => { const c = Math.cos(P.angle), s = Math.sin(P.angle), a = q[0] - P.to[0], b = q[2] - P.to[2];
+    return [P.from[0] + c * a - s * b, q[1], P.from[2] + s * a + c * b]; };
+  const round1 = Array.from({ length: 41 }, (_, i) => b0 + (b1 - b0) * i / 40).flatMap(x => [[x, 0.3, z0], [x, 0.3, z1]]);
+  for (let o = 0; o <= 1 + 1e-9; o += 0.05) {
+    const P0 = plain(movePose(mv, q0, o)), P1 = plain(movePose(mv, q1, o));
+    assert.ok(Math.abs(posed(P1, [b1, 0.3, z1])[2] - mv.z) < 1e-9, `the free edge on the front at ${o.toFixed(2)}`);
+    const [a, b] = [posed(P0, [a1, 0.3, z0]), posed(P1, [b0, 0.3, z0])];
+    assert.ok(Math.hypot(a[0] - b[0], a[2] - b[2]) <= b0 - a1 + 1e-9, `the leaves meet at ${o.toFixed(2)}`);
+    for (const p of round1) {
+      const [x, , z] = unposed(P0, posed(P1, p));
+      assert.ok(!(x > mv.x + e && x < a1 - e && z > z0 + e && z < z1 - e), `the leaves pass through each other at ${o.toFixed(2)}`);
+    }
+  }
+  // the same test catches a joint at the leaves' fronts: their back corners meet a few degrees in
+  const inside = (o, m) => round1.some(p => { const [x, , z] = unposed(plain(movePose(mv, q0, o)), posed(plain(movePose(m, q1, o)), p));
+    return x > mv.x + e && x < a1 - e && z > z0 + e && z < z1 - e; });
+  assert.ok([0.1, 0.3, 0.5].every(o => inside(o, { ...plain(mv), jz: mv.z })));
+  // folded, back to back: the second leaf has come back in front of the opening, by the side it hangs on
+  const f = posed(plain(movePose(mv, q1, 1)), [b1, 0.3, z1])[0] - mv.x;
+  assert.ok(f > 0 && f < 0.07, `${f}`);
+});
+
+test('kits: a folding door’s first leaf takes hinges for both leaves’ weight, and a pair folds each to its own side', () => {
+  // 1.2 m wide, 1.46 m high inside, pine: one folding door of two leaves 58 cm wide, ~7.6 kg each. Three hinges for one leaf
+  // by the chart, four for the two
+  const tall = basic('bookcase', { w: 1.2, d: 0.4, h: 1.5, make: { spec: { base: { type: 'none', h: 0 }, rows: [{ h: '1fr', fill: 'door', opens: 'fold' }], pull: 'knob' } } });
+  const k = cabinetKit(tall);
+  const R = k.pieces.filter(pc => pc.letter === 'R' && pc.act === 0).length, V = k.pieces.filter(pc => pc.letter === 'V' && pc.leaf === 1).length;
+  assert.deepEqual([R, V], [4, 3], 'the side’s hinges carry both leaves, the folding hinges only the second');
+  const pair = cabinetKit(cupboard([{ h: '1fr', fill: 'door', opens: 'fold' }], {}, { w: 1.4, d: 0.4, h: 0.9 }));
+  assert.deepEqual(plain(pair.moves.map(m => [m.name, m.dir])), [['Left folding door', -1], ['Right folding door', 1]]);
 });
 
 /* A lit cupboard: an open shelf and a pair of doors, each row with an LED strip under the board above it, in a tone. */

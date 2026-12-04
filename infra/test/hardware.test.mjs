@@ -132,7 +132,7 @@ test('the library: every part from its maker’s page, its numbers in metres and
   const pos = (v, hi) => v === null || v === undefined || (typeof v === 'number' && v > 0 && v <= hi);
   for (const p of lib.parts) {
     const who = `${p.id}`;
-    assert.match(p.id, /^[a-z]+-[\w.-]+$/, who); assert.ok(['runner', 'leg', 'castor', 'handle', 'knob', 'hinge', 'latch', 'led'].includes(p.kind), who);
+    assert.match(p.id, /^[a-z]+-[\w.-]+$/, who); assert.ok(['runner', 'leg', 'castor', 'handle', 'knob', 'hinge', 'latch', 'stay', 'led'].includes(p.kind), who);
     assert.ok(p.maker && p.ref && p.name, who); assert.match(p.url, /^https:\/\//, who); assert.match(p.checked, /^\d{4}-\d{2}-\d{2}$/, who);
     assert.equal(p.price, undefined, `${who}: no prices`);
     // an Amazon listing is a product page (never a search), with the date it was checked
@@ -153,14 +153,22 @@ test('the library: every part from its maker’s page, its numbers in metres and
     if (p.brakes !== undefined) assert.ok(p.kind === 'castor' && p.pack === 4 && Number.isInteger(p.brakes) && p.brakes > 0 && p.brakes < 4, `${who}: brakes`);
     if (p.kind === 'handle') assert.ok(pos(p.centres, 1) && p.centres && pos(p.len, 1.1), who);
     if (p.kind === 'knob') assert.ok(pos(p.dia, 0.2), who);
-    // a hinge: of a kind Kobo has, its cup and the doors it takes in metres, how far it opens in degrees
+    // a hinge: of a kind Kobo has (or the centre hinge joining a folding door's leaves), its cup and the doors it takes in metres, how
+    // far it opens in degrees
     if (p.kind === 'hinge') {
-      assert.ok(Object.hasOwn(HINGES, p.type), who);
+      assert.ok(Object.hasOwn(HINGES, p.type) || p.type === 'fold', who);
       assert.ok(pos(p.cup, 0.06) && p.cup && pos(p.cupDepth, 0.03), `${who}: cup`);
       assert.ok(Array.isArray(p.door) && p.door.length === 2 && p.door.every(v => pos(v, 0.06)), `${who}: door`);
       assert.ok(Array.isArray(p.boring) && p.boring.every(v => pos(v, 0.02)), `${who}: boring`);
       assert.ok(Number.isFinite(p.angle) && p.angle >= 90 && p.angle <= 180, `${who}: angle`);
       assert.ok(p.plate !== false || p.plateRef, `${who}: a plate, or the one sold apart`);
+      if (p.type === 'fold') assert.equal(p.cups, 2, `${who}: a cup in each leaf`);
+    }
+    // a flap's stay: the flaps it takes (thickness, lowest), and the load one and a pair carry (kg·cm, flapLoad in src/hardware.js)
+    if (p.kind === 'stay') {
+      assert.ok(Array.isArray(p.door) && p.door.length === 2 && p.door.every(v => pos(v, 0.06)), `${who}: door`);
+      assert.ok(pos(p.minHeight, 1) && p.minHeight, `${who}: minHeight`);
+      for (const k of ['one', 'two']) assert.ok(p.load && p.load[k].length === 2 && p.load[k][0] > 0 && p.load[k][0] < p.load[k][1], `${who}: load.${k}`);
     }
     if (p.kind === 'latch') assert.ok(p.type === 'push' && pos(p.len, 0.3), who);
     if (p.kind === 'led') {
@@ -171,7 +179,8 @@ test('the library: every part from its maker’s page, its numbers in metres and
     }
   }
   // one hinge of each kind at most: Kobo picks by kind
-  for (const k of Object.keys(HINGES)) assert.ok(lib.parts.filter(p => p.kind === 'hinge' && p.type === k).length <= 1, k);
+  for (const k of [...Object.keys(HINGES), 'fold']) assert.ok(lib.parts.filter(p => p.kind === 'hinge' && p.type === k).length <= 1, k);
+  assert.ok(lib.parts.filter(p => p.kind === 'stay').length <= 1, 'one stay');
 });
 
 test('the prompt: the hardware Kobo buys, IKEA’s typical sizes, and Kobo’s numbers checked and in words', () => {
@@ -237,6 +246,9 @@ test('the API takes the same patches as the app, and knows the same runners and 
   assert.match(sys.content, /\nHINGES\n- soft: soft-close/);
   assert.match(sys.content, /- hinges push: open 105°; take doors 14 mm to 24 mm thick/);
   assert.doesNotMatch(sys.content, /\(doors, columns/, 'doors are no longer unsupported');
+  assert.match(sys.content, /"opens": "down": one flap across the whole row/);
+  assert.match(sys.content, /- flaps \("opens": "down"\): on the row's hinges along the bottom edge, held level by stays for flaps 16 mm to 22 mm thick and at least 30 cm high/);
+  assert.match(sys.content, /- folding doors \("opens": "fold"\): the first leaf on the row's hinges, the second on centre hinges that fold 180°/);
 });
 
 test('lights: strips cut to their marks, the profile’s bars shared, the driver with a fifth to spare, and too many watts an error', () => {

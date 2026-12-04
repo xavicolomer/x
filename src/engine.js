@@ -394,8 +394,8 @@ function buildWardrobe(p) {
 }
 /* A Kobo cabinet with a design of its own (described or changed in words; design.js), drawn from the same rows How it's made builds
    (solveRows): its boards, so open rows show inside, the drawer fronts with a 2 mm gap round each and their knobs or handles (the
-   parts How it's made buys, hardware.js) unless they push open, the doors (doorLeaves) with theirs by the free edge unless their
-   hinges push open, the shelves between rows, the legs, castors or plinth, the LED strips under the boards above their rows (hwLed;
+   parts How it's made buys, hardware.js) unless they push open, the doors, flaps and folding doors' leaves (doorLeaves) with theirs by the
+   free edge (a flap's at its top) unless their hinges push open, the shelves between rows, the legs, castors or plinth, the LED strips under the boards above their rows (hwLed;
    syncLamps lights them in the evening), and the holes as dark discs on the faces that show them. Nothing opens in the room: How
    it's made opens them. */
 function buildCabinet(p) {
@@ -411,13 +411,16 @@ function buildCabinet(p) {
   for (const r of lay.rows) {
     if (r.fill === 'door') {
       put(g, box(w - 2 * t, r.h, 0.004, inside, false), 0, (r.y0 + r.y1) / 2, d / 2 - t - 0.002);       // what the gaps round the doors show
+      // each leaf (a door, a flap, a folding door's two), and the knob or handle on the leaves that have one: by a door's free edge,
+      // up it; across a flap's top
       for (const lf of doorLeaves(s, r, t)) {
-        const L = lf.side === 'left';
+        const L = lf.side === 'left', flap = lf.opens === 'down';
         put(g, box(lf.w, lf.h, t, m), (lf.x0 + lf.x1) / 2, (lf.y0 + lf.y1) / 2, d / 2 - t / 2);
-        if (doorPull && s.pull === 'handle') { const hp = hwPull('handle', lf.h);
-          put(g, new THREE.Mesh(handleGeo(hp.centres, hp.proj).rotateZ(Math.PI / 2), metal), L ? lf.x1 - 0.035 : lf.x0 + 0.035, lf.y1 - 0.04 - hp.centres / 2, d / 2); }
-        else if (doorPull) { const kp = hwPull('knob', lf.w);
-          put(g, new THREE.Mesh(new THREE.CylinderGeometry(kp.dia / 2, kp.dia / 2, kp.proj, 16).rotateX(Math.PI / 2), dark), L ? lf.x1 - 0.04 : lf.x0 + 0.04, lf.y1 - Math.min(lf.h / 3, 0.07), d / 2 + kp.proj / 2); }
+        if (!doorPull || !lf.pull) continue;
+        if (s.pull === 'handle') { const hp = hwPull('handle', flap ? lf.w : lf.h), geo = handleGeo(hp.centres, hp.proj);
+          put(g, new THREE.Mesh(flap ? geo : geo.rotateZ(Math.PI / 2), metal), flap ? 0 : L ? lf.x1 - 0.035 : lf.x0 + 0.035, flap ? lf.y1 - HANDLE_DROP : lf.y1 - 0.04 - hp.centres / 2, d / 2); }
+        else { const kp = hwPull('knob', lf.w);
+          put(g, new THREE.Mesh(new THREE.CylinderGeometry(kp.dia / 2, kp.dia / 2, kp.proj, 16).rotateX(Math.PI / 2), dark), flap ? 0 : L ? lf.x1 - 0.04 : lf.x0 + 0.04, flap ? lf.y1 - 0.04 : lf.y1 - Math.min(lf.h / 3, 0.07), d / 2 + kp.proj / 2); }
       }
       continue;
     }

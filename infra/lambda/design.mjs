@@ -10,7 +10,7 @@ import hardware from '../../src/data/hardware.json' with { type: 'json' };
 import ikea from '../../src/data/ikea-es.json' with { type: 'json' };
 
 /* The design's paths a patch may touch: the same as DESIGN_PATHS in src/design.js. */
-const PATHS = [/^\/size(\/(w|d|h))?$/, /^\/base(\/(type|h))?$/, /^\/board(\/(main|back))?$/, /^\/rows(\/(\d+|-)(\/(h|fill|doors|hinge|shelves|led))?)?$/,
+const PATHS = [/^\/size(\/(w|d|h))?$/, /^\/base(\/(type|h))?$/, /^\/board(\/(main|back))?$/, /^\/rows(\/(\d+|-)(\/(h|fill|opens|doors|hinge|shelves|led))?)?$/,
   /^\/(runners|hinges|pull|drawerLen|ledTone)$/, /^\/holes(\/(\d+|-)(\/(on|u|v|dia))?)?$/];
 export const RUNNER_KEYS = ['ball', 'soft', 'push', 'hidden', 'hiddenPush', 'rollers'];
 const RUNNER_WORDS = { ball: 'ball-bearing', soft: 'soft-close', push: 'push to open, no knobs', hidden: 'hidden under the drawer, soft-close',
@@ -43,6 +43,12 @@ export function hardwareText(parts = []) {
     const p = of('hinge').find(x => x.type === k), [lo, hi] = p && Array.isArray(p.door) ? p.door : [0.016, null];
     lines.push(`- hinges ${k}: ${p ? `open ${p.angle}°; ` : "any maker's; "}take doors ${lo !== null && hi !== null ? `${mm(lo)} to ${mm(hi)}` : `at least ${mm(lo)}`} thick (the doors are cut from board.main); Kobo sets how many a door needs`);
   }
+  // a flap (opens: down) hangs on the row's hinges and stays hold it level; a folding door's leaves are joined by centre hinges (hwFlap,
+  // hwFold in src/hardware.js)
+  const stay = of('stay')[0], fold = of('hinge').find(x => x.type === 'fold');
+  const [slo, shi] = stay && Array.isArray(stay.door) ? stay.door : [null, null], minH = stay && typeof stay.minHeight === 'number' ? stay.minHeight : 0.3;
+  lines.push(`- flaps ("opens": "down"): on the row's hinges along the bottom edge, held level by stays for flaps ${slo !== null && shi !== null ? `${mm(slo)} to ${mm(shi)} thick and ` : ''}at least ${cm(minH)} high; Kobo sets how many stays and checks they hold it`);
+  lines.push(`- folding doors ("opens": "fold"): the first leaf on the row's hinges, the second on ${fold && typeof fold.angle === 'number' ? `centre hinges that fold ${fold.angle}°` : "any maker's centre hinges"}${fold && Array.isArray(fold.door) && typeof fold.door[0] === 'number' ? `, leaves at least ${mm(fold.door[0])} thick` : ''}; Kobo sets how many`);
   const legs = of('leg').map(p => (p.adjust ? `${cm(p.adjust[0])} to ${cm(p.adjust[1])} (adjustable)` : cm(p.h)));
   lines.push(`- legs: ${legs.length ? `${legs.join(', ')} tall; base.h for legs is one of these` : 'any height from 3 cm to 40 cm'}`);
   const cas = of('castor').filter(p => typeof p.h === 'number');
@@ -115,7 +121,9 @@ THE DESIGN (lengths in metres):
   "base": {"type": "legs" | "plinth" | "castors" | "none", "h": its height},   (legs: a height from HARDWARE; plinth 0.04 to 0.2; castors: Kobo sets h; none 0)
   "board": {"main": a ref from BOARDS for the box and drawers, "back": a ref from BOARDS for the back and drawer bottoms},   (null: Kobo's default, 18 mm pine and 3 mm hardboard)
   "rows": [{"h": "1fr" or metres, "fill": "drawer" | "open" | "door"}],   (the body from the TOP down, at most 8; "2fr" is twice a "1fr"; rows in metres keep their height and the fr rows share the rest)
-      a "door" row may also have "doors": 1 or 2 (left out: one door up to 60 cm across inside, a pair over), "hinge": "left" or "right" (the side a single door hangs on; left out: left), "shelves": 1 to 3 (shelves behind the doors)
+      a "door" row may also have "opens": "down" or "fold" (left out: doors hung on their side), "doors": 1 or 2 (left out: one door up to 60 cm across inside, a pair over), "hinge": "left" or "right" (the side a single door hangs on; left out: left), "shelves": 1 to 3 (shelves behind the doors)
+      "opens": "down": one flap across the whole row, hinged along its bottom edge, that falls open until it's level and rests on stays (a drop-down desk, a bar); no "doors" or "hinge"
+      "opens": "fold": folding doors, each two leaves that fold flat against each other as it opens, so it swings out half as far; "doors" is how many folding doors (left out: one up to 120 cm across inside, a pair over)
       an "open" or "door" row may have "led": true (an LED strip under the board above it, lighting the row; never on a drawer row)
   "runners": a key of RUNNERS,
   "hinges": a key of HINGES,   (the doors' hinges)
@@ -133,7 +141,7 @@ ANSWER WITH ONE JSON OBJECT AND NOTHING ELSE:
   "name": a short name for the piece in the person's language when it's a new piece, else null,
   "assumptions": [each choice you made that the person didn't state, one short sentence each],
   "questions": [{"ask": a question, "options": [2 to 4 short answers], "default": the answer the patch already uses, or with ask_first the option you'd pick}],   (only what changes the piece a lot and can't be inferred; at most 3)
-  "unsupported": [what they asked for that the design can't express, one short sentence each],   (sliding or glass doors, doors that cover the box's front, columns, curves, a material not in BOARDS, legs of a shape, coloured or sensor lights, lamps...)
+  "unsupported": [what they asked for that the design can't express, one short sentence each],   (sliding, rolling, lifting or glass doors, doors that cover the box's front, columns, curves, a material not in BOARDS, legs of a shape, coloured or sensor lights, lamps...)
   "seen": how many of the PICTURES you could actually see (0 if none came through), or null when none were sent
 }
 
@@ -147,6 +155,7 @@ RULES
 - "No legs" or "on the floor": base type "none", unless they ask for a plinth. "On wheels", "castors", "rolling": base type "castors".
 - "Handles" or "a bar": pull "handle"; "knobs": "knob".
 - "Doors", "a cupboard", "closed", "behind doors": a row with fill "door"; it needs at least 20 cm of height. Kobo's doors sit inside the box's front on concealed hinges. Doors that close gently: hinges "soft"; doors with no knobs that open with a push: hinges "push" (and pull "none" when nothing else needs a knob).
+- "A desk that folds down", "drop-down", "a flap", "a bar that opens": "opens": "down" on that door row (HARDWARE says what a flap needs). "Folding", "bi-fold", "zig-zag" or "concertina" doors, or doors that mustn't swing out far: "opens": "fold". Doors that lift up, slide or roll go in unsupported.
 - "Lit", "lights", "LED", "a light inside": "led": true on the open or door rows they mean (all of them when they don't say which). "Warm" or "cosy" light: ledTone "warm"; "neutral": "neutral"; "cold", "cool" or "daylight": "cool". Kobo lights a row with a 24 V strip under the board above it, all on one plug-in driver and a switch; coloured (RGB) lights, lights a door or a sensor switches on, and lamps or spotlights go in unsupported.
 - A hole in the back behind a drawer would catch the cable: put cable holes in the top near the back, or in the back behind an open row.
 - A hole in the top of a piece whose top row is drawers must clear the drawers, or a cable through it drops in: set drawerLen to at most the hole's v minus its radius minus 0.03 (KOBO'S NUMBERS say how far back the drawers reach now), and say so in assumptions.

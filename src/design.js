@@ -6,12 +6,17 @@
    go back to the model to fix (designAsk).
    A design, lengths in metres, rows from the top down:
      { v: 1, size: {w, d, h}, base: {type: legs|plinth|castors|none, h}, board: {main: <board ref>|null, back: <board ref>|null},
-       rows: [{h: "1fr"|metres, fill: drawer|open|door, doors?: 1|2, hinge?: left|right, shelves?: 1-3, led?: true}],
+       rows: [{h: "1fr"|metres, fill: drawer|open|door, opens?: down|fold, doors?: 1|2, hinge?: left|right, shelves?: 1-3, led?: true}],
        runners: <RUNNERS key>, hinges: <HINGES key>, drawerLen: null|metres, pull: knob|handle|none, ledTone: warm|neutral|cool,
        holes: [{on: top|bottom|back|left|right, u, v, dia}] }
-   A door row is closed by inset doors on concealed hinges (doorLeaves): one door, or two when it says so or is over 60 cm across
-   inside; a single door hangs on its hinge side (the left when it doesn't say), and shelves are the loose shelves behind it. led: an
-   LED strip under the board above an open or door row, near its front, in the design's ledTone.
+   A door row is closed by inset doors (doorLeaves), opening the way its opens says (left out: to the side):
+   - to the side, on concealed hinges: one door, or two when it says so or is over 60 cm across inside; a single door hangs on its
+     hinge side (the left when it doesn't say);
+   - down: one flap across the row, hinged at its bottom edge, that comes down level on its stays (a desk, a bar);
+   - fold: folding doors, each two leaves hinged together, the first on concealed hinges on the side, the second folding back
+     against it as it opens: one, or two when it says so or is over 1.2 m across inside; a single one hangs on its hinge side.
+   shelves are the loose shelves behind the doors. led: an LED strip under the board above an open or door row, near its front, in
+   the design's ledTone.
    drawerLen: how long the drawers are, front to back (their runners' length); null is as long as fits. Shorter drawers leave room
    behind them, for a cable through a hole in the top. The parts (the runners at their length, the legs, the castors, the handles
    or knobs) are Kobo's to pick from its hardware library (hardware.js); a castors base's h is the castors' own (settleCastors).
@@ -21,7 +26,7 @@
    (where How it's made's pickers put them), and the rest, its layout, in p.make.spec (cleanLayout); a piece with no layout is built
    as it always was (pieceDesign), so homes from before keep their pieces.
    ===================================================================== */
-const DESIGN_FILLS = ['drawer', 'open', 'door'], DESIGN_LED_TONES = ['warm', 'neutral', 'cool'], DESIGN_BASES = ['legs', 'plinth', 'castors', 'none'], DESIGN_FACES = ['top', 'bottom', 'back', 'left', 'right'];
+const DESIGN_FILLS = ['drawer', 'open', 'door'], DESIGN_OPENS = ['down', 'fold'], DESIGN_LED_TONES = ['warm', 'neutral', 'cool'], DESIGN_BASES = ['legs', 'plinth', 'castors', 'none'], DESIGN_FACES = ['top', 'bottom', 'back', 'left', 'right'];
 const DESIGN_PULLS = ['knob', 'handle', 'none'], DESIGN_ROWS = 8, DESIGN_HOLES = 6;
 /* A number, or one written as text: the model sometimes sends "0.1" for 0.1 (deepseek-flash, 2026-12-03 evals), which read as no
    number turned a 10 cm drawer back into a share of the rest without a word. */
@@ -47,15 +52,19 @@ function designBase(b) {
 }
 /* How long the drawers are: null (as long as fits), or 15 cm to 1.2 m. */
 const designDrawerLen = (v) => (isFinite(dNum(v)) ? dClamp(v, 0.15, 1.2, null) : null);
-/* A row: its height and fill, and only what its fill uses, so a row from before stays {h, fill}: on a door row its doors (1 or 2;
-   none, by its width), the side a single door hangs on and its loose shelves (1 to 3); led on a row you can see into. */
+/* A row: its height and fill, and only what its fill uses, so a row from before stays {h, fill}: on a door row how it opens (down
+   or fold; to the side is left out), its doors (1 or 2; none, by its width) and the side a single one hangs on (not on a flap,
+   which is one across the row and hangs on its bottom edge), and its loose shelves (1 to 3); led on a row you can see into. */
 function designRow(r) {
   r = r && typeof r === 'object' ? r : {};
   const fill = DESIGN_FILLS.includes(r.fill) ? r.fill : 'open', out = { h: designRowH(r.h), fill };
   if (fill === 'door') {
     const n = dNum(r.doors), sh = dNum(r.shelves);
-    if (n === 1 || n === 2) out.doors = n;
-    if (r.hinge === 'left' || r.hinge === 'right') out.hinge = r.hinge;
+    if (DESIGN_OPENS.includes(r.opens)) out.opens = r.opens;
+    if (out.opens !== 'down') {
+      if (n === 1 || n === 2) out.doors = n;
+      if (r.hinge === 'left' || r.hinge === 'right') out.hinge = r.hinge;
+    }
     if (isFinite(sh) && sh >= 1) out.shelves = Math.min(3, Math.round(sh));
   }
   if (r.led === true && fill !== 'drawer') out.led = true;
@@ -130,17 +139,33 @@ function solveRows(s, t) {
   });
   return { baseH, t, rows: out, dividers, ok: hs.every(v => v >= 0.03) };
 }
-/* A door row's doors (r: a row as solveRows places it), for boards t thick: its doors, else one up to DOOR_ONE across inside and two
-   over, set in the opening with the hinges' gap round each. Each leaf: [x0, x1] across and [y0, y1] up from the floor, its width and
-   height, and the side its hinges are on (a pair: each on its outer side; one door: its row's hinge, else the left). */
+/* A door row's leaves (r: a row as solveRows places it), for boards t thick, set in the opening with the hinges' gap round each. Each
+   leaf: [x0, x1] across and [y0, y1] up from the floor, its width and height, how it opens (opens: side, down or fold), the side its
+   hinges are on, and whether the knob, handle or push latch is on it (pull):
+   - to the side: its doors, else one up to DOOR_ONE across inside and two over, a pair each on its outer side, one on its row's
+     hinge, else the left; each has its pull;
+   - down: one flap across the row, hinged at the bottom (side 'bottom'), its pull at the top;
+   - fold: its folding doors, else one up to twice DOOR_ONE inside and two over, each two leaves of the same width from its hinged
+     side (fold 0 on the side, fold 1 folding back against it, a pair each folding to its outer side, one to its row's hinge, else
+     the left); the second leaf has the pull, by its free edge. */
 const DOOR_ONE = 0.6;
 function doorLeaves(s, r, t) {
-  const g = (HINGES[s.hinges] || HINGES.soft).gap, iw = s.size.w - 2 * t;
-  const n = r.doors === 1 || r.doors === 2 ? r.doors : iw > DOOR_ONE + 1e-9 ? 2 : 1, lw = (iw - (n + 1) * g) / n;
-  return Array.from({ length: n }, (_, i) => {
-    const x0 = -iw / 2 + g + i * (lw + g);
-    return { x0, x1: x0 + lw, y0: r.y0 + g, y1: r.y1 - g, w: lw, h: r.h - 2 * g, side: n === 2 ? (i ? 'right' : 'left') : r.hinge === 'right' ? 'right' : 'left' };
-  });
+  const g = (HINGES[s.hinges] || HINGES.soft).gap, iw = s.size.w - 2 * t, opens = DESIGN_OPENS.includes(r.opens) ? r.opens : 'side';
+  const leaf = (x0, lw, side, more) => ({ x0, x1: x0 + lw, y0: r.y0 + g, y1: r.y1 - g, w: lw, h: r.h - 2 * g, opens, side, pull: true, ...more });
+  if (opens === 'down') return [leaf(-iw / 2 + g, iw - 2 * g, 'bottom')];
+  const most = opens === 'fold' ? 2 * DOOR_ONE : DOOR_ONE, one = r.hinge === 'right' ? 'right' : 'left';
+  const n = r.doors === 1 || r.doors === 2 ? r.doors : iw > most + 1e-9 ? 2 : 1;
+  if (opens === 'side') {
+    const lw = (iw - (n + 1) * g) / n;
+    return Array.from({ length: n }, (_, i) => leaf(-iw / 2 + g + i * (lw + g), lw, n === 2 ? (i ? 'right' : 'left') : one));
+  }
+  // folding: 2n leaves with a gap between each, numbered from each door's hinged side
+  const lw = (iw - (2 * n + 1) * g) / (2 * n), out = [];
+  for (let i = 0; i < 2 * n; i++) {
+    const side = n === 2 ? (i < 2 ? 'left' : 'right') : one, k = side === 'left' ? i % 2 : 1 - (i % 2);
+    out.push(leaf(-iw / 2 + g + i * (lw + g), lw, side, { fold: k, pull: k === 1 }));
+  }
+  return out;
 }
 /* Where a leaf's hinges go, from the floor: the first and last 9 cm in from its top and bottom edges, as Emuca's chart draws them (a
    quarter of a short door's height), the rest evenly between. */
@@ -217,24 +242,50 @@ function designChecks(s, ctx) {
         add('error', 'runner-rail', `rows/${i}`, `Drawer ${i + 1} from the top is too low for its runners: their rail is ${uMm(run.railH)} high and the drawer’s side would be ${uMm(r.h - 0.04)}.`);
     });
   }
-  // doors: hung on the hinges Kobo has for their kind (hardware.js), each big enough for its hinges and light enough for them
-  const doorRows = lay.rows.map((r, i) => [r, i]).filter(([r]) => r.fill === 'door'), hg = doorRows.length ? hwHinge(s) : null;
-  if (hg) {
-    const [lo, hi] = hg.door;
+  // doors: hung on the hinges Kobo has for their kind (hardware.js), each big enough for its hinges and light enough for them. A
+  // folding door's first leaf carries the second; a flap hangs on the same hinges along its bottom edge and comes down on its stays
+  const doorRows = lay.rows.map((r, i) => [r, i]).filter(([r]) => r.fill === 'door'), opensOf = (r) => (DESIGN_OPENS.includes(r.opens) ? r.opens : 'side');
+  const hg = doorRows.length ? hwHinge(s) : null, fh = doorRows.some(([r]) => opensOf(r) === 'down') ? hwFlap() : null;
+  const fo = doorRows.some(([r]) => opensOf(r) === 'fold') ? hwFold() : null;
+  const thick = (range, what, why, noun = 'doors') => {
+    const [lo, hi] = range;
     if ((lo !== null && t < lo - 1e-6) || (hi !== null && t > hi + 1e-6))
-      add('error', 'hinge-thick', 'board/main', `These hinges take doors ${lo !== null && hi !== null ? `${uMm(lo)} to ${uMm(hi)}` : lo !== null ? `at least ${uMm(lo)}` : `at most ${uMm(hi)}`} thick (their cup is sunk into the door), and the doors would be ${uMm(t)}, cut from the main board: choose a board that fits.`);
-    if (lay.ok) for (const [r, i] of doorRows) {
-      const leaves = doorLeaves(s, r, t), lf = leaves[0], path = `rows/${i}`, kg = doorKg(lf, t, ctx.material);
-      if (lf.h < 0.2 - 1e-9) add('error', 'door-short', path, `The door${leaves.length > 1 ? 's' : ''} in row ${i + 1} would be ${uLen(lf.h, 'cut')} high: a door needs ${uLen(0.2, 'in')} for its two hinges. Make the row taller, or make it a drawer.`);
-      else if (!hingeCount(lf.h, kg)) add('error', 'hinge-count', path, `Doors ${uLen(lf.h, 'cut')} high and about ${Math.round(kg)} kg are more than hinges like these carry: make the row lower, or split it into two rows.`);
-      if (lf.w < 0.15 - 1e-9) add('error', 'door-narrow', path, leaves.length > 1 ? `The two doors in row ${i + 1} would each be ${uLen(lf.w, 'cut')} wide: make it one door (doors: 1).`
-        : `A door ${uLen(lf.w, 'cut')} wide is too narrow to hang: make it wider, or leave the row open.`);
-      else if (leaves.length === 1 && lf.w > DOOR_ONE + 1e-9) add('warn', 'door-wide', path, `One door ${uLen(lf.w, 'cut')} wide is heavy on its hinges and swings far into the room: make it a pair (doors: 2).`);
-      if (r.shelves && (r.h - r.shelves * t) / (r.shelves + 1) < 0.1 - 1e-9)
-        add('error', 'door-shelves', path, `${r.shelves} shelves behind the door${leaves.length > 1 ? 's' : ''} in row ${i + 1} would leave ${uLen((r.h - r.shelves * t) / (r.shelves + 1), 'cut')} between them: leave at least ${uLen(0.1, 'in')}, with fewer shelves or a taller row.`);
-      if (s.pull === 'handle' && !HINGES[hg.key].push && !hwPull('handle', lf.h).ok)
-        add('error', 'door-handle-fit', path, `The shortest handle doesn’t fit up a door ${uLen(lf.h, 'in')} high, with ${uLen(0.02, 'in')} of door above and below it: use knobs, or make the row taller.`);
+      add('error', 'hinge-thick', 'board/main', `${what} take ${noun} ${lo !== null && hi !== null ? `${uMm(lo)} to ${uMm(hi)}` : lo !== null ? `at least ${uMm(lo)}` : `at most ${uMm(hi)}`} thick (${why}), and the ${noun} would be ${uMm(t)}, cut from the main board: choose a board that fits.`);
+  };
+  if (hg) thick(hg.door, 'These hinges', 'their cup is sunk into the door');
+  if (fo) thick(fo.door, 'The hinges between a folding door’s leaves', 'their cups are sunk into both leaves');
+  if (fh && fh.door) thick(fh.door, 'The flap’s stays', 'their brackets screw into it', 'flaps');
+  if (lay.ok) for (const [r, i] of doorRows) {
+    const leaves = doorLeaves(s, r, t), lf = leaves[0], path = `rows/${i}`, kg = doorKg(lf, t, ctx.material), o = lf.opens, many = leaves.length > 1;
+    const what = o === 'down' ? 'flap' : o === 'fold' ? `folding door${leaves.length > 2 ? 's' : ''}` : `door${many ? 's' : ''}`;
+    const least = o === 'down' ? fh.minH : 0.2;
+    if (lf.h < least - 1e-9) add('error', 'door-short', path, `The ${what} in row ${i + 1} would be ${uLen(lf.h, 'cut')} high: ${o === 'down'
+      ? `its stays hold flaps at least ${uLen(least, 'in')} high` : `a door needs ${uLen(0.2, 'in')} for its two hinges`}. Make the row taller, or make it a drawer.`);
+    // a flap's hinges run along its width, as a door's run up its height
+    else if (!hingeCount(o === 'down' ? lf.w : lf.h, o === 'fold' ? 2 * kg : kg))
+      add('error', 'hinge-count', path, o === 'down' ? `A flap ${uLen(lf.w, 'cut')} wide and about ${Math.round(kg)} kg is more than hinges like these carry along its edge: make the piece narrower.`
+        : `${o === 'fold' ? 'Folding doors' : 'Doors'} ${uLen(lf.h, 'cut')} high and about ${Math.round(o === 'fold' ? 2 * kg : kg)} kg are more than hinges like these carry: make the row lower, or split it into two rows.`);
+    // a flap pulls on its stays by its height and weight (flapLoad): a pair holds so much, and the stays are made for flaps heavy enough
+    // to come down on their own
+    if (o === 'down' && lf.h >= least - 1e-9) {
+      const load = flapLoad(lf.h, kg);
+      if (!flapStays(fh, load, lf.w)) add('error', 'flap-heavy', path, `The flap in row ${i + 1}, ${uLen(lf.h, 'cut')} high and about ${Math.round(kg)} kg, is heavier than a pair of stays holds: make the row lower, or cut it from a lighter board.`);
+      else if (load < fh.one[0] - 1e-9) add('warn', 'flap-light', path, `The flap in row ${i + 1} is lighter than its stays are made for, so it may come down too slowly: make the row taller, or let its door open to the side.`);
     }
+    if (o === 'fold') {
+      if (lf.w < 0.15 - 1e-9) add('error', 'door-narrow', path, `The ${what} in row ${i + 1} would have leaves ${uLen(lf.w, 'cut')} wide: ${leaves.length > 2 ? 'make it one folding door (doors: 1)' : 'let it open to the side instead'}.`);
+      else if (leaves.length === 2 && lf.w > DOOR_ONE + 1e-9) add('warn', 'door-wide', path, `Folding leaves ${uLen(lf.w, 'cut')} wide are heavy on their hinges: make it two folding doors (doors: 2).`);
+    } else if (o === 'side') {
+      if (lf.w < 0.15 - 1e-9) add('error', 'door-narrow', path, many ? `The two doors in row ${i + 1} would each be ${uLen(lf.w, 'cut')} wide: make it one door (doors: 1).`
+        : `A door ${uLen(lf.w, 'cut')} wide is too narrow to hang: make it wider, or leave the row open.`);
+      else if (!many && lf.w > DOOR_ONE + 1e-9) add('warn', 'door-wide', path, `One door ${uLen(lf.w, 'cut')} wide is heavy on its hinges and swings far into the room: make it a pair (doors: 2), or a folding door (opens: fold).`);
+    }
+    if (r.shelves && (r.h - r.shelves * t) / (r.shelves + 1) < 0.1 - 1e-9)
+      add('error', 'door-shelves', path, `${r.shelves} shelves behind the ${what} in row ${i + 1} would leave ${uLen((r.h - r.shelves * t) / (r.shelves + 1), 'cut')} between them: leave at least ${uLen(0.1, 'in')}, with fewer shelves or a taller row.`);
+    // a handle runs up a door by its free edge, and across a flap by its top
+    if (s.pull === 'handle' && !HINGES[s.hinges].push && !hwPull('handle', o === 'down' ? lf.w : lf.h).ok)
+      add('error', 'door-handle-fit', path, o === 'down' ? `The shortest handle doesn’t fit across a flap ${uLen(lf.w, 'in')} wide, with ${uLen(0.02, 'in')} of flap beside it each side: use knobs, or make it wider.`
+        : `The shortest handle doesn’t fit up a door ${uLen(lf.h, 'in')} high, with ${uLen(0.02, 'in')} of door above and below it: use knobs, or make the row taller.`);
   }
   // the lights: all on one plug-in driver (hwLed), so their watts can't pass the biggest Kobo has
   if (lay.rows.some(r => r.led)) {
@@ -299,17 +350,20 @@ function designChecks(s, ctx) {
   return out;
 }
 /* Where the hinges' plates are screwed to a side (left or right) of a design laid out as lay, for boards t thick of a material: the
-   box each takes on that side, [y0, y1] up and [z0, z1] front to back, behind the door's thickness at each hinge on that side. */
+   box each takes on that side, [y0, y1] up and [z0, z1] front to back, behind the door's thickness at each hinge on that side. Only
+   the leaves hung on the side have them: a folding door's first leaf (its hinges carry both leaves), not its second. A flap's stays
+   are screwed to the sides too; where depends on the stay's sheet, so they aren't checked yet. */
 function hingePlates(s, lay, side, t, material) {
   const out = [], z1 = s.size.d / 2 - t;
   for (const r of lay.rows) if (r.fill === 'door') for (const lf of doorLeaves(s, r, t)) {
-    if (lf.side !== side) continue;
-    for (const y of hingeYs(lf, hingeCount(lf.h, doorKg(lf, t, material)) || 2)) out.push({ y0: y - 0.03, y1: y + 0.03, z0: z1 - 0.07, z1 });
+    if (lf.side !== side || lf.opens === 'down' || lf.fold === 1) continue;
+    const kg = doorKg(lf, t, material) * (lf.opens === 'fold' ? 2 : 1);
+    for (const y of hingeYs(lf, hingeCount(lf.h, kg) || 2)) out.push({ y0: y - 0.03, y1: y + 0.03, z0: z1 - 0.07, z1 });
   }
   return out;
 }
 /* The paths of a design a patch may change (RFC 6902, add, replace and remove only). The API's design.mjs keeps the same list. */
-const DESIGN_PATHS = [/^\/size(\/(w|d|h))?$/, /^\/base(\/(type|h))?$/, /^\/board(\/(main|back))?$/, /^\/rows(\/(\d+|-)(\/(h|fill|doors|hinge|shelves|led))?)?$/,
+const DESIGN_PATHS = [/^\/size(\/(w|d|h))?$/, /^\/base(\/(type|h))?$/, /^\/board(\/(main|back))?$/, /^\/rows(\/(\d+|-)(\/(h|fill|opens|doors|hinge|shelves|led))?)?$/,
   /^\/(runners|hinges|pull|drawerLen|ledTone)$/, /^\/holes(\/(\d+|-)(\/(on|u|v|dia))?)?$/];
 /* A whole /size or /board changes what it names and keeps the rest: DeepSeek often sends the three sizes as one object, and once
    only some of them. */

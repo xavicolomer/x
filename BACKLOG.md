@@ -33,6 +33,7 @@ Each works today. The comment above each function sets out the options.
 | How much of a piece gets painted | `furnitureArea`, `src/ui/studio/props.jsx` | The top and four sides, even a back against a wall |
 | How close a paint is to a RAL to say "≈ RAL" | `RAL_NEAR`, `src/catalog.js` | Up to ΔE00 5 (the Amazon stand-in is the owner's: 3; docs/CATALOG.md, "RAL") |
 | How many hinges a door gets | `hingeCount`, `src/hardware.js` | Emuca's chart: 2 up to 90 cm and 8 kg, 3 to 1.6 m and 13 kg, 4 to 2 m and 17 kg, 5 to 2.4 m and 20 kg, the more of the two; past that, the door can't be hung (`hinge-count`). The owner's rule to write |
+| How many stays a flap gets | `flapStays`, `src/hardware.js` | Emuca's sheet alone: one stay up to 70 kg·cm (the flap's height in cm times its kg, halved), a pair up to 140; past that the flap is too heavy (`flap-heavy`). The sheet says nothing on width (one stay holds a flap from one side, so a wide one can twist as it falls) or below 20 kg·cm (`flap-light` only warns). The owner's rule to write |
 | Which pictures of a piece are refused | `pictureVerdict`, `infra/lambda/pictures.mjs` | Strict: any moderation label at 50% or more, any face Rekognition is 90% sure of covering over 1% of the picture. The owner's call (4 December 2026): ship it strict, then tune it from the `picture check` log lines and the Feedback about wrong refusals |
 
 ## 4. Built, not yet checked for real
@@ -51,6 +52,11 @@ Each works today. The comment above each function sets out the options.
   back to day, the room's doors and its glow in the evening, Shopping and the steps. `npm test` 116/116; the evals 43/44 on the
   PC gateway (the miss, `cable-top`, passed on a rerun: it sometimes asks a fair second question). Not checked: a real phone, and
   Describe it live (it's switched off). The dev data has three pieces to try them on (`pc-doors`, `pc-push`, `pc-lit`).
+- **Flaps and folding doors** (built 4 December 2026, night; not committed, built into `dist/` or deployed). Checked on the dev
+  server (a check build): the flap desk falling slowly to level with its hinge cups and plates, its Shopping (two X91 hinges, one
+  NSDX stay sold as a pair), the folding doors folding back to back seen from above, three toggles at 375 px, both pieces in a
+  room with their knobs and handles where they belong, no console errors. `npm test` 122/122. Not checked: the new evals
+  (`drop-desk`, `bi-fold`, `lift-up`; they cost money), a real phone. The dev data has `pc-flap` and `pc-fold`.
 - **Describe it** (3 December 2026; deployed 4 December 2026, switched off: the live `config.json` has no `design`). Before it goes
   live: the owner creates a DeepSeek key for Kobo and stores it in Parameter Store from their own shell (`infra/README.md`,
   "Describe it"; on 4 December there was no `/kobo/deepseek-key`); then a look at the dialog on the dev server
@@ -160,6 +166,14 @@ Roughly in the order the product needs them:
   - Push-to-open's hinge, the latch and the lights link to Emuca, not Amazon (none is on amazon.es by its own ref on 4 December
     2026). The 35 mm cup's depth isn't published; the 8 mm drill bit's listing was down to its last one.
   - Nothing opens in the room: only How it's made moves its parts.
+- **Mechanisms, what's next** (after flaps and folding doors, 4 December 2026):
+  - A flap flush with the desk on Emuca's secretary hinge (1000107): the board below must be set back by the flap's thickness
+    plus 1 mm, and Kobo should check the flap's edge clears that board mid-swing (by its own geometry, with the pivot at the
+    centre of the square, it cuts 2–3 mm into it; read the hinge's sheet first). Not on amazon.es by its ref.
+  - The stays are drawn still: they don't fold with the flap as it falls.
+  - Doors that lift up (gas struts or lift systems), sliding and rolling doors: Describe it puts them in unsupported.
+  - Makers' own mechanisms: a joint editor (a pivot or a hinge between any two parts, with its limits), once makers ask for
+    one. Flaps and folding doors are choices on a door row until then.
 
 Still open from the 21 November handoff:
 

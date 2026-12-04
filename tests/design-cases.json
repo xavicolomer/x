@@ -538,6 +538,9 @@
   },
     {"id": "lit-shelves", "mode": "new", "text": "A bookcase 80 wide, 30 deep and 180 high, open, with an LED light under each shelf", "expect": ["near(d.size.w, 0.8) && near(d.size.d, 0.3) && near(d.size.h, 1.8)", "d.rows.length >= 3", "d.rows.every(x => x.led)", "noErrors(r)"]},
     {"id": "light-open", "mode": "change", "start": "side", "text": "Put a light in the open shelf, cool white", "expect": ["d.rows[0].fill === 'drawer' && !d.rows[0].led", "d.rows[1].led === true", "d.ledTone === 'cool'", "noErrors(r)"]},
-    {"id": "rgb-light", "mode": "change", "start": "side", "text": "Add colour-changing RGB lights inside", "expect": ["r.unsupported.length > 0", "!d.rows.some(x => x.led)"]}
+    {"id": "rgb-light", "mode": "change", "start": "side", "text": "Add colour-changing RGB lights inside", "expect": ["r.unsupported.length > 0", "!d.rows.some(x => x.led)"]},
+    {"id": "drop-desk", "mode": "new", "text": "A wall desk 80 wide, 35 deep and 150 high: a drawer on top, under it a flap that folds down to write on, and an open shelf at the bottom", "expect": ["near(d.size.w, 0.8) && near(d.size.d, 0.35) && near(d.size.h, 1.5)", "d.rows[0].fill === 'drawer'", "d.rows.filter(x => x.opens === 'down').length === 1", "d.rows.filter(x => x.opens === 'down').every(x => x.fill === 'door' && !x.doors && !x.hinge)", "noErrors(r)"]},
+    {"id": "bi-fold", "mode": "new", "text": "Mueble de 160 de ancho, 40 de fondo y 90 de alto con puertas plegables, que no abran tanto hacia fuera", "expect": ["near(d.size.w, 1.6) && near(d.size.d, 0.4) && near(d.size.h, 0.9)", "d.rows.some(x => x.fill === 'door' && x.opens === 'fold')", "spanish(r)", "noErrors(r)"]},
+    {"id": "lift-up", "mode": "change", "start": "side", "text": "Close the open shelf with a door that lifts up", "expect": ["r.unsupported.length > 0", "!d.rows.some(x => x.opens === 'down')"]}
   ]
 }

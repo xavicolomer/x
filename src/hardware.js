@@ -106,6 +106,35 @@ function hwHinge(s) {
   return { key, part, latch: H.push ? hwParts('latch')[0] || null : null, gap: H.gap,
     door: part && Array.isArray(part.door) ? part.door : [0.016, null], angle: (part && hwNum(part.angle)) || H.angle, cup: (part && hwNum(part.cup)) || 0.035 };
 }
+/* A drop-down flap's hardware (a door row that opens down, design.js). It hangs along its bottom edge on the design's own concealed
+   hinges (hwHinge; how many by hingeCount along its width, the hinge line), their plates screwed to the board below, and the stays
+   on the sides (kind stay; null: any maker's) hold it level and slow its fall: the flap thickness they take, the lowest flap they
+   hold, and how much one and a pair carry (load ranges in kg·cm, flapLoad). Emuca's two-cup secretary hinge would leave the open
+   flap flush with the board below instead of on it: BACKLOG.md says why it waits. */
+const FLAP_MIN_H = 0.3;
+function hwFlap() {
+  const stay = hwParts('stay')[0] || null, load = (stay && stay.load) || {};
+  const range = (a, d) => (Array.isArray(a) && a.length === 2 && a.every(v => hwNum(v) !== null) ? a : d);
+  return { stay, door: stay && Array.isArray(stay.door) ? stay.door : null, minH: (stay && hwNum(stay.minHeight)) || FLAP_MIN_H,
+    one: range(load.one, [20, 70]), two: range(load.two, [40, 140]) };
+}
+/* How hard a flap flapH high (metres, from its hinges to its top) that weighs flapKg pulls on its stays, in kg·cm: the stays' sheet
+   (Emuca's NSDX), its height in cm times its weight over 2. */
+const flapLoad = (flapH, flapKg) => (flapH * 100 * flapKg) / 2;
+/* How many stays a flap needs (fh: hwFlap) for its load (flapLoad) and its width (metres): 1 or 2, or null past what a pair carries.
+   It sets the stays in Shopping and drawn in How it's made, and the check that a flap can be held (design.js, flap-heavy). */
+function flapStays(fh, load, flapW) {
+  // TODO(owner): Kobo's rule. Emuca's sheet only gives the load: one stay for 20 to 70 kg·cm, a pair for 40 to 140 (the ranges
+  // overlap), and says nothing on width or below 20. One stay holds a flap from one side only, so a wide one can twist as it falls.
+  // Until then, the sheet alone: as few as carry it.
+  return load <= fh.one[1] ? 1 : load <= fh.two[1] ? 2 : null;
+}
+/* The hinges that join a folding door's two leaves (kind hinge, type fold; null: any maker's), the door thickness they take, their cup
+   and how far they fold. The first leaf hangs on the design's own hinges (hwHinge), carrying both leaves. */
+function hwFold() {
+  const part = hwParts('hinge').find(p => p.type === 'fold') || null;
+  return { part, door: part && Array.isArray(part.door) ? part.door : [0.016, null], cup: (part && hwNum(part.cup)) || 0.035, angle: (part && hwNum(part.angle)) || 180 };
+}
 /* How many hinges a door doorH high (metres) that weighs doorKg needs; null when it's past what hinges like these carry. It sets the
    hinges in Shopping, the ones drawn in How it's made, and the check that a door can be hung (design.js, hinge-count). */
 function hingeCount(doorH, doorKg) {

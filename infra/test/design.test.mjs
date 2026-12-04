@@ -182,6 +182,50 @@ test('design: doors hang on hinges that fit them; the checks say what doesn’t'
   assert.deepEqual(codes(cupboard(null, { holes: [{ on: 'left', u: 0.25, v: y, dia: 0.03 }] })), []);
 });
 
+test('design: a door row may open as a flap or folding doors; only a door row says so, never side, and a flap has no doors or hinge side', () => {
+  const s = cleanDesign({ rows: [{ h: '1fr', fill: 'door', opens: 'down', doors: 2, hinge: 'right', shelves: 1 }, { h: '1fr', fill: 'door', opens: 'fold', doors: 2, hinge: 'right' },
+    { h: '1fr', fill: 'open', opens: 'down' }, { h: '1fr', fill: 'door', opens: 'up' }, { h: '1fr', fill: 'door', opens: 'side', doors: 1 }] });
+  assert.deepEqual(s.rows, [{ h: '1fr', fill: 'door', opens: 'down', shelves: 1 }, { h: '1fr', fill: 'door', opens: 'fold', doors: 2, hinge: 'right' },
+    { h: '1fr', fill: 'open' }, { h: '1fr', fill: 'door' }, { h: '1fr', fill: 'door', doors: 1 }]);
+  const { design, skipped } = applyDesignPatch(cupboard(), [{ op: 'add', path: '/rows/1/opens', value: 'down' }]);
+  assert.equal(skipped, 0); assert.deepEqual(design.rows[1], { h: '1fr', fill: 'door', opens: 'down' });
+  assert.deepEqual(applyDesignPatch(design, [{ op: 'remove', path: '/rows/1/opens' }]).design.rows[1], { h: '1fr', fill: 'door' });
+});
+
+test('design: a flap is one leaf across its row, hinged at its foot; a folding door two equal leaves, the first by its side', () => {
+  const row = solveRows(cupboard(), 0.018).rows[1];
+  const [flap, ...more] = doorLeaves(cupboard(), { ...row, opens: 'down' }, 0.018);
+  assert.equal(more.length, 0); assert.equal(flap.side, 'bottom'); assert.equal(flap.pull, true);
+  near(flap.w, 0.764 - 0.004); near(flap.x0, -0.382 + 0.002); near(flap.h, row.h - 0.004);
+  const fold = doorLeaves(cupboard(), { ...row, opens: 'fold' }, 0.018);        // 76.4 cm inside: one folding door, hung on the left
+  assert.deepEqual(fold.map(l => [l.side, l.fold, l.pull]), [['left', 0, false], ['left', 1, true]]);
+  near(fold[0].w, (0.764 - 3 * 0.002) / 2); near(fold[1].x0 - fold[0].x1, 0.002); near(fold[1].x1, 0.382 - 0.002);
+  assert.deepEqual(doorLeaves(cupboard(), { ...row, opens: 'fold', hinge: 'right' }, 0.018).map(l => l.fold), [1, 0]);
+  // over 1.2 m inside: a pair, each folding to its own side
+  const wide = cleanDesign({ ...cupboard(), size: { w: 1.4, d: 0.4, h: 0.9 } });
+  assert.deepEqual(doorLeaves(wide, { ...solveRows(wide, 0.018).rows[1], opens: 'fold' }, 0.018).map(l => `${l.side} ${l.fold}`), ['left 0', 'left 1', 'right 1', 'right 0']);
+});
+
+test('design: a flap hangs on the row’s hinges and its stays hold it by its weight; folding leaves need room and hinges for both', () => {
+  const desk = cupboard([{ h: 0.25, fill: 'open' }, { h: '1fr', fill: 'door', opens: 'down' }]);
+  assert.deepEqual(designChecks(desk, boards).filter(c => c.level !== 'info'), []);
+  // 82 cm high, ~5.6 kg of pine: more than a pair of stays holds; under their 30 cm, too short; a 36 × 30 cm flap, too light
+  assert.ok(codes(cleanDesign({ ...desk, size: { w: 0.8, d: 0.4, h: 1.2 } })).includes('flap-heavy'));
+  assert.ok(codes(cupboard([{ h: '1fr', fill: 'open' }, { h: 0.25, fill: 'door', opens: 'down' }])).includes('door-short'));
+  assert.ok(codes(cleanDesign({ ...cupboard(), size: { w: 0.4, d: 0.4, h: 0.9 }, rows: [{ h: '1fr', fill: 'open' }, { h: 0.305, fill: 'door', opens: 'down' }] })).includes('flap-light'));
+  assert.match(designChecks(desk, { ...boards, t: 0.012 }).find(c => c.code === 'hinge-thick').msg, /^These hinges take doors/);
+  assert.ok(codes(cupboard([{ h: '1fr', fill: 'door', opens: 'down' }], { pull: 'none' })).includes('no-pull'), 'a flap with no knob needs a push latch');
+  // folding doors: none of the side door's warnings at 76 cm; leaves too narrow, or too wide for one folding door
+  assert.deepEqual(codes(cupboard([{ h: '1fr', fill: 'door', opens: 'fold' }])), []);
+  assert.match(designChecks(cupboard([{ h: '1fr', fill: 'door', doors: 1 }]), boards).find(c => c.code === 'door-wide').msg, /or a folding door \(opens: fold\)/);
+  assert.ok(codes(cleanDesign({ ...cupboard(), size: { w: 0.5, d: 0.4, h: 0.9 }, rows: [{ h: '1fr', fill: 'door', opens: 'fold', doors: 2 }] })).includes('door-narrow'));
+  assert.ok(codes(cleanDesign({ ...cupboard(), size: { w: 1.4, d: 0.4, h: 0.9 }, rows: [{ h: '1fr', fill: 'door', opens: 'fold', doors: 1 }] })).includes('door-wide'));
+  // 1.2 m wide, 1.96 m high, MDF: side-hung leaves of that size are on the chart; a folding door's first leaf carries two, and isn't
+  const tall = (opens) => cleanDesign({ size: { w: 1.2, d: 0.4, h: 2 }, base: { type: 'none' }, pull: 'knob', rows: [{ h: '1fr', fill: 'door', doors: opens ? 1 : 2, ...(opens ? { opens } : {}) }] });
+  assert.ok(!designChecks(tall(null), { ...boards, material: 'mdf' }).some(c => c.code === 'hinge-count'));
+  assert.ok(designChecks(tall('fold'), { ...boards, material: 'mdf' }).some(c => c.code === 'hinge-count'));
+});
+
 test('design: back onto a piece, its layout in make.spec and its kind from its rows', () => {
   const p = designToPiece({ ref: 'basic:night', kind: 'dresser', name: 'Bedside table', w: 0.45, d: 0.4, h: 0.5 }, { ...night, rows: [{ h: '1fr', fill: 'open' }] });
   assert.equal(p.kind, 'bookcase'); assert.equal(p.w, 0.8); assert.equal(p.ref, 'basic:night');

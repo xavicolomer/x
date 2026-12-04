@@ -1,5 +1,5 @@
 {
- "about": "The hardware Kobo picks for its cabinets (src/hardware.js), read on 2026-12-03 from its makers’ own pages: the runners from Hettich’s Spanish eShop (shop.hettich.com/es_ES; the roller runners from its UK shop and catalogue page 414), the castors, handles, knob, hinges, push latch and LED parts from Emuca’s (emuca.com/es; the hinges, latch and LED parts read on 2026-12-04), chosen because amazon.es sells each by its own reference (all but the push-to-open hinge, its latch and the LED parts, which Amazon doesn’t list: those link to Emuca). Every number as the page or its family table publishes it, in metres and kg; null where it publishes none. No prices: neither shop shows them to the public. amazon: the part’s own listing on amazon.es (one a length for runners), only where the listing’s page names the same reference (amazonChecked), with amazonPack how many come in it; How it’s made links there, else to the maker’s page (url, urls), where pack is how many come in one. A castor kit (brakes) is four castors, that many with brakes. docs/CATALOG.md says how to add a part.",
+ "about": "The hardware Kobo picks for its cabinets (src/hardware.js), read on 2026-12-03 from its makers’ own pages: the runners from Hettich’s Spanish eShop (shop.hettich.com/es_ES; the roller runners from its UK shop and catalogue page 414), the castors, handles, knob, hinges, push latch, LED parts and flap stays from Emuca’s (emuca.com/es; the hinges, latch, LED parts and stays read on 2026-12-04), the folding doors’ centre hinge from Hettich’s (2026-12-04), chosen because amazon.es sells each by its own reference (all but the push-to-open hinge, its latch and the LED parts, which Amazon doesn’t list: those link to Emuca). Every number as the page or its family table publishes it, in metres and kg; null where it publishes none. No prices: neither shop shows them to the public. amazon: the part’s own listing on amazon.es (one a length for runners), only where the listing’s page names the same reference (amazonChecked), with amazonPack how many come in it; How it’s made links there, else to the maker’s page (url, urls), where pack is how many come in one. A castor kit (brakes) is four castors, that many with brakes. A stay’s load is Emuca’s: a flap pulls on its stays with its height in cm times its weight in kg over 2 (kg·cm), and one stay takes load.one, a pair load.two. The centre hinge has a cup in each leaf (cups: 2), no plate. docs/CATALOG.md says how to add a part.",
  "checked": "2026-12-03",
  "parts": [
   {
@@ -622,6 +622,65 @@
    ],
    "magnet": true,
    "pack": 10
+  },
+  {
+   "id": "hettich-46787",
+   "maker": "Hettich",
+   "ref": "46787",
+   "checked": "2026-12-04",
+   "kind": "hinge",
+   "type": "fold",
+   "name": "Centre hinge for folding doors, 180°, screw-on",
+   "url": "https://shop.hettich.com/es_ES/p/46787",
+   "cup": 0.035,
+   "cupDepth": 0.012,
+   "boring": [
+    0.005,
+    0.005
+   ],
+   "door": [
+    0.015,
+    null
+   ],
+   "angle": 180,
+   "cups": 2,
+   "pack": 10,
+   "amazon": "https://www.amazon.es/dp/B009G051AO",
+   "amazonPack": 1,
+   "amazonChecked": "2026-12-04"
+  },
+  {
+   "id": "emuca-1275707",
+   "maker": "Emuca",
+   "ref": "1275707",
+   "checked": "2026-12-04",
+   "kind": "stay",
+   "type": "soft",
+   "name": "NSDX flap stays with soft fall, a left and a right",
+   "url": "https://www.emuca.com/es/bisagras/retenidas/retenidas-y-enganches/juego-de-compases-para-puertas-abatibles-nsdx-12757",
+   "refs": {
+    "left": "1234407",
+    "right": "1234507"
+   },
+   "load": {
+    "one": [
+     20,
+     70
+    ],
+    "two": [
+     40,
+     140
+    ]
+   },
+   "door": [
+    0.016,
+    0.022
+   ],
+   "minHeight": 0.3,
+   "pack": 2,
+   "amazon": "https://www.amazon.es/dp/B0772JWJJG",
+   "amazonPack": 2,
+   "amazonChecked": "2026-12-04"
   },
   {
    "id": "emuca-5205420",

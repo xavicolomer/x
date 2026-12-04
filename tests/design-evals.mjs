@@ -38,8 +38,9 @@ const H = {
   num: (v) => (typeof v === 'number' ? v : NaN),
   drawers: (d) => d.rows.filter(x => x.fill === 'drawer').length,
   opens: (d) => d.rows.filter(x => x.fill === 'open').length,
-  // the doors across all door rows: a row's doors, else one up to 60 cm across inside (18 mm boards) and two over (design.js, doorLeaves)
-  leaves: (d) => d.rows.filter(x => x.fill === 'door').reduce((a, x) => a + (x.doors || (d.size.w - 0.036 > 0.6 ? 2 : 1)), 0),
+  // the doors across all door rows: a flap is one; else a row's doors, or one up to 60 cm across inside (18 mm boards; a folding
+  // door up to 1.2 m) and two over (design.js, doorLeaves). A folding door counts once, not by its two leaves.
+  leaves: (d) => d.rows.filter(x => x.fill === 'door').reduce((a, x) => a + (x.opens === 'down' ? 1 : x.doors || (d.size.w - 0.036 > (x.opens === 'fold' ? 1.2 : 0.6) ? 2 : 1)), 0),
   fills: (d) => d.rows.map(x => x.fill).join(','),
   same: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   says: (list, re) => (list || []).some(x => re.test(x)),

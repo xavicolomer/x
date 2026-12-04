@@ -29,13 +29,20 @@ function designApply(it, room, design) {
    boards have prices. */
 function designFacts(p, s) {
   const c = designCtx(s), rows = solveRows(s, c.t).rows, drawers = s.rows.some(r => r.fill === 'drawer'), doorRow = rows.find(r => r.fill === 'door');
+  // every door row hangs on the design's hinges (a flap along its bottom edge); a flap's stays and a folding door's centre hinges too
+  const fh = rows.some(r => r.opens === 'down') && hwFlap(), fo = rows.some(r => r.opens === 'fold') && hwFold();
   const main = boardOf('main', s.board.main), back = boardOf('back', s.board.back);
   const kit = cabinetKit(p), cost = kit.cost.reduce((t, x) => t + x.amount, 0);
   const ref = (part, r) => (part ? ` · ${part.maker} ${r || part.ref}` : '');
   const run = drawers && hwRunner(s, c.t, c.tb), hg = doorRow && hwHinge(s), led = s.rows.some(r => r.led) ? hwLed(s, c.t) : null;
-  // what's on the fronts: sized for the drawers' fronts, else up a door
-  const pull = (drawers || doorRow) && hwPull(s.pull, drawers || s.pull !== 'handle' ? s.size.w - 2 * c.t - 0.004 : doorLeaves(s, doorRow, c.t)[0].h);
-  const fill = (r) => (r.fill === 'drawer' ? 'drawer' : r.fill === 'door' ? (doorLeaves(s, r, c.t).length > 1 ? 'doors' : 'door') : 'open');
+  // what's on the fronts: sized for the drawers' fronts, else up a door (across a flap)
+  const lf = doorRow && doorLeaves(s, doorRow, c.t)[0];
+  const pull = (drawers || doorRow) && hwPull(s.pull, drawers || s.pull !== 'handle' ? s.size.w - 2 * c.t - 0.004 : lf.opens === 'down' ? lf.w : lf.h);
+  const fill = (r) => {
+    if (r.fill !== 'door') return r.fill === 'drawer' ? 'drawer' : 'open';
+    const n = doorLeaves(s, r, c.t).length;
+    return r.opens === 'down' ? 'flap' : r.opens === 'fold' ? (n > 2 ? 'folding doors' : 'folding door') : n > 1 ? 'doors' : 'door';
+  };
   const base = { none: () => 'On the floor', plinth: () => `A plinth, ${uLen(s.base.h, 'in')}`,
     // bought parts to the millimetre, as How it's made lists them ("7.5 cm", not "8 cm")
     legs: () => { const l = hwLeg(s.base.h); return `Legs, ${uLen(l.h, 'cut')}${ref(l.part)}`; },
@@ -46,7 +53,9 @@ function designFacts(p, s) {
     ['Base', base()],
     ['Boards', [main && main.name, back && back.name].filter(Boolean).join(' and ')],
     drawers && ['Runners', `${RUNNERS[s.runners].chip}, ${uLen(run.len, 'in')}${ref(run.part, run.ref)}`],
-    doorRow && ['Hinges', `${HINGES[hg.key].chip}, ${hg.angle}°${ref(hg.part)}`],
+    hg && ['Hinges', `${HINGES[hg.key].chip}, ${hg.angle}°${ref(hg.part)}`],
+    fo && ['Centre hinges', `${fo.angle}°${ref(fo.part)}`],
+    fh && ['Flap stays', fh.stay ? ref(fh.stay).slice(3) : 'any'],
     pull && (s.pull === 'handle' ? ['Handles', `holes ${uMm(pull.centres)} apart${ref(pull.part)}`]
       : s.pull === 'knob' ? ['Knobs', pull.part ? ref(pull.part).slice(3) : 'any'] : ['Fronts', 'No knobs']),
     led && ['Lights', `${led.n === 1 ? 'An LED strip' : `${led.n} LED strips`}, ${LAMP_TONES[led.tone][0].toLowerCase()} white${ref(led.stripRef ? led.strip : null, led.stripRef)}`],
