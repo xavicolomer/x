@@ -19,7 +19,7 @@ import {
   AppWindowIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, ArrowUpDownIcon, BanIcon, BookmarkIcon, BadgeCheckIcon, BoxIcon, CalendarIcon, CameraIcon,
   CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, CircleCheckIcon, CircleHelpIcon, CircleXIcon, ClockIcon,
   CopyIcon, CopyPlusIcon, DoorClosedIcon, DoorOpenIcon, DownloadIcon, EllipsisVerticalIcon, ExpandIcon, ExternalLinkIcon, EyeIcon, EyeOffIcon, FileIcon,
-  FilterIcon, FlagIcon, FocusIcon, FolderOpenIcon, FrameIcon, GlobeIcon, Grid2x2Icon, HammerIcon, HistoryIcon, HouseIcon, ImageIcon, ImagePlusIcon,
+  FilterIcon, FlagIcon, FocusIcon, FolderOpenIcon, FrameIcon, GlobeIcon, Grid2x2Icon, HammerIcon, HistoryIcon, HouseIcon, HousePlusIcon, ImageIcon, ImagePlusIcon,
   InfoIcon, LampIcon, LayersIcon, LightbulbIcon, LightbulbOffIcon, LayoutGridIcon, LinkIcon, ListIcon, LockIcon, LockOpenIcon, LogOutIcon, MailIcon, MapPinIcon,
   MaximizeIcon, MegaphoneIcon, MenuIcon, MessageSquareTextIcon, Minimize2Icon, MinusIcon, MoonIcon, MoreHorizontalIcon, MoveIcon,
   PackageIcon, PaintbrushIcon, PanelBottomCloseIcon, PanelBottomOpenIcon, PaletteIcon, PencilIcon, PlusIcon, ProjectorIcon, Redo2Icon, Rotate3dIcon, RotateCcwIcon, RotateCwIcon,

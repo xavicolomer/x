@@ -81,15 +81,16 @@ function furnOptions(pool) {
 }
 const furnMatch = (p, f) => (f.colour === 'all' || furnFam(p) === f.colour) && (!f.price || (p.price !== null && p.price <= f.price)) && (!f.shop || p.shop === f.shop);
 
-/* ---------- The Catalogue's filters: Fits in (any of width, depth, height) and the three above ----------
-   Shown for what goes in rooms (Everything, Furniture, Lights, Decoration); set, they keep only that. */
-const newFurnFilter = () => ({ colour: 'all', price: 0, shop: '', fit: { w: 0, d: 0, h: 0 } });
+/* ---------- The Catalogue's filters: How it's made, Fits in (any of width, depth, height) and the three above ----------
+   Shown for what goes in rooms (Everything, Furniture, Lights, Decoration); set, they keep only that.
+   `make` keeps what How it's made takes apart (`canTakeApart` in kits.js). */
+const newFurnFilter = () => ({ make: false, colour: 'all', price: 0, shop: '', fit: { w: 0, d: 0, h: 0 } });
 const furnFilterOn = (group) => ['all', 'furniture', 'lights', 'decor'].includes(group);
-const furnFilterSet = (f) => f.colour !== 'all' || !!f.price || !!f.shop || !!(f.fit.w || f.fit.d || f.fit.h);
+const furnFilterSet = (f) => !!f.make || f.colour !== 'all' || !!f.price || !!f.shop || !!(f.fit.w || f.fit.d || f.fit.h);
 function furnFilterOk(p, group, f) {
   if (!furnFilterOn(group) || !furnFilterSet(f)) return true;
   const fit = f.fit;
-  return placeable(p) && furnMatch(p, f) && (!(fit.w || fit.d || fit.h) || fitsIn(p, { w: fit.w || 99, d: fit.d || 99, h: fit.h || 99 }));
+  return placeable(p) && (!f.make || canTakeApart(p)) && furnMatch(p, f) && (!(fit.w || fit.d || fit.h) || fitsIn(p, { w: fit.w || 99, d: fit.d || 99, h: fit.h || 99 }));
 }
 
 /* ---------- Spaces to fill: the plain-number half (the studio's spaces.jsx draws the panel and the dialogs) ----------

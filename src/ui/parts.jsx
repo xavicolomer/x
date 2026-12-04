@@ -29,6 +29,18 @@ function PageHeader({ title, intro, action, children }) {
 function Notice({ children, action, sx, icon }) {          // icon: false when something of its own leads (a picture)
   return <Alert severity="info" icon={icon === undefined ? <InfoIcon size={20} /> : icon} action={action} sx={sx}>{children}</Alert>;
 }
+/* A round icon button on a card (DESIGN.md, "Round actions"): outlined, 44 px (the touch target), its name in its tooltip and
+   for screen readers. Given `href`, it's a link (with its `target` and `rel`). */
+function RoundAction({ label, children, sx, ...rest }) {
+  return (
+    <Tooltip title={label}>
+      <IconButton aria-label={label} {...rest}
+        sx={{ width: 44, height: 44, border: 1, borderColor: 'divider', color: 'text.primary', '&:hover': { bgcolor: K.surface2, borderColor: 'text.secondary' }, ...sx }}>
+        {children}
+      </IconButton>
+    </Tooltip>
+  );
+}
 /* A number that must line up: sizes, prices, counts (Geist Mono). */
 function Num({ children, sx, ...rest }) { return <Typography component="span" variant="num" sx={{ fontSize: 'inherit', ...sx }} {...rest}>{children}</Typography>; }
 /* Nothing here yet: what it is and what to do about it. */

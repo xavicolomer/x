@@ -158,10 +158,16 @@ function CatPrice({ p }) {
   return <Num sx={{ color: 'text.primary', fontWeight: 600 }}>{euro(byArea ? uAreaPrice(p.price) : p.price)}{per}</Num>;
 }
 /* A link to buy something, with Kobo's affiliate tracking for its website (buyLink, catalog.js); marked sponsored when it has some. */
-function CatShopLink({ p, label = 'Shop ↗' }) {
+/* `round` on a card: the tooltip names the site the link opens (amazon.es, ikea.com), not the brand, since a brand's paint can be sold on Amazon. */
+function CatShopLink({ p, label = 'Shop ↗', round }) {
   if (!p.url) return null;
-  const { href, sponsored } = buyLink(p.url, p.ref);
-  return <Button component="a" size="small" href={href} target="_blank" rel={sponsored ? 'sponsored noopener' : 'noopener'} data-ga="shop-link">{label}</Button>;
+  const { href, sponsored } = buyLink(p.url, p.ref), rel = sponsored ? 'sponsored noopener' : 'noopener';
+  if (round) {
+    let site = p.shop;
+    try { site = new URL(p.url).hostname.replace(/^www\./, ''); } catch {}
+    return <RoundAction label={`See it on ${site}`} href={href} target="_blank" rel={rel} data-ga="shop-link"><ExternalLinkIcon size={20} /></RoundAction>;
+  }
+  return <Button component="a" size="small" href={href} target="_blank" rel={rel} data-ga="shop-link">{label}</Button>;
 }
 /* The disclosure for a list of products, when any of their links earn Kobo a commission: each programme's own wording, or Kobo's. */
 function catDisclosure(list) {
@@ -216,10 +222,11 @@ function CatCard({ p }) {
           <CatPrice p={p} />
         </MetaRow>
         {p.kind === 'paint' && <CatRal p={p} />}
-        <Box sx={{ mt: 'auto', pt: 1, display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>
-          {can && <Button size="small" variant="outlined" onClick={() => placeDialog(p)} data-place={p.ref} data-ga="place">Place in a room</Button>}
-          {make && <Button size="small" onClick={() => go(`make=${make}`)} data-ga="how-made">How it’s made</Button>}
-          <CatShopLink p={p} />
+        {/* round icon buttons, each named in its tooltip (DESIGN.md, "Round actions"); the hammer is How it's made's everywhere */}
+        <Box sx={{ mt: 'auto', pt: 1, display: 'flex', gap: 2, alignItems: 'center' }}>
+          {can && <RoundAction label="Place in a room" onClick={() => placeDialog(p)} data-place={p.ref} data-ga="place"><HousePlusIcon size={20} /></RoundAction>}
+          {make && <RoundAction label="How it’s made" onClick={() => go(`make=${make}`)} data-ga="how-made"><HammerIcon size={20} /></RoundAction>}
+          <CatShopLink p={p} round />
         </Box>
       </CardContent>
     </Card>
@@ -313,6 +320,8 @@ function CatFilters({ pool }) {
   const set = (patch) => { Object.assign(f, patch); catSet({}); };
   return (
     <Box role="group" aria-label="Filters" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 3 }}>
+      {/* a yes or no, so a chip: on, only what How it's made takes apart. Its hammer is the one on the cards' round button, which this names */}
+      <CatChip label="How it’s made" icon={<HammerIcon size={16} />} on={f.make} onClick={() => set({ make: !f.make })} data-ga="cat-make" />
       <Typography variant="subtitle2" component="span" color="text.secondary">Fits in</Typography>
       <CatFitField key={'w' + unitSys()} k="w" label="Width" />
       <CatFitField key={'d' + unitSys()} k="d" label="Depth" />
@@ -338,7 +347,7 @@ function CatFilters({ pool }) {
 /* ---------- The page ---------- */
 function CatEmpty({ filtered }) {
   const one = GROUPS.find(([id]) => id === catSel.group), k = catSel.kind !== 'all' ? catSel.kind : one && one[2].length === 1 ? one[2][0] : null;
-  if (filtered) return <EmptyState title="Nothing matches">Try a bigger size, or fewer filters.</EmptyState>;
+  if (filtered) return <EmptyState title="Nothing matches">{catSel.filt.make ? 'How it’s made takes apart only Kobo’s own cabinets and the KALLAX so far. Try Furniture, or turn it off.' : 'Try a bigger size, or fewer filters.'}</EmptyState>;
   if (catSel.q.trim() || (catSel.group === 'paint' && catSel.fam !== 'all')) return <EmptyState title="Nothing matches">Try another word or colour.</EmptyState>;
   return <EmptyState title="Nothing here yet">{MATERIALS[k] ? `No shop has listed ${MATERIALS[k].toLowerCase()} yet.` : 'No products match.'} Shops can list theirs under For shops.</EmptyState>;
 }
@@ -354,7 +363,7 @@ function CataloguePage({ route }) {
       && (!q || [p.name, p.shop, p.line, p.paint && p.paint.code, ralWords(p)].join(' ').toLowerCase().includes(q)) && furnFilterOk(p, catSel.group, f));
     const code = (q.match(/\bral\s*(\d{4})\b/) || [])[1], is = (p) => (p.ral && p.ral.exact && p.ral.code === code ? 1 : 0);
     return code ? list.sort((x, y) => is(y) - is(x)) : list;
-  }, [everything, catSel.group, catSel.kind, catSel.fam, q, catSel.filt.colour, catSel.filt.price, catSel.filt.shop, catSel.filt.fit.w, catSel.filt.fit.d, catSel.filt.fit.h]);
+  }, [everything, catSel.group, catSel.kind, catSel.fam, q, catSel.filt.make, catSel.filt.colour, catSel.filt.price, catSel.filt.shop, catSel.filt.fit.w, catSel.filt.fit.d, catSel.filt.fit.h]);
   const shown = all.slice(0, catSel.limit || CAT_PAGE), rest = all.length - shown.length, disclosure = useMemo(() => catDisclosure(shown), [shown]);
   return (
     <PageBody area="catalogue">

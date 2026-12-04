@@ -66,6 +66,11 @@ Live since 2026-12-04 evening (d9b4801):
 - Doors in Kobo's cabinets: a row can be one door or a pair, with up to three shelves inside, hung inside the box on concealed hinges with a 35 mm cup (soft-close, standard, or push to open with a latch; chosen in How it's made beside the runners; Emuca's, the soft-close and standard ones on their own Amazon listings, in packs of 20, the push-to-open hinge and its latch on Emuca's page). How many hinges a door gets follows Emuca's chart by its height and weight. The room draws the doors and their knobs or handles; nothing opens in the room. Describe it can add doors once it is switched on.
 - LED strips: an open or door row can have a 24 V strip under the board above it, in an aluminium profile, in warm, neutral or cool white. Kobo cuts each to the row's width at its cut marks, picks one plug-in driver with a fifth to spare and a switch, adds an 8 mm hole in the back for each cable, and fits them in the last step. Low voltage all through: the guide never wires the mains. In How it's made, a light on turns Real to evening; in the room, the strips glow and light the shelves in the evening. Describe it, once switched on, can add them, and says it can't do coloured or sensor-switched lights, or lamps.
 
+Live since 2026-12-04, late evening:
+
+- The Catalogue's "How it’s made" filter: a chip in its filter row that shows only what Kobo can take apart (its basic chest of drawers, bedside table and bookcase, and the two KALLAX 77 × 77, alone and on its underframe).
+- The Catalogue's cards: Place in a room, How it's made and the shop's page are round icon buttons, each named in its tooltip.
+
 Not built on 2026-11-29, and never to be described as working:
 
 - The building scale.
