@@ -748,6 +748,58 @@ function partDrawings(kit) {
   }
   return out;
 }
+/* What a kit's parts carry with useKey (a key of LOAD_USES) on its shelves and in its drawers, for the guide's Load look (hardware.js,
+   "What it can carry"):
+   - lines: one for each part that carries something (alike boards together), what it does and whether that's fine ('ok', 'watch',
+     'over': sagVerdict, carryVerdict; 'unknown' when nobody gives the load), worst first;
+   - of: each piece's verdict, by its key (a cabinet's boards) or its carry (the KALLAX's panels), which the 3D colours;
+   - bend: how far each board sags months on, which the 3D draws bent (exaggerated).
+   Kobo's cabinets (every board things go on, every drawer against its runners) and the KALLAX alone (IKEA's own load a shelf and on
+   its top); null for any other kit, which Kobo can't test. */
+const LOAD_RANK = { over: 3, watch: 2, unknown: 1, ok: 0 };
+function kitLoads(kit, useKey) {
+  const key = LOAD_USES[useKey] ? useKey : 'books', use = LOAD_USES[key], what = use.name.toLowerCase(), lines = [], of = {}, bend = {};
+  const sagT = (m) => (m < 0.0008 ? 'hardly at all' : uSag(m));
+  if (kit && kit.design && kit.partList) {
+    const s = kit.design, t = kit.t, mat = kit.finishing.material, tb = kit.boards.back ? kit.boards.back.board.thick : 0.003, span = s.size.w - 2 * t;
+    // the boards things go on: the top, the shelves behind doors, a board under an open or a door row (shelf:<row>: under a drawer it
+    // carries nothing, the drawer hangs on its runners), and the bottom under one on legs or castors (on a plinth or the floor it's held
+    // all along)
+    const lay = solveRows(s, t), ids = designIds(s.rows), fillOf = new Map(lay.rows.map((r, i) => [ids[i], r.fill]));
+    const low = lay.rows.length ? lay.rows[lay.rows.length - 1].fill : 'drawer';
+    const on = (b) => { const m = /^(shelf|inner):([^:]+)/.exec(b.key);
+      return b.key === 'top' || (m && (m[1] === 'inner' || fillOf.get(m[2]) !== 'drawer'))
+        || (b.key === 'bottom' && low !== 'drawer' && (s.base.type === 'legs' || s.base.type === 'castors')); };
+    const groups = new Map();
+    for (const b of kit.partList.filter(on)) {
+      const g = shelfSag(span, b.frame.wid, b.frame.t, mat, use.perM), verdict = sagVerdict(g.now, g.later, span);
+      of[b.key] = verdict; bend[b.key] = g.later;
+      const id = `${b.letter}|${b.name}|${Math.round(b.frame.wid * 1000)}`, same = groups.get(id);
+      if (same) { same.count++; same.keys.push(b.key); continue; }
+      groups.set(id, { letter: b.letter, name: b.name, count: 1, keys: [b.key], verdict,
+        text: `Sags ${sagT(g.now)} the day it’s loaded, ${sagT(g.later)} months on, across ${uLen(span, 'cut')}.` });
+    }
+    lines.push(...groups.values());
+    const drawers = lay.rows.filter(r => r.fill === 'drawer');
+    if (drawers.length) {
+      const hr = hwRunner(s, t, tb), cap = hr.part ? hwNum(hr.part.load) : null;
+      drawers.forEach((r, i) => {
+        const full = drawerHolds(r.h, s.size.w, t, tb, hr, mat, use.perL), verdict = carryVerdict(full.kg, cap) || 'unknown';
+        const keys = kit.partList.filter(b => b.key.startsWith(`drawer:${ids[lay.rows.indexOf(r)]}:`)).map(b => b.key);
+        keys.forEach(k => { of[k] = verdict; });
+        lines.push({ letter: null, name: drawerName(i, drawers.length), count: 1, keys, verdict,
+          text: `About ${Math.round(full.kg)} kg full (${Math.round(full.litres)} litres)${cap ? `; its runners carry ${cap} kg.` : '; its runners’ maker gives no load.'}` });
+      });
+    }
+  } else if (kit && kit.carry) {
+    const c = kit.carry, cube = use.perM * c.cubeW, top = use.perM * c.topW;
+    of['kx:cube'] = carryVerdict(cube, c.shelfKg); of['kx:top'] = carryVerdict(top, c.topKg);
+    lines.push({ letter: null, name: 'Each cube', count: c.cubes, keys: ['kx:cube'], verdict: of['kx:cube'], text: `About ${Math.round(cube)} kg on its shelf; IKEA says a shelf carries ${c.shelfKg} kg.` },
+      { letter: null, name: 'The top', count: 1, keys: ['kx:top'], verdict: of['kx:top'], text: `About ${Math.round(top)} kg on it; IKEA says the top carries ${c.topKg} kg.` });
+  } else return null;
+  lines.sort((a, b) => LOAD_RANK[b.verdict] - LOAD_RANK[a.verdict]);
+  return { use: key, lines, of, bend, worst: lines.length ? lines[0].verdict : 'ok' };
+}
 /* What the guide calls a door (or a flap, or a folding door: noun): "The door", or "Left door" and "Right door" of a pair, in a row
    named from the top down when there are more ("Top left door", "Bottom flap", "Door, row 4") */
 function doorName(ri, nr, side, pair, noun = 'door') {
@@ -1049,11 +1101,15 @@ function mergedBoxes(list) {
 function kitParts() {
   const pieces = [], parts = new Map();
   const row = (letter, name, size, note, extra = null) => { const r = parts.get(letter) || { letter, name, size, note, count: 0, ...(extra || {}) }; r.count++; parts.set(letter, r); };
-  const piece = (letter, geo, x, y, z, mv, step, { all = null, from = null, whole = null } = {}) => pieces.push({ letter, geo, mat: new THREE.Matrix4().makeTranslation(x, y, z),
-    move: new THREE.Vector3(...mv), step, ...(all ? { all: new THREE.Vector3(...all) } : {}), ...(from ? { from: new THREE.Vector3(...from) } : {}), ...(whole ? { whole } : {}) });
+  // carry: what it holds up, for the Load look (kitLoads)
+  const piece = (letter, geo, x, y, z, mv, step, { all = null, from = null, whole = null, carry = null } = {}) => pieces.push({ letter, geo, mat: new THREE.Matrix4().makeTranslation(x, y, z),
+    move: new THREE.Vector3(...mv), step, ...(all ? { all: new THREE.Vector3(...all) } : {}), ...(from ? { from: new THREE.Vector3(...from) } : {}), ...(whole ? { whole } : {}), ...(carry ? { carry } : {}) });
   return { pieces, parts, row, piece, list: () => [...parts.values()].sort((a, b) => a.letter.localeCompare(b.letter)) };
 }
 const KALLAX_WALL = 'Fix it to the wall, so it can’t tip over: screw a corner bracket M inside each side, at the top at the back, with two short screws. Stand it where it goes, check it’s level and mark the wall through the brackets. At each mark drive a round-headed screw, with a plug if your wall needs one, its head left out; hang the wall plates on them, clip them into the brackets, tighten, and push the covers on.';
+/* What IKEA says a KALLAX carries, in kg: each shelf (a cube's floor) and the top. IKEA's product pages ("Max. load/shelf: 13 kg") and
+   its support article on KALLAX's loads (docs/CATALOG.md, "What it can carry"). */
+const KALLAX_CARRY = { shelfKg: 13, topKg: 25 };
 /* The KALLAX 2 × 2 that a KALLAX project is made from, whole: its catalogue product and its guide's address. */
 const KALLAX_UNIT = { ref: 'shop:ikea-es:ikea-20275814', route: 'make=ikea-es/ikea-20275814', name: 'KALLAX shelving unit, 2 × 2', art: '202.758.14' };
 function kallaxKit(p) {
@@ -1089,9 +1145,9 @@ function kallaxUnitKit(p, kx) {
   let xd = 0, ys = 0;                                // the dividers' x, the shelf's height
   for (const [kind, x, y, z, sx, sy, sz] of kallaxPanels(p, kx)) {
     const geo = () => new THREE.BoxGeometry(sx, sy, sz);
-    if (kind === 'bottom' || kind === 'top') { piece('A', geo, x, y, z, MV[kind], kind === 'top' ? 5 : 1); row('A', 'Top and bottom', size(sx, sz), `${mm(KALLAX_T)} mm panel`); }
+    if (kind === 'bottom' || kind === 'top') { piece('A', geo, x, y, z, MV[kind], kind === 'top' ? 5 : 1, { carry: kind === 'top' ? 'kx:top' : 'kx:cube' }); row('A', 'Top and bottom', size(sx, sz), `${mm(KALLAX_T)} mm panel`); }
     if (kind === 'side') { piece('B', geo, x, y, z, MV[x < 0 ? 'left' : 'right'], x < 0 ? 1 : 5); row('B', 'Sides', size(sy, sz), `${mm(KALLAX_T)} mm panel`); }
-    if (kind === 'shelf') { ys = y; piece('C', geo, x, y, z, MV.shelf, 3); row('C', 'Middle shelf', size(sx, sz), `${mm(KALLAX_IN)} mm panel`); }
+    if (kind === 'shelf') { ys = y; piece('C', geo, x, y, z, MV.shelf, 3, { carry: 'kx:cube' }); row('C', 'Middle shelf', size(sx, sz), `${mm(KALLAX_IN)} mm panel`); }
     if (kind === 'divider') { const low = y < mid; xd = x; piece('D', geo, x, y, z, MV[low ? 'low' : 'high'], low ? 2 : 4); row('D', 'Dividers', size(sy, sz), `${mm(KALLAX_IN)} mm panel`); }
   }
   // The fixings, as the booklet shows them going in. Dowels, two at each joint, a quarter of the depth in from the front and the
@@ -1138,6 +1194,8 @@ function kallaxUnitKit(p, kx) {
   const cube = (w - 2 * KALLAX_T - KALLAX_IN) / 2;
   return { ...kallaxKitBase(p, ['unit'], 'Everything above comes in IKEA’s box, with its booklet.'),
     alike: `IKEA gives only the outside sizes. The panels are measured: about ${mm(KALLAX_T)} mm for the frame and ${mm(KALLAX_IN)} mm inside, so a cube is about ${cm1(cube)} across inside.`,
+    // what IKEA says it carries (KALLAX_CARRY), for the Load look: a cube's shelf, and the top
+    carry: { ...KALLAX_CARRY, cubeW: cube, topW: w, cubes: kx.rows * kx.cols },
     pieces, parts: list(), steps, uses: [] };
 }
 const kxScrew = (up) => () => { const s = screwGeo(KX_SCREW.len, KX_SCREW.head, KX_SCREW.shaft); return up ? s : s.rotateX(Math.PI); };

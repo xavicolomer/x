@@ -21,7 +21,8 @@ let asmNow = null, asmN = 0, asm = null, asmState = null, asmAnim = 0;
    letters kept, for building it. Real: the piece finished and lit as the room lights it (its environment, a sun and its shadow), no lines
    or letters. Chosen at the stage's top right (UI_CONTROLS: display options), kept for the next guide on this device. */
 const ASM_LOOKS = [['drawing', 'Drawing'], ['textured', 'Textured'], ['real', 'Real']];
-let asmLook = (() => { try { const v = localStorage.getItem('kobo-guide-look'); return ASM_LOOKS.some(([k]) => k === v) ? v : 'drawing'; } catch (e) { return 'drawing'; } })();
+const asmKeptLook = () => { try { const v = localStorage.getItem('kobo-guide-look'); return ASM_LOOKS.some(([k]) => k === v) ? v : 'drawing'; } catch (e) { return 'drawing'; } };
+let asmLook = asmKeptLook();
 /* A board's UVs in metres, along its long side: its grain runs the way a board's does, and is the same size on every part. */
 function asmGrainUV(geo) {
   const p = geo.attributes.position, n = geo.attributes.normal, uv = geo.attributes.uv; if (!p || !n || !uv) return;
@@ -73,13 +74,54 @@ function asmLookMats(kit, pc, mats) {
 }
 function asmPickLook(v) {
   asmLook = v;
-  try { localStorage.setItem('kobo-guide-look', v); } catch (e) { /* this browser keeps nothing: the look lasts until the page closes */ }
+  // Load is a check, not a way of drawing it: the next guide opens in the look kept
+  if (v !== 'load') try { localStorage.setItem('kobo-guide-look', v); } catch (e) { /* this browser keeps nothing: the look lasts until the page closes */ }
   asmApplyLook();
+}
+/* ---------- The Load look: what it can carry ----------
+   Each part coloured by how much of its limit it uses with what goes in it (kitLoads, kits.js: green fine, amber near it, red over;
+   light grey what Kobo doesn't check: the hardware, the sides, a part whose maker gives no load), and each board that carries something
+   bent as it sags months on, drawn ASM_BEND times over so a millimetre shows. Only for what kitLoads can check: Kobo's cabinets and the
+   KALLAX. What goes in it (LOAD_USES) is chosen on the Load card and kept on the device (kobo-load-use). */
+const ASM_BEND = 10;
+// at full strength: the stage's light pales them (red to pink); amber brighter than the stars' (#b77a0a), which turns to pine
+const asmTint = (c) => new THREE.MeshLambertMaterial({ color: new THREE.Color(c) });
+const ASM_LOAD = { ok: asmTint(K.accent), watch: asmTint('#e3a008'), over: asmTint(K.bad), none: new THREE.MeshLambertMaterial({ color: 0xe4e2dc }) };
+const ASM_LOAD_SAYS = { ok: 'Fine', watch: 'Near its limit', over: 'Too much', unknown: 'Not given' };
+// null until someone picks one: then a piece with drawers is shown with clothes in it, any other with books
+let asmLoadUse = (() => { try { const v = localStorage.getItem('kobo-load-use'); return LOAD_USES[v] ? v : null; } catch (e) { return null; } })();
+const asmUseFor = (kit) => asmLoadUse || ((kit.moves || []).some(m => m.kind === 'slide') ? 'clothes' : 'books');
+function asmPickUse(k) {
+  asmLoadUse = k;
+  try { localStorage.setItem('kobo-load-use', k); } catch (e) { /* kept until the page closes */ }
+}
+/* A piece's verdict in the Load look: a cabinet's board by its key, a KALLAX panel by what it carries (its carry). */
+const asmLoadOf = (pc, L) => (pc.key && L.of[pc.key]) || (pc.carry && L.of[pc.carry]) || null;
+/* A board bent by sag (metres, at its middle), drawn ASM_BEND times over: its box cut into strips along its length (x, between the
+   sides that hold it) and each strip let down on a uniformly loaded beam's curve, held at both ends, y/ymax = (16/5)(ξ − 2ξ³ + ξ⁴).
+   A board with holes cut through it is drawn without them while it's bent. */
+function asmBentGeo(geo, sag) {
+  geo.computeBoundingBox();
+  const s = geo.boundingBox.getSize(new THREE.Vector3()), c = geo.boundingBox.getCenter(new THREE.Vector3());
+  const g = new THREE.BoxGeometry(s.x, s.y, s.z, 24, 1, 1).translate(c.x, c.y, c.z), p = g.attributes.position, x0 = c.x - s.x / 2;
+  for (let i = 0; i < p.count; i++) { const xi = (p.getX(i) - x0) / s.x; p.setY(i, p.getY(i) - sag * ASM_BEND * 3.2 * (xi - 2 * xi ** 3 + xi ** 4)); }
+  g.computeVertexNormals();
+  return g;
+}
+/* Bend a piece for the Load look (L: kitLoads), or straighten it (L null). Its flat geometry and lines are kept to put back; the bent
+   ones are made again when the sag changes, and go with the kit (asmDisposeLooks). */
+function asmBend(pc, L) {
+  const sag = L && pc.key ? L.bend[pc.key] || 0 : 0;
+  if (!pc.flat) { if (!sag) return; pc.flat = { geo: pc.mesh.geometry, lines: pc.lines.geometry }; }
+  if (pc.bent && pc.bent.sag !== sag) { pc.bent.geo.dispose(); pc.bent.lines.dispose(); pc.bent = null; }
+  if (sag && !pc.bent) { const geo = asmBentGeo(pc.flat.geo, sag); pc.bent = { sag, geo, lines: new THREE.EdgesGeometry(geo, 25) }; }
+  pc.mesh.geometry = sag ? pc.bent.geo : pc.flat.geo; pc.lines.geometry = sag ? pc.bent.lines : pc.flat.lines;
 }
 /* Put the chosen look on the scene: the pieces' materials and lines, the light, the shadow and its floor, and the letters (in asmDraw). */
 function asmApplyLook() {
   const A = asm, st = asmState; if (!A || !st) return;
-  const look = st.look = asmLook, real = look === 'real';
+  // Load, on a kit Kobo can't check (kitLoads null), draws as the Drawing does
+  const look = st.look = asmLook === 'load' && !st.loads ? 'drawing' : asmLook, real = look === 'real', L = look === 'load' ? st.loads : null;
   A.r.toneMapping = real ? THREE.NeutralToneMapping : THREE.NoToneMapping;
   if (real && !A.env) A.env = new THREE.PMREMGenerator(A.r).fromScene(new RoomEnvironment(), 0.04).texture;
   A.s.environment = real ? A.env : null;
@@ -88,9 +130,11 @@ function asmApplyLook() {
   A.ground.visible = real && !st.kit.wall; A.dashes.visible = !real;
   asmLight();
   for (const pc of st.pieces) {
-    pc.mesh.material = look === 'drawing' ? (pc.whole ? ASM_MAT.whole : pc.looks.drawing || ASM_MAT.face) : pc.looks[look];
+    pc.mesh.material = L ? (pc.whole ? ASM_MAT.whole : pc.role === 'light' ? pc.looks.drawing : ASM_LOAD[asmLoadOf(pc, L)] || ASM_LOAD.none)
+      : look === 'drawing' ? (pc.whole ? ASM_MAT.whole : pc.looks.drawing || ASM_MAT.face) : pc.looks[look];
+    asmBend(pc, L);
     pc.lines.visible = !real; pc.mesh.castShadow = pc.mesh.receiveShadow = real;
-    if (pc.dots) pc.dots.visible = !real;
+    if (pc.dots) pc.dots.visible = !real && !L;           // a bent board's holes would float off it
     for (const sl of pc.slides || []) { sl.m.material = pc.mesh.material; sl.l.visible = !real; sl.m.castShadow = sl.m.receiveShadow = real; }
   }
   if (st.wall) { st.wall.material = real ? st.wallReal : ASM_MAT.wall; st.wall.receiveShadow = real; }
@@ -361,7 +405,8 @@ function asmBuild(kit, tags, setStep, setX) {
     A.root.add(light, light.target);
     return { pc, light, len: m.len || 0.5, drop: 0.008 };
   });
-  return { kit, step: 0, e: 0, pieces, tags, setStep, setX, mats, wall, wallReal, look: asmLook, cols, spots,
+  // loads: what it can carry with what goes in it (kitLoads), set by the view (AsmBody) for the Load look
+  return { kit, step: 0, e: 0, pieces, tags, setStep, setX, mats, wall, wallReal, look: asmLook, cols, spots, loads: null,
     open: Array(n).fill(0), openTo: Array(n).fill(0), go: Array(n).fill(null), setMoving: null };
 }
 /* Open or shut a kit's moving parts (which: their moves' indices, kit.moves; to: 1 open, 0 shut), each the way its hardware moves it
@@ -504,11 +549,13 @@ function asmHover(e) {
   const pc = asmPick(e);
   A.r.domElement.style.cursor = asmDragOf(st, pc) ? 'grab' : asmTappable(st, pc) ? 'pointer' : '';
 }
-/* The materials the last kit's looks were made of (asmLookMats): the scene's own go with disposeTree. */
+/* The materials the last kit's looks were made of (asmLookMats), and its boards bent in the Load look (asmBend: each put back flat
+   first, so the flat ones go with disposeTree, the scene's own). */
 function asmDisposeLooks() {
   const st = asmState; if (!st || !st.mats) return;
   for (const m of st.mats) m.dispose();
   st.mats = [];
+  for (const pc of st.pieces) if (pc.flat) asmBend(pc, null);
 }
 /* Double-click a whole piece (a KALLAX in a project made from one): its own guide. */
 function asmDouble(e) {
@@ -1280,6 +1327,41 @@ async function shopDownload(kit, on) {
     track('shop_pdf');
   } catch (e) { toast('Couldn’t make the PDF just now. Try again.'); }
 }
+/* The Load look's card, over the 3D in the step's place: what goes in it (chips: UI_CONTROLS, an input), the parts that aren't fine,
+   worst first (kitLoads' lines; one on a phone, where the stage is short), or that all of it is, and what the colours say. */
+const ASM_LOAD_DOT = { ok: K.accent, watch: '#e3a008', over: K.bad, unknown: '#c9c7c1' };
+function AsmLoadCard({ loads, onUse, phone }) {
+  const bad = loads.lines.filter(l => l.verdict !== 'ok'), shown = bad.slice(0, phone ? 1 : 3), use = LOAD_USES[loads.use];
+  const dot = (v, mt = 0) => <Box component="span" aria-hidden="true" sx={{ width: 10, height: 10, mt, borderRadius: '50%', bgcolor: ASM_LOAD_DOT[v], flex: 'none' }} />;
+  const name = (l) => `${l.name}${l.letter ? ` ${l.letter}` : ''}${l.count > 1 ? ` × ${l.count}` : ''}`;
+  return (
+    <Paper variant="outlined" aria-live="polite" sx={{ flexBasis: '100%', maxWidth: 560, px: 3, py: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+      <Typography component="b" variant="caption" sx={{ fontWeight: 700, color: 'primary.main' }}>What it can carry, full of</Typography>
+      <Stack direction="row" role="group" aria-label="What goes in it" sx={{ flexWrap: 'wrap', gap: 1 }}>
+        {Object.entries(LOAD_USES).map(([k, u]) => (
+          <Chip key={k} size="small" label={u.name} clickable aria-pressed={k === loads.use} color={k === loads.use ? 'primary' : 'default'}
+            variant={k === loads.use ? 'filled' : 'outlined'} onClick={() => onUse(k)} data-ga={`asm-load:${k}`} />
+        ))}
+      </Stack>
+      {shown.length ? shown.map((l, i) => (
+        <Stack key={i} direction="row" spacing={1.5} sx={{ alignItems: 'flex-start' }}>
+          {dot(l.verdict, '5px')}
+          <Typography variant="body2" sx={{ m: 0, overflowWrap: 'anywhere' }}><b>{name(l)}</b> ({ASM_LOAD_SAYS[l.verdict].toLowerCase()}). {l.text}</Typography>
+        </Stack>
+      )) : (
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'flex-start' }}>
+          {dot('ok', '5px')}<Typography variant="body2" sx={{ m: 0 }}>All of it carries {use.name.toLowerCase()} fine.</Typography>
+        </Stack>
+      )}
+      {bad.length > shown.length && <Typography variant="caption" color="text.secondary">and {bad.length - shown.length} more in amber or red on the model</Typography>}
+      <Stack direction="row" sx={{ flexWrap: 'wrap', columnGap: 3, rowGap: 0.5, alignItems: 'center' }}>
+        {['ok', 'watch', 'over'].map(v => <Stack key={v} direction="row" spacing={1} sx={{ alignItems: 'center' }}>{dot(v)}<Typography variant="caption">{ASM_LOAD_SAYS[v]}</Typography></Stack>)}
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>{dot('unknown')}<Typography variant="caption">Not checked</Typography></Stack>
+        {Object.keys(loads.bend).length > 0 && <Typography variant="caption" color="text.secondary">Shelves drawn bent {ASM_BEND} times over</Typography>}
+      </Stack>
+    </Paper>
+  );
+}
 /* How far down the app's header reaches (shell.jsx: sticky at the top of the window), so a guide can start under it. */
 function useHeaderBottom(on) {
   const [y, setY] = useState(0);
@@ -1315,7 +1397,11 @@ function AsmBody({ now, phone, page }) {
   const moves = kit.moves || [], [moving, setMoving] = useState([]), opens = moves.map((m, i) => (m.kind === 'light' ? -1 : i)).filter(i => i >= 0);
   // Photos: the maker's pictures in the stage, in place of the 3D (a published piece's, when it has some)
   const pics = (kit.piece && kit.piece.pictures) || [], [photos, setPhotos] = useState(false), [photoAt, setPhotoAt] = useState(0), showPhotos = photos && pics.length > 0;
-  const looks = pics.length ? [...ASM_LOOKS, ['photos', 'Photos']] : ASM_LOOKS;
+  // Load: what it can carry with what goes in it (kitLoads), when Kobo can check it (its cabinets, the KALLAX)
+  const [picked, setUse] = useState(asmLoadUse), use = picked || asmUseFor(kit), loads = useMemo(() => kitLoads(kit, use), [kit, use]);
+  const looks = [...ASM_LOOKS, ...(loads ? [['load', 'Load']] : []), ...(pics.length ? [['photos', 'Photos']] : [])];
+  const loadOn = look === 'load' && !!loads && !showPhotos;
+  const pickUse = (k) => { asmPickUse(k); setUse(k); };
   // the panel's tabs (UI_CONTROLS: the page's one row of tabs): About for a published piece or a product with something to say
   const tabs = [...(asmAboutOn(kit) ? [['about', 'About']] : []), ['parts', 'Parts'], ['shop', 'Shopping']];
   const shown = tabs.some(([k]) => k === tab) ? tab : tabs[0][0];
@@ -1343,15 +1429,21 @@ function AsmBody({ now, phone, page }) {
     cancelAnimationFrame(asmAnim);
     cancelAnimationFrame(asmMoveAnim);
     asmState = asmBuild(kit, [...labels.current.children], setStep, setX);
-    asmState.setMoving = setMoving;
+    asmState.setMoving = setMoving; asmState.loads = loads;
+    // Load on a kit Kobo can't check: the look kept on the device
+    if (asmLook === 'load' && !loads) { asmLook = asmKeptLook(); setLook(asmLook); }
     // the same piece with another board or runner keeps what was open, if it still has as many moving parts
     if (was && was.to.length === asmState.open.length) { asmState.openTo = [...was.to]; asmState.open = [...was.to]; }
     asmApplyLook();
     setStep(0); setX(0); setMoving([...asmState.openTo]);
     asmResize();
     if (was) { asmState.e = was.e; setX(Math.round(was.e * 100)); asmGoStep(Math.min(was.step, kit.steps.length), was.e); info.current.scrollTop = was.scroll; return; }
-    info.current.scrollTop = 0; setTab(asmAboutOn(kit) ? 'about' : 'parts'); setPhotos(false); setPhotoAt(0); asmFit(); asmGoStep(0);
+    info.current.scrollTop = 0; setTab(asmAboutOn(kit) ? 'about' : 'parts'); setPhotos(false); setPhotoAt(0); asmFit(); asmGoStep(0, asmLook === 'load' ? 0 : undefined);
   }, [now.n]);
+  // another thing in it: the colours and the bends again
+  useLayoutEffect(() => { if (asmState && asmState.kit === kit && asmState.loads !== loads) { asmState.loads = loads; asmApplyLook(); } }, [loads]);
+  // the Load look shows it put together, in All: its steps and slider wait
+  const pickLook = (v) => { asmPickLook(v); setLook(v); if (v === 'load') asmGoStep(0, 0); };
   return (
     <>
       <Box sx={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: '44px minmax(0, 1fr) 44px', alignItems: 'center', gap: 2, px: 3, py: 2, minHeight: 56, borderBottom: 1, borderColor: 'divider' }}>
@@ -1376,22 +1468,25 @@ function AsmBody({ now, phone, page }) {
         {/* how it's shown (UI_CONTROLS: display options, the stage's top right, as the projector's Guide · Result): three ways of
             drawing it, and the maker's pictures when there are some */}
         <ToggleButtonGroup exclusive size="small" value={showPhotos ? 'photos' : look} aria-label="Look"
-          onChange={(e, v) => { if (!v) return; if (v === 'photos') { setPhotos(true); return; } setPhotos(false); asmPickLook(v); setLook(v); }}
+          onChange={(e, v) => { if (!v) return; if (v === 'photos') { setPhotos(true); return; } setPhotos(false); pickLook(v); }}
           sx={{ position: 'absolute', top: 12, right: 12, zIndex: 2, bgcolor: 'background.paper', borderRadius: 999 }}>
           {looks.map(([k, label]) => <ToggleButton key={k} value={k} data-ga={`asm-look:${k}`} sx={{ minHeight: 36, px: phone ? 2 : 3 }}>{label}</ToggleButton>)}
         </ToggleButtonGroup>
         {/* hidden, not removed, under Photos: the stage keeps its measure of them (asmResize) */}
         <Stack ref={ctrl} direction="row" aria-hidden={showPhotos || undefined} sx={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', flexWrap: 'wrap', gap: 2, justifyContent: 'center', alignItems: 'center', pointerEvents: 'none', visibility: showPhotos ? 'hidden' : 'visible', '& > *': { pointerEvents: 'auto' } }}>
-          {/* what the step says, over the 3D it describes (on a phone only in a step: All needs no words there) */}
-          <Paper variant="outlined" aria-live="polite" hidden={!step && phone} sx={{ flexBasis: '100%', maxWidth: 560, px: 3, py: 2, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-            <Typography component="b" variant="caption" sx={{ fontWeight: 700, color: 'primary.main' }}>{step ? `Step ${step} of ${kit.steps.length}` : 'All the parts'}</Typography>
-            <Typography variant="body2" sx={{ m: 0, overflowWrap: 'anywhere' }}>{step ? kit.steps[step - 1].text : 'Take it apart with the slider, or go through it step by step.'}</Typography>
-          </Paper>
-          <ToggleButtonGroup exclusive size="small" value={step} aria-label="Step" onChange={(e, v) => { if (v !== null) asmGoStep(v); }} sx={{ bgcolor: 'background.paper' }}>
+          {/* what the step says, over the 3D it describes (on a phone only in a step: All needs no words there); in the Load look,
+              what it can carry in its place */}
+          {loadOn ? <AsmLoadCard loads={loads} onUse={pickUse} phone={phone} /> : (
+            <Paper variant="outlined" aria-live="polite" hidden={!step && phone} sx={{ flexBasis: '100%', maxWidth: 560, px: 3, py: 2, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+              <Typography component="b" variant="caption" sx={{ fontWeight: 700, color: 'primary.main' }}>{step ? `Step ${step} of ${kit.steps.length}` : 'All the parts'}</Typography>
+              <Typography variant="body2" sx={{ m: 0, overflowWrap: 'anywhere' }}>{step ? kit.steps[step - 1].text : 'Take it apart with the slider, or go through it step by step.'}</Typography>
+            </Paper>
+          )}
+          <ToggleButtonGroup exclusive size="small" value={step} aria-label="Step" hidden={loadOn} onChange={(e, v) => { if (v !== null) asmGoStep(v); }} sx={{ bgcolor: 'background.paper', '&[hidden]': { display: 'none' } }}>
             <ToggleButton value={0} data-step="0" sx={{ minWidth: 36, minHeight: 36 }}>All</ToggleButton>
             {kit.steps.map((_, i) => <ToggleButton key={i} value={i + 1} data-step={i + 1} aria-label={`Step ${i + 1}`} sx={{ minWidth: 36, minHeight: 36 }}>{i + 1}</ToggleButton>)}
           </ToggleButtonGroup>
-          <Stack direction="row" spacing={3} sx={{ alignItems: 'center', px: 4, minHeight: 44, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 999, fontSize: 12, fontWeight: 700, color: 'text.secondary' }}>
+          <Stack direction="row" spacing={3} hidden={loadOn} sx={{ alignItems: 'center', px: 4, minHeight: 44, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 999, fontSize: 12, fontWeight: 700, color: 'text.secondary', '&[hidden]': { display: 'none' } }}>
             <span>Together</span>
             <Slider size="small" value={x} min={0} max={100} aria-label="How far apart" data-ga="asm-x" sx={{ width: phone ? 110 : 150 }}
               onChange={(e, v) => { if (!asmState) return; cancelAnimationFrame(asmAnim); asmState.e = asmState.target = v / 100; setX(v); asmDraw(); }} />

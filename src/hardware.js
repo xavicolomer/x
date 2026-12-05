@@ -189,6 +189,58 @@ function pieceKg(s, ctx) {
   const kg = main * t * (BOARD_KG_M3[ctx.material] || 600) + back * tb * (BOARD_KG_M3[ctx.backMaterial] || 900);
   return Math.round(kg * 10) / 10;
 }
+/* ---------- What it can carry: How it's made's Load look (kitLoads, kits.js) and designChecks' shelf-sag and drawer-load ----------
+   A sum for each part, as woodworkers' shelf calculators do it, no finite elements: a shelf is a board resting on its two ends (the
+   sides) under what goes on it and its own weight; a drawer is what fits in it against what its runners carry. The joints aren't sums
+   anyone can do (nobody publishes how stiff a screw in chipboard is), so they aren't judged. Sources: docs/CATALOG.md, "What it can
+   carry". */
+/* A board's bending stiffness (E, the mean, MPa) and how much more it sags under a load left on it for months (k_def indoors, heated:
+   Eurocode 5's service class 1), by material (BOARD_KG_M3's names). A material not listed is taken as the weakest. */
+const BOARD_BEND = {
+  pine: { E: 8000, kdef: 0.6 },          // C16 (EN 338), the low end of graded softwood: furniture pine isn't graded
+  plywood: { E: 10000, kdef: 0.8 },      // birch, along the face grain (UPM's WISA birch, 18 mm)
+  mdf: { E: 3000, kdef: 2.25 },          // MDF.LA, 12-19 mm (EN 12369-1)
+  melamine: { E: 1600, kdef: 2.25 },     // chipboard P2, the least EN 312 allows at 13-20 mm (most are stiffer); P4's k_def
+  osb: { E: 4930, kdef: 1.5 },           // OSB/3, along the strands (EN 12369-1)
+  hardboard: { E: 5000, kdef: 2.25 },    // HB.HLA2, 3.5 mm or less (EN 12369-1)
+};
+/* What goes on a shelf (perM: kg a metre of it) or in a drawer (perL: kg a litre), the Load look's chips. Estimates, the owner's to
+   change: a metre of hardbacks 24 cm tall and 22 cm deep is about 50 litres of book, about 0.6 kg a litre packed; plates and glasses
+   a few stacks and a row; folded clothes about a quarter of a kg a litre. */
+const LOAD_USES = {
+  books: { name: 'Books', perM: 30, perL: 0.6 },
+  dishes: { name: 'Plates and glasses', perM: 25, perL: 0.5 },
+  clothes: { name: 'Clothes', perM: 8, perL: 0.25 },
+  light: { name: 'Light things', perM: 5, perL: 0.1 },
+};
+/* How much a shelf sags at its middle, in metres: a board resting on its two ends span apart, depth deep and t thick, of a material,
+   under kgPerM and its own weight (5wL⁴/384EI). now: the day it's loaded; later: months on, the creep added (× (1 + k_def)). */
+function shelfSag(span, depth, t, material, kgPerM) {
+  const m = BOARD_BEND[material] || BOARD_BEND.melamine, EI = m.E * 1e6 * depth * t ** 3 / 12;
+  const w = (kgPerM + (BOARD_KG_M3[material] || 650) * depth * t) * 9.81;
+  const now = 5 * w * span ** 4 / (384 * EI);
+  return { now, later: now * (1 + m.kdef), span };
+}
+/* Whether a shelf's sag is fine ('ok'), worth watching ('watch') or too much ('over'): the Load look's green, amber and red, and
+   designChecks' shelf-sag. TODO(owner): a maker's rule. As it stands, the woodworkers' calculators' line: a sag of 1/600 of the span
+   (0.02″ a foot) is about where people start to see it, so up to that months on is fine, up to twice it worth watching, more a shelf
+   that bends. Should it judge the day it's loaded, or months on? Should a short shelf get a floor (a millimetre is hard to see on any
+   span)? */
+function sagVerdict(now, later, span) {
+  return later <= span / 600 ? 'ok' : later <= span / 300 ? 'watch' : 'over';
+}
+/* What a part holds against what it's rated to carry (a drawer's runners, IKEA's 13 kg a KALLAX shelf): fine up to 80% of it, worth
+   watching up to all of it, more is over. null when nobody says what it carries. */
+const carryVerdict = (kg, cap) => (!(cap > 0) ? null : kg <= cap * 0.8 ? 'ok' : kg <= cap ? 'watch' : 'over');
+/* A drawer full (perL a litre) in an opening oh high, in a piece w wide on runners hr (hwRunner), cut from boards t thick of a
+   material with a bottom tb thick: the litres inside its box (4 cm lower than its opening, as kits.js makes it) and the kg, its box
+   and front included. */
+function drawerHolds(oh, w, t, tb, hr, material, perL) {
+  const bw = w - 2 * t - 2 * hr.gap, bd = hr.box, bh = oh - 0.04;
+  const litres = Math.max(0, bw - 2 * t) * Math.max(0, bd - 2 * t) * Math.max(0, bh - tb) * 1000;
+  const box = ((w - 2 * t) * oh + 2 * bd * bh + 2 * (bw - 2 * t) * bh) * t * (BOARD_KG_M3[material] || 650) + bw * bd * tb * (BOARD_KG_M3.hardboard || 900);
+  return { litres, kg: litres * perL + box };
+}
 /* A design's castors set by Kobo: base.h becomes the height of the castors that carry it (the model never sets it). */
 function settleCastors(s, ctx) {
   if (s.base.type !== 'castors') return s;

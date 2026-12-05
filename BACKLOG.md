@@ -6,7 +6,11 @@ its line here in the same commit.
 
 ## 1. Bugs
 
-Nothing open (5 December 2026).
+- **An IKEA product's guide at its own address lands on Explore** (found 5 December 2026; live too). Opening
+  `#make=ikea-es/ikea-20275814` (the KALLAX 2 × 2) from a fresh page load, as a shared link or the shop list PDF's QR code would,
+  goes to Explore; reached from inside the app it opens. `#make=basic/…` loads fine.
+  Probably `guideLoadMake` (guide/assembly.jsx) looking the product up before IKEA's catalogue is in `allProducts()`: not yet
+  traced.
 
 ## 2. Housekeeping
 
@@ -31,6 +35,7 @@ Each works today. The comment above each function sets out the options.
 | How many stays a flap gets | `flapStays`, `src/hardware.js` | Emuca's sheet alone: one stay up to 70 kg·cm (the flap's height in cm times its kg, halved), a pair up to 140; past that the flap is too heavy (`flap-heavy`). The sheet says nothing on width (one stay holds a flap from one side, so a wide one can twist as it falls) or below 20 kg·cm (`flap-light` only warns). The owner's rule to write |
 | Which faces of a cabinet its finish covers | `finishFaces`, `src/kits.js` | Both faces of the box's boards and their front edge, both faces and every edge of the fronts and doors, the back's front face, the drawers' boxes bare. It sets every tin Shopping counts, and Real draws a back or a box finished only when it counts. The owner's rule to write |
 | How small a row can be dragged | `rowMin`, `src/design.js` | The checks' own limits: an open row 10 cm, a drawer 9 cm, a door row 21 cm or 10 cm round each shelf behind it, whichever is more. The owner's rule to write (should an open row keep room for something taller, a drawer its runners' rail?) |
+| When a shelf's sag is too much | `sagVerdict`, `src/hardware.js` | The shelf calculators' line: up to 1/600 of the span months on is fine (green), up to 1/300 worth watching (amber), more red, and the `sag` check. The owner's rule to write (judge the day it's loaded or months on? a floor for short shelves, where a millimetre is hard to see?) |
 | Which pictures of a piece are refused | `pictureVerdict`, `infra/lambda/pictures.mjs` | Strict: any moderation label at 50% or more, any face Rekognition is 90% sure of covering over 1% of the picture. The owner's call (4 December 2026): ship it strict, then tune it from the `picture check` log lines and the Feedback about wrong refusals |
 
 ## 4. Built, not yet checked for real
@@ -71,13 +76,20 @@ Each works today. The comment above each function sets out the options.
   a shelf dragged on the bookcase (the others stay) and a drawer row moved, both saved; at 375 px, the drawing, its table
   scrolling sideways inside itself, the hole form, and the finish switch moving the oil before the assembly with the touch-up
   last. The PDF's parts pages rendered from the tall plywood cabinet in metric and imperial (20 drawings, 77 holes, 10 pages).
-  `npm test` 146/146. Again on the 5th, with the full-screen dialog fix and the `drawer-tall` warning: both browser tests on the
+  `npm test` 146/146. Again on the 5th, with the full-screen dialog fix and the `drawer-tall` warning (since replaced by `drawer-load`): both browser tests on the
   check build (`KOBO_DIST=dist-check`; e2e-offline 75 checks, after updating it for the guide's own page and its 10 steps;
   e2e-aws 78), the catalogue bookcase's eight steps (cut, drill 36 pilot holes, the screws per joint, the glued back, the wall
   fixing), a part's drawing full screen at 375 px and a card at 1024, Feedback still a card on a phone, and the studio's chest
   (finished flat: cut, drill, sand, oil, the assembly, the touch-up last); no console or server errors. Not checked: the PDF
   printed at 100% and a hole measured with a rule, a real phone, a real mouse drag on a touch screen, and a published piece by someone else (read-only,
   no drag).
+- **What it can carry** (5 December 2026: built, not committed or deployed). Checked on the dev server (a check build): Load on
+  the catalogue's bookcase (its top and shelves amber under books, 1.3 mm the day it's loaded and 2 mm months on; 0.05″ and
+  0.08″ in imperial), the chest of drawers (clothes at first, all green; books turn its drawers red at 51 kg against 35), the
+  KALLAX at 375 px (its top amber, 23 of 25 kg), and a shelf dragged in the studio's bookcase with Load on (it stays in Load,
+  bent); no console errors. `npm test` 149/149. Not run: the browser tests (`tests/`). Not checked: a real phone, a piece with
+  doors and shelves behind them, and the numbers against a real shelf: load one of Kobo's 80 cm pine shelves with books and
+  measure it.
 - **Describe it** (3 December 2026; deployed 4 December 2026, switched off: the live `config.json` has no `design`). Before it goes
   live: the owner creates a DeepSeek key for Kobo and stores it in Parameter Store from their own shell (`infra/README.md`,
   "Describe it"; on 4 December there was no `/kobo/deepseek-key`); then a look at the dialog on the dev server
@@ -95,7 +107,6 @@ Each works today. The comment above each function sets out the options.
   goes live, change the tag to "Today" and the line under it, in both languages. Add a fifth example from a sketch once the
   live model can see pictures, recorded for real like the others (the harness that recorded them is in the session's scratchpad,
   not the repo: record again through `designAsk` and `cabinetKit`, never write the answers by hand).
-- `shelfSags` in `src/design.js` returns null: the rule for when an open shelf is too long for its board's thickness is the owner's to write.
 
 - Scan a printed shopping list's QR code with a phone, and see the visit arrive in GA4 with `utm_source=shop-list`.
 - Use Project this wall on a real wall with a real projector.
@@ -168,7 +179,7 @@ Roughly in the order the product needs them:
   basic pieces stand on 7.5 cm (bedside table) and 13.5 cm (chest of drawers). Either their legs snap to a leg Kobo can sell, or
   an adjustable visible leg covering those heights goes in the library like any other part.
 - **What castors must carry** (`castorLoad` in `src/hardware.js`): today the piece's weight plus 30 kg, over three castors (one
-  can be off an uneven floor). How full a toy chest gets, and how much margin, is a maker's call to make there. `shelfSags` too.
+  can be off an uneven floor). How full a toy chest gets, and how much margin, is a maker's call to make there; the Load look's `LOAD_USES` could be that rule's numbers.
 - **Search by meaning, later.** The prompt carries the library whole (12 parts, under 1,000 characters, as each kind's range).
   It holds a few hundred parts that way; past that, a plain filter by kind and size first. Search by meaning (embeddings) only
   pays once people's words, not a design's fields, have to find a part among thousands.
@@ -214,23 +225,14 @@ Roughly in the order the product needs them:
   - Dowels or confirmat screws instead of wood screws; a DXF or CNC export of the drawings.
   - A published piece's owner editing its guide's holes and layout from the guide itself (today only in the studio).
   - Columns, and drawers side by side.
-- **What it can carry** (the owner, 5 December 2026: "how much weight any surface can stand"; his PAX's shelves bent under books).
-  The next round (the parts round shipped on 5 December 2026). Only for what Kobo knows inside out: its own cabinets (every
-  board, its material, thickness and span, every runner and hinge) and the KALLAX (IKEA's own load per shelf, not a sum). Any
-  other shop's piece is a box with a size, so it isn't tested: no invented numbers.
-  - A sum per part, no finite elements: a shelf's sag as a board resting on its two ends, under what goes on it (5wL⁴/384EI,
-    I = bt³/12); a drawer's contents against its runners' `load` (in hardware.json, checked nowhere yet; it replaces the 40 cm
-    that was an error until 5 December 2026, now the `drawer-tall` warning); the hinges, castors and tipping it already checks.
-  - The boards' stiffness and creep beside their density (`BOARD_KG_M3`, hardware.js): a shelf's sag over months is its first
-    day's times about 3 for chipboard and MDF, 1.8 for plywood and 1.6 for solid wood (Eurocode 5's k_def, service class 1; to
-    check against the standard before they go in). Span matters most: twice as wide sags 16 times as much.
-  - What goes in it, one rule for all of it (shelves, drawers, castors, `castorLoad`'s TODO(owner)): books, clothes, dishes or
-    nothing, in kg a metre of shelf or a litre of drawer. The owner's numbers.
-  - Shown as a fourth look in How it's made, Load: each part green, amber or red by how much of its limit it uses, the shelves
-    drawn bent (exaggerated), a check (`designChecks`) for the red ones. Not a stress map of the joints: nobody publishes how
-    stiff a screw in chipboard is, so it would look precise and be wrong.
+- **What it can carry, what's next** (after the Load look, 5 December 2026; the owner: stop adding features after it):
+  - `LOAD_USES` are Kobo's estimates (books 30 kg a metre, clothes 0.25 kg a litre…): the owner's numbers, and `castorLoad`
+    could take them instead of its 30 kg.
+  - The KALLAX on its underframe isn't checked (its KALLAX is a whole grey block); nor are IKEA's other KALLAX sizes, whose
+    guides Kobo doesn't have.
   - Describe it's prompt still says drawers open 9 to 40 cm (`infra/lambda/design.mjs`); change it with the evals run, which
     cost money.
+  - Not a stress map of the joints: nobody publishes how stiff a screw in chipboard is, so it would look precise and be wrong.
 
 Still open from the 21 November handoff:
 

@@ -93,6 +93,11 @@ Live since 2026-12-05 (2b737de):
 - In the same guide, a shelf, or a row of drawers or doors, can be dragged up or down in the 3D, and its screws and holes move with it.
 - A drawer taller than 40 cm is no longer refused: the check says it can hold a lot and what its runners carry (the 40 cm had no source; Describe it's own instructions still say 9 to 40 cm until the evals are run again). Dialogs meant to fill a phone's screen (the pickers, a part's drawing) now do.
 
+Built on 2026-12-05, not deployed or committed:
+
+- What it can carry: a fourth look in How it's made, Load, on Kobo's cabinets and the KALLAX. Each part turns green, amber or red by how much of its limit it uses with what goes in it (books, plates and glasses, clothes or light things, chosen as chips on a card under the 3D), and the boards that carry are drawn bent ten times over. A shelf's sag comes from its board's stiffness, thickness and span, the day it's loaded and months on (boards creep); a drawer's weight full, from its litres, against what its runners carry; the KALLAX against IKEA's own 13 kg a shelf and 25 kg on top. No other shop's piece is tested: Kobo knows nothing inside it. Not a stress map of the joints.
+- The checks say so too: shelves that bend under books (with the longest that wouldn't), and a drawer whose runners can't carry it full of clothes. That replaces the tall-drawer warning.
+
 Not built on 2026-11-29, and never to be described as working:
 
 - The building scale.

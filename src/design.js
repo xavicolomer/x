@@ -210,12 +210,15 @@ function holeAt(s, o, t, tb) {
   const z = d / 2 - pick(o.u, (d - tb) / 2), y = pick(o.v, baseH + sideH / 2);
   return { x: (o.on === 'left' ? -1 : 1) * w / 2, y, z, r, fits: z <= d / 2 - m + 1e-9 && z >= -d / 2 + tb + m - 1e-9 && y >= baseH + t + m - 1e-9 && y <= h - t - m + 1e-9 };
 }
-/* Whether a shelf (an open row's divider, or the top over an open row) of this span sags under books, for a board of this thickness
-   and material (a key of BOARD_MATERIALS). Returns the longest span that's safe when this one isn't, else null. */
-function shelfSags(span, thick, material) {
-  // TODO(owner): a maker's rule. A loaded shelf sags over a long span, more for MDF and melamine than for plywood or pine, less the
-  // thicker the board. Return the longest safe span (in metres) when `span` is longer than it, or null when it's fine.
-  return null;
+/* Whether a shelf (an open row's divider, a shelf behind doors, or the top over them) of this span sags too much under books, for a
+   board of this thickness, material (BOARD_KG_M3's names) and depth: the sum is shelfSag's, the line between fine and too much the
+   owner's sagVerdict (hardware.js). Returns the longest span, to the centimetre, that isn't too much when this one is, else null. */
+function shelfSags(span, thick, material, depth) {
+  const over = (L) => { const g = shelfSag(L, depth, thick, material, LOAD_USES.books.perM); return sagVerdict(g.now, g.later, L) === 'over'; };
+  if (!over(span)) return null;
+  let L = Math.floor(span * 100) / 100;
+  while (L > 0.1 && over(L)) L = Math.round((L - 0.01) * 100) / 100;
+  return L;
 }
 /* Kinds of runner in words, for a check's message: "Ball-bearing, hidden soft-close and roller" (RUNNERS' names, without "drawer
    runners"). */
@@ -255,13 +258,14 @@ function designChecks(s, ctx) {
     const [lo, hi] = run.sides || [null, null];
     if ((lo !== null && t < lo - 1e-6) || (hi !== null && t > hi + 1e-6))
       add('error', 'runner-sides', 'runners', `These runners take drawer sides ${lo !== null && hi !== null ? `${uMm(lo)} to ${uMm(hi)}` : lo !== null ? `at least ${uMm(lo)}` : `at most ${uMm(hi)}`} thick, and the drawers’ sides would be ${uMm(t)}: choose a board that fits, or other runners.`);
-    // a tall drawer isn't wrong (pans, toys, blankets), so it's said, not refused: what limits it is what its runners carry. The
-    // 40 cm that used to be an error here had no source; checking what a drawer holds against its runners is in BACKLOG.
+    // a tall drawer isn't wrong (pans, toys, blankets): a heavy one is. Full of clothes (LOAD_USES), against what its runners carry
+    // (hardware.js, drawerHolds); with no rating in the library, nothing is said
     const carries = run.part ? hwNum(run.part.load) : null;
-    lay.rows.forEach((r, i) => {
-      if (r.fill === 'drawer' && lay.ok && r.h > 0.4)
-        add('warn', 'drawer-tall', `rows/${i}`, `Drawer ${i + 1} from the top opens ${uLen(r.h, 'cut')} high and can hold a lot${carries
-          ? `: its runners carry ${carries} kg, so keep what goes in it lighter than that` : ''}.`);
+    if (carries) lay.rows.forEach((r, i) => {
+      if (r.fill !== 'drawer' || !lay.ok) return;
+      const full = drawerHolds(r.h, w, t, tb, run, ctx.material, LOAD_USES.clothes.perL);
+      if (carryVerdict(full.kg, carries) === 'over')
+        add('warn', 'drawer-load', `rows/${i}`, `Drawer ${i + 1} from the top holds about ${Math.round(full.litres)} litres: full of clothes it would weigh about ${Math.round(full.kg)} kg, and its runners carry ${carries} kg. Make it lower, or choose runners that carry more.`);
     });
     // a drawer's box is 4 cm lower than its opening (kits.js): the runners' rail has to fit on its side
     if (run.railH && !RUNNERS[run.key].under) lay.rows.forEach((r, i) => {
@@ -372,8 +376,10 @@ function designChecks(s, ctx) {
     }
   });
   if (tipsOver(d, h)) add('warn', 'tip', 'size', 'It’s tall for its depth: fix it to the wall so it can’t tip over.');
-  const span = w - 2 * t, sag = lay.rows.some(r => r.fill !== 'drawer') ? shelfSags(span, t, ctx.material) : null;
-  if (sag) add('warn', 'sag', 'rows', `Shelves ${uLen(span)} wide sag under books in this board; keep them under ${uLen(sag)}, or use a thicker board.`);
+  // the shelves under books, the shallowest there is (behind doors, they're set back by a door's thickness)
+  const span = w - 2 * t, depth = lay.rows.some(r => r.fill === 'door' && r.shelves) ? d - tb - t - 0.015 : d - tb - 0.01;
+  const sag = lay.rows.some(r => r.fill !== 'drawer') ? shelfSags(span, t, ctx.material, depth) : null;
+  if (sag) add('warn', 'sag', 'rows', `Shelves ${uLen(span)} wide bend under books in this board, more as the months go by; keep them under ${uLen(sag)}, or use a thicker or stiffer board.`);
   return out;
 }
 /* Tall for its depth: more than three times as tall as it's deep, and over 90 cm. The check warns ('tip'), and How it's made fixes

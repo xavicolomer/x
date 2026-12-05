@@ -72,6 +72,8 @@ function uLen(m, style) {
   return i ? `${ft}′ ${inchText(i)}″` : `${ft}′`;
 }
 const uMm = (m) => (imperial() ? `${inchText(m / INCH, 16)}″` : `${Math.round(m * 1000)} mm`);       // a few millimetres: a saw cut
+// how far a shelf sags (a millimetre or two: a sixteenth of an inch would make 1.3 and 2 mm the same), as sag calculators give it
+const uSag = (m) => (imperial() ? `${(m / INCH).toFixed(2)}″` : `${(m * 1000).toFixed(1)} mm`);
 const uDims = (...ms) => (imperial() ? `${ms.map(m => inchText(m / INCH)).join(' × ')} in` : `${ms.map(cm).join(' × ')} cm`);
 const uFloor = (w, l) => (imperial() ? `${uLen(w)} × ${uLen(l)}` : `${cm(w)} × ${cm(l)} cm`);        // a room's floor
 const uAreaUnit = () => (imperial() ? 'sq ft' : 'm²');

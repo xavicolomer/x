@@ -101,15 +101,37 @@ test('design: the nightstand passes; what doesn’t fit is said', () => {
   assert.ok(lay.rows.every(r => r.h > 0.09 && r.h < 0.11));                   // three drawers about 10 cm high
   const four = cleanDesign({ ...night, rows: Array.from({ length: 5 }, () => ({ h: '1fr', fill: 'drawer' })) });
   assert.ok(codes(four).includes('drawer-opening'));                          // five drawers in 30 cm: 6 cm each
-  // a tall drawer (45 cm) is said, not refused: there's no rule against one, only what its runners carry
+  // a tall drawer (45 cm) isn't refused: there's no rule against one, only what its runners carry (drawer-load, hardware.test.mjs)
   const tall = designChecks(cleanDesign({ ...night, size: { ...night.size, h: 0.6 }, rows: [{ h: '1fr', fill: 'drawer' }] }), boards);
-  assert.ok(tall.some(c => c.code === 'drawer-tall' && c.level === 'warn'));
   assert.deepEqual(tall.filter(c => c.level === 'error'), []);
+  assert.ok(!tall.some(c => c.code === 'drawer-tall'));
   assert.ok(codes(cleanDesign({ ...night, size: { ...night.size, d: 0.2 } })).includes('drawer-depth'));
   assert.ok(codes(cleanDesign({ ...night, pull: 'none' })).includes('no-pull'));
   assert.ok(!codes(cleanDesign({ ...night, pull: 'none', runners: 'push' })).includes('no-pull'));
   assert.ok(codes(cleanDesign({ ...night, size: { w: 2.6, d: 0.4, h: 0.4 } })).includes('sheet'));
   assert.ok(codes(cleanDesign({ ...night, size: { w: 0.4, d: 0.3, h: 1.4 }, rows: [{ h: '1fr', fill: 'open' }] })).includes('tip'));
+});
+
+test('what it can carry: a shelf’s sag by hand, more months on, and the longest shelf that isn’t over', () => {
+  const [shelfSag, carryVerdict, shelfSags, sagVerdict] = ['shelfSag', 'carryVerdict', 'shelfSags', 'sagVerdict'].map(D);
+  // 80 cm of 18 mm pine, 30 cm deep, 30 kg a metre of books: EI = 8000 MPa × 0.3 × 0.018³ / 12 = 1166.4 N m², its own weight
+  // 500 × 0.3 × 0.018 = 2.7 kg a metre, so w = 32.7 × 9.81 N/m and 5wL⁴/384EI = 1.4668 mm; C16's k_def 0.6 makes it 1.6 times that
+  const g = shelfSag(0.8, 0.3, 0.018, 'pine', 30);
+  near(g.now, 0.0014668, 1e-6); near(g.later, g.now * 1.6); near(g.span, 0.8);
+  assert.ok(shelfSag(0.8, 0.3, 0.018, 'mdf', 30).later > g.later * 2, 'MDF bends more and creeps more');
+  // twice as thick: an eighth of the bend, under a little more weight (its own, 5.4 kg a metre)
+  near(shelfSag(0.8, 0.3, 0.036, 'pine', 30).now, g.now / 8 * 35.4 / 32.7, 1e-9);
+  assert.equal(sagVerdict(0, 0, 0.8), 'ok'); assert.equal(sagVerdict(0.05, 0.08, 0.8), 'over');
+  assert.equal(carryVerdict(10, 25), 'ok'); assert.equal(carryVerdict(22, 25), 'watch'); assert.equal(carryVerdict(26, 25), 'over');
+  assert.equal(carryVerdict(26, null), null, 'nobody gives a load: no verdict');
+  // the longest shelf the check lets through isn't over, and a centimetre more is
+  const L = shelfSags(1.164, 0.018, 'pine', 0.287);
+  assert.ok(L > 0.5 && L < 1.164);
+  const over = (x) => { const s = shelfSag(x, 0.287, 0.018, 'pine', 30); return sagVerdict(s.now, s.later, x) === 'over'; };
+  assert.ok(!over(L)); assert.ok(over(L + 0.01));
+  assert.equal(shelfSags(0.5, 0.018, 'pine', 0.287), null, 'a short shelf passes');
+  const wide = (w) => codes(cleanDesign({ size: { w, d: 0.3, h: 1.8 }, base: { type: 'none', h: 0 }, rows: [{ h: '1fr', fill: 'open' }, { h: '1fr', fill: 'open' }] }));
+  assert.ok(wide(1.2).includes('sag')); assert.ok(!wide(0.6).includes('sag'));
 });
 
 test('design: holes stay inside their board and away from the drawers', () => {

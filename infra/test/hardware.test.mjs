@@ -50,6 +50,21 @@ test('runners: the longest that fits behind the fronts, no longer than drawerLen
   assert.equal(ball.part, null); near(ball.len, 0.35); near(ball.gap, 0.013);
 });
 
+test('what a drawer carries: its litres full of clothes and its own box, against what its runners carry', () => {
+  const drawerHolds = D('drawerHolds'), r = hwRunner(cleanDesign(night), 0.018, 0.003);
+  // the bedside table's drawer, 18.2 cm high: a box 38.86 cm wide (45 less two sides and two runners' gaps) and as deep as the
+  // runners (35 cm); inside, less its 18 mm sides, front and back and its 3 mm bottom, 35.26 × 31.4 × 13.9 cm = 15.39 litres
+  const full = drawerHolds(0.182, 0.45, 0.018, 0.003, r, 'pine', 0.25);
+  near(full.litres, 0.3526 * 0.314 * 0.139 * 1000, 1e-6);
+  near(full.kg, full.litres * 0.25 + (0.414 * 0.182 + 2 * 0.35 * 0.142 + 2 * 0.3526 * 0.142) * 0.018 * 500 + 0.3886 * 0.35 * 0.003 * 900, 1e-6);
+  assert.ok(!codes(night).includes('drawer-load'), 'about 7 kg on runners that carry 25');
+  // one drawer 46 cm high and 90 cm wide: about 140 litres, some 35 kg of clothes; R1 carries 25
+  const deep = { ...night, size: { w: 0.9, d: 0.5, h: 0.6 }, rows: [{ h: '1fr', fill: 'drawer' }] };
+  const said = checks(deep).find(c => c.code === 'drawer-load');
+  assert.equal(said.level, 'warn'); assert.equal(said.path, 'rows/0'); assert.match(said.msg, /runners carry 25 kg/);
+  assert.ok(!codes({ ...deep, runners: 'ball' }).includes('drawer-load'), 'runners with no load given: nothing said');
+});
+
 test('hidden runners: the maker’s inside depth, a shorter drawer box, and the drawer sides they take', () => {
   const r = hwRunner(cleanDesign({ ...night, runners: 'hidden' }), 0.018, 0.003);
   near(r.len, 0.35); near(r.box, 0.34); near(r.need, 0.36); assert.equal(r.ref, 'R2b'); assert.equal(r.url, 'https://example.com/b');

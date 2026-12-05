@@ -24,10 +24,12 @@ const data = ['SHOP_SEEDS', 'HARDWARE', 'RAL'].map(n => n === 'SHOP_SEEDS'
 vm.runInContext(`${data}\n${src('engine.js').replace('/*@@FINISH@@*/', src('finish.js'))}\n${['app-data.js', 'hardware.js', 'design.js', 'catalog.js', 'kits.js'].map(src).join('\n')}
 this.__k = { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose, shopLines,
   cleanFinishLayers, finishPreset, finishPresetOf, finishColor, cleanMake, tinsFor, cleanRange, rangeProducts, TYPES, SHOP_SEEDS, finishLines,
-  screwSpots, screwZ, partDrawings, cleanPartHoles, dragShelf, dragRow, designIds, cleanLayout, solveRows, rowMin, boardFrame, toPart, fromPart };`, ctx);
+  screwSpots, screwZ, partDrawings, cleanPartHoles, dragShelf, dragRow, designIds, cleanLayout, solveRows, rowMin, boardFrame, toPart, fromPart,
+  kitLoads, kallaxKit, pieceKit };`, ctx);
 const { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose, shopLines } = ctx.__k;
 const { cleanFinishLayers, finishPreset, finishPresetOf, finishColor, cleanMake, tinsFor, cleanRange, rangeProducts, TYPES, SHOP_SEEDS, finishLines } = ctx.__k;
 const { screwSpots, screwZ, partDrawings, cleanPartHoles, dragShelf, dragRow, designIds, cleanLayout, solveRows, rowMin, boardFrame, toPart, fromPart } = ctx.__k;
+const { kitLoads, pieceKit } = ctx.__k;
 const plain = (x) => JSON.parse(JSON.stringify(x));             // the vm's arrays and objects are another realm's
 const basic = (id, extra = {}) => ({ ...BASICS.find(b => b.id === id), ...extra });
 const NL = (p) => hwRunner(pieceDesign(p), 0.018, 0.003).len;          // Kobo's basic boards: 18 mm pine, 3 mm hardboard
@@ -691,4 +693,32 @@ test('kits: a finish on the parts, flat, before it’s put together: after the d
   assert.match(k.steps[k.steps.length - 1].text, /^Fill the screws’ heads with wood filler.*touch it up with a little of the paint/);
   assert.match(after.steps[2].text, /^Glue the bottom C/);
   assert.ok(plain(cleanFinishLayers({ layers, when: 'before' })).when === 'before' && !('when' in plain(cleanFinishLayers({ layers, when: 'later' }))));
+});
+
+test('kits: what it can carry, part by part: the bookcase’s shelves, the chest’s drawers, the KALLAX by IKEA’s own numbers', () => {
+  const book = cabinetKit(basic('bookcase')), full = plain(kitLoads(book, 'books')), light = plain(kitLoads(book, 'light'));
+  assert.equal(full.use, 'books'); assert.equal(plain(kitLoads(book, 'nonsense')).use, 'books');
+  // on the floor: its top and the four boards between its rows; its bottom stands on the floor all along
+  assert.deepEqual(Object.keys(full.of).sort(), ['shelf:r1', 'shelf:r2', 'shelf:r3', 'shelf:r4', 'top']);
+  assert.ok(Object.values(full.of).every(v => ['ok', 'watch', 'over'].includes(v)));
+  assert.equal(full.worst, full.lines[0].verdict);
+  for (const k of Object.keys(full.of)) assert.ok(full.bend[k] > light.bend[k] * 2, `${k}: books bend it more than light things`);
+  assert.ok(Object.values(light.of).every(v => v === 'ok')); assert.match(light.lines[0].text, /hardly at all/);
+  assert.equal(full.lines.reduce((n, l) => n + l.count, 0), 5, 'each board once, alike ones together');
+  // the bedside table on legs: each drawer full of clothes against its runners' load; under its drawers the bottom carries nothing
+  const night = plain(kitLoads(cabinetKit(basic('night')), 'clothes'));
+  assert.deepEqual(Object.keys(night.of).filter(k => !k.startsWith('drawer:')), ['top']);
+  // with an open row at the bottom, the bottom carries it (on legs, held at its corners); the board under the drawer still doesn't
+  const open = plain(kitLoads(cabinetKit({ ...basic('night'), make: { spec: { base: { type: 'legs', h: 0.1 }, rows: [{ h: '1fr', fill: 'drawer' }, { h: '1fr', fill: 'open' }] } } }), 'books'));
+  assert.ok('bottom' in open.of); assert.ok(!('shelf:r1' in open.of));
+  const drawers = night.lines.filter(l => /drawer/i.test(l.name));
+  assert.equal(drawers.length, 2);
+  for (const d of drawers) { assert.ok(d.keys.length >= 5 && d.keys.every(k => k.startsWith('drawer:'))); assert.match(d.text, /kg full .* litres/); }
+  // IKEA's KALLAX 2 × 2: 13 kg a cube's shelf, 25 kg on top; a cube 33.9 cm across holds 10.2 kg of books, the top 23.1 kg
+  const kx = pieceKit({ ref: 'shop:ikea-es:ikea-20275814', name: 'KALLAX', w: 0.77, d: 0.39, h: 0.77, price: 30 });
+  const kl = plain(kitLoads(kx, 'books'));
+  assert.deepEqual(kl.of, { 'kx:cube': 'ok', 'kx:top': 'watch' });
+  assert.equal(kx.pieces.filter(pc => pc.carry === 'kx:cube').length, 2); assert.equal(kx.pieces.filter(pc => pc.carry === 'kx:top').length, 1);
+  assert.equal(kl.lines[0].name, 'The top'); assert.match(kl.lines[0].text, /IKEA says the top carries 25 kg/);
+  assert.equal(kitLoads(null, 'books'), null);
 });
