@@ -274,7 +274,8 @@ function cleanFinishLayers(f) {
     out.push(layer);
   }
   out.sort((a, b) => FINISH_ORDER.indexOf(a.kind) - FINISH_ORDER.indexOf(b.kind) || (a.grit || 0) - (b.grit || 0));
-  return out.length ? { layers: out } : null;
+  // when: 'before' when the parts are finished flat, before they're put together (the maker's choice); after it, as it always was
+  return out.length ? { layers: out, ...(f.when === 'before' ? { when: 'before' } : {}) } : null;
 }
 /* A preset's layers. Its paint keeps the paint the finish had, else any furniture paint in the piece's colour. */
 function finishPreset(key, prev, color) {
@@ -311,11 +312,38 @@ function cleanMoulding(m) {
 function cleanMake(m) {
   if (!m || typeof m !== 'object') return null;
   const out = { runners: Object.prototype.hasOwnProperty.call(RUNNERS, m.runners) ? m.runners : null, main: str(m.main, 140) || null, back: str(m.back, 140) || null,
-    hinges: Object.prototype.hasOwnProperty.call(HINGES, m.hinges) ? m.hinges : null, spec: cleanLayout(m.spec), finish: cleanFinishLayers(m.finish) };
+    hinges: Object.prototype.hasOwnProperty.call(HINGES, m.hinges) ? m.hinges : null, spec: cleanLayout(m.spec), finish: cleanFinishLayers(m.finish), parts: cleanPartHoles(m.parts) };
   if (!out.spec) delete out.spec;
   if (!out.hinges) delete out.hinges;
   if (!out.finish) delete out.finish;
-  return out.runners || out.main || out.back || out.hinges || out.spec || out.finish ? out : null;
+  if (!out.parts) delete out.parts;
+  return out.runners || out.main || out.back || out.hinges || out.spec || out.finish || out.parts ? out : null;
+}
+/* The holes a maker added to the parts of a Kobo cabinet in How it's made (its parts' drawings), by each part's name in the kit
+   (kits.js: side-l, top, shelf:r2, door:r3:0…): each its id, the face it's drilled from, where it is from the two edges the part's
+   drawing names (u, v, metres), how wide (2 to 120 mm) and how deep (null: right through). At most 12 a part and 60 a piece; a hole
+   with no place is dropped. A part that's gone (its row taken out) keeps them until the next change; the kit leaves them out. */
+const PART_KEY = /^(side-[lr]|top|bottom|back|plinth-[fblr]|shelf:r[1-9]\d{0,2}|inner:r[1-9]\d{0,2}:[0-2]|drawer:r[1-9]\d{0,2}:(side-[lr]|front|back|bottom|face)|door:r[1-9]\d{0,2}:[0-3])$/;
+const PART_FACES = ['outside', 'inside', 'top', 'underside', 'front', 'back'];
+const PART_HOLES = 12, PIECE_HOLES = 60;
+function cleanPartHoles(m) {
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return null;
+  const out = {};
+  let all = 0;
+  for (const [key, part] of Object.entries(m).slice(0, 80)) {
+    if (!PART_KEY.test(key) || !part || typeof part !== 'object' || !Array.isArray(part.holes)) continue;
+    const holes = [];
+    for (const o of part.holes.slice(0, PART_HOLES)) {
+      if (all >= PIECE_HOLES || !o || typeof o !== 'object' || typeof o.id !== 'string' || !/^h[1-9]\d{0,3}$/.test(o.id) || holes.some(x => x.id === o.id)) continue;
+      const u = num(o.u, 0, 3, null), v = num(o.v, 0, 3, null);
+      if (u === null || v === null) continue;
+      const r4 = (x) => Math.round(x * 10000) / 10000, depth = typeof o.depth === 'number' && isFinite(o.depth) ? r4(clamp(o.depth, 0.001, 0.05)) : null;
+      holes.push({ id: o.id, ...(PART_FACES.includes(o.face) ? { face: o.face } : {}), u: r4(u), v: r4(v), dia: r4(typeof o.dia === 'number' && isFinite(o.dia) ? clamp(o.dia, 0.002, 0.12) : 0.008), depth });
+      all++;
+    }
+    if (holes.length) out[key] = { holes };
+  }
+  return Object.keys(out).length ? out : null;
 }
 /* A lamp's light (engine.js: LAMP_TONES, LAMP_LEVELS): kept only when it isn't the usual warm, normal one, as { light }. */
 function cleanLight(l) {

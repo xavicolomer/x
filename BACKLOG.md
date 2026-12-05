@@ -6,7 +6,7 @@ its line here in the same commit.
 
 ## 1. Bugs
 
-None known (4 December 2026).
+Nothing open (5 December 2026).
 
 ## 2. Housekeeping
 
@@ -30,6 +30,7 @@ Each works today. The comment above each function sets out the options.
 | How many hinges a door gets | `hingeCount`, `src/hardware.js` | Emuca's chart: 2 up to 90 cm and 8 kg, 3 to 1.6 m and 13 kg, 4 to 2 m and 17 kg, 5 to 2.4 m and 20 kg, the more of the two; past that, the door can't be hung (`hinge-count`). The owner's rule to write |
 | How many stays a flap gets | `flapStays`, `src/hardware.js` | Emuca's sheet alone: one stay up to 70 kg·cm (the flap's height in cm times its kg, halved), a pair up to 140; past that the flap is too heavy (`flap-heavy`). The sheet says nothing on width (one stay holds a flap from one side, so a wide one can twist as it falls) or below 20 kg·cm (`flap-light` only warns). The owner's rule to write |
 | Which faces of a cabinet its finish covers | `finishFaces`, `src/kits.js` | Both faces of the box's boards and their front edge, both faces and every edge of the fronts and doors, the back's front face, the drawers' boxes bare. It sets every tin Shopping counts, and Real draws a back or a box finished only when it counts. The owner's rule to write |
+| How small a row can be dragged | `rowMin`, `src/design.js` | The checks' own limits: an open row 10 cm, a drawer 9 cm, a door row 21 cm or 10 cm round each shelf behind it, whichever is more. The owner's rule to write (should an open row keep room for something taller, a drawer its runners' rail?) |
 | Which pictures of a piece are refused | `pictureVerdict`, `infra/lambda/pictures.mjs` | Strict: any moderation label at 50% or more, any face Rekognition is 90% sure of covering over 1% of the picture. The owner's call (4 December 2026): ship it strict, then tune it from the `picture check` log lines and the Feedback about wrong refusals |
 
 ## 4. Built, not yet checked for real
@@ -62,6 +63,20 @@ Each works today. The comment above each function sets out the options.
   Not checked: the PDF opened (its lines come from `shopLines`, which the tests cover), a published piece that has a finish (the
   read-only chips and coats), a real phone, the Finish on a piece in a signed-in home on the live site. A chart change needs the API stack deployed too: it
   reads the charts once, at start-up (`BUILTIN_SHOPS` in `infra/lambda/api.mjs`), as the dev server does.
+- **Parts, holes, screws and dragging** (5 December 2026: not committed, not built into `dist/`, not deployed). Checked on the
+  dev server (a check build): at 1280 px, a part's drawing read-only on the catalogue's chest of drawers and editable in the
+  studio, a 35 mm hole added, dragged and kept on reload, cut through the top in the 3D; a tap on a board opening its drawing;
+  a shelf dragged on the bookcase (the others stay) and a drawer row moved, both saved; at 375 px, the drawing, its table
+  scrolling sideways inside itself, the hole form, and the finish switch moving the oil before the assembly with the touch-up
+  last. The PDF's parts pages rendered from the tall plywood cabinet in metric and imperial (20 drawings, 77 holes, 10 pages).
+  `npm test` 146/146. Again on the 5th, with the full-screen dialog fix and the `drawer-tall` warning: both browser tests on the
+  check build (`KOBO_DIST=dist-check`; e2e-offline 75 checks, after updating it for the guide's own page and its 10 steps;
+  e2e-aws 78), the catalogue bookcase's eight steps (cut, drill 36 pilot holes, the screws per joint, the glued back, the wall
+  fixing), a part's drawing full screen at 375 px and a card at 1024, Feedback still a card on a phone, and the studio's chest
+  (finished flat: cut, drill, sand, oil, the assembly, the touch-up last); no console or server errors. Not checked: the PDF
+  printed at 100% and a hole measured with a rule, the tall cabinet's guide on the live site after a deploy (its wall step,
+  screws and Shopping), a real phone, a real mouse drag on a touch screen, and a published piece by someone else (read-only,
+  no drag).
 - **Describe it** (3 December 2026; deployed 4 December 2026, switched off: the live `config.json` has no `design`). Before it goes
   live: the owner creates a DeepSeek key for Kobo and stores it in Parameter Store from their own shell (`infra/README.md`,
   "Describe it"; on 4 December there was no `/kobo/deepseek-key`); then a look at the dialog on the dev server
@@ -180,8 +195,8 @@ Roughly in the order the product needs them:
   - Makers' own mechanisms: a joint editor (a pivot or a hinge between any two parts, with its limits), once makers ask for
     one. Flaps and folding doors are choices on a door row until then.
 - **Finishes, what's next** (after finish layers, 4 December 2026):
-  - Two colours on one piece (fronts in one paint, the box in another), stains, and finishing the boards flat before they're
-    put together.
+  - Two colours on one piece (fronts in one paint, the box in another) and stains. (Finishing the parts flat, before they're put
+    together, is built: 5 December 2026.)
   - Describe it choosing a finish, and finishes for frames and the KALLAX.
   - Numbers only in the makers' data sheets (PDFs, not opened; URLs in docs/CATALOG.md, "Finishes"): when to wipe PROA's teak
     oil off (the step says "as long as its tin says"), the Xylazel varnish's coverage and coats (Kobo counts 12 m²/L and 3 coats),
@@ -189,6 +204,32 @@ Roughly in the order the product needs them:
   - A primer that doesn't make a synthetic enamel wait a week: Xylazel Selladora para Madera (solvent, the next coat in 12-24 h)
     is the candidate, if people mostly choose Dux or PROA's synthetic enamel.
   - On a phone, a finish step's text covers most of the model (a long step always did; the finish steps are among the longest).
+- **Parts and holes, what's next** (after 5 December 2026):
+  - The room's 3D draws only a design's own round holes (`s.holes`), not the screws' or a maker's holes on a part.
+  - Exact screw positions for the hinges' plates and the runners where `hardware.json` doesn't give them: the drawings mark where
+    each goes, with no hole distances.
+  - The anti-tip bracket's real size (TOX gives none; it's drawn roughly), and a listing for the 8 mm masonry bit (none checked:
+    the line has no link).
+  - Dowels or confirmat screws instead of wood screws; a DXF or CNC export of the drawings.
+  - A published piece's owner editing its guide's holes and layout from the guide itself (today only in the studio).
+  - Columns, and drawers side by side.
+- **What it can carry** (the owner, 5 December 2026: "how much weight any surface can stand"; his PAX's shelves bent under books).
+  The next round, after the parts round is tested and shipped. Only for what Kobo knows inside out: its own cabinets (every
+  board, its material, thickness and span, every runner and hinge) and the KALLAX (IKEA's own load per shelf, not a sum). Any
+  other shop's piece is a box with a size, so it isn't tested: no invented numbers.
+  - A sum per part, no finite elements: a shelf's sag as a board resting on its two ends, under what goes on it (5wL⁴/384EI,
+    I = bt³/12); a drawer's contents against its runners' `load` (in hardware.json, checked nowhere yet; it replaces the 40 cm
+    that was an error until 5 December 2026, now the `drawer-tall` warning); the hinges, castors and tipping it already checks.
+  - The boards' stiffness and creep beside their density (`BOARD_KG_M3`, hardware.js): a shelf's sag over months is its first
+    day's times about 3 for chipboard and MDF, 1.8 for plywood and 1.6 for solid wood (Eurocode 5's k_def, service class 1; to
+    check against the standard before they go in). Span matters most: twice as wide sags 16 times as much.
+  - What goes in it, one rule for all of it (shelves, drawers, castors, `castorLoad`'s TODO(owner)): books, clothes, dishes or
+    nothing, in kg a metre of shelf or a litre of drawer. The owner's numbers.
+  - Shown as a fourth look in How it's made, Load: each part green, amber or red by how much of its limit it uses, the shelves
+    drawn bent (exaggerated), a check (`designChecks`) for the red ones. Not a stress map of the joints: nobody publishes how
+    stiff a screw in chipboard is, so it would look precise and be wrong.
+  - Describe it's prompt still says drawers open 9 to 40 cm (`infra/lambda/design.mjs`); change it with the evals run, which
+    cost money.
 
 Still open from the 21 November handoff:
 

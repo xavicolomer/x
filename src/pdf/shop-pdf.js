@@ -24,17 +24,20 @@ export function pdfText(s) {
   return [...t].map(ch => (DRAWN.test(ch) ? ch : DRAWN.test(ch.normalize('NFD')[0]) ? ch.normalize('NFD')[0] : '?')).join('');
 }
 
-/* sheet: { paper: 'a4' | 'letter', title, sub, facts, url, date, site, qr: { url, label },
+/* sheet: { paper: 'a4' | 'letter', what (what it is: 'Shopping list', or 'Shopping list and parts'), title, sub, facts, url, date, site, qr: { url, label },
      groups: [{ name, lines: [{ title, small, price, link, linkText }] }], totalLabel, total, note,
      cuts: [{ kind: 'sheets', title, sub, rows: [{ letter, name, size, count }], W, H, sheets: [{ cuts: [{ x, y, w, h, letter }] }] }
-          | { kind: 'strips', title, sub, rows, L, strips: [{ cuts: [{ len, joined, label }] }] }],
+          | { kind: 'strips', title, sub, rows, L, strips: [{ cuts: [{ len, joined, label }] }] }
+          | { kind: 'parts', title, sub, rows: [], parts: [{ title, size, seen, len, wid, lenText, widText, heads: [7 texts],
+              holes: [{ u, v, r, through, far, mine, cells: [7 texts] }], marks: [{ u, v, cells }], bare: what to say when it has neither }] }],
      cutNote }
    Returns the PDF as a Blob. */
 export async function shopPdf(sheet) {
   const doc = new jsPDF({ unit: 'mm', format: sheet.paper === 'letter' ? 'letter' : 'a4' });
   doc.addFileToVFS('Geist-Regular.ttf', geist400); doc.addFont('Geist-Regular.ttf', 'Geist', 'normal');
   doc.addFileToVFS('Geist-Bold.ttf', geist700); doc.addFont('Geist-Bold.ttf', 'Geist', 'bold');
-  doc.setProperties({ title: `${pdfText(sheet.title)}: shopping list`, subject: 'Shopping list', creator: 'Kobo' });
+  const what = sheet.what || 'Shopping list';
+  doc.setProperties({ title: `${pdfText(sheet.title)}: ${what.toLowerCase()}`, subject: what, creator: 'Kobo' });
   // the pages: 16 mm margins; a light green band across the top (tall with the QR code on the first page, slim after it) and the
   // bottom, Kobo's soft green; the content between them
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 16, R = W - M, CW = W - 2 * M;
@@ -102,7 +105,7 @@ export async function shopPdf(sheet) {
     qrDraw(sheet.qr.url, R - QR - QP, QT + QP, QR);
     right = R - QR - 2 * QP - 4;
   }
-  font(11, true); text('Shopping list', right, QT + QP + 3.4, { align: 'right' });
+  font(11, true); text(what, right, QT + QP + 3.4, { align: 'right' });
   font(9, false, MUTED); text(sheet.date, right, QT + QP + 8, { align: 'right' });
   if (sheet.qr) {
     const lines = wrap(sheet.qr.label, 46);
@@ -150,7 +153,7 @@ export async function shopPdf(sheet) {
   // ---- the cut list: for each board or moulding, its parts and their sizes, then each sheet or strip drawn to scale
   for (const c of sheet.cuts) {
     heading(c.title);
-    if (c.sub) { font(9, false, MUTED); text(c.sub, M, y + 1.5); y += 4; }
+    if (c.sub) { font(9, false, MUTED); for (const l of wrap(c.sub, CW)) { text(l, M, y + 1.5); y += lineH(9); } y += 0.5; }
     for (const r of c.rows) {
       room(8);
       doc.setDrawColor(INK); doc.setLineWidth(0.3); doc.setFillColor('#ffffff'); doc.circle(M + 2.4, y + 3.6, 2.4, 'FD');
@@ -192,6 +195,53 @@ export async function shopPdf(sheet) {
         y += bh + 3;
       });
     }
+    // each part as it's drilled: its name, size and how it's seen; its outline to scale (at most 46 mm tall, or 120 for a part that
+    // stands tall and narrow, a side, so its holes have room), the two edges it's
+    // measured from heavy, its holes numbered (the maker's own in green; through: filled; from the other face: dashed) and its marks
+    // as crosses; then the table of where each is
+    if (c.kind === 'parts') {
+      // the table's columns; what a hole is for wraps onto a second line when it's long
+      const COLS = [0, 11, 45, 79, 93, 109, 126], cellW = (i) => (i < COLS.length - 1 ? COLS[i + 1] - COLS[i] - 1.5 : CW - COLS[i]);
+      const row = (cells, bold, colorFirst) => {
+        font(7.5); const last = wrap(cells[cells.length - 1], cellW(cells.length - 1)).slice(0, 2), h = 4.2 + (last.length - 1) * lineH(7.5);
+        room(h + 0.2);
+        cells.forEach((cv, i) => {
+          font(7.5, bold || i === 0, i === 0 && colorFirst ? colorFirst : bold ? MUTED : INK);
+          if (i === cells.length - 1) last.forEach((l, j) => text(l, M + COLS[i], y + j * lineH(7.5)));
+          else text(wrap(cv, cellW(i))[0] || '', M + COLS[i], y);
+        });
+        return h;
+      };
+      for (const p of c.parts) {
+        const k = Math.min((CW - 30) / p.len, (p.wid > p.len * 2 ? 120 : 46) / p.wid), dw = p.len * k, dh = p.wid * k;
+        // the part and its table on one page when they fit on one, else at least its drawing and the table's first rows
+        const whole = 14 + dh + 12 + 5 + (p.holes.length + p.marks.length) * 4.6;
+        room(whole <= BOTTOM - TOP2 - 10 ? whole : 14 + dh + 12 + 5 + 3 * 4.6);
+        y += 3; font(10, true); text(p.title, M, y); font(8.5, false, MUTED); text(p.size, R, y, { align: 'right' }); y += lineH(8.5) + 0.5;
+        for (const l of wrap(p.seen, CW)) { text(l, M, y); y += lineH(8.5); }
+        const x0 = M + 12, top = y + 5, yb = top + dh;
+        font(7.5, false, MUTED); text(p.lenText, x0 + dw / 2, top - 1.6, { align: 'center' }); text(p.widText, x0 + dw + 2, top + dh / 2 + 1);
+        doc.setDrawColor(INK); doc.setLineWidth(0.25); doc.setFillColor(CUT); doc.rect(x0, top, dw, dh, 'FD');
+        doc.setLineWidth(0.8); doc.line(x0, top, x0, yb); doc.line(x0, yb, x0 + dw, yb);
+        doc.setLineWidth(0.3);
+        for (const m of p.marks) { const cx = x0 + m.u * k, cy = yb - m.v * k; doc.setDrawColor(MUTED); doc.line(cx - 1.4, cy, cx + 1.4, cy); doc.line(cx, cy - 1.4, cx, cy + 1.4); }
+        p.holes.forEach((o, i) => {
+          const cx = x0 + o.u * k, cy = yb - o.v * k, r = Math.max(0.55, o.r * k), col = o.mine ? GREEN : INK;
+          doc.setDrawColor(col); doc.setFillColor(o.through ? col : '#ffffff');
+          if (o.far) doc.setLineDashPattern([0.5, 0.4], 0);
+          doc.circle(cx, cy, r, 'FD');
+          if (o.far) doc.setLineDashPattern([], 0);
+          if (p.holes.length <= 40) { font(5.5, true, col); text(String(i + 1), cx + r + 0.3, cy - r - 0.2); }
+        });
+        y = yb + 7;
+        if (p.bare) { font(8.5, false, MUTED); for (const l of wrap(p.bare, CW)) { room(5); text(l, M, y); y += lineH(8.5); } y += 2; continue; }
+        row(p.heads, true); y += 1.2; rule(y); y += 3.6;
+        // (row may start a new page, moving y: so it's read after)
+        for (const o of p.holes) { const h = row(o.cells, false, o.mine ? GREEN : null); y += h; }
+        for (const m of p.marks) { const h = row(m.cells, false, MUTED); y += h; }
+        y += 2;
+      }
+    }
   }
   if (sheet.cutNote) { y += 1; font(8.5, false, MUTED); for (const l of wrap(sheet.cutNote, CW)) { room(5); text(l, M, y); y += lineH(8.5); } }
 
@@ -204,7 +254,7 @@ export async function shopPdf(sheet) {
       doc.setFillColor(SOFT); doc.rect(0, 0, W, TOP2, 'F');
       const tb = TOP2 / 2 + capOf(11) / 2;
       font(11, true); text('Kobo', lockup(M, tb, 11), tb);
-      font(8.5, false, MUTED); text(`${short} · Shopping list`, R, TOP2 / 2 + capOf(8.5) / 2, { align: 'right' });
+      font(8.5, false, MUTED); text(`${short} · ${what}`, R, TOP2 / 2 + capOf(8.5) / 2, { align: 'right' });
     }
     doc.setFillColor(SOFT); doc.rect(0, H - FOOT, W, FOOT, 'F');
     const fb = H - FOOT / 2 + capOf(8.5) / 2;

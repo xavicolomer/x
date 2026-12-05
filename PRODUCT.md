@@ -83,6 +83,16 @@ Live since 2026-12-04, late night (a617c1d):
 
 - A cabinet's finish in How it's made: Painted, Oiled, Varnished or Bare, or layers of its own (sanding at 120, 180 and 240 grit, primer, paint, oil, varnish, each with its coats). The paint is one of the library's enamels for wood (Bruguer Dux and Acrylic Multisuperficie, PROA Proalux, synthetic and Proarapid) or any furniture paint in a colour. It becomes steps after the piece is made (the drawers out and the doors unclipped first, each coat's drying time from its maker), the tins in Shopping from the parts' faces (the primer, oil, varnish, cloths and roller each on its own Amazon listing; the paint on its own listing where Amazon sells that colour), plain advice for the board (MDF oiled, a synthetic enamel's week over the primer), and the look in Real and the room. Pieces with no finish chosen are as they were.
 
+Built on 2026-12-05, in the code but not deployed or committed (the owner decides when):
+
+- How it's made goes as a maker works: cut the parts, drill them, finish them flat if the maker chooses to ("Finish the parts flat, before putting it together", else on the piece at the end, as before), then put it together.
+- Every part of Kobo's cabinets has a drawing ("Its drawing" in Parts, or a tap on a board in the 3D): the part to scale, each hole numbered with its distances from two named edges, its bit, its depth or "through", and the face it's drilled from, so anyone can order the boards cut and drill them the same way. Metric in millimetres, imperial to the 16th of an inch. The same drawings follow the shopping list in the PDF ("Shopping list and parts").
+- The holes come from the design: the screws (where each goes, 5 cm in from the ends and no more than 15 cm apart), the hinge cups, the knobs' and handles' holes and the lights' cable holes. The steps say how many screws go in each joint and where, the 3D draws them, and Shopping counts them from the same places.
+- The four fixes from the owner's question about the tall plywood cabinet ("how is this supposed to hold?"): screws drawn and counted, the back glued as well as pinned, the drawer fronts on 3.5 × 30 mm screws on 18 mm boards, and a tall piece fixed to the wall with TOX's anti-tip kit (one up to 1.2 m wide, two over).
+- In their own piece in the studio, makers add holes of their own to any part (up to 12 a part, 60 a piece): typed, or dragged on the drawing; alike parts change together, and Kobo warns when one is too near an edge, on one of its own holes, or on a part that's gone.
+- In the same guide, a shelf, or a row of drawers or doors, can be dragged up or down in the 3D, and its screws and holes move with it.
+- A drawer taller than 40 cm is no longer refused: the check says it can hold a lot and what its runners carry (the 40 cm had no source; Describe it's own instructions still say 9 to 40 cm until the evals are run again). Dialogs meant to fill a phone's screen (the pickers, a part's drawing) now do.
+
 Not built on 2026-11-29, and never to be described as working:
 
 - The building scale.

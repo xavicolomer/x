@@ -101,6 +101,10 @@ test('design: the nightstand passes; what doesn’t fit is said', () => {
   assert.ok(lay.rows.every(r => r.h > 0.09 && r.h < 0.11));                   // three drawers about 10 cm high
   const four = cleanDesign({ ...night, rows: Array.from({ length: 5 }, () => ({ h: '1fr', fill: 'drawer' })) });
   assert.ok(codes(four).includes('drawer-opening'));                          // five drawers in 30 cm: 6 cm each
+  // a tall drawer (45 cm) is said, not refused: there's no rule against one, only what its runners carry
+  const tall = designChecks(cleanDesign({ ...night, size: { ...night.size, h: 0.6 }, rows: [{ h: '1fr', fill: 'drawer' }] }), boards);
+  assert.ok(tall.some(c => c.code === 'drawer-tall' && c.level === 'warn'));
+  assert.deepEqual(tall.filter(c => c.level === 'error'), []);
   assert.ok(codes(cleanDesign({ ...night, size: { ...night.size, d: 0.2 } })).includes('drawer-depth'));
   assert.ok(codes(cleanDesign({ ...night, pull: 'none' })).includes('no-pull'));
   assert.ok(!codes(cleanDesign({ ...night, pull: 'none', runners: 'push' })).includes('no-pull'));

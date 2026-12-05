@@ -6,7 +6,7 @@
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
 
-const file = 'file://' + path.resolve(__dirname, '..', 'dist', 'kobo.html').replace(/\\/g, '/');
+const file = 'file://' + path.resolve(__dirname, '..', process.env.KOBO_DIST || 'dist', 'kobo.html').replace(/\\/g, '/');
 const out = path.join(__dirname, 'output'); fs.mkdirSync(out, { recursive: true });
 
 /* ---------- Checks: one line per check that passes; the first one that fails stops the run with exit code 1 ---------- */
@@ -234,10 +234,10 @@ async function launch() {
     // How it's made, from its card
     await chest.getByRole('button', { name: /How it.s made/ }).click();
     await until(() => page.evaluate(() => location.hash === '#make=basic/dresser'), 'How it’s made has its own address');
-    const guide = page.getByRole('dialog', { name: 'Chest of drawers' });
+    const guide = page.getByRole('region', { name: 'Chest of drawers' });   // a guide at its own address is a page (a region), not a dialog
     await see(guide, 'How it’s made opens for the chest of drawers');
-    await guide.getByRole('button', { name: 'Step 1' }).click();
-    check(await guide.getByRole('button', { name: 'Step 1' }).getAttribute('aria-pressed') === 'true', 'its steps can be stepped through');
+    await guide.getByRole('button', { name: 'Step 1', exact: true }).click();
+    check(await guide.getByRole('button', { name: 'Step 1', exact: true }).getAttribute('aria-pressed') === 'true', 'its steps can be stepped through');
     await guide.getByRole('button', { name: 'Close' }).click();
     await gone(guide, 'Close closes it');
     check(await page.evaluate(() => location.hash) === '#catalogue', 'and goes back to the Catalogue', await page.evaluate(() => location.hash));

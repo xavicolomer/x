@@ -23,9 +23,11 @@ const data = ['SHOP_SEEDS', 'HARDWARE', 'RAL'].map(n => n === 'SHOP_SEEDS'
   : `const ${n} = ${src(`data/${n === 'HARDWARE' ? 'hardware' : 'ral'}.json`)};`).join('\n');
 vm.runInContext(`${data}\n${src('engine.js').replace('/*@@FINISH@@*/', src('finish.js'))}\n${['app-data.js', 'hardware.js', 'design.js', 'catalog.js', 'kits.js'].map(src).join('\n')}
 this.__k = { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose, shopLines,
-  cleanFinishLayers, finishPreset, finishPresetOf, finishColor, cleanMake, tinsFor, cleanRange, rangeProducts, TYPES, SHOP_SEEDS, finishLines };`, ctx);
+  cleanFinishLayers, finishPreset, finishPresetOf, finishColor, cleanMake, tinsFor, cleanRange, rangeProducts, TYPES, SHOP_SEEDS, finishLines,
+  screwSpots, screwZ, partDrawings, cleanPartHoles, dragShelf, dragRow, designIds, cleanLayout, solveRows, rowMin, boardFrame, toPart, fromPart };`, ctx);
 const { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose, shopLines } = ctx.__k;
 const { cleanFinishLayers, finishPreset, finishPresetOf, finishColor, cleanMake, tinsFor, cleanRange, rangeProducts, TYPES, SHOP_SEEDS, finishLines } = ctx.__k;
+const { screwSpots, screwZ, partDrawings, cleanPartHoles, dragShelf, dragRow, designIds, cleanLayout, solveRows, rowMin, boardFrame, toPart, fromPart } = ctx.__k;
 const plain = (x) => JSON.parse(JSON.stringify(x));             // the vm's arrays and objects are another realm's
 const basic = (id, extra = {}) => ({ ...BASICS.find(b => b.id === id), ...extra });
 const NL = (p) => hwRunner(pieceDesign(p), 0.018, 0.003).len;          // Kobo's basic boards: 18 mm pine, 3 mm hardboard
@@ -34,7 +36,7 @@ test('kits: every piece says what it is, and the drawers\' fronts are fronts onl
   const night = cabinetKit(basic('night')), book = cabinetKit(basic('bookcase'));
   const roles = (k) => Object.fromEntries(k.pieces.map(pc => [pc.letter[0], pc.role]));
   assert.ok(night.pieces.every(pc => typeof pc.role === 'string'));
-  assert.deepEqual(plain(roles(night)), { A: 'carcass', C: 'carcass', B: 'carcass', D: 'back', L: 'leg', F: 'box', G: 'box', H: 'box', M: 'runner', E: 'front', K: 'pull' });
+  assert.deepEqual(plain(roles(night)), { A: 'carcass', C: 'carcass', B: 'carcass', D: 'back', L: 'leg', F: 'box', G: 'box', H: 'box', M: 'runner', E: 'front', K: 'pull', W: 'screw', Z: 'screw' });
   assert.equal(roles(book).E, 'carcass');                               // a bookcase's E are its shelves
   assert.deepEqual(plain(book.moves), []);
   assert.equal(night.finish, basic('night').color);
@@ -47,8 +49,9 @@ test('kits: each drawer\'s box, front and knob share its move; its runners stay,
   assert.equal(k.moves[n - 1].name, 'Bottom drawer');
   for (let i = 0; i < n; i++) {
     assert.equal(k.moves[i].kind, 'slide');
-    const own = k.pieces.filter(pc => pc.act === i).map(pc => pc.letter[0]).sort().join('');
+    const own = k.pieces.filter(pc => pc.act === i && pc.role !== 'screw').map(pc => pc.letter[0]).sort().join('');
     assert.equal(own, 'EFFGGHK', `drawer ${i}: two sides, a front and a back, a bottom, its front and its knob`);
+    assert.match(k.pieces.filter(pc => pc.act === i && pc.role === 'screw').map(pc => pc.letter).join(''), /^(WWWW)+ZZZZ$/, `drawer ${i}: its box’s screws and its front’s`);
     assert.deepEqual(plain(k.pieces.filter(pc => pc.rail === i).map(pc => pc.letter)), ['M', 'M']);
   }
   assert.ok(k.pieces.filter(pc => /^[ABCDL]/.test(pc.letter)).every(pc => pc.act === undefined && pc.rail === undefined));
@@ -137,7 +140,8 @@ test('kits: a pair of doors, each swinging out on its own hinges about its outer
   assert.ok(!sup.some(x => /latch/i.test(x[0][0])));
   // the door's steps: its cups drilled, then hung
   const leaf = k.pieces.find(pc => pc.letter === 'Q');
-  assert.match(k.steps[leaf.step - 1].text, /hinges’ cups.*3 mm to 7 mm from the door’s hinged edge/);
+  assert.match(k.steps[1].text, /^Drill the parts.*hinges’ cups.*3 mm to 7 mm from the door’s hinged edge/);
+  assert.match(k.steps[leaf.step - 1].text, /^Press a hinge R into each cup/);
   assert.match(k.steps[leaf.step].text, /^Clip each door onto its plates.*Fit the knobs K/);
 });
 
@@ -201,9 +205,10 @@ test('kits: a drop-down flap across its row, on the row’s hinges along its bot
   assert.deepEqual(stays.slice(1), ['2', { url: 'https://www.amazon.es/dp/B0772JWJJG', amazon: true, maker: 'Emuca',
     page: 'https://www.emuca.com/es/bisagras/retenidas/retenidas-y-enganches/juego-de-compases-para-puertas-abatibles-nsdx-12757', packs: { amazon: 2, maker: 2 } }]);
   assert.match(sup.find(x => /^16 mm|screws/i.test(x[0][0]) && /hinges and stays/.test(x[1]))[1], /^about 16, for the hinges and stays$/);
-  const step = k.steps[flap.step - 1].text;
-  assert.match(step, /^Mark the hinges’ cups on the back of the flap Q, along its bottom edge, with the template/);
-  assert.match(step, /from the flap’s hinged edge, the first and last 9 cm from its ends\. .*plates to the board under it, in line with the cups/);
+  const drill = k.steps[1].text, step = k.steps[flap.step - 1].text;
+  assert.match(drill, /Mark the hinges’ cups on the back of the flap Q, along its bottom edge, with the template/);
+  assert.match(drill, /from the flap’s hinged edge, the first and last 9 cm from its ends\./);
+  assert.match(step, /plates to the board under it, in line with the cups/);
   assert.match(k.steps[flap.step].text, /^Clip the flap onto its plates.*Screw the stays X inside the sides.*Fit the knob K, in the middle, 4\.0 cm below the top edge\.$/);
   // it opens about its bottom edge's line, falling to level: its top front corner ends in front, at the hinge's height
   const mv = k.moves[0], h = 2 * (flap.mat.t[1] - mv.y), top = [0, mv.y + h, mv.z];
@@ -225,7 +230,8 @@ test('kits: a folding door: its first leaf on the side’s hinges, which carry b
   assert.deepEqual(sup.find(x => /^Hettich 46787, Centre hinge/.test(x[0][0])).slice(1), ['2', { url: 'https://www.amazon.es/dp/B009G051AO', amazon: true, maker: 'Hettich',
     page: 'https://shop.hettich.com/es_ES/p/46787', packs: { amazon: 1, maker: 10 } }]);
   assert.deepEqual(sup.find(x => /knob/i.test(x[0][0])).slice(1, 2), ['1 · sold in packs of 10']);
-  assert.match(k.steps.find(s => /centre hinges V/.test(s.text)).text, /on a folding door, the leaf by the side.*join them with the centre hinges V: drill a cup for each in both leaves with the same bit, 12 mm deep, its edge 5 mm from the edges that meet/);
+  assert.match(k.steps[1].text, /on a folding door, the leaf by the side.*Drill the centre hinges’ cups V in both leaves of each folding door with the same bit, 12 mm deep, each cup’s edge 5 mm from the edges that meet/);
+  assert.match(k.steps.find(s => /join them with the centre hinges V/.test(s.text)).text, /centre hinges V, pressed into their cups and screwed on/);
   // folding: the first leaf turns about the side's hinge line; the second turns back as far about the joint at the leaves' backs,
   // which goes round with the first. Its free edge runs along the front, the leaves meet at the joint, and never pass through each
   // other: every point round the second leaf, taken back into the first leaf's own place, stays outside it
@@ -283,8 +289,9 @@ test('kits: each lit row has its own light, a strip in its profile under the boa
   assert.equal(U[0].step, k.steps.length);
   assert.match(k.steps[k.steps.length - 1].text, /^Fit the lights: cut each strip to 70\.0 cm at its cut marks.*\(behind the doors there\).*hole in the back D/);
   const D = k.pieces.find(pc => pc.letter === 'D');
-  assert.match(k.steps[D.step - 1].text, /^Drill the 8 mm holes for the lights’ cables in the back D first, with the 8 mm bit/);
-  assert.doesNotMatch(k.steps[D.step - 1].text, /hole saw/);
+  assert.match(k.steps[1].text, /the 8 mm holes for the lights’ cables in the back D, with the 8 mm bit/);
+  assert.doesNotMatch(k.steps[1].text, /hole saw/);
+  assert.match(k.steps[D.step - 1].text, /Run a thin line of glue along the back edges of the sides and the bottom, then pin the back D on/);
   assert.equal(k.parts.find(r => r.letter === 'D').note, '3 mm back board, with 2 holes');
   assert.ok(k.tools.some(t => /^8 mm wood drill bit/.test(t[0])));
   assert.ok(!k.tools.some(t => /^Hole saw/.test(t[0])), 'the hole saw is for the design’s own holes');
@@ -507,4 +514,181 @@ test('paints for wood: a chart line its maker sells for wood says so, through to
   assert.deepEqual(['lux-s', 'synth', 'rapid'].map(id => { const v = view(proa.find(p => p.range === id)); return [v.recoat, v.solvent]; }), [[4, false], [24, true], [24, true]]);
   assert.deepEqual([view(products.find(p => p.range === 'dux-s')).solvent, view(products.find(p => p.range === 'dux-s')).recoat], [true, null], 'Bruguer gives no recoat on its pages');
   assert.deepEqual([view(products.find(p => p.range === 'acr-s')).solvent, view(products.find(p => p.range === 'elegance')).solvent], [false, false]);
+});
+
+/* ---------- Screws, holes and the parts' own drawings ---------- */
+const keyed = (k, key) => plain(k.partList).find(b => b.key === key);
+const tallCupboard = (extra = {}) => basic('bookcase', { w: 0.8, d: 0.35, h: 1.9, ...extra, make: { spec: { base: { type: 'none', h: 0 }, pull: 'knob',
+  rows: [{ h: '1fr', fill: 'open' }, { h: '1fr', fill: 'open' }, { h: '1fr', fill: 'door', shelves: 2 }], ...(extra.spec || {}) } } });
+
+test('screws: 5 cm in from each end of a joint, at most 15 cm apart, at least two (a quarter in on a short one)', () => {
+  assert.deepEqual(plain(screwSpots(0.35)), [0.05, 0.175, 0.3]);
+  assert.deepEqual(plain(screwSpots(0.07)), [0.0175, 0.0525]);
+  assert.deepEqual(plain(screwSpots(0.8, 0.25)), [0.05, 0.2833, 0.5167, 0.75]);
+  // the drawers' fronts: long enough to bite well into the front without coming through it
+  assert.deepEqual([0.018, 0.015, 0.012].map(t => screwZ(t).key), ['screws30', 'screws25', 'screws16']);
+});
+
+test('kits: each part has its own frame, its pilot holes measured from two of its edges (the bedside table)', () => {
+  const k = cabinetKit(basic('night'));
+  // 45 × 40 × 50 cm on legs 7.5 cm high: the sides 39.7 cm deep (behind the 3 mm back) and 40.7 cm high, three screws into the bottom
+  const side = keyed(k, 'side-l');
+  assert.deepEqual(side.frame, { len: 0.397, wid: 0.407, t: 0.018, faces: ['outside', 'inside'], edges: ['front', 'bottom'] });
+  assert.deepEqual(side.holes.map(o => [o.u, o.v, o.dia, o.face, o.kind]), [[0.05, 0.009, 0.003, 'outside', 'pilot'], [0.1985, 0.009, 0.003, 'outside', 'pilot'], [0.347, 0.009, 0.003, 'outside', 'pilot']]);
+  assert.deepEqual(keyed(k, 'side-r').frame.faces, ['inside', 'outside']);
+  // the top: down through it into each side, 9 mm in from its ends
+  assert.deepEqual(keyed(k, 'top').holes.map(o => [o.u, o.v, o.face]), [[0.009, 0.05, 'top'], [0.441, 0.05, 'top'], [0.009, 0.1985, 'top'], [0.441, 0.1985, 'top'], [0.009, 0.347, 'top'], [0.441, 0.347, 'top']]);
+  assert.deepEqual(keyed(k, 'bottom').holes, [], 'the bottom takes the screws: nothing to drill in it before');
+  // the drawers' fronts: the knob's hole in the middle; the screws Z from inside through the box's front, 3 cm in from its corners
+  assert.deepEqual(keyed(k, 'drawer:r1:face').holes.map(o => [o.u, o.dia, o.face, o.kind]), [[0.205, 0.005, 'front', 'pull']]);
+  assert.deepEqual(keyed(k, 'drawer:r1:front').holes.map(o => [o.u, o.v, o.face]).slice(0, 2), [[0.03, 0.03, 'back'], [0.3226, 0.03, 'back']]);
+  // parts alike share a drawing; a left and a right are mirror images, so each has its own
+  const dr = plain(partDrawings(k));
+  assert.deepEqual(dr.filter(d => d.letter === 'A').map(d => [d.label, d.count]), [['A · Sides, left', 1], ['A · Sides, right', 1]]);
+  assert.deepEqual(dr.filter(d => d.letter === 'E').map(d => [d.count, d.keys]), [[2, ['drawer:r1:face', 'drawer:r2:face']]]);
+  // a plinth's front and back are each screwed from their own face, so each has its own drawing, named for which it is; a part with
+  // nothing to drill still has one (its size), with no holes
+  const pl = plain(partDrawings(cabinetKit(tallCupboard({ spec: { base: { type: 'plinth', h: 0.07 } } })))).filter(d => d.letter === 'P');
+  assert.deepEqual(pl.map(d => [d.label, d.count, d.holes.length]), [['P · Plinth, front and back: the front one', 1, 4], ['P · Plinth, front and back: the back one', 1, 4],
+    ['P · Plinth, sides, left', 1, 0], ['P · Plinth, sides, right', 1, 0]]);
+  // a point of a part and back again
+  const f = boardFrame(0.018, 0.4, 0.3, -0.2, 0.5, 0.01), p = toPart(f, -0.209, 0.4, 0.1);
+  assert.deepEqual(plain(p), { u: 0.06, v: 0.1, face: 'outside' });
+  const back = plain(fromPart(f, p.u, p.v, p.face));
+  assert.deepEqual([back.x, back.y, back.z].map(v => Math.round(v * 1e4) / 1e4), [-0.209, 0.4, 0.1]);
+});
+
+test('kits: every screw is drilled for and bought, the shelves behind the doors’ too; the back is glued as well as pinned', () => {
+  const k = cabinetKit(tallCupboard()), W = k.pieces.filter(pc => pc.letter === 'W');
+  // 3 a side into the bottom, 3 a side down through the top, 3 a side into each of the two shelves between rows and the two behind the doors
+  assert.equal(W.length, 6 + 6 + 2 * 6 + 2 * 6);
+  assert.ok(W.every(pc => pc.role === 'screw'));
+  assert.equal(W.filter(pc => /^inner:/.test(pc.group)).length, 12, 'the shelves behind the doors are screwed too');
+  const pilots = plain(k.partList).flatMap(b => b.holes).filter(o => o.kind === 'pilot');
+  assert.equal(pilots.length, W.length, 'a pilot hole for each screw');
+  assert.equal(plain(k.supplies).find(x => x[0][0] === 'Wood screws, 4 × 40 mm')[1], '36, for the box');
+  assert.match(k.steps[1].text, /the 36 pilot holes for the screws \(W\): 3 mm, right through/);
+  assert.match(k.steps.find(s => /^Glue the bottom C/.test(s.text)).text, /3 screws W a side, 5 cm from each end and evenly between/);
+  assert.match(k.steps.find(s => /back D on/.test(s.text)).text, /Run a thin line of glue along the back edges of the sides and the bottom, then pin the back D on/);
+  // the drawers' fronts on 18 mm boards: 3.5 × 30, four a front
+  const dresser = cabinetKit(basic('dresser')), n = dresser.moves.length;
+  assert.equal(plain(dresser.supplies).find(x => x[0][0] === 'Wood screws, 3.5 × 30 mm')[1], `${4 * n}, for the fronts`);
+  assert.match(dresser.steps.find(s => /^Fix the fronts E/.test(s.text)).text, /4 screws Z \(3\.5 × 30 mm\) each/);
+});
+
+test('kits: a piece tall for its depth is fixed to the wall, its own step before the lights, unless it stands on castors', () => {
+  const k = cabinetKit(tallCupboard()), wall = k.steps.findIndex(s => /^Fix it to the wall/.test(s.text));
+  assert.equal(wall, k.steps.length - 1, 'last, with no lights');
+  assert.match(k.steps[wall - 1].text, /^Fill the screw holes/, 'after the finish');
+  assert.match(k.steps[wall].text, /two anti-tip brackets Y onto the top B at the back, 5 cm in from each side.*8 mm masonry bit, 7\.0 cm deep.*On plasterboard/);
+  const Y = k.pieces.filter(pc => pc.letter === 'Y');
+  assert.equal(Y.length, 2); assert.ok(Y.every(pc => pc.step === wall + 1 && pc.role === 'bracket'));
+  assert.equal(plain(k.supplies).find(x => x[0][0] === 'Anti-tip kit, two brackets')[1], '1 kit, 2 brackets');
+  assert.ok(k.tools.some(t => t[0] === '8 mm masonry drill bit'));
+  assert.equal(keyed(k, 'top').marks.length, 4, 'its brackets’ screws marked on the top');
+  const wide = cabinetKit(tallCupboard({ w: 1.4 }));
+  assert.equal(wide.pieces.filter(pc => pc.letter === 'Y').length, 4);
+  assert.equal(plain(wide.supplies).find(x => x[0][0] === 'Anti-tip kit, two brackets')[1], '2 kits, 4 brackets');
+  const lit = cabinetKit(tallCupboard({ spec: { rows: [{ h: '1fr', fill: 'open', led: true }, { h: '1fr', fill: 'open' }] } }));
+  assert.match(lit.steps[lit.steps.length - 2].text, /^Fix it to the wall/, 'before the lights');
+  for (const p of [basic('night'), tallCupboard({ spec: { base: { type: 'castors', h: 0.1 } } })]) {
+    const x = cabinetKit(p);
+    assert.ok(!x.steps.some(s => /^Fix it to the wall/.test(s.text)) && !x.pieces.some(pc => pc.letter === 'Y') && !x.tools.some(t => /masonry/.test(t[0])));
+  }
+});
+
+test('kits: the parts are named after their rows, so a row moved keeps its parts’ names', () => {
+  const spec = { base: { type: 'plinth', h: 0.07 }, pull: 'knob', rows: [{ id: 'r1', h: 0.3, fill: 'open' }, { id: 'r2', h: '1fr', fill: 'door' }, { id: 'r3', h: 0.2, fill: 'drawer' }] };
+  const p = basic('bookcase', { w: 0.8, d: 0.4, h: 1.2, make: { spec } }), keys = (x) => plain(cabinetKit(x).partList).map(b => b.key);
+  const before = keys(p);
+  for (const key of ['shelf:r1', 'shelf:r2', 'door:r2:0', 'door:r2:1', 'drawer:r3:face', 'drawer:r3:side-l']) assert.ok(before.includes(key), key);
+  const moved = dragRow(spec, 'r3', 0);
+  assert.deepEqual(plain(moved.rows.map(r => r.id)), ['r3', 'r1', 'r2']);
+  const after = keys({ ...p, make: { spec: cleanLayout(moved) } });
+  for (const key of ['shelf:r3', 'shelf:r1', 'door:r2:0', 'drawer:r3:face']) assert.ok(after.includes(key), key);
+  assert.ok(!after.includes('shelf:r2'), 'the door row is at the bottom now: no shelf under it');
+  assert.equal(dragRow(spec, 'r1', 0), null, 'already there');
+  assert.deepEqual(plain(designIds([{}, { id: 'r5' }, {}])), ['r6', 'r5', 'r7']);
+  assert.deepEqual(plain(designIds([{}, {}])), ['r1', 'r2']);
+});
+
+test('design: a shelf dragged snaps its top to the centimetre and leaves each row at least its least; one behind doors keeps its place', () => {
+  const p = basic('bookcase', { w: 0.8, d: 0.4, h: 0.9, make: { spec: { base: { type: 'plinth', h: 0.07 }, pull: 'knob', rows: [{ id: 'r1', h: '1fr', fill: 'open' }, { id: 'r2', h: '1fr', fill: 'open' }] } } });
+  const s = pieceDesign(p), t = 0.018;
+  // the body: 0.9 − 0.07 plinth − two 18 mm boards and a shelf, 77.6 cm, its top 88.2 cm up
+  const r = dragShelf(s, 'shelf:r1', 0.5004, t);
+  assert.ok(Math.abs(r.y - (0.51 - t / 2)) < 1e-9);
+  assert.deepEqual(plain(r.spaces), [0.372, 0.404]);
+  assert.deepEqual(plain(r.design.rows.map(x => x.h)), [0.372, 0.404]);
+  // dragged as far as it goes: one row at its least (rowMin, the owner's rule), the other the rest of the 77.6 cm
+  const least = rowMin({ fill: 'open' }, t), rest = Math.round((0.776 - least) * 10000) / 10000;
+  assert.deepEqual(plain(dragShelf(s, 'shelf:r1', 2, t).spaces), [least, rest]);
+  assert.deepEqual(plain(dragShelf(s, 'shelf:r1', -1, t).spaces), [rest, least]);
+  assert.equal(dragShelf(s, 'shelf:r2', 0.5, t), null, 'no shelf under the bottom row');
+  // the kit puts the shelf where the drag left it
+  const k = cabinetKit({ ...p, make: { spec: cleanLayout(r.design) } });
+  assert.ok(Math.abs(k.pieces.find(pc => pc.key === 'shelf:r1').mat.t[1] - r.y) < 1e-9);
+  // two drawers stack on their runners: nothing between them to drag
+  const drawers = pieceDesign(basic('dresser', { make: { spec: { base: { type: 'legs', h: 0.1 }, pull: 'knob', rows: [{ id: 'r1', h: '1fr', fill: 'drawer' }, { id: 'r2', h: '1fr', fill: 'drawer' }] } } }));
+  assert.equal(dragShelf(drawers, 'shelf:r1', 0.4, t), null);
+  // a shelf behind the doors: kept in its row's shelfAt, its underside from the row's bottom, 10 cm clear of the next
+  const q = basic('bookcase', { w: 0.8, d: 0.4, h: 0.9, make: { spec: { base: { type: 'plinth', h: 0.07 }, pull: 'knob', rows: [{ id: 'r1', h: '1fr', fill: 'door', shelves: 2 }] } } });
+  const qs = pieceDesign(q), row = solveRows(qs, t).rows[0], m = dragShelf(qs, 'inner:r1:0', row.y0 + 0.3 + t / 2, t);
+  assert.equal(m.design.rows[0].shelfAt[0], 0.3);
+  const S = cabinetKit({ ...q, make: { spec: cleanLayout(m.design) } }).pieces.filter(pc => pc.letter === 'S').map(pc => pc.mat.t[1]).sort((a, b) => a - b);
+  assert.ok(Math.abs(S[0] - (row.y0 + 0.3 + t / 2)) < 1e-9);
+  const up = dragShelf(qs, 'inner:r1:0', 5, t), b1 = up.design.rows[0].shelfAt[1];
+  assert.ok(Math.abs(up.design.rows[0].shelfAt[0] - (b1 - t - 0.1)) < 1e-4, 'stops 10 cm under the next');
+});
+
+test('cleanPartHoles: only holes it can read, on parts Kobo names, within their limits', () => {
+  assert.equal(cleanPartHoles(null), null); assert.equal(cleanPartHoles({}), null); assert.equal(cleanPartHoles([1]), null);
+  const out = plain(cleanPartHoles({
+    'side-l': { holes: [{ id: 'h1', u: 0.1, v: 0.2, dia: 0.5, depth: 1, face: 'outside' }, { id: 'h1', u: 0.1, v: 0.1 }, { id: 'x', u: 0, v: 0 }, { id: 'h2', u: 'a', v: 0 },
+      { id: 'h3', u: 0.05, v: 0.05, face: 'sideways' }, { id: 'h4', u: 9, v: 0 }] },
+    bogus: { holes: [{ id: 'h1', u: 0, v: 0 }] }, 'shelf:r2': 'nope', 'door:r1:4': { holes: [{ id: 'h1', u: 0, v: 0 }] },
+  }));
+  assert.deepEqual(out, { 'side-l': { holes: [{ id: 'h1', face: 'outside', u: 0.1, v: 0.2, dia: 0.12, depth: 0.05 }, { id: 'h3', u: 0.05, v: 0.05, dia: 0.008, depth: null }] } });
+  const many = (n) => ({ holes: Array.from({ length: n }, (_, i) => ({ id: `h${i + 1}`, u: 0.1, v: 0.01 * i })) });
+  assert.equal(plain(cleanPartHoles({ top: many(13) })).top.holes.length, 12);
+  const six = plain(cleanPartHoles(Object.fromEntries(['side-l', 'side-r', 'top', 'bottom', 'back', 'plinth-f'].map(k => [k, many(12)]))));
+  assert.equal(Object.values(six).reduce((a, x) => a + x.holes.length, 0), 60);
+  assert.ok(plain(cleanMake({ parts: { top: many(1) } })).parts.top, 'a piece keeps them');
+});
+
+test('kits: a maker’s hole stays where it is on its part when the part moves; one that can’t be made is said', () => {
+  const hole = { id: 'h1', face: 'top', u: 0.2, v: 0.1, dia: 0.035, depth: null };
+  const spec = { base: { type: 'plinth', h: 0.07 }, pull: 'knob', rows: [{ id: 'r1', h: '1fr', fill: 'open' }, { id: 'r2', h: '1fr', fill: 'open' }] };
+  const p = basic('bookcase', { w: 0.8, d: 0.4, h: 0.9, make: { spec, parts: { 'shelf:r1': { holes: [hole] } } } });
+  const k = cabinetKit(p), mine = keyed(k, 'shelf:r1').holes.find(o => o.kind === 'mine');
+  assert.deepEqual([mine.u, mine.v, mine.dia, mine.depth, mine.face, mine.id], [0.2, 0.1, 0.035, null, 'top', 'h1']);
+  assert.equal(k.pieces.find(pc => pc.key === 'shelf:r1').cut.filter(x => x.mine).length, 1, 'cut right through in the 3D');
+  assert.deepEqual(plain(k.partChecks), []);
+  const moved = dragShelf(pieceDesign(p), 'shelf:r1', 0.4, 0.018), k2 = cabinetKit({ ...p, make: { ...p.make, spec: cleanLayout(moved.design) } });
+  const mine2 = keyed(k2, 'shelf:r1').holes.find(o => o.kind === 'mine');
+  assert.deepEqual([mine2.u, mine2.v], [0.2, 0.1]);
+  // on a part taken out, too near an edge, on one of Kobo's own holes
+  const gone = cabinetKit({ ...p, make: { ...p.make, spec: { ...spec, rows: [spec.rows[1]] } } });
+  assert.deepEqual(plain(gone.partChecks.map(c => c.code)), ['part-hole-gone']);
+  assert.ok(!keyed(gone, 'shelf:r1'));
+  const edge = cabinetKit({ ...p, make: { ...p.make, parts: { 'shelf:r1': { holes: [{ ...hole, u: 0.01, dia: 0.008 }] } } } });
+  assert.deepEqual(plain(edge.partChecks.map(c => [c.code, c.key, c.id])), [['part-hole-edge', 'shelf:r1', 'h1']]);
+  const night = basic('night'), clash = cabinetKit({ ...night, make: { parts: { 'drawer:r1:front': { holes: [{ id: 'h1', face: 'back', u: 0.03, v: 0.03, dia: 0.008, depth: null }] } } } });
+  assert.deepEqual(plain(clash.partChecks.map(c => c.code)), ['part-hole-clash']);
+});
+
+test('kits: a finish on the parts, flat, before it’s put together: after the drilling, with a touch-up at the end', () => {
+  const night = basic('night'), layers = preset('painted', '#123456');
+  const k = cabinetKit({ ...night, make: { finish: { layers, when: 'before' } } }), after = cabinetKit({ ...night, make: { finish: { layers } } });
+  assert.equal(k.finishing.when, 'before'); assert.equal(after.finishing.when, 'after');
+  const n = k.steps.findIndex(s => /^Glue the bottom C/.test(s.text)) - 2;          // the finish's own steps, after the cutting and the drilling
+  assert.equal(n, 3, 'the sanding, the primer and the paint');
+  assert.equal(k.steps.length, after.steps.length + 1, 'the same steps, and the touch-up');
+  assert.match(k.steps[2].text, /^Lay the parts flat on battens.*Sand everything.*masking tape.*glue doesn’t hold on paint/, 'taped after the sanding');
+  assert.match(k.steps[3].text, /^Prime the parts.*Do one face at a time/); assert.ok(!/one face at a time/.test(k.steps[4].text), 'said once, with the first coat');
+  assert.ok(k.steps.slice(2, 2 + n).every(s => s.boards && !/drawer|unclip|unscrew/i.test(s.text)), 'the parts, apart: nothing to take off');
+  assert.match(k.steps[2 + n].text, /^Glue the bottom C/);
+  assert.match(k.steps[k.steps.length - 1].text, /^Fill the screws’ heads with wood filler.*touch it up with a little of the paint/);
+  assert.match(after.steps[2].text, /^Glue the bottom C/);
+  assert.ok(plain(cleanFinishLayers({ layers, when: 'before' })).when === 'before' && !('when' in plain(cleanFinishLayers({ layers, when: 'later' }))));
 });

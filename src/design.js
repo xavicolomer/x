@@ -66,15 +66,34 @@ function designRow(r) {
       if (r.hinge === 'left' || r.hinge === 'right') out.hinge = r.hinge;
     }
     if (isFinite(sh) && sh >= 1) out.shelves = Math.min(3, Math.round(sh));
+    // where its shelves were dragged to: each shelf's underside, up from the row's bottom (innerShelves checks they fit)
+    if (out.shelves && Array.isArray(r.shelfAt) && r.shelfAt.length === out.shelves && r.shelfAt.every(v => isFinite(dNum(v))))
+      out.shelfAt = r.shelfAt.map(v => Math.round(dClamp(v, 0, 2.5, 0) * 10000) / 10000);
   }
   if (r.led === true && fill !== 'drawer') out.led = true;
+  // its id, once something hangs on it (a maker's holes on its parts, a drag that moved it): designIds
+  if (typeof r.id === 'string' && DESIGN_ROW_ID.test(r.id)) out.id = r.id;
   return out;
 }
+/* A row's id: r1, r2… Rows have none until something needs them to stay put (designIds); a row with none is known by where it is. */
+const DESIGN_ROW_ID = /^r[1-9]\d{0,2}$/;
+/* Each row's id, from the top: the ids they keep, and for the others the next numbers not taken; with none kept, r1, r2… from the top.
+   The parts of a row are named after it (kits.js: shelf:r2, door:r3:0…), so a maker's holes and a dragged shelf stay with their row
+   when another row moves or goes. */
+function designIds(rows) {
+  const kept = rows.map(r => (r.id && DESIGN_ROW_ID.test(r.id) ? r.id : null));
+  if (!kept.some(Boolean)) return rows.map((_, i) => `r${i + 1}`);
+  let n = Math.max(...kept.filter(Boolean).map(id => Number(id.slice(1))));
+  return kept.map(id => id || `r${++n}`);
+}
+/* The same rows with their ids written in, so they keep them from now on (a drag, a maker's holes). */
+const designWithIds = (s) => { const ids = designIds(s.rows); return { ...s, rows: s.rows.map((r, i) => ({ ...r, id: ids[i] })) }; };
 /* What p.make.spec keeps: the layout, cleaned like anything read from storage. Null when there's none. The lights' tone is kept only
    when it isn't the usual warm one. */
 function cleanLayout(m) {
   if (!m || typeof m !== 'object' || !Array.isArray(m.rows) || !m.rows.length) return null;
-  const rows = m.rows.slice(0, DESIGN_ROWS).map(designRow);
+  const rows = m.rows.slice(0, DESIGN_ROWS).map(designRow), seen = new Set();
+  for (const r of rows) { if (r.id && seen.has(r.id)) delete r.id; else if (r.id) seen.add(r.id); }
   const out = { base: designBase(m.base), rows, pull: DESIGN_PULLS.includes(m.pull) ? m.pull : 'knob', drawerLen: designDrawerLen(m.drawerLen),
     holes: (Array.isArray(m.holes) ? m.holes : []).map(designHole).filter(Boolean).slice(0, DESIGN_HOLES) };
   if (DESIGN_LED_TONES.includes(m.ledTone) && m.ledTone !== 'warm') out.ledTone = m.ledTone;
@@ -135,7 +154,7 @@ function solveRows(s, t) {
   rows.forEach((r, i) => {
     out.push({ ...r, y0: y - hs[i], y1: y, h: hs[i] });
     y -= hs[i];
-    if (divAfter[i]) { dividers.push({ y0: y - t, y1: y }); y -= t; }
+    if (divAfter[i]) { dividers.push({ y0: y - t, y1: y, after: i }); y -= t; }
   });
   return { baseH, t, rows: out, dividers, ok: hs.every(v => v >= 0.03) };
 }
@@ -214,8 +233,8 @@ function designChecks(s, ctx) {
   if (!lay.ok) add('error', 'rows-fit', 'rows', `The rows don’t fit in the body: it’s ${uLen(h - baseH - 2 * t)} inside, less ${uMm(t)} for each board between rows.`);
   lay.rows.forEach((r, i) => {
     // the drawer's box is 4 cm lower than its opening (kits.js), so 9 cm is a box 5 cm tall inside: less isn't a drawer anyone uses
-    if (r.fill === 'drawer' && lay.ok && (r.h < 0.09 || r.h > 0.4))
-      add('error', 'drawer-opening', `rows/${i}`, `Drawer ${i + 1} from the top would open ${uLen(r.h, 'cut')} high; drawers need ${uLen(0.09, 'in')} to ${uLen(0.4, 'in')}, so the drawer inside is at least ${uLen(0.05, 'in')} tall.`);
+    if (r.fill === 'drawer' && lay.ok && r.h < 0.09)
+      add('error', 'drawer-opening', `rows/${i}`, `Drawer ${i + 1} from the top would open ${uLen(r.h, 'cut')} high; drawers need at least ${uLen(0.09, 'in')}, so the drawer inside is at least ${uLen(0.05, 'in')} tall.`);
   });
   const run = drawers.length ? hwRunner(s, t, tb) : null;
   if (run) {
@@ -236,6 +255,14 @@ function designChecks(s, ctx) {
     const [lo, hi] = run.sides || [null, null];
     if ((lo !== null && t < lo - 1e-6) || (hi !== null && t > hi + 1e-6))
       add('error', 'runner-sides', 'runners', `These runners take drawer sides ${lo !== null && hi !== null ? `${uMm(lo)} to ${uMm(hi)}` : lo !== null ? `at least ${uMm(lo)}` : `at most ${uMm(hi)}`} thick, and the drawers’ sides would be ${uMm(t)}: choose a board that fits, or other runners.`);
+    // a tall drawer isn't wrong (pans, toys, blankets), so it's said, not refused: what limits it is what its runners carry. The
+    // 40 cm that used to be an error here had no source; checking what a drawer holds against its runners is in BACKLOG.
+    const carries = run.part ? hwNum(run.part.load) : null;
+    lay.rows.forEach((r, i) => {
+      if (r.fill === 'drawer' && lay.ok && r.h > 0.4)
+        add('warn', 'drawer-tall', `rows/${i}`, `Drawer ${i + 1} from the top opens ${uLen(r.h, 'cut')} high and can hold a lot${carries
+          ? `: its runners carry ${carries} kg, so keep what goes in it lighter than that` : ''}.`);
+    });
     // a drawer's box is 4 cm lower than its opening (kits.js): the runners' rail has to fit on its side
     if (run.railH && !RUNNERS[run.key].under) lay.rows.forEach((r, i) => {
       if (r.fill === 'drawer' && lay.ok && r.h >= 0.09 && r.h - 0.04 < run.railH - 1e-9)
@@ -280,8 +307,8 @@ function designChecks(s, ctx) {
         : `A door ${uLen(lf.w, 'cut')} wide is too narrow to hang: make it wider, or leave the row open.`);
       else if (!many && lf.w > DOOR_ONE + 1e-9) add('warn', 'door-wide', path, `One door ${uLen(lf.w, 'cut')} wide is heavy on its hinges and swings far into the room: make it a pair (doors: 2), or a folding door (opens: fold).`);
     }
-    if (r.shelves && (r.h - r.shelves * t) / (r.shelves + 1) < 0.1 - 1e-9)
-      add('error', 'door-shelves', path, `${r.shelves} shelves behind the ${what} in row ${i + 1} would leave ${uLen((r.h - r.shelves * t) / (r.shelves + 1), 'cut')} between them: leave at least ${uLen(0.1, 'in')}, with fewer shelves or a taller row.`);
+    if (r.shelves && innerGap(r, t) < 0.1 - 1e-9)
+      add('error', 'door-shelves', path, `${r.shelves} shelves behind the ${what} in row ${i + 1} would leave ${uLen(innerGap(r, t), 'cut')} between them: leave at least ${uLen(0.1, 'in')}, with fewer shelves or a taller row.`);
     // a handle runs up a door by its free edge, and across a flap by its top
     if (s.pull === 'handle' && !HINGES[s.hinges].push && !hwPull('handle', o === 'down' ? lf.w : lf.h).ok)
       add('error', 'door-handle-fit', path, o === 'down' ? `The shortest handle doesn’t fit across a flap ${uLen(lf.w, 'in')} wide, with ${uLen(0.02, 'in')} of flap beside it each side: use knobs, or make it wider.`
@@ -344,10 +371,75 @@ function designChecks(s, ctx) {
       }
     }
   });
-  if (h > 3 * d && h > 0.9) add('warn', 'tip', 'size', 'It’s tall for its depth: fix it to the wall so it can’t tip over.');
+  if (tipsOver(d, h)) add('warn', 'tip', 'size', 'It’s tall for its depth: fix it to the wall so it can’t tip over.');
   const span = w - 2 * t, sag = lay.rows.some(r => r.fill !== 'drawer') ? shelfSags(span, t, ctx.material) : null;
   if (sag) add('warn', 'sag', 'rows', `Shelves ${uLen(span)} wide sag under books in this board; keep them under ${uLen(sag)}, or use a thicker board.`);
   return out;
+}
+/* Tall for its depth: more than three times as tall as it's deep, and over 90 cm. The check warns ('tip'), and How it's made fixes
+   such a piece to the wall (cabinetKit), unless it stands on castors. */
+function tipsOver(d, h) { return h > 3 * d && h > 0.9; }
+/* Where the shelves behind a door row's doors are (r: a row as solveRows places it), for boards t thick: each shelf's underside, up
+   from the row's bottom. Where they were dragged to (shelfAt) while they still fit in the row in order, else evenly spaced. */
+function innerShelves(r, t) {
+  const n = r.shelves || 0, at = r.shelfAt, even = Array.from({ length: n }, (_, i) => ((r.h - n * t) / (n + 1)) * (i + 1) + t * i);
+  if (!Array.isArray(at) || at.length !== n) return even;
+  const ok = at.every((v, i) => v >= 0 && v <= r.h - t + 1e-9 && (i === 0 || v >= at[i - 1] + t - 1e-9));
+  return ok ? at.slice() : even;
+}
+/* The smallest space a door row's shelves leave: under the first, between two, over the last. */
+function innerGap(r, t) {
+  const b = innerShelves(r, t);
+  return Math.min(...b.map((v, i) => v - (i ? b[i - 1] + t : 0)), r.h - (b.length ? b[b.length - 1] + t : 0));
+}
+/* The least a row can be dragged down to (a shelf dragged up or down squeezes the rows each side of it), for boards t thick: the
+   smallest opening its fill still works in. TODO(owner): a maker's rule. As it stands, the checks' own limits: an open row 10 cm (a
+   paperback), a drawer 9 cm (designChecks' least, a box 5 cm deep inside), a door row 21 cm (a door needs 20 cm for its two hinges,
+   with its gaps) or more for the shelves behind it, 10 cm round each. Should an open row keep room for something taller? Should a
+   drawer keep the room its runners' rail needs (hwRunner's railH)? */
+function rowMin(row, t) {
+  if (row.fill === 'drawer') return 0.09;
+  if (row.fill === 'door') return Math.max(0.21, ((row.shelves || 0) + 1) * 0.1 + (row.shelves || 0) * t);
+  return 0.1;
+}
+/* A shelf dragged to height y (its centre, from the floor) in How it's made, for boards t thick (key: kits.js's name for it):
+   - shelf:<row id>: the board under that row, between it and the next. The two rows take their new heights in metres; the rows in
+     shares ("1fr") keep theirs, since what they share is the same. Its top is snapped to the whole centimetre from the floor.
+   - inner:<row id>:<i>: the i-th shelf behind a door row's doors (from the bottom). Its underside is snapped to the whole centimetre
+     from the row's bottom, and kept in the row's shelfAt.
+   Each is kept between its neighbours, each row at least rowMin and each shelf with 10 cm round it. Returns the design, the shelf's
+   centre and the two spaces each side of it, or null when it can't move (no room, or no such shelf). */
+function dragShelf(s, key, y, t) {
+  const lay = solveRows(s, t), ids = designIds(s.rows), r4 = (v) => Math.round(v * 10000) / 10000;
+  const div = /^shelf:(r\d+)$/.exec(key || ''), inn = /^inner:(r\d+):(\d)$/.exec(key || '');
+  if (div) {
+    const i = ids.indexOf(div[1]), a = lay.rows[i], b = lay.rows[i + 1];
+    if (i < 0 || !b || !lay.ok || (s.rows[i].fill === 'drawer' && s.rows[i + 1].fill === 'drawer')) return null;
+    const lo = b.y0 + rowMin(s.rows[i + 1], t) + t, hi = a.y1 - rowMin(s.rows[i], t);
+    if (lo > hi + 1e-9) return null;
+    const top = Math.min(hi, Math.max(lo, Math.round((y + t / 2) * 100) / 100)), hA = r4(a.y1 - top), hB = r4(top - t - b.y0);
+    const rows = s.rows.map((r, j) => (j === i ? { ...r, h: hA } : j === i + 1 ? { ...r, h: hB } : r));
+    return { design: { ...s, rows }, y: top - t / 2, spaces: [hA, hB] };
+  }
+  if (inn) {
+    const i = ids.indexOf(inn[1]), k = Number(inn[2]), r = lay.rows[i];
+    if (i < 0 || !lay.ok || r.fill !== 'door' || !(k < (r.shelves || 0))) return null;
+    const b = innerShelves(r, t), lo = (k ? b[k - 1] + t : 0) + 0.1, hi = (k < b.length - 1 ? b[k + 1] : r.h) - t - 0.1;
+    if (lo > hi + 1e-9) return null;
+    b[k] = r4(Math.min(hi, Math.max(lo, Math.round((y - t / 2 - r.y0) * 100) / 100)));
+    const rows = s.rows.map((x, j) => (j === i ? { ...x, shelfAt: b } : x));
+    return { design: { ...s, rows }, y: r.y0 + b[k] + t / 2, spaces: [r4((k < b.length - 1 ? b[k + 1] : r.h) - b[k] - t), r4(b[k] - (k ? b[k - 1] + t : 0))] };
+  }
+  return null;
+}
+/* A row dragged to another place in the column (to: its index from the top), its doors or drawers with it: the rows keep their ids
+   (written in from now on), so their parts keep their names and a maker's holes on them. Null when it doesn't move. */
+function dragRow(s, id, to) {
+  const w = designWithIds(s), i = w.rows.findIndex(r => r.id === id), j = Math.max(0, Math.min(w.rows.length - 1, Math.round(to)));
+  if (i < 0 || i === j) return null;
+  const rows = w.rows.slice(), [r] = rows.splice(i, 1);
+  rows.splice(j, 0, r);
+  return { ...w, rows };
 }
 /* Where the hinges' plates are screwed to a side (left or right) of a design laid out as lay, for boards t thick of a material: the
    box each takes on that side, [y0, y1] up and [z0, z1] front to back, behind the door's thickness at each hinge on that side. Only
@@ -383,7 +475,8 @@ function applyDesignPatch(s, ops) {
         const i = last === '-' ? parent.length : Number(last);
         if (!Number.isInteger(i) || i < 0 || i > parent.length - (op.op === 'add' ? 0 : 1)) throw 0;
         if (op.op === 'add') parent.splice(i, 0, op.value);
-        else if (op.op === 'replace') parent[i] = op.value;
+        // a row replaced whole keeps its id: the model never sends one, and a maker's holes hang on it
+        else if (op.op === 'replace') parent[i] = parent === doc.rows && parent[i] && parent[i].id && op.value && typeof op.value === 'object' && !op.value.id ? { ...op.value, id: parent[i].id } : op.value;
         else parent.splice(i, 1);
       } else if (op.op === 'remove') {
         if (!(last in parent) || (parent === doc && last !== 'holes' && last !== 'drawerLen')) throw 0;

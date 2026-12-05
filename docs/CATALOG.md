@@ -124,6 +124,14 @@ What How it's made says to buy besides boards and the hardware library's parts (
 
 To pick one: on amazon.es, a product whose own details (Size, Number of Pieces) say the size the line asks for, in stock, well reviewed, sold or sent by Amazon where there's a choice, read on its own page rather than in the search results. All were read so on 3 December 2026. Recheck them now and then, as listings come and go (the 3.5 × 25 mm screws were down to their last five that day), and change the ASIN and the description together.
 
+Added on 4 December 2026, with the screws and holes each part is drilled with:
+
+| Line | Product | Amazon | Why |
+| --- | --- | --- | --- |
+| Anti-tip kit (`antitip`) | TOX Kipp-Stopp 01160130: 2 brackets, 2 plugs, 2 wall screws 5 × 60, 4 screws 4 × 16, 2 washers; sold by Amazon, about €2.60 | B0C37HP687 | A piece more than three times as tall as it's deep and over 90 cm (`tipsOver`) is fixed to the wall, one kit up to 1.2 m wide (`WALL_ONE`), two over. TOX gives no measurements of the bracket, so the 3D draws it roughly |
+| Wood screws 3.5 × 30 (`screws30`) | fischer Power-Fast II, 3.5 × 30 mm, 90 in a pack | B08GM2S1NT | A drawer's front screwed through an 18 mm box front: a 25 mm screw would bite only 7 mm. Boards under 17 mm keep the 3.5 × 25 |
+| 8 mm masonry bit (`TOOLS.masonry`) | none yet | — | For the anti-tip kit's plugs. No one listing checked, so the line has no link (BACKLOG) |
+
 ## Finishes
 
 A cabinet's finish (How it's made, Parts: sanding, primer, paint, oil, varnish) buys its paint from the charts (above: a line marked `wood`) and everything else from `SUPPLIES` and `TOOLS`, with the numbers Shopping counts by in `FINISH_STUFF` (`src/kits.js`). Each was read on its own amazon.es listing and its maker's page on 4 December 2026; where a maker gives a range, Kobo counts the low end of the coverage and waits the long end, so nobody runs short or paints too soon.

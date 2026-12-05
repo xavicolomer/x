@@ -227,11 +227,11 @@ test('fixings, supplies and tools: each one product’s own Amazon listing, neve
   const { SUPPLIES, TOOLS, products } = JSON.parse(JSON.stringify(vm.runInContext('({ SUPPLIES, TOOLS, products: [...toolProducts(), ...fixingProducts()] })', kc)));
   const listing = /^https:\/\/www\.amazon\.es\/dp\/[A-Z0-9]{10}$/;
   for (const [k, e] of [...Object.entries(SUPPLIES), ...Object.entries(TOOLS)]) {
-    if (e[1] === null) { assert.equal(k, 'legs', `${k}: only the legs wait for a product`); continue; }
+    if (e[1] === null) { assert.ok(['legs', 'masonry'].includes(k), `${k}: only the legs and the masonry bit wait for a product`); continue; }
     assert.match(e[1][0], listing, k); assert.ok(e[1][1].length > 8, `${k}: says what the product is`);
   }
   assert.equal(SUPPLIES.knobs[1][0], 'https://www.amazon.es/dp/B0D31WM4ZY');       // the library's own part, from hardware.json
-  assert.equal(products.length, Object.keys(TOOLS).length + Object.keys(SUPPLIES).length - 1);
+  assert.equal(products.length, Object.keys(TOOLS).length + Object.keys(SUPPLIES).length - 2);
   assert.ok(products.every(p => listing.test(p.url) && p.shop === 'Amazon' && p.price === null));
   assert.ok(!/amazon\.es\/s\?|s\?k=/.test(src('kits.js') + src('app-data.js')), 'no Amazon search left in the kits');
 });

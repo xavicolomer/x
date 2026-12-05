@@ -78,7 +78,9 @@ const koboTheme = createTheme({
     MuiMenuItem: { styleOverrides: { root: { fontSize: 14.5, minHeight: 40 } } },
     MuiTooltip: { defaultProps: { arrow: false }, styleOverrides: { tooltip: { backgroundColor: K.fg, fontSize: 12.5, fontWeight: 600, borderRadius: 8 } } },
     // Dialogs (DESIGN.md, Dialogs): room around everything, a calm title, the buttons together at the bottom right
-    MuiDialog: { defaultProps: { scroll: 'paper' }, styleOverrides: { paper: { borderRadius: 14, boxShadow: K.elev, margin: 16, width: 'calc(100% - 32px)' } } },
+    // a full-screen one (KoboDialog's full, on a phone) keeps MUI's own: no margin, no corners, the whole screen
+    MuiDialog: { defaultProps: { scroll: 'paper' }, styleOverrides: { paper: ({ ownerState }) => (ownerState.fullScreen ? {}
+      : { borderRadius: 14, boxShadow: K.elev, margin: 16, width: 'calc(100% - 32px)' }) } },
     // 28 px of room at the sides, 20 px on phones (760 px and narrower, as everywhere in Kobo)
     MuiDialogTitle: { styleOverrides: { root: { fontSize: 21, fontWeight: 600, letterSpacing: '-.01em', padding: '24px 28px 8px', '@media (max-width:760px)': { paddingInline: 20 } } } },
     MuiDialogContent: { styleOverrides: { root: { padding: '8px 28px 16px', '@media (max-width:760px)': { paddingInline: 20 } } } },

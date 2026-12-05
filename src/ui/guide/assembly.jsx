@@ -40,7 +40,7 @@ function asmGrainUV(geo) {
      the colour (kit.finish), painted on boards that take paint (MDF, melamine, a frame's moulding), stained into the grain on the
      others, as the room draws furniture (oakLike);
    - the drawers' boxes and the back: the board as it comes, in both;
-   - the doors: as the fronts; the runners, hinges, latches and handles or knobs: metal; castors: dark; legs: wood, the finish's in Real; a piece used whole: its finish;
+   - the doors: as the fronts; the runners, hinges, latches, handles or knobs, screws and wall brackets: metal; castors: dark; legs: wood, the finish's in Real; a piece used whole: its finish;
    - a light (an LED strip in its profile): its own in every look, Drawing's too, since it takes its light's colour as it comes on (asmDraw).
    Made for each kit (into mats, disposed with it); the board textures are shared (boardTexture, finish.js). */
 function asmLookMats(kit, pc, mats) {
@@ -56,7 +56,7 @@ function asmLookMats(kit, pc, mats) {
       roughness: look.kind === 'varnish' ? 0.3 : look.kind === 'oil' ? 0.5 : L.rough }))
     : kit.wall || main === 'mdf' || main === 'melamine' ? mk(std(fin, 0.5)) : mk(oakLike(fin)));
   switch (role) {
-    case 'runner': case 'pull': case 'hinge': case 'latch': case 'stay': return { textured: mk(new THREE.MeshLambertMaterial({ color: 0xa9a8a3 })),
+    case 'runner': case 'pull': case 'hinge': case 'latch': case 'stay': case 'screw': case 'bracket': return { textured: mk(new THREE.MeshLambertMaterial({ color: 0xa9a8a3 })),
       real: mk(new THREE.MeshStandardMaterial({ color: 0xb4b3ae, metalness: 0.75, roughness: 0.32 })) };
     case 'castor': return { textured: mk(new THREE.MeshLambertMaterial({ color: 0x3d3d3b })), real: mk(std(0x303030, 0.6)) };
     case 'light': { const own = (m) => { m.userData.base = m.color.clone(); return mk(m); };
@@ -90,6 +90,7 @@ function asmApplyLook() {
   for (const pc of st.pieces) {
     pc.mesh.material = look === 'drawing' ? (pc.whole ? ASM_MAT.whole : pc.looks.drawing || ASM_MAT.face) : pc.looks[look];
     pc.lines.visible = !real; pc.mesh.castShadow = pc.mesh.receiveShadow = real;
+    if (pc.dots) pc.dots.visible = !real;
     for (const sl of pc.slides || []) { sl.m.material = pc.mesh.material; sl.l.visible = !real; sl.m.castShadow = sl.m.receiveShadow = real; }
   }
   if (st.wall) { st.wall.material = real ? st.wallReal : ASM_MAT.wall; st.wall.receiveShadow = real; }
@@ -135,6 +136,7 @@ function asmKit() {
   ctl.addEventListener('change', asmDraw);
   r.domElement.addEventListener('dblclick', asmDouble);
   r.domElement.addEventListener('pointerdown', asmDown); r.domElement.addEventListener('pointerup', asmUp); r.domElement.addEventListener('pointermove', asmHover);
+  r.domElement.addEventListener('pointercancel', asmCancel);
   const root = new THREE.Group(), dashes = new THREE.LineSegments(new THREE.BufferGeometry(), ASM_MAT.dash);
   s.add(root, dashes);
   asm = { r, s, cam, ctl, root, dashes, sun, hemi, amb, ground, env: null, el: null, ctrl: null, pad: 0 };
@@ -151,9 +153,11 @@ function asmResize() {
 }
 /* Which pieces show, and how: every piece apart on the slider ("All", and the step that cuts them); in a step, those fixed in an
    earlier one in place (and faint), its own apart, the later ones not yet. Something made several times (the drawers) is shown
-   being made once: its repeats wait for the next step. */
+   being made once: its repeats wait for the next step. The steps on the parts alone (cutting, drilling, a finish put on flat: a
+   step's boards) show only the boards, apart. */
 function asmHow(pc, st) {
   const s = st.step, step = s && st.kit.steps[s - 1];
+  if (s && step.boards) return pc.key ? 'apart' : 'hidden';
   if (!s || step.all) return 'apart';
   if (pc.step === s) return pc.rep ? 'hidden' : 'apart';
   return pc.step < s ? 'fixed' : 'hidden';
@@ -165,7 +169,7 @@ function asmDraw() {
   const dash = [], W = A.el.clientWidth, H = A.el.clientHeight;
   for (const pc of st.pieces) {
     const how = pc.how = asmHow(pc, st), e = how === 'apart' ? st.e : 0, mv = asmApartBy(pc, st);
-    pc.obj.visible = how !== 'hidden';
+    pc.obj.visible = how !== 'hidden' && !(pc.role === 'screw' && st.look === 'real');
     pc.obj.position.copy(pc.base).addScaledVector(mv, e);
     pc.lines.material = how === 'fixed' ? ASM_MAT.faint : ASM_MAT.edge;
     pc.at.copy(pc.home).addScaledVector(mv, e);
@@ -181,6 +185,8 @@ function asmDraw() {
       pc.obj.quaternion.copy(q).multiply(pc.quat);
       pc.at.copy(pc.home).sub(from).applyQuaternion(q).add(to).addScaledVector(mv, e);
     }
+    // being dragged (asmDragMove): up or down with what's fixed to it
+    if (st.drag && st.drag.dy && st.drag.on(pc)) { pc.obj.position.y += st.drag.dy; pc.at.y += st.drag.dy; }
     // a light: its strip takes its light's colour as it comes on (and glows, in Real); its spot light goes where the strip is
     if (act && act.kind === 'light') {
       const m = pc.mesh.material, col = st.cols[pc.act];
@@ -273,6 +279,24 @@ function asmGoStep(s, e) {
   st.step = s; st.setStep(s);
   asmTo(e ?? (s ? 1 : Math.max(st.e, st.kit.apart || 0.6)));
 }
+/* A board's holes drawn on it (kits.js: each { u, v, face, dia }, measured on the board's own frame): a thin disc on its face, in the
+   board's own place (its geometry is centred on it), for each hole not cut through it in the 3D. Null when there are none. */
+const ASM_HOLE = { kobo: new THREE.MeshBasicMaterial({ color: 0x141414 }), mine: new THREE.MeshBasicMaterial({ color: K.accent }) };
+function asmHoleDots(pc) {
+  const f = pc.frame, list = pc.holes.filter(o => !o.cut);
+  if (!list.length) return null;
+  const g = new THREE.Group();
+  for (const o of list) {
+    const at = fromPart(f, o.u, o.v, o.face), out = f.faces.indexOf(o.face) === 0 ? -1 : 1, geo = new THREE.CylinderGeometry(o.dia / 2, o.dia / 2, 0.0006, o.dia > 0.02 ? 28 : 12);
+    if (f.thin === 'x') geo.rotateZ(Math.PI / 2); else if (f.thin === 'z') geo.rotateX(Math.PI / 2);
+    const m = new THREE.Mesh(geo, o.kind === 'mine' ? ASM_HOLE.mine : ASM_HOLE.kobo), lift = 0.0004 * out, ax = f.thin === 'x' ? 0 : f.thin === 'y' ? 1 : 2;
+    m.position.set(at.x - f.c[0], at.y - f.c[1], at.z - f.c[2]);
+    m.position.setComponent(ax, m.position.getComponent(ax) + lift);
+    m.userData.hole = o;
+    g.add(m);
+  }
+  return g;
+}
 /* Build the scene for a kit in the shared renderer. Returns the state the drawing works from. */
 function asmBuild(kit, tags, setStep, setX) {
   const A = asm;
@@ -290,12 +314,14 @@ function asmBuild(kit, tags, setStep, setX) {
       new THREE.LineDashedMaterial({ color: 0x6a6a66, dashSize: 0.02, gapSize: 0.012 }));
     ol.material.userData.own = true; ol.computeLineDistances(); A.root.add(ol);
   }
-  const hardware = new Set(['runner', 'pull', 'castor', 'hinge', 'latch', 'light', 'stay']);
+  const hardware = new Set(['runner', 'pull', 'castor', 'hinge', 'latch', 'light', 'stay', 'screw', 'bracket']);
   const pieces = kit.pieces.map(pc => {
     const geo = pc.geo(), obj = new THREE.Group(), lines = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), ASM_MAT.edge);
     if (!pc.whole && !hardware.has(pc.role)) asmGrainUV(geo);
     const mesh = new THREE.Mesh(geo, pc.whole ? ASM_MAT.whole : ASM_MAT.face);
     obj.add(mesh, lines);
+    const dots = pc.holes && pc.frame ? asmHoleDots(pc) : null;
+    if (dots) obj.add(dots);
     // a runner's moving rails, drawn only when its drawer opens (not parts: the list counts the runner once): the inner one goes
     // with the drawer; full-extension runners have a middle one that goes half as far
     let slides = null;
@@ -314,7 +340,7 @@ function asmBuild(kit, tags, setStep, setX) {
     geo.computeBoundingBox();
     const home = geo.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(pc.mat);
     A.root.add(obj);
-    return { ...pc, obj, mesh, lines, slides, looks: asmLookMats(kit, pc, mats), base, quat, home, at: home.clone() };
+    return { ...pc, obj, mesh, lines, slides, dots, looks: asmLookMats(kit, pc, mats), base, quat, home, at: home.clone() };
   });
   // the Real look's sun and its shadow: aimed at the piece, wide enough for it all the way apart; on the floor, or on the wall for a frame
   A.root.updateMatrixWorld(true);
@@ -366,27 +392,117 @@ function asmPlay(which, to) {
 /* Each kind of move's icons, shut and open (or off and on). */
 const ASM_MOVE_ICONS = { slide: [PanelBottomCloseIcon, PanelBottomOpenIcon], swing: [DoorClosedIcon, DoorOpenIcon], fold: [DoorClosedIcon, DoorOpenIcon],
   flap: [PanelTopCloseIcon, PanelTopOpenIcon], light: [LightbulbOffIcon, LightbulbIcon] };
-/* The piece under the pointer: the nearest one it meets, so a drawer behind a side panel isn't reached through it. */
-function asmPick(e) {
-  const A = asm, st = asmState; if (!A || !st) return null;
-  const b = A.r.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
+/* The ray under the pointer, and the piece it meets first (and where), so a drawer behind a side panel isn't reached through it. */
+function asmRay(e) {
+  const A = asm, b = A.r.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
   ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1), A.cam);
-  const hit = ray.intersectObjects(st.pieces.filter(pc => pc.obj.visible).map(pc => pc.mesh), false)[0];
-  return hit ? st.pieces.find(x => x.mesh === hit.object) || null : null;
+  return ray;
 }
-/* A tap (not a drag that turns the view) on a part that moves (a drawer) opens or shuts it; the pointer shows which parts do. */
+function asmHit(e) {
+  const A = asm, st = asmState; if (!A || !st) return null;
+  const hit = asmRay(e).intersectObjects(st.pieces.filter(pc => pc.obj.visible).map(pc => pc.mesh), false)[0];
+  const pc = hit && st.pieces.find(x => x.mesh === hit.object);
+  return pc ? { pc, point: hit.point.clone() } : null;
+}
+const asmPick = (e) => { const h = asmHit(e); return h ? h.pc : null; };
+/* A tap (not a drag that turns the view) on a part that moves (a drawer) opens or shuts it; on a board of a Kobo cabinet that doesn't
+   move, it opens the board's drawing (drawing.jsx). The pointer shows which parts do something. */
 let asmPress = null;
-function asmDown(e) { asmPress = e.button === 0 ? { x: e.clientX, y: e.clientY } : null; }
+const asmTappable = (st, pc) => !!pc && (pc.act !== undefined || (!!pc.key && !!st.kit.partList));
+/* Dragging in the 3D, in someone's own piece with its parts together: a shelf up or down (dragShelf in design.js; the shelves behind
+   the doors too, with the doors open), a drawer's front or a door to another row (dragRow; with everything shut). What's fixed to it
+   (its screws: group) goes with it, and a label says what it will be. A press on one holds the view still: up or down more than
+   ASM_DRAG px drags it, sideways hands the press back to the view (which turns from where the press began). Let go: the design is
+   saved (kit.choose: one step of the studio's undo) and the guide built again, its parts named after their rows so the maker's holes
+   go with them. */
+const ASM_DRAG = 4;
+function asmDragOf(st, pc) {
+  const kit = st.kit;
+  if (!pc || !pc.key || !kit.choose || !kit.design || !asmNow || asmNow.kit !== kit || st.e > 0.02) return null;
+  if (/^(shelf:r\d+|inner:r\d+:\d)$/.test(pc.key)) return dragShelf(kit.design, pc.key, pc.frame.c[1], kit.t) ? { kind: 'shelf', key: pc.key } : null;
+  const m = /^(?:drawer:(r\d+):face|door:(r\d+):\d)$/.exec(pc.key);
+  return m && st.open.every(o => Math.abs(o) < 0.01) ? { kind: 'row', id: m[1] || m[2] } : null;
+}
+function asmDown(e) {
+  asmPress = e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
+  const A = asm, st = asmState; if (!asmPress || !A || !st) return;
+  const hit = asmHit(e), g = hit && asmDragOf(st, hit.pc);
+  if (!g) return;
+  // the drag runs on an upright plane through where it was pressed, facing the eye
+  const n = new THREE.Vector3().subVectors(A.cam.position, hit.point); n.y = 0;
+  if (n.lengthSq() < 1e-8) n.set(0, 0, 1);
+  asmPress.grab = { ...g, pc: hit.pc, plane: new THREE.Plane().setFromNormalAndCoplanarPoint(n.normalize(), hit.point), y0: hit.point.y, on: false };
+  A.ctl.enabled = false;
+}
+function asmDragMove(e, p, g) {
+  const A = asm, st = asmState, kit = st.kit, dx = e.clientX - p.x, dy = e.clientY - p.y;
+  if (!g.on) {
+    if (Math.abs(dy) > ASM_DRAG && Math.abs(dy) >= Math.abs(dx)) g.on = true;
+    else { if (Math.abs(dx) > ASM_DRAG) { p.grab = null; A.ctl.enabled = true; } return; }
+  }
+  const q = asmRay(e).ray.intersectPlane(g.plane, new THREE.Vector3()); if (!q) return;
+  const y = g.pc.frame.c[1] + q.y - g.y0;
+  A.r.domElement.style.cursor = 'grabbing';
+  if (g.kind === 'shelf') {
+    const r = dragShelf(kit.design, g.key, y, kit.t);
+    g.result = r && Math.abs(r.y - g.pc.frame.c[1]) > 1e-6 ? r : null;
+    st.drag = { on: (pc) => pc.key === g.key || pc.group === g.key, dy: r ? r.y - g.pc.frame.c[1] : 0 };
+    asmTip(e, r ? `${uLen(r.spaces[0], 'cut')} above, ${uLen(r.spaces[1], 'cut')} below` : 'There’s no room to move this shelf');
+  } else {
+    // the row it lands in: the one its middle is over now (from the top)
+    const lay = solveRows(kit.design, kit.t), rows = lay.rows, top = rows[0].y1, bottom = rows[rows.length - 1].y0, at = Math.min(top, Math.max(bottom, y));
+    const ids = designIds(kit.design.rows), from = ids.indexOf(g.id), to = Math.max(0, rows.findIndex(r => at >= r.y0 - 1e-9 && at <= r.y1 + 1e-9));
+    g.to = to;
+    // with it: its row's boards and their screws, and what opens with it (its knob, its runners, its hinges: the same move)
+    const pre = `${/^drawer:/.test(g.pc.key) ? 'drawer' : 'door'}:${g.id}:`, mv = g.pc.act;
+    st.drag = { on: (pc) => (pc.key || pc.group || '').startsWith(pre) || (mv !== undefined && (pc.act === mv || pc.rail === mv)), dy: at - g.pc.frame.c[1] };
+    asmTip(e, to === from ? 'It stays in its row' : `To row ${to + 1} of ${rows.length}, from the top`);
+  }
+  asmDraw();
+}
+function asmDragEnd(g) {
+  const st = asmState; if (!st) return;
+  const kit = st.kit, design = g.kind === 'shelf' ? g.result && g.result.design : g.to !== undefined ? dragRow(kit.design, g.id, g.to) : null;
+  st.drag = null; asmTipHide();
+  if (!design || !kit.choose || !asmNow || asmNow.kit !== kit) { asmDraw(); return; }
+  kit.choose({ spec: cleanLayout(designWithIds(design)) });
+  openAssembly(kit.source(), true);
+}
+function asmCancel() {
+  const A = asm, st = asmState; asmPress = null;
+  if (A) A.ctl.enabled = true;
+  if (st && st.drag) { st.drag = null; asmTipHide(); asmDraw(); }
+}
+/* The label beside the pointer while something is dragged. */
+function asmTip(e, text) {
+  const A = asm; if (!A || !A.el) return;
+  let t = A.tip;
+  if (!t) {
+    t = A.tip = document.createElement('div'); t.setAttribute('role', 'status');
+    Object.assign(t.style, { position: 'absolute', zIndex: 3, pointerEvents: 'none', whiteSpace: 'nowrap', padding: '4px 8px', borderRadius: '6px',
+      background: K.fg, color: '#fff', font: `600 12.5px ${K.mono}` });
+  }
+  if (t.parentNode !== A.el) A.el.appendChild(t);
+  const b = A.el.getBoundingClientRect();
+  t.textContent = text; t.style.left = `${Math.min(e.clientX - b.left + 14, b.width - 10 - t.offsetWidth)}px`; t.style.top = `${Math.max(4, e.clientY - b.top - 36)}px`; t.hidden = false;
+}
+function asmTipHide() { if (asm && asm.tip) asm.tip.hidden = true; }
 function asmUp(e) {
-  const st = asmState, p = asmPress; asmPress = null;
-  if (!st || !p || !st.open.length || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5) return;
+  const st = asmState, p = asmPress, A = asm; asmPress = null;
+  if (A) A.ctl.enabled = true;
+  if (p && p.grab && p.grab.on) { asmDragEnd(p.grab); return; }
+  if (!st || !p || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5) return;
   const pc = asmPick(e);
   if (pc && pc.act !== undefined) asmPlay([pc.act], st.openTo[pc.act] === 1 ? 0 : 1);
+  else if (pc && pc.key && st.kit.partList) partDialog(st.kit, pc.key);
 }
 function asmHover(e) {
-  const A = asm, st = asmState; if (!A || !st || e.buttons || e.pointerType === 'touch') return;
-  const pc = st.open.length ? asmPick(e) : null;
-  A.r.domElement.style.cursor = pc && pc.act !== undefined ? 'pointer' : '';
+  const A = asm, st = asmState; if (!A || !st) return;
+  const p = asmPress;
+  if (p && p.grab && (e.buttons & 1)) { asmDragMove(e, p, p.grab); return; }
+  if (e.buttons || e.pointerType === 'touch') return;
+  const pc = asmPick(e);
+  A.r.domElement.style.cursor = asmDragOf(st, pc) ? 'grab' : asmTappable(st, pc) ? 'pointer' : '';
 }
 /* The materials the last kit's looks were made of (asmLookMats): the scene's own go with disposeTree. */
 function asmDisposeLooks() {
@@ -849,9 +965,9 @@ function AsmKindChips({ kit, which, title, kinds }) {
    library's paints for wood, or any furniture paint in a colour), a button to add a layer, and advice on what goes together. Each
    change goes through kit.choose like the runners, and rebuilds the guide: the steps, Shopping and the Real look follow, and the
    studio gives the piece the finish's colour in the room. Someone else's piece shows its finish as it is, with nothing to change. */
-function asmFinishSet(kit, layers) {
+function asmFinishSet(kit, layers, when = kit.finishing.when) {
   if (!kit.choose || !asmNow || asmNow.kit !== kit) return;
-  kit.choose({ finish: layers ? cleanFinishLayers({ layers }) : null });
+  kit.choose({ finish: layers ? cleanFinishLayers({ layers, when }) : null });
   openAssembly(kit.source(), true);
 }
 // the line goes in the paint's name ("Dux enamel, gloss, Rojo Inglés", as the steps say it), so the shop is the maker's name alone
@@ -937,6 +1053,13 @@ function AsmFinish({ kit }) {
         </AsmList>
       )}
       {paint && <AsmFinishPaint kit={kit} layers={layers} l={paint} />}
+      {layers.length > 0 && (can
+        ? <FormControlLabel sx={{ mx: 0, gap: 3, alignItems: 'flex-start' }} label={<Box sx={{ pt: 1 }}>
+            <Typography variant="body2" sx={{ fontWeight: 700 }}>Finish the parts flat, before putting it together</Typography>
+            <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0 }}>Easier to do well, and nothing to take apart after: the steps keep the glued edges bare and end with a touch-up.</Typography>
+          </Box>}
+          control={<Switch checked={F.when === 'before'} onChange={(e) => asmFinishSet(kit, layers, e.target.checked ? 'before' : 'after')} slotProps={{ input: { 'data-ga': 'finish-when' } }} />} />
+        : F.when === 'before' && <AsmNote>The parts are finished flat, before it’s put together.</AsmNote>)}
       {can && more.length > 0 && (
         <Box>
           <Button variant="outlined" size="small" startIcon={<PlusIcon size={16} />} aria-haspopup="menu" aria-expanded={addAt ? 'true' : 'false'} onClick={(e) => setAddAt(e.currentTarget)} data-ga="finish-add">Add a layer</Button>
@@ -961,10 +1084,16 @@ function AsmParts({ kit }) {
       <AsmH>Parts</AsmH>
       {kit.alike && <AsmNote>{kit.alike}</AsmNote>}
       <AsmList>
-        {kit.parts.map((p, i) => (
-          <AsmRow key={`${p.letter}-${i}`} lead={<AsmTag>{p.letter}</AsmTag>} title={p.name} small={[p.size, p.each, p.note].filter(Boolean).join(' · ')}
-            end={<>{p.go && <Link component="button" type="button" data-whole={p.letter} onClick={() => wholeBy(p.letter)} sx={{ fontSize: 12.5, fontWeight: 700 }}>Its guide</Link>}<Num sx={{ flex: 'none' }}>× {p.count}</Num></>} />
-        ))}
+        {kit.parts.map((p, i) => {
+          // a Kobo cabinet's board has its drawing (drawing.jsx): its holes, where each is, to drill it
+          const drawn = p.key && kit.partList && kit.partList.find(b => b.row === p.key);
+          return (
+            <AsmRow key={`${p.letter}-${i}`} lead={<AsmTag>{p.letter}</AsmTag>} title={p.name} small={[p.size, p.each, p.note].filter(Boolean).join(' · ')}
+              end={<>{p.go && <Link component="button" type="button" data-whole={p.letter} onClick={() => wholeBy(p.letter)} sx={{ fontSize: 12.5, fontWeight: 700 }}>Its guide</Link>}
+                {drawn && <Link component="button" type="button" data-ga="part-drawing" onClick={() => partDialog(kit, drawn.key)} sx={{ fontSize: 12.5, fontWeight: 700, flex: 'none' }}>Its drawing</Link>}
+                <Num sx={{ flex: 'none' }}>× {p.count}</Num></>} />
+          );
+        })}
       </AsmList>
       {kit.boards && (
         <>
@@ -1078,7 +1207,7 @@ function AsmShopping({ kit }) {
       </Box>
       <Box>
         <Button variant="outlined" startIcon={<DownloadIcon size={16} />} disabled={busy || !on.length} onClick={download} data-ga="shop-pdf">
-          {busy ? 'Making the PDF…' : 'Download the list as a PDF'}
+          {busy ? 'Making the PDF…' : kit.partList ? 'Download the list and parts as a PDF' : 'Download the list as a PDF'}
         </Button>
       </Box>
       {disc && <AsmNote>{disc}</AsmNote>}
@@ -1109,6 +1238,21 @@ function shopSheet(kit, on) {
         strips: st.list.map(s => ({ cuts: s.cuts.map(c => ({ len: c.len, joined: !!c.joined, label: `${c.letter} ${uLen(c.len, 'cut')}` })) })) });
     }
   }
+  // each part's drawing (partDrawings, as Parts shows them: drawing.jsx), when the boards are Kobo's to cut: its outline to scale, its
+  // holes and marks, and their table, written in the person's units (the bits in mm)
+  const drawn = kit.partList ? partDrawings(kit) : [];
+  if (drawn.length) {
+    cuts.push({ kind: 'parts', title: 'Each part, to drill', sub: 'Every hole and mark to scale, measured from the two edges each part names, the heavy lines on its drawing. Dashed holes are drilled from the other face, filled ones go right through.',
+      rows: [], parts: drawn.map(d => {
+        const f = d.frame, heads = ['Hole', `From the ${f.edges[0]} edge`, `From the ${f.edges[1]} edge`, 'Bit', 'Depth', 'Face', 'For'];
+        return { title: `${d.label}${d.count > 1 ? ` × ${d.count}` : ''}`, size: `${uLen(f.len, 'cut')} × ${uLen(f.wid, 'cut')}, ${mm(f.t)} mm thick`,
+          seen: `Seen from its ${f.faces[1]} face; measured from its ${f.edges[0]} edge (on the left) and its ${f.edges[1]} edge (at the bottom).`,
+          len: f.len, wid: f.wid, lenText: uLen(f.len, 'cut'), widText: uLen(f.wid, 'cut'), heads, bare: d.holes.length || d.marks.length ? '' : PART_BARE,
+          holes: d.holes.map((o, i) => ({ u: o.u, v: o.v, r: o.dia / 2, through: o.depth === null, far: o.face === f.faces[0], mine: o.kind === 'mine',
+            cells: [String(i + 1), partMm(o.u), partMm(o.v), partBit(o.dia), o.depth === null ? 'through' : partMm(o.depth), o.face, o.label] })),
+          marks: d.marks.map((m, i) => ({ u: m.u, v: m.v, cells: [`+${i + 1}`, partMm(m.u), partMm(m.v), 'mark', '', m.face, m.label] })) };
+      }) });
+  }
   const parts = kit.parts.reduce((t, p) => t + p.count, 0);
   // The QR code at the top: a printed list leads back to the project on Kobo, at Kobo's own address whatever copy made the PDF, with
   // tags that let Analytics count those visits (gaCampaign, analytics.js). A guide with no address (one from the studio: someone's
@@ -1117,7 +1261,8 @@ function shopSheet(kit, on) {
   const qr = kit.route ? { url: `https://app.kobo.design/?${QR_TAGS}#${kit.route}`, label: 'Scan to see it in 3D on Kobo' }
     : { url: `https://kobo.design/?${QR_TAGS}`, label: 'Scan to plan your own home on Kobo' };
   return {
-    paper: imperial() ? 'letter' : 'a4', title: kit.title, sub: P && P.owner ? `By ${P.by}` : '', facts: [kit.dims, plural(parts, 'part')].filter(Boolean).join(' · '),
+    paper: imperial() ? 'letter' : 'a4', what: drawn.length ? 'Shopping list and parts' : 'Shopping list',
+    title: kit.title, sub: P && P.owner ? `By ${P.by}` : '', facts: [kit.dims, plural(parts, 'part')].filter(Boolean).join(' · '),
     url: kit.route ? `https://app.kobo.design/#${kit.route}` : '', qr, date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), site: 'kobo.design',
     groups, totalLabel: unpriced ? 'Total, where Kobo has a price' : 'Total', total: priced.length ? euro(priced.reduce((t, l) => t + l.price, 0)) : '',
     note: unpriced ? `Kobo has no price for ${plural(unpriced, 'thing')} on this list: ${unpriced === 1 ? 'its shop shows it' : 'their shops and Amazon show them'}.` : '',
@@ -1129,9 +1274,9 @@ async function shopDownload(kit, on) {
   if (!S.downloads) { toast('Downloading files isn’t available here.'); return; }
   try {
     const { shopPdf } = await import('./pdf/shop-pdf.js');
-    const blob = await shopPdf(shopSheet(kit, on));
+    const sheet = shopSheet(kit, on), blob = await shopPdf(sheet);
     const name = String(kit.title).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Kobo';
-    await S.downloads.save({ filename: `${name}, shopping list.pdf`, data: blob });
+    await S.downloads.save({ filename: `${name}, ${sheet.what.toLowerCase()}.pdf`, data: blob });
     track('shop_pdf');
   } catch (e) { toast('Couldn’t make the PDF just now. Try again.'); }
 }
