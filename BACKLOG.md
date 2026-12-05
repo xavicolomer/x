@@ -87,7 +87,8 @@ Each works today. The comment above each function sets out the options.
   bent); no console errors. `npm test` 149/149. Not run: the browser tests (`tests/`). Not checked: a real phone, a piece with
   doors and shelves behind them, and the numbers against a real shelf: load one of Kobo's 80 cm pine shelves with books and
   measure it.
-- **Every fitting's screws and holes** (5 December 2026; not built into `dist/`, not committed, not deployed). The runners on
+- **Every fitting's screws and holes** (live on 5 December 2026, 278d529, built as 2a6430c; the live page matches `dist/web`, and
+  the live bedside table's guide drills 20 pilots for its runners' screws Z2 and screws its runners on Hettich's holes). The runners on
   Hettich's holes (box and drawer sides, every length), the hidden runners' rear pins and front locking devices (Hettich 9144597,
   their 3.5 × 20 screws), the hinges' screws beside their cups and their plates' holes, the push latch's holes, the castors' plate
   holes, the legs' plates and the lights' profile screws, each from its maker's drawing (docs/CATALOG.md, "Where the fittings are

@@ -99,7 +99,7 @@ Live since 2026-12-05 (7632e95):
 - The checks say so too: shelves that bend under books (with the longest that wouldn't), and a drawer whose runners can't carry it full of clothes. That replaces the tall-drawer warning.
 - Fixed the same day (89b352d): a shop product's How it's made opens from its own address on a fresh load, as a shared link or the shop list PDF's QR code opens it, with the projects made with it. Before, a KALLAX's link went back to Explore.
 
-Built on 2026-12-05, not live yet (nothing deployed until the owner says so):
+Live since 2026-12-05 (278d529, built as 2a6430c):
 
 - Every fitting is screwed where its maker's drawing says: the drawer runners on Hettich's holes for each length (the hidden ones with their rear pins and front locking devices), the hinges beside their cups and their plates on their own holes, the push latch, the castors' plates and the lights' profiles; the legs' plates are marked. Each part's drawing shows those holes (2 mm, not right through), the steps say which screw goes where, and Shopping counts the screws from them, a size each.
 
