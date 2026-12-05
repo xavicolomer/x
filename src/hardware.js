@@ -34,10 +34,16 @@ function hwRunner(s, t, tb) {
   lens.forEach((L, i) => { if (need(i) <= room + 1e-9 && L <= cap + 1e-9 && (at < 0 || L > lens[at])) at = i; });
   const shortest = lens.reduce((a, L, i) => (L < lens[a] ? i : a), 0), i = at < 0 ? shortest : at, len = lens[i];
   const box = R.under ? len - (part && hwNum(part.shorter) !== null ? part.shorter : 0.01) : len;
+  // where it's screwed at this length (null where the sheet doesn't say): the points from the front (hwRunnerHoles)
+  const pts = (list) => { const a = at_(list, i); return Array.isArray(a) && a.length && a.every(v => hwNum(v) !== null) ? a : null; };
+  const line = part && part.screwLine && hwNum(part.screwLine.at) !== null ? part.screwLine : null, cab = pts('cabinetHoles');
   return { key, part, len, ok: at >= 0, gap: part && hwNum(part.gap) !== null ? part.gap : R.gap, railH: part ? hwNum(part.railH) : null,
     reach: t + len, behind: room - len, box, need: need(i), shortest: lens[shortest], shortestNeed: need(shortest),
     ref: (part && (at_('refs', i) || part.ref)) || null, url: (part && (at_('urls', i) || part.url)) || null, amazon: (part && at_('amazon', i)) || null,
-    sides: part && Array.isArray(part.sides) ? part.sides : null };
+    sides: part && Array.isArray(part.sides) ? part.sides : null,
+    holes: cab && line ? { cabinet: cab, drawer: pts('drawerHoles'), before: hwNum(part.screwBefore) || 0, line, railFront: hwNum(part.railFront),
+      pin: part.rearPin && ['dia', 'deep', 'in', 'up'].every(k => hwNum(part.rearPin[k]) !== null) ? part.rearPin : null } : null,
+    lock: R.under ? hwParts('lock').find(p => Array.isArray(p.for) && p.for.includes(key)) || null : null };
 }
 /* The leg for a base h tall: an adjustable one whose range takes h, else the one nearest it. off: how far it is from h. */
 function hwLeg(h) {

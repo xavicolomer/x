@@ -32,6 +32,7 @@ Each works today. The comment above each function sets out the options.
 | Which faces of a cabinet its finish covers | `finishFaces`, `src/kits.js` | Both faces of the box's boards and their front edge, both faces and every edge of the fronts and doors, the back's front face, the drawers' boxes bare. It sets every tin Shopping counts, and Real draws a back or a box finished only when it counts. The owner's rule to write |
 | How small a row can be dragged | `rowMin`, `src/design.js` | The checks' own limits: an open row 10 cm, a drawer 9 cm, a door row 21 cm or 10 cm round each shelf behind it, whichever is more. The owner's rule to write (should an open row keep room for something taller, a drawer its runners' rail?) |
 | When a shelf's sag is too much | `sagVerdict`, `src/hardware.js` | The shelf calculators' line: up to 1/600 of the span months on is fine (green), up to 1/300 worth watching (amber), more red, and the `sag` check. The owner's rule to write (judge the day it's loaded or months on? a floor for short shelves, where a millimetre is hard to see?) |
+| How the fittings' screws are pre-drilled | `fitPilot`, `src/kits.js` | A 2 mm bit, as deep as the screw goes less the fitting's 2 mm, stopping at least 4 mm short of the far face: 14 mm in an 18 mm board, blind. The owner's rule to write (a bigger bit in hardwood or plywood? none at all in chipboard, as some makers do? one depth for all?) |
 | Which pictures of a piece are refused | `pictureVerdict`, `infra/lambda/pictures.mjs` | Strict: any moderation label at 50% or more, any face Rekognition is 90% sure of covering over 1% of the picture. The owner's call (4 December 2026): ship it strict, then tune it from the `picture check` log lines and the Feedback about wrong refusals |
 
 ## 4. Built, not yet checked for real
@@ -86,6 +87,18 @@ Each works today. The comment above each function sets out the options.
   bent); no console errors. `npm test` 149/149. Not run: the browser tests (`tests/`). Not checked: a real phone, a piece with
   doors and shelves behind them, and the numbers against a real shelf: load one of Kobo's 80 cm pine shelves with books and
   measure it.
+- **Every fitting's screws and holes** (5 December 2026; not built into `dist/`, not committed, not deployed). The runners on
+  Hettich's holes (box and drawer sides, every length), the hidden runners' rear pins and front locking devices (Hettich 9144597,
+  their 3.5 × 20 screws), the hinges' screws beside their cups and their plates' holes, the push latch's holes, the castors' plate
+  holes, the legs' plates and the lights' profile screws, each from its maker's drawing (docs/CATALOG.md, "Where the fittings are
+  screwed"), drawn on the parts' drawings as 2 mm blind pilots (Z, Z1–Z3) or marks, counted in the drill step and Shopping. The
+  hinge plates now come apart away from the board they're screwed to (they used to fly out through it). `npm test` 154/154; both
+  browser tests on the check build (e2e-offline 75, e2e-aws 81). Checked on the dev server (a check build), in imperial: the
+  bedside table's left side (its runners' holes at 46, 174 and 238 mm, the table's depths 9/16″), its drill and runner steps; a
+  cupboard with lit doors on castors (steps 2, 8 and 11, the plates, the 26 screws Z in its parts); no console errors. Not
+  checked: a real runner screwed on its holes (Hettich's sheet is for a front laid on; Kobo adds the front's thickness), the
+  Quadro drawer without a notch in its back (Kobo's reading of Hettich's drawing: its back stands on the bottom), the 3.5 × 16
+  screws in KA and Quadro runners, whose sheets ask for 4 mm, at 375 px, and the PDF's drawings with the new holes.
 - **Describe it** (3 December 2026; deployed 4 December 2026, switched off: the live `config.json` has no `design`). Before it goes
   live: the owner creates a DeepSeek key for Kobo and stores it in Parameter Store from their own shell (`infra/README.md`,
   "Describe it"; on 4 December there was no `/kobo/deepseek-key`); then a look at the dialog on the dev server
@@ -173,7 +186,8 @@ Roughly in the order the product needs them:
   bought as "furniture legs", with no link (never a search) and no card in the Catalogue. Emuca's visible legs on amazon.es come
   at fixed heights (Alumix: 8, 10 and 12 cm; on 3 December 2026 only the 10 cm chrome one, 2039711, was in stock), and Kobo's
   basic pieces stand on 7.5 cm (bedside table) and 13.5 cm (chest of drawers). Either their legs snap to a leg Kobo can sell, or
-  an adjustable visible leg covering those heights goes in the library like any other part.
+  an adjustable visible leg covering those heights goes in the library like any other part. The drawings mark where each leg's plate
+  goes (its centre 5 cm in from the bottom's edges), with no holes: a leg's own plate decides them.
 - **What castors must carry** (`castorLoad` in `src/hardware.js`): today the piece's weight plus 30 kg, over three castors (one
   can be off an uneven floor). How full a toy chest gets, and how much margin, is a maker's call to make there; the Load look's `LOAD_USES` could be that rule's numbers.
 - **Search by meaning, later.** The prompt carries the library whole (12 parts, under 1,000 characters, as each kind's range).
@@ -214,8 +228,11 @@ Roughly in the order the product needs them:
   - On a phone, a finish step's text covers most of the model (a long step always did; the finish steps are among the longest).
 - **Parts and holes, what's next** (after 5 December 2026):
   - The room's 3D draws only a design's own round holes (`s.holes`), not the screws' or a maker's holes on a part.
-  - Exact screw positions for the hinges' plates and the runners where `hardware.json` doesn't give them: the drawings mark where
-    each goes, with no hole distances.
+  - The fittings whose holes no drawing gives yet: the X91N hinge's plate (1011207: its drawing wasn't read, so it keeps a mark),
+    the roller runners' drawer part (Hettich doesn't dimension it: its screws go in its own holes, counted as "about"), the
+    flap stays (screwed on their own template, not drawn) and legs (see "Legs").
+  - Listings for the 3.5 × 20 mm screws (the hidden runners' locking devices) and the 2 mm wood drill bit: amazon.es couldn't be
+    read on 5 December 2026, so both lines have no link.
   - The anti-tip bracket's real size (TOX gives none; it's drawn roughly), and a listing for the 8 mm masonry bit (none checked:
     the line has no link).
   - Dowels or confirmat screws instead of wood screws; a DXF or CNC export of the drawings.

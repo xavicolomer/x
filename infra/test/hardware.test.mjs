@@ -147,7 +147,7 @@ test('the library: every part from its maker’s page, its numbers in metres and
   const pos = (v, hi) => v === null || v === undefined || (typeof v === 'number' && v > 0 && v <= hi);
   for (const p of lib.parts) {
     const who = `${p.id}`;
-    assert.match(p.id, /^[a-z]+-[\w.-]+$/, who); assert.ok(['runner', 'leg', 'castor', 'handle', 'knob', 'hinge', 'latch', 'stay', 'led'].includes(p.kind), who);
+    assert.match(p.id, /^[a-z]+-[\w.-]+$/, who); assert.ok(['runner', 'leg', 'castor', 'handle', 'knob', 'hinge', 'latch', 'stay', 'led', 'lock'].includes(p.kind), who);
     assert.ok(p.maker && p.ref && p.name, who); assert.match(p.url, /^https:\/\//, who); assert.match(p.checked, /^\d{4}-\d{2}-\d{2}$/, who);
     assert.equal(p.price, undefined, `${who}: no prices`);
     // an Amazon listing is a product page (never a search), with the date it was checked
@@ -161,7 +161,16 @@ test('the library: every part from its maker’s page, its numbers in metres and
       for (const k of ['refs', 'urls', 'minInside', 'amazon']) if (p[k]) assert.equal(p[k].length, p.lengths.length, `${who}: one ${k} a length`);
       for (const k of ['railH', 'gap']) assert.ok(pos(p[k], 0.1), `${who}: ${k}`);
       assert.ok(pos(p.load, 200), who);
+      // where it's screwed: for each length, the points along it from the front, inside the runner and going back
+      for (const k of ['cabinetHoles', 'drawerHoles']) if (p[k]) {
+        assert.equal(p[k].length, p.lengths.length, `${who}: one ${k} a length`);
+        p[k].forEach((a, i) => assert.ok(a.length >= 2 && a.every((v, j) => v > 0 && v < p.lengths[i] && (!j || v > a[j - 1])), `${who}: ${k} ${p.lengths[i]}`));
+      }
+      if (p.cabinetHoles) assert.ok(['rail', 'side', 'bottom'].includes(p.screwLine.from) && pos(p.screwLine.at, 0.05) && p.screwBefore >= 0 && p.screwBefore < 0.02, `${who}: screw line`);
     }
+    if (p.kind === 'lock') assert.ok(p.for.every(k => Object.hasOwn(RUNNERS, k) && RUNNERS[k].under) && p.screws.every(v => pos(v, 0.2)) && pos(p.back, 0.05), who);
+    if (p.screws && p.kind === 'hinge') assert.ok(p.screws.length === 2 && p.screws.every(v => pos(v, 0.1)), `${who}: screws`);
+    if (p.plateHoles !== undefined) assert.ok([].concat(p.plateHoles).every(v => pos(v, 0.1)), `${who}: plate holes`);
     if (p.kind === 'leg') assert.ok(p.adjust ? p.adjust[0] < p.adjust[1] && pos(p.adjust[1], 1) : pos(p.h, 1) && p.h, who);
     if (p.kind === 'castor') { assert.ok(pos(p.h, 0.3) && p.h, who); assert.ok(pos(p.wheel, 0.3) && pos(p.load, 1000), who); }
     // a kit: four castors, some of them with brakes
@@ -242,11 +251,11 @@ test('fixings, supplies and tools: each one product’s own Amazon listing, neve
   const { SUPPLIES, TOOLS, products } = JSON.parse(JSON.stringify(vm.runInContext('({ SUPPLIES, TOOLS, products: [...toolProducts(), ...fixingProducts()] })', kc)));
   const listing = /^https:\/\/www\.amazon\.es\/dp\/[A-Z0-9]{10}$/;
   for (const [k, e] of [...Object.entries(SUPPLIES), ...Object.entries(TOOLS)]) {
-    if (e[1] === null) { assert.ok(['legs', 'masonry'].includes(k), `${k}: only the legs and the masonry bit wait for a product`); continue; }
+    if (e[1] === null) { assert.ok(['legs', 'masonry', 'screws20', 'bit2'].includes(k), `${k}: only the legs, the 3.5 × 20 screws and the masonry and 2 mm bits wait for a product`); continue; }
     assert.match(e[1][0], listing, k); assert.ok(e[1][1].length > 8, `${k}: says what the product is`);
   }
   assert.equal(SUPPLIES.knobs[1][0], 'https://www.amazon.es/dp/B0D31WM4ZY');       // the library's own part, from hardware.json
-  assert.equal(products.length, Object.keys(TOOLS).length + Object.keys(SUPPLIES).length - 2);
+  assert.equal(products.length, Object.keys(TOOLS).length + Object.keys(SUPPLIES).length - 4);
   assert.ok(products.every(p => listing.test(p.url) && p.shop === 'Amazon' && p.price === null));
   assert.ok(!/amazon\.es\/s\?|s\?k=/.test(src('kits.js') + src('app-data.js')), 'no Amazon search left in the kits');
 });

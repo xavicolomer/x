@@ -53,7 +53,7 @@ test('kits: each drawer\'s box, front and knob share its move; its runners stay,
     assert.equal(k.moves[i].kind, 'slide');
     const own = k.pieces.filter(pc => pc.act === i && pc.role !== 'screw').map(pc => pc.letter[0]).sort().join('');
     assert.equal(own, 'EFFGGHK', `drawer ${i}: two sides, a front and a back, a bottom, its front and its knob`);
-    assert.match(k.pieces.filter(pc => pc.act === i && pc.role === 'screw').map(pc => pc.letter).join(''), /^(WWWW)+ZZZZ$/, `drawer ${i}: its box’s screws and its front’s`);
+    assert.match(k.pieces.filter(pc => pc.act === i && pc.role === 'screw').map(pc => pc.letter).join(''), /^(WWWW)+(Z2)+(Z1){4}$/, `drawer ${i}: its box’s screws, its runners’ drawer parts’ and its front’s`);
     assert.deepEqual(plain(k.pieces.filter(pc => pc.rail === i).map(pc => pc.letter)), ['M', 'M']);
   }
   assert.ok(k.pieces.filter(pc => /^[ABCDL]/.test(pc.letter)).every(pc => pc.act === undefined && pc.rail === undefined));
@@ -118,7 +118,7 @@ test('kits: parts cut from the back board are marked thin (the back, and the dra
 /* A cupboard of Kobo's basic boards (18 mm pine), 80 × 40 × 90 cm on a plinth: rows from the top down, its make (hinges, pull). */
 const cupboard = (rows, make = {}, size = { w: 0.8, d: 0.4, h: 0.9 }, base = { type: 'plinth', h: 0.07 }) =>
   basic('bookcase', { ...size, make: { ...make, spec: { base, rows, pull: make.pull || 'knob' } } });
-const lettersOf = (k, i) => k.pieces.filter(pc => pc.act === i).map(pc => pc.letter[0]).sort().join('');
+const lettersOf = (k, i) => k.pieces.filter(pc => pc.act === i && pc.role !== 'screw').map(pc => pc.letter[0]).sort().join('');
 
 test('kits: a pair of doors, each swinging out on its own hinges about its outer edge, with its cups and knob; the plates stay', () => {
   const k = cabinetKit(cupboard([{ h: 0.25, fill: 'open' }, { h: '1fr', fill: 'door' }]));
@@ -206,7 +206,7 @@ test('kits: a drop-down flap across its row, on the row’s hinges along its bot
   const stays = sup.find(x => /^Emuca 1275707/.test(x[0][0]));
   assert.deepEqual(stays.slice(1), ['2', { url: 'https://www.amazon.es/dp/B0772JWJJG', amazon: true, maker: 'Emuca',
     page: 'https://www.emuca.com/es/bisagras/retenidas/retenidas-y-enganches/juego-de-compases-para-puertas-abatibles-nsdx-12757', packs: { amazon: 2, maker: 2 } }]);
-  assert.match(sup.find(x => /^16 mm|screws/i.test(x[0][0]) && /hinges and stays/.test(x[1]))[1], /^about 16, for the hinges and stays$/);
+  assert.equal(sup.find(x => x[0][0] === 'Wood screws, 3.5 × 16 mm')[1], '8, for the hinges and their plates', 'two a hinge and two a plate; the stays come with theirs');
   const drill = k.steps[1].text, step = k.steps[flap.step - 1].text;
   assert.match(drill, /Mark the hinges’ cups on the back of the flap Q, along its bottom edge, with the template/);
   assert.match(drill, /from the flap’s hinged edge, the first and last 9 cm from its ends\./);
@@ -222,7 +222,7 @@ test('kits: a drop-down flap across its row, on the row’s hinges along its bot
 test('kits: a folding door: its first leaf on the side’s hinges, which carry both, its second on folding hinges, with the knob', () => {
   const k = cabinetKit(cupboard([{ h: '1fr', fill: 'door', opens: 'fold' }]));
   assert.deepEqual(plain(k.moves.map(m => [m.kind, m.name, m.motion, m.dir, m.angle])), [['fold', 'The folding door', 'soft', -1, 88]]);
-  const of = (leaf) => k.pieces.filter(pc => pc.act === 0 && pc.leaf === leaf).map(pc => pc.letter[0]).sort().join('');
+  const of = (leaf) => k.pieces.filter(pc => pc.act === 0 && pc.leaf === leaf && pc.role !== 'screw').map(pc => pc.letter[0]).sort().join('');
   assert.equal(of(0), 'QRRVV', 'the first leaf: its hinges’ cups and the centre hinges’ cups facing the second');
   assert.equal(of(1), 'KQVV', 'the second: the centre hinges’ cups and the knob');
   assert.ok(k.pieces.filter(pc => pc.letter === 'V').every(pc => pc.role === 'hinge'));
@@ -536,7 +536,17 @@ test('kits: each part has its own frame, its pilot holes measured from two of it
   // 45 × 40 × 50 cm on legs 7.5 cm high: the sides 39.7 cm deep (behind the 3 mm back) and 40.7 cm high, three screws into the bottom
   const side = keyed(k, 'side-l');
   assert.deepEqual(side.frame, { len: 0.397, wid: 0.407, t: 0.018, faces: ['outside', 'inside'], edges: ['front', 'bottom'] });
-  assert.deepEqual(side.holes.map(o => [o.u, o.v, o.dia, o.face, o.kind]), [[0.05, 0.009, 0.003, 'outside', 'pilot'], [0.1985, 0.009, 0.003, 'outside', 'pilot'], [0.347, 0.009, 0.003, 'outside', 'pilot']]);
+  assert.deepEqual(side.holes.filter(o => o.kind === 'pilot').map(o => [o.u, o.v, o.dia, o.face, o.kind]), [[0.05, 0.009, 0.003, 'outside', 'pilot'], [0.1985, 0.009, 0.003, 'outside', 'pilot'], [0.347, 0.009, 0.003, 'outside', 'pilot']]);
+  // the runners' box parts (KA 4532 Silent, 35 cm): Hettich's 37, 165 and 229 mm from the front edge for a front laid on, 18 mm
+  // further back for Kobo's inset fronts, the wood screw 9 mm in front of each; on the rail's centre line, inside, blind pilots
+  const fits = side.holes.filter(o => o.kind === 'fit');
+  assert.deepEqual(fits.map(o => [o.u, o.dia, o.depth, o.face]).slice(0, 3), [[0.046, 0.002, 0.014, 'inside'], [0.174, 0.002, 0.014, 'inside'], [0.238, 0.002, 0.014, 'inside']]);
+  assert.equal(fits.length, 6, 'three a runner, two drawers');
+  // the drawers' sides: the runners' drawer parts, 37 and 257 mm from the box's front, on the same line, outside
+  assert.deepEqual(keyed(k, 'drawer:r1:side-l').holes.filter(o => o.kind === 'fit').map(o => [o.u, o.face]), [[0.037, 'outside'], [0.257, 'outside']]);
+  // the legs: no holes of Kobo's, a mark where each plate goes
+  assert.deepEqual(keyed(k, 'bottom').marks.map(m => [m.u, m.v, m.face, m.label]), [[0.032, 0.05, 'underside', 'A leg’s plate, centred here'], [0.382, 0.05, 'underside', 'A leg’s plate, centred here'],
+    [0.032, 0.35, 'underside', 'A leg’s plate, centred here'], [0.382, 0.35, 'underside', 'A leg’s plate, centred here']]);
   assert.deepEqual(keyed(k, 'side-r').frame.faces, ['inside', 'outside']);
   // the top: down through it into each side, 9 mm in from its ends
   assert.deepEqual(keyed(k, 'top').holes.map(o => [o.u, o.v, o.face]), [[0.009, 0.05, 'top'], [0.441, 0.05, 'top'], [0.009, 0.1985, 'top'], [0.441, 0.1985, 'top'], [0.009, 0.347, 'top'], [0.441, 0.347, 'top']]);
@@ -575,7 +585,115 @@ test('kits: every screw is drilled for and bought, the shelves behind the doors�
   // the drawers' fronts on 18 mm boards: 3.5 × 30, four a front
   const dresser = cabinetKit(basic('dresser')), n = dresser.moves.length;
   assert.equal(plain(dresser.supplies).find(x => x[0][0] === 'Wood screws, 3.5 × 30 mm')[1], `${4 * n}, for the fronts`);
-  assert.match(dresser.steps.find(s => /^Fix the fronts E/.test(s.text)).text, /4 screws Z \(3\.5 × 30 mm\) each/);
+  assert.match(dresser.steps.find(s => /^Fix the fronts E/.test(s.text)).text, /4 screws Z1 \(3\.5 × 30 mm\) each/);
+});
+
+/* ---------- The fittings' own screws, where their makers' sheets put them ---------- */
+const fitsOf = (k, key) => keyed(k, key).holes.filter(o => o.kind === 'fit');
+const r4 = (v) => Math.round(v * 1e4) / 1e4;
+
+test('fittings: each hinge screwed beside its cup and each plate on its side’s holes, by Emuca’s sheet; the 3.5 × 16 screws counted from them', () => {
+  const k = cabinetKit(cupboard([{ h: 0.25, fill: 'open' }, { h: '1fr', fill: 'door' }]));
+  // Emuca 1011507: the hinge's two screws 48 mm apart, 6 mm from the cup's centre away from the hinged edge, blind 2 mm pilots in the back
+  for (const key of ['door:r2:0', 'door:r2:1']) {
+    const leaf = keyed(k, key), cups = leaf.holes.filter(o => o.kind === 'cup'), fits = fitsOf(k, key);
+    assert.equal(cups.length, 2); assert.equal(fits.length, 4, `${key}: two screws a hinge`);
+    for (const c of cups) {
+      const near = fits.filter(f => Math.abs(f.v - c.v) < 0.03);
+      assert.deepEqual(near.map(f => r4(Math.abs(f.u - c.u))), [0.006, 0.006], `${key}: 6 mm from the cup`);
+      assert.equal(r4(Math.abs(near[0].v - near[1].v)), 0.048, `${key}: 48 mm apart`);
+      assert.ok(near.every(f => f.face === c.face && f.dia === 0.002 && f.depth === 0.014 && f.screw === 'Z'));
+    }
+  }
+  // its plate: two holes 32 mm apart, 37 mm back from the side's front edge, on the inside; one door on each side
+  for (const key of ['side-l', 'side-r']) {
+    const fits = fitsOf(k, key);
+    assert.equal(fits.length, 4, `${key}: two plates, two screws each`);
+    assert.ok(fits.every(f => r4(f.u) === 0.037 && f.face === 'inside'), `${key}: 37 mm back`);
+    const vs = fits.map(f => f.v).sort((a, b) => a - b);
+    assert.deepEqual([r4(vs[1] - vs[0]), r4(vs[3] - vs[2])], [0.032, 0.032]);
+  }
+  // one size of screw besides the box's, so it's Z alone; each drawn is bought, and the 2 mm bit comes with them
+  const Z = k.pieces.filter(pc => pc.letter === 'Z');
+  assert.equal(Z.length, 16); assert.ok(Z.every(pc => pc.role === 'screw'));
+  assert.equal(plain(k.supplies).find(x => x[0][0] === 'Wood screws, 3.5 × 16 mm')[1], '16, for the hinges and their plates');
+  assert.ok(k.tools.some(t => t[0] === '2 mm wood drill bit'));
+  assert.match(k.steps[1].text, /the 16 pilot holes for the fittings’ screws \(Z\): 2 mm, 14 mm deep/);
+  assert.match(k.steps.find(s => /^Press a hinge R into each cup/.test(s.text)).text, /two screws Z in the holes beside its cup/);
+  // the plates' screws stay on the side when the door swings
+  assert.ok(Z.filter(pc => pc.group === 'door:r2:plate').every(pc => pc.act === undefined));
+  // nothing fitted, nothing to screw it with: an open bookcase has no Z, no 3.5 × 16 and no 2 mm bit
+  const open = cabinetKit(cupboard([{ h: 0.3, fill: 'open' }, { h: '1fr', fill: 'open' }]));
+  assert.ok(!open.pieces.some(pc => /^Z/.test(pc.letter)) && !plain(open.supplies).some(x => /3\.5 × 16/.test(x[0][0])) && !open.tools.some(t => /^2 mm/.test(t[0])));
+});
+
+test('fittings: a push latch’s holes from Emuca’s sheet under the board above; castors and legs marked where their plates go', () => {
+  // Emuca 1900521: its holes 12, 37, 44 and 64 mm back from the carcass's front edge, which is the shut door's back plus its 2 mm gap
+  const k = cabinetKit(cupboard([{ h: '1fr', fill: 'door' }], { hinges: 'push', pull: 'none' }));
+  const marks = keyed(k, 'top').marks.filter(m => /push latch/.test(m.label));
+  assert.equal(marks.length, 8, 'four a latch, a latch a door');
+  assert.deepEqual([...new Set(marks.map(m => r4(m.v)))].sort(), [0.032, 0.057, 0.064, 0.084]);
+  assert.ok(marks.every(m => m.face === 'underside'));
+  assert.match(k.steps.find(s => /push latch T/.test(s.text)).text, /with the screws that come with it, on the marks the board’s drawing gives/);
+  // castors: their four screws on the corners of their plate's square, through its holes; their screws come with them
+  // (Emuca 2036221, 64 mm high: a 32 mm square of 4.5 mm holes; 2036321, 96 mm high: 45 mm, 6.5 mm holes)
+  for (const [h, side, hole] of [[0.064, 0.032, '4.5'], [0.096, 0.045, '6.5']]) {
+    const c = cabinetKit(tallCupboard({ spec: { base: { type: 'castors', h } } })), cm = keyed(c, 'bottom').marks;
+    assert.equal(cm.length, 16, 'four castors, four screws each');
+    assert.ok(cm.every(m => m.label === `A castor’s screw (they come with it), through its plate’s ${hole} mm hole`), cm[0].label);
+    const us = [...new Set(cm.map(m => r4(m.u)))].sort((a, b) => a - b), vs = [...new Set(cm.map(m => r4(m.v)))].sort((a, b) => a - b);
+    assert.deepEqual([r4(us[1] - us[0]), r4(vs[1] - vs[0])], [side, side]);
+    assert.equal(fitsOf(c, 'bottom').length, 0, 'no pilots of Kobo’s: their screws come with them');
+  }
+  // castors no kit in the library is as tall as: one mark where the plate's centre goes, as before
+  assert.deepEqual(plain(keyed(cabinetKit(tallCupboard({ spec: { base: { type: 'castors', h: 0.1 } } })), 'bottom').marks.map(m => m.label))[0], 'A castor’s plate, centred here');
+});
+
+test('fittings: the lights’ profiles screwed under the board above, as many screws as the strip’s spots, through 5 mm holes', () => {
+  const k = cabinetKit(litCupboard());
+  // 70 cm strips: 5 cm in from each end and no more than 15 cm apart, five screws a profile; with the doors' 16, 26 of 3.5 × 16
+  const fits = plain(k.partList).flatMap(b => b.holes.filter(o => o.kind === 'fit' && /profile/.test(o.label)).map(o => ({ ...o, key: b.key })));
+  assert.equal(fits.length, 10);
+  assert.ok(fits.every(f => f.face === 'underside'));
+  const last = k.steps[k.steps.length - 1].text;
+  assert.match(last, /drill 5 holes of 5 mm through each profile’s base, 5 cm from each end and evenly between, and screw it under the board above its row.*5 screws Z a profile/);
+  assert.ok(last.indexOf('screw it under') < last.indexOf('Press the strip'), 'the profile up first, then the strip in it');
+  assert.equal(plain(k.supplies).find(x => x[0][0] === 'Wood screws, 3.5 × 16 mm')[1], '26, for the hinges, their plates and lights’ profiles');
+});
+
+test('fittings: drawer runners on Hettich’s holes; the hidden ones’ pins, locking devices and their 3.5 × 20 screws', () => {
+  // KA 4532 Silent, 35 cm: three screws on each box side, two on each drawer side; the fronts' own screws a size of their own
+  const k = cabinetKit(basic('night'));
+  assert.deepEqual([...new Set(k.pieces.filter(pc => pc.role === 'screw').map(pc => pc.letter))].sort(), ['W', 'Z1', 'Z2']);
+  assert.equal(k.pieces.filter(pc => pc.letter === 'Z2').length, 2 * (6 + 4));
+  assert.equal(plain(k.supplies).find(x => x[0][0] === 'Wood screws, 3.5 × 16 mm')[1], '20, for the runners');
+  // the box parts stay when the drawer opens; the drawer parts go with it
+  const Z2 = k.pieces.filter(pc => pc.letter === 'Z2');
+  assert.equal(Z2.filter(pc => pc.act === undefined).length, 12); assert.equal(Z2.filter(pc => pc.act !== undefined).length, 8);
+  // hidden runners (Quadro): screws on the box sides only, a pin hole in the bottom's back edge for each, a locking device under each
+  // front corner with two 3.5 × 20 screws, the pair sold in fives
+  const h = cabinetKit(basic('night', { make: { runners: 'hidden' } }));
+  assert.deepEqual([...new Set(h.pieces.filter(pc => pc.role === 'screw').map(pc => pc.letter))].sort(), ['W', 'Z1', 'Z2', 'Z3']);
+  assert.equal(h.pieces.filter(pc => pc.letter === 'Z3').length, 2 * 4, 'two devices a drawer, two screws each');
+  assert.equal(fitsOf(h, 'drawer:r1:bottom').length, 4);
+  assert.ok(fitsOf(h, 'drawer:r1:bottom').every(f => f.screw === 'Z3' && f.face === 'underside'));
+  const sup = plain(h.supplies);
+  assert.equal(sup.find(x => x[0][0] === 'Wood screws, 3.5 × 20 mm')[1], '8, for the runners’ locking devices');
+  assert.match(sup.find(x => /^Hettich 9144597/.test(x[0][0]))[1], /^2 pairs · sold in packs of 5/);
+  const drawerStep = h.steps.find(s => /6 mm hole 10 mm deep/.test(s.text));
+  assert.ok(drawerStep, 'the pin holes'); assert.match(drawerStep.text, /7 mm in from each side’s inside face and 11 mm up from the bottom’s underside/);
+  assert.match(h.steps.find(s => /locking device/.test(s.text)).text, /\(Hettich 9144597: a left and a right\), 2 screws Z3 each.*until the locking devices click/);
+  // rollers: their box parts dimensioned, their drawer parts not, so those are counted as about as many
+  const r = cabinetKit(basic('night', { make: { runners: 'rollers' } }));
+  assert.match(plain(r.supplies).find(x => x[0][0] === 'Wood screws, 3.5 × 16 mm')[1], /^about \d+, for the runners$/);
+});
+
+test('kits: the shelves’ step only when there are shelves to fit (a one-row TV bench has none)', () => {
+  const shelves = (k) => k.steps.filter(s => /^Mark the shelves’ heights/.test(s.text)).length;
+  const bench = cabinetKit(cupboard([{ h: '1fr', fill: 'open' }], {}, { w: 1.4, d: 0.4, h: 0.5 }, { type: 'legs', h: 0.1 }));
+  assert.equal(shelves(bench), 0);
+  assert.equal(shelves(cabinetKit(cupboard([{ h: 0.2, fill: 'open' }, { h: '1fr', fill: 'drawer' }], {}, { w: 1.4, d: 0.4, h: 0.5 }, { type: 'legs', h: 0.1 }))), 1);
+  assert.equal(shelves(cabinetKit(cupboard([{ h: '1fr', fill: 'door', shelves: 1 }]))), 1, 'a shelf behind the doors is one');
 });
 
 test('kits: a piece tall for its depth is fixed to the wall, its own step before the lights, unless it stands on castors', () => {

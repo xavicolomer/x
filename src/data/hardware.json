@@ -1,5 +1,5 @@
 {
- "about": "The hardware Kobo picks for its cabinets (src/hardware.js), read on 2026-12-03 from its makers’ own pages: the runners from Hettich’s Spanish eShop (shop.hettich.com/es_ES; the roller runners from its UK shop and catalogue page 414), the castors, handles, knob, hinges, push latch, LED parts and flap stays from Emuca’s (emuca.com/es; the hinges, latch, LED parts and stays read on 2026-12-04), the folding doors’ centre hinge from Hettich’s (2026-12-04), chosen because amazon.es sells each by its own reference (all but the push-to-open hinge, its latch and the LED parts, which Amazon doesn’t list: those link to Emuca). Every number as the page or its family table publishes it, in metres and kg; null where it publishes none. No prices: neither shop shows them to the public. amazon: the part’s own listing on amazon.es (one a length for runners), only where the listing’s page names the same reference (amazonChecked), with amazonPack how many come in it; How it’s made links there, else to the maker’s page (url, urls), where pack is how many come in one. A castor kit (brakes) is four castors, that many with brakes. A stay’s load is Emuca’s: a flap pulls on its stays with its height in cm times its weight in kg over 2 (kg·cm), and one stay takes load.one, a pair load.two. The centre hinge has a cup in each leaf (cups: 2), no plate. docs/CATALOG.md says how to add a part.",
+ "about": "The hardware Kobo picks for its cabinets (src/hardware.js), read on 2026-12-03 from its makers’ own pages: the runners from Hettich’s Spanish eShop (shop.hettich.com/es_ES; the roller runners from its UK shop and catalogue page 414), the castors, handles, knob, hinges, push latch, LED parts and flap stays from Emuca’s (emuca.com/es; the hinges, latch, LED parts and stays read on 2026-12-04), the folding doors’ centre hinge from Hettich’s (2026-12-04), chosen because amazon.es sells each by its own reference (all but the push-to-open hinge, its latch and the LED parts, which Amazon doesn’t list: those link to Emuca). Every number as the page or its family table publishes it, in metres and kg; null where it publishes none. No prices: neither shop shows them to the public. amazon: the part’s own listing on amazon.es (one a length for runners), only where the listing’s page names the same reference (amazonChecked), with amazonPack how many come in it; How it’s made links there, else to the maker’s page (url, urls), where pack is how many come in one. A castor kit (brakes) is four castors, that many with brakes. A stay’s load is Emuca’s: a flap pulls on its stays with its height in cm times its weight in kg over 2 (kg·cm), and one stay takes load.one, a pair load.two. The centre hinge has a cup in each leaf (cups: 2), no plate. Where the parts are screwed (read on 2026-12-05, holesChecked): a runner's cabinetHoles and drawerHoles, one list a length, from the cabinet's front edge and the drawer box's front as the maker's sheet dimensions them for a front laid on (Kobo's inset fronts add their thickness), the wood screw going in screwBefore in front of each point, along screwLine (at, above the rail's lower edge, the drawer side's lower edge or the drawer bottom's underside: from), the rail's front railFront behind the edge; null where the sheet gives none (the hidden runners have no drawer part; the roller runners' drawer part isn't dimensioned); rearPin, the hidden runners' pin hole at the back of the drawer (dia, deep, in from the side's inside face, up from the bottom's underside). A hinge's screws: [how far apart along the hinge, how far from the cup's centre away from the edge]; its plate's plateHoles: [how far apart, the line from the carcass's front edge]. A latch's holes from the carcass's front edge with gap between it and the door; a castor's plate holes on a square plateHoles a side; screwsIncluded where the part comes with its own. The lock: the hidden runners' front locking devices, sold apart, screwed under the drawer's bottom (screws: from the side's inside face; back: behind the box's front; screw: its size). docs/CATALOG.md says how to add a part.",
  "checked": "2026-12-03",
  "parts": [
   {
@@ -77,7 +77,36 @@
     null
    ],
    "amazonChecked": "2026-12-03",
-   "amazonPack": 1
+   "amazonPack": 1,
+   "cabinetHoles": [
+    [0.037, 0.165],
+    [0.037, 0.165, 0.261],
+    [0.037, 0.165, 0.261],
+    [0.037, 0.165, 0.261, 0.357],
+    [0.037, 0.165, 0.261, 0.389],
+    [0.037, 0.165, 0.261, 0.389, 0.453],
+    [0.037, 0.165, 0.261, 0.389, 0.453, 0.485, 0.517],
+    [0.037, 0.165, 0.261, 0.389, 0.485, 0.517, 0.549],
+    [0.037, 0.165, 0.261, 0.389, 0.549, 0.581, 0.613],
+    [0.037, 0.165, 0.261, 0.389, 0.581, 0.613, 0.645]
+   ],
+   "drawerHoles": [
+    [0.037, 0.229],
+    [0.037, 0.279],
+    [0.037, 0.165, 0.329],
+    [0.037, 0.165, 0.357, 0.379],
+    [0.037, 0.165, 0.357, 0.429],
+    [0.037, 0.165, 0.229, 0.389, 0.479],
+    [0.037, 0.165, 0.261, 0.453, 0.529],
+    [0.037, 0.165, 0.261, 0.453, 0.579],
+    [0.037, 0.165, 0.261, 0.453, 0.581, 0.629],
+    [0.037, 0.165, 0.261, 0.325, 0.485, 0.581, 0.679]
+   ],
+   "screwBefore": 0.009,
+   "screwLine": {"from":"rail","at":0.023},
+   "railFront": 0.002,
+   "screwNote": "box: 4 x 14 mm countersunk (or 6 x 14 Euro screws); drawer: 4 x 14 mm pan head",
+   "holesChecked": "2026-12-05"
   },
   {
    "id": "hettich-soft",
@@ -144,7 +173,31 @@
     null
    ],
    "amazonPack": 1,
-   "amazonChecked": "2026-12-03"
+   "amazonChecked": "2026-12-03",
+   "cabinetHoles": [
+    [0.037, 0.165],
+    [0.037, 0.165, 0.229],
+    [0.037, 0.165, 0.229],
+    [0.037, 0.165, 0.261],
+    [0.037, 0.165, 0.261, 0.325],
+    [0.037, 0.165, 0.261, 0.389],
+    [0.037, 0.165, 0.261, 0.421],
+    [0.037, 0.165, 0.261, 0.389, 0.485]
+   ],
+   "drawerHoles": [
+    [0.037, 0.229],
+    [0.037, 0.257],
+    [0.037, 0.165, 0.291],
+    [0.037, 0.165, 0.331],
+    [0.037, 0.133, 0.197, 0.381],
+    [0.037, 0.133, 0.197, 0.431],
+    [0.037, 0.165, 0.229, 0.481],
+    [0.037, 0.165, 0.261, 0.453, 0.531]
+   ],
+   "screwBefore": 0.009,
+   "screwLine": {"from":"rail","at":0.023},
+   "railFront": 0.002,
+   "holesChecked": "2026-12-05"
   },
   {
    "id": "hettich-push",
@@ -215,7 +268,33 @@
     null,
     null
    ],
-   "amazonChecked": "2026-12-03"
+   "amazonChecked": "2026-12-03",
+   "cabinetHoles": [
+    [0.037, 0.165],
+    [0.037, 0.165, 0.229],
+    [0.037, 0.165, 0.261],
+    [0.037, 0.165, 0.325],
+    [0.037, 0.165, 0.261, 0.357],
+    [0.037, 0.165, 0.261, 0.389],
+    [0.037, 0.165, 0.261, 0.389, 0.485],
+    [0.037, 0.165, 0.261, 0.389, 0.517],
+    [0.037, 0.165, 0.261, 0.389, 0.517]
+   ],
+   "drawerHoles": [
+    [0.037, 0.229],
+    [0.037, 0.257, 0.279],
+    [0.037, 0.165, 0.329],
+    [0.037, 0.165, 0.331, 0.379],
+    [0.037, 0.133, 0.197, 0.381, 0.429],
+    [0.037, 0.133, 0.197, 0.431, 0.479],
+    [0.037, 0.165, 0.229, 0.481, 0.529],
+    [0.037, 0.165, 0.261, 0.453, 0.531, 0.579],
+    [0.037, 0.165, 0.261, 0.517, 0.581, 0.629]
+   ],
+   "screwBefore": 0.009,
+   "screwLine": {"from":"rail","at":0.023},
+   "railFront": 0.002,
+   "holesChecked": "2026-12-05"
   },
   {
    "id": "hettich-hidden",
@@ -276,7 +355,23 @@
     0.019
    ],
    "shorter": 0,
-   "perSide": true
+   "perSide": true,
+   "cabinetHoles": [
+    [0.037, 0.069, 0.147, 0.179],
+    [0.037, 0.069, 0.197, 0.229],
+    [0.037, 0.069, 0.197, 0.229],
+    [0.037, 0.069, 0.229, 0.261],
+    [0.037, 0.069, 0.261, 0.293],
+    [0.037, 0.069, 0.261, 0.293, 0.325],
+    [0.037, 0.069, 0.261, 0.293, 0.325],
+    [0.037, 0.069, 0.357, 0.389]
+   ],
+   "drawerHoles": null,
+   "screwBefore": 0,
+   "screwLine": {"from":"bottom","at":0.0095},
+   "rearPin": {"dia":0.006,"deep":0.01,"in":0.007,"up":0.011},
+   "screwNote": "box: 4 x 16 mm countersunk (or 6.3 x 14 Euro screws), the upper row",
+   "holesChecked": "2026-12-05"
   },
   {
    "id": "hettich-hiddenPush",
@@ -333,7 +428,21 @@
     0.019
    ],
    "shorter": 0,
-   "perSide": true
+   "perSide": true,
+   "cabinetHoles": [
+    [0.037, 0.069, 0.147, 0.179],
+    [0.037, 0.069, 0.197, 0.229],
+    [0.037, 0.069, 0.197, 0.229],
+    [0.037, 0.069, 0.229, 0.261],
+    [0.037, 0.069, 0.261, 0.293],
+    [0.037, 0.069, 0.261, 0.293, 0.325],
+    [0.037, 0.069, 0.261, 0.293, 0.325]
+   ],
+   "drawerHoles": null,
+   "screwBefore": 0,
+   "screwLine": {"from":"bottom","at":0.0095},
+   "rearPin": {"dia":0.006,"deep":0.01,"in":0.007,"up":0.011},
+   "holesChecked": "2026-12-05"
   },
   {
    "id": "hettich-rollers",
@@ -403,7 +512,40 @@
     "https://www.amazon.es/dp/B00097BS00",
     null
    ],
-   "amazonChecked": "2026-12-03"
+   "amazonChecked": "2026-12-03",
+   "cabinetHoles": [
+    [0.037, 0.165, 0.229],
+    [0.037, 0.165, 0.261],
+    [0.037, 0.165, 0.261, 0.325],
+    [0.037, 0.165, 0.261, 0.389],
+    [0.037, 0.165, 0.261, 0.389, 0.421],
+    [0.037, 0.165, 0.261, 0.389, 0.453, 0.485],
+    [0.037, 0.165, 0.261, 0.389, 0.517],
+    [0.037, 0.165, 0.261, 0.389, 0.517]
+   ],
+   "drawerHoles": null,
+   "screwBefore": 0.009,
+   "screwLine": {"from":"side","at":0.011},
+   "screwNote": "box: 3.5 x 16 mm countersunk (or 6.3 x 14 Euro screws); the drawer part’s holes are not published",
+   "holesChecked": "2026-12-05"
+  },
+  {
+   "id": "hettich-9144597",
+   "maker": "Hettich",
+   "ref": "9144597",
+   "checked": "2026-12-05",
+   "kind": "lock",
+   "for": ["hidden", "hiddenPush"],
+   "name": "Front locking devices for wooden drawers on Quadro runners, a left and a right",
+   "url": "https://shop.hettich.com/es_ES/p/9144597",
+   "refs": {
+    "left": "9144830",
+    "right": "9144841"
+   },
+   "screws": [0.026, 0.074],
+   "back": 0.0075,
+   "screw": [0.0035, 0.02],
+   "pack": 5
   },
   {
    "id": "emuca-2036221",
@@ -422,7 +564,10 @@
    "pack": 4,
    "amazon": "https://www.amazon.es/dp/B01BFA2BFK",
    "amazonPack": 4,
-   "amazonChecked": "2026-12-03"
+   "amazonChecked": "2026-12-03",
+   "plateHoles": 0.032,
+   "holeDia": 0.0045,
+   "screwsIncluded": true
   },
   {
    "id": "emuca-2041721",
@@ -441,7 +586,10 @@
    "pack": 4,
    "amazon": "https://www.amazon.es/dp/B0HQ7LJ4NM",
    "amazonPack": 4,
-   "amazonChecked": "2026-12-03"
+   "amazonChecked": "2026-12-03",
+   "plateHoles": 0.045,
+   "holeDia": 0.0065,
+   "screwsIncluded": true
   },
   {
    "id": "emuca-2036321",
@@ -460,7 +608,10 @@
    "pack": 4,
    "amazon": "https://www.amazon.es/dp/B01B1I82KE",
    "amazonPack": 4,
-   "amazonChecked": "2026-12-03"
+   "amazonChecked": "2026-12-03",
+   "plateHoles": 0.045,
+   "holeDia": 0.0065,
+   "screwsIncluded": true
   },
   {
    "id": "emuca-9174151",
@@ -553,7 +704,9 @@
    "pack": 20,
    "amazon": "https://www.amazon.es/dp/B07636HYLG",
    "amazonPack": 20,
-   "amazonChecked": "2026-12-04"
+   "amazonChecked": "2026-12-04",
+   "screws": [0.048,0.006],
+   "plateHoles": [0.032,0.037]
   },
   {
    "id": "emuca-1011207",
@@ -579,7 +732,8 @@
    "pack": 20,
    "amazon": "https://www.amazon.es/dp/B07636LNR4",
    "amazonPack": 20,
-   "amazonChecked": "2026-12-04"
+   "amazonChecked": "2026-12-04",
+   "screws": [0.048,0.006]
   },
   {
    "id": "emuca-1044207",
@@ -604,7 +758,9 @@
    "plate": false,
    "plateRef": "1041507",
    "plateUrl": "https://www.emuca.com/es/bisagras/x91-con-cierre-suave/suplementos-x91/suplemento-para-bisagra-x91-x92-para-atornillar-con-regulacion-excentrica-10415",
-   "pack": 200
+   "pack": 200,
+   "screws": [0.048,0.006],
+   "plateHoles": [0.032,0.037]
   },
   {
    "id": "emuca-1900521",
@@ -621,7 +777,10 @@
     0.005
    ],
    "magnet": true,
-   "pack": 10
+   "pack": 10,
+   "holes": [0.012,0.037,0.044,0.064],
+   "gap": 0.002,
+   "screwsIncluded": true
   },
   {
    "id": "hettich-46787",
@@ -647,7 +806,8 @@
    "pack": 10,
    "amazon": "https://www.amazon.es/dp/B009G051AO",
    "amazonPack": 1,
-   "amazonChecked": "2026-12-04"
+   "amazonChecked": "2026-12-04",
+   "screws": [0.052,0.0055]
   },
   {
    "id": "emuca-1275707",
@@ -717,7 +877,8 @@
    "h": 0.0107,
    "len": 2.35,
    "endCapsRef": "5143421",
-   "pack": 8
+   "pack": 8,
+   "drill": 0.005
   },
   {
    "id": "emuca-5152520",
