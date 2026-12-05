@@ -83,7 +83,7 @@ Each works today. The comment above each function sets out the options.
   (finished flat: cut, drill, sand, oil, the assembly, the touch-up last); no console or server errors. Not checked: the PDF
   printed at 100% and a hole measured with a rule, a real phone, a real mouse drag on a touch screen, and a published piece by someone else (read-only,
   no drag).
-- **What it can carry** (5 December 2026: built, not committed or deployed). Checked on the dev server (a check build): Load on
+- **What it can carry** (live 5 December 2026 as 7632e95; both browser suites passed on it, 75 and 78 checks). Checked on the dev server (a check build): Load on
   the catalogue's bookcase (its top and shelves amber under books, 1.3 mm the day it's loaded and 2 mm months on; 0.05″ and
   0.08″ in imperial), the chest of drawers (clothes at first, all green; books turn its drawers red at 51 kg against 35), the
   KALLAX at 375 px (its top amber, 23 of 25 kg), and a shelf dragged in the studio's bookcase with Load on (it stays in Load,
