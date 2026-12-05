@@ -1,11 +1,12 @@
 /* Browser test: Kobo on the web, against the real API code (devApp from infra/dev/server.mjs, in memory, on port 8099), with the
-   dev sign-in (a name prompt). Three people:
+   dev sign-in (a name prompt). Four people:
    - Admin (a vendor) lists a sofa with a photo in For shops;
    - Ana makes a room signed out, signs in (it moves into her account), furnishes it with that sofa, publishes it and makes an invite
      link to edit it;
    - Bea finds it in Explore (its card, cover, author), rates it, saves it to a new list, copies it, opens Ana's invite, sees the
      stars and saves on the card and on Ana's author page, filters the Catalogue by shop, and shares her list with a link;
-   - Ana opens Bea's list from the link and copies it.
+   - Ana opens Bea's list from the link and copies it;
+   - Cai, signed out, opens a KALLAX's How it's made from its address on a fresh load.
    Any console error, page error or request to another host fails it. Run: node tests/e2e-aws.mjs (after npm run build). */
 import { createServer } from 'node:http';
 import { devApp } from '../infra/dev/server.mjs';
@@ -288,6 +289,17 @@ try {
   await ana.getByRole('tab', { name: 'My homes' }).click();
   await see(anaCard, 'Ana’s homes still have her room');
   check(await ana.locator('main article').count() === 1, 'and only that: Bea’s copy is Bea’s', await ana.locator('main article').count());
+
+  /* ================= Cai: a KALLAX's How it's made from its link, on a fresh load ================= */
+  // The shops' catalogue comes after Kobo connects: the guide waited for neither and went back to Explore (Kobo's basics are built in).
+  console.log('Cai: a shop product’s guide from its address');
+  const cai = await person('Cai');
+  await cai.goto(URL0 + '#make=ikea-es/ikea-20275814');
+  const looks = cai.getByRole('group', { name: 'Look' });
+  await see(looks.getByRole('button', { name: 'Load' }), 'a KALLAX’s guide opens from its address, with its Load look');
+  check(await cai.evaluate(() => location.hash) === '#make=ikea-es/ikea-20275814', 'and stays at it', await cai.evaluate(() => location.hash));
+  await looks.getByRole('button', { name: 'Load' }).click();
+  await see(cai.getByText('What it can carry, full of'), 'Load says what it can carry');
   current = null;
   quiet();
   console.log(`PASS e2e-aws: ${passed} checks`);

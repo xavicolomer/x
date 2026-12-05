@@ -624,18 +624,24 @@ function guideLoadMake(g) {
   kit.piece = { pc: { p, name: p.name }, url: `${location.origin}${location.pathname}#${route}`, made };
   return kit;
 }
+/* Whether what a guide at its address reads has come: a shop's product needs the shops' catalogue (Kobo's basics are built in), and
+   a product's guide lists the projects made with it. On a fresh load both arrive after Kobo connects; without the wait a KALLAX's
+   address found no KALLAX and went back to Explore. */
+const guideReady = (g) => g.kind === 'piece' || ((g.shop === 'basic' || S.ready.shops) && (!piecesOn() || S.ready.pieces));
 /* Draws the guides over the page: the one the address names, one opened from the studio, and Project this wall. */
 function GuideHost({ route }) {
   const connected = useKobo() >= 0 && S.connected;
-  const g = route.guide;
+  const g = route.guide, ready = !g || guideReady(g);
   useEffect(() => {
     if (!g) { if (asmNow && asmNow.kit.route) closeAssembly(true); return undefined; }
     if (!connected) return undefined;
+    if (!ready) { loadPieces(); return undefined; }                   // render() runs again when they come
+
     if (asmNow && asmNow.kit.route === (g.kind === 'piece' ? `piece=${g.owner}/${g.id}` : `make=${g.shop}/${g.product}`)) return undefined;     // already open
     let dead = false;
     Promise.resolve(g.kind === 'piece' ? guideLoadPiece(g) : guideLoadMake(g)).then(kit => { if (!dead && kit) openAssembly(kit); });
     return () => { dead = true; };
-  }, [route, connected]);
+  }, [route, connected, ready]);
   return <>{asmNow && <AsmView now={asmNow} />}{pj && <PjView />}</>;
 }
 

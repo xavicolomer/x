@@ -6,11 +6,7 @@ its line here in the same commit.
 
 ## 1. Bugs
 
-- **An IKEA product's guide at its own address lands on Explore** (found 5 December 2026; live too). Opening
-  `#make=ikea-es/ikea-20275814` (the KALLAX 2 × 2) from a fresh page load, as a shared link or the shop list PDF's QR code would,
-  goes to Explore; reached from inside the app it opens. `#make=basic/…` loads fine.
-  Probably `guideLoadMake` (guide/assembly.jsx) looking the product up before IKEA's catalogue is in `allProducts()`: not yet
-  traced.
+Nothing open (5 December 2026).
 
 ## 2. Housekeeping
 
