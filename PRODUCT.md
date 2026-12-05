@@ -97,6 +97,7 @@ Live since 2026-12-05 (7632e95):
 
 - What it can carry: a fourth look in How it's made, Load, on Kobo's cabinets and the KALLAX. Each part turns green, amber or red by how much of its limit it uses with what goes in it (books, plates and glasses, clothes or light things, chosen as chips on a card under the 3D), and the boards that carry are drawn bent ten times over. A shelf's sag comes from its board's stiffness, thickness and span, the day it's loaded and months on (boards creep); a drawer's weight full, from its litres, against what its runners carry; the KALLAX against IKEA's own 13 kg a shelf and 25 kg on top. No other shop's piece is tested: Kobo knows nothing inside it. Not a stress map of the joints.
 - The checks say so too: shelves that bend under books (with the longest that wouldn't), and a drawer whose runners can't carry it full of clothes. That replaces the tall-drawer warning.
+- Fixed the same day (89b352d): a shop product's How it's made opens from its own address on a fresh load, as a shared link or the shop list PDF's QR code opens it, with the projects made with it. Before, a KALLAX's link went back to Explore.
 
 Not built on 2026-11-29, and never to be described as working:
 
