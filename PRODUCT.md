@@ -83,7 +83,7 @@ Live since 2026-12-04, late night (a617c1d):
 
 - A cabinet's finish in How it's made: Painted, Oiled, Varnished or Bare, or layers of its own (sanding at 120, 180 and 240 grit, primer, paint, oil, varnish, each with its coats). The paint is one of the library's enamels for wood (Bruguer Dux and Acrylic Multisuperficie, PROA Proalux, synthetic and Proarapid) or any furniture paint in a colour. It becomes steps after the piece is made (the drawers out and the doors unclipped first, each coat's drying time from its maker), the tins in Shopping from the parts' faces (the primer, oil, varnish, cloths and roller each on its own Amazon listing; the paint on its own listing where Amazon sells that colour), plain advice for the board (MDF oiled, a synthetic enamel's week over the primer), and the look in Real and the room. Pieces with no finish chosen are as they were.
 
-Built on 2026-12-05, in the code but not deployed or committed (the owner decides when):
+Live since 2026-12-05 (2b737de):
 
 - How it's made goes as a maker works: cut the parts, drill them, finish them flat if the maker chooses to ("Finish the parts flat, before putting it together", else on the piece at the end, as before), then put it together.
 - Every part of Kobo's cabinets has a drawing ("Its drawing" in Parts, or a tap on a board in the 3D): the part to scale, each hole numbered with its distances from two named edges, its bit, its depth or "through", and the face it's drilled from, so anyone can order the boards cut and drill them the same way. Metric in millimetres, imperial to the 16th of an inch. The same drawings follow the shopping list in the PDF ("Shopping list and parts").

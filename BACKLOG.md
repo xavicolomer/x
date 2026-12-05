@@ -63,7 +63,9 @@ Each works today. The comment above each function sets out the options.
   Not checked: the PDF opened (its lines come from `shopLines`, which the tests cover), a published piece that has a finish (the
   read-only chips and coats), a real phone, the Finish on a piece in a signed-in home on the live site. A chart change needs the API stack deployed too: it
   reads the charts once, at start-up (`BUILTIN_SHOPS` in `infra/lambda/api.mjs`), as the dev server does.
-- **Parts, holes, screws and dragging** (5 December 2026: not committed, not built into `dist/`, not deployed). Checked on the
+- **Parts, holes, screws and dragging** (live on 5 December 2026, 2b737de; the live page matches `dist/web`, and the tall plywood
+  cabinet's guide on the live site has the cut and drill steps, the screws per joint, the wall fixing, and in Shopping 66 box
+  screws, 4 front screws and the anti-tip kit). Checked on the
   dev server (a check build): at 1280 px, a part's drawing read-only on the catalogue's chest of drawers and editable in the
   studio, a 35 mm hole added, dragged and kept on reload, cut through the top in the 3D; a tap on a board opening its drawing;
   a shelf dragged on the bookcase (the others stay) and a drawer row moved, both saved; at 375 px, the drawing, its table
@@ -74,8 +76,7 @@ Each works today. The comment above each function sets out the options.
   e2e-aws 78), the catalogue bookcase's eight steps (cut, drill 36 pilot holes, the screws per joint, the glued back, the wall
   fixing), a part's drawing full screen at 375 px and a card at 1024, Feedback still a card on a phone, and the studio's chest
   (finished flat: cut, drill, sand, oil, the assembly, the touch-up last); no console or server errors. Not checked: the PDF
-  printed at 100% and a hole measured with a rule, the tall cabinet's guide on the live site after a deploy (its wall step,
-  screws and Shopping), a real phone, a real mouse drag on a touch screen, and a published piece by someone else (read-only,
+  printed at 100% and a hole measured with a rule, a real phone, a real mouse drag on a touch screen, and a published piece by someone else (read-only,
   no drag).
 - **Describe it** (3 December 2026; deployed 4 December 2026, switched off: the live `config.json` has no `design`). Before it goes
   live: the owner creates a DeepSeek key for Kobo and stores it in Parameter Store from their own shell (`infra/README.md`,
@@ -214,7 +215,7 @@ Roughly in the order the product needs them:
   - A published piece's owner editing its guide's holes and layout from the guide itself (today only in the studio).
   - Columns, and drawers side by side.
 - **What it can carry** (the owner, 5 December 2026: "how much weight any surface can stand"; his PAX's shelves bent under books).
-  The next round, after the parts round is tested and shipped. Only for what Kobo knows inside out: its own cabinets (every
+  The next round (the parts round shipped on 5 December 2026). Only for what Kobo knows inside out: its own cabinets (every
   board, its material, thickness and span, every runner and hinge) and the KALLAX (IKEA's own load per shelf, not a sum). Any
   other shop's piece is a box with a size, so it isn't tested: no invented numbers.
   - A sum per part, no finite elements: a shelf's sag as a board resting on its two ends, under what goes on it (5wL⁴/384EI,
