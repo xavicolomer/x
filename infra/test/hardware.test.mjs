@@ -147,8 +147,10 @@ test('the library: every part from its maker’s page, its numbers in metres and
   const pos = (v, hi) => v === null || v === undefined || (typeof v === 'number' && v > 0 && v <= hi);
   for (const p of lib.parts) {
     const who = `${p.id}`;
-    assert.match(p.id, /^[a-z]+-[\w.-]+$/, who); assert.ok(['runner', 'leg', 'castor', 'handle', 'knob', 'hinge', 'latch', 'stay', 'led', 'lock'].includes(p.kind), who);
-    assert.ok(p.maker && p.ref && p.name, who); assert.match(p.url, /^https:\/\//, who); assert.match(p.checked, /^\d{4}-\d{2}-\d{2}$/, who);
+    assert.match(p.id, /^[a-z]+-[\w.-]+$/, who); assert.ok(['runner', 'leg', 'castor', 'handle', 'knob', 'hinge', 'latch', 'stay', 'led', 'lock', 'screw'].includes(p.kind), who);
+    // a screw may be any maker's (the size a fitting's maker gives): then it has no numbers but its size
+    if (p.kind !== 'screw') { assert.ok(p.maker && p.ref && p.name, who); assert.match(p.url, /^https:\/\//, who); }
+    assert.match(p.checked, /^\d{4}-\d{2}-\d{2}$/, who);
     assert.equal(p.price, undefined, `${who}: no prices`);
     // an Amazon listing is a product page (never a search), with the date it was checked
     const listings = [].concat(p.amazon ?? []).filter(Boolean);
@@ -196,12 +198,29 @@ test('the library: every part from its maker’s page, its numbers in metres and
     }
     if (p.kind === 'latch') assert.ok(p.type === 'push' && pos(p.len, 0.3), who);
     if (p.kind === 'led') {
-      assert.ok(['strip', 'profile', 'driver', 'switch'].includes(p.type), who);
-      if (p.type !== 'profile') assert.equal(p.volts, 24, `${who}: low voltage, one system`);
+      assert.ok(['strip', 'profile', 'driver', 'switch', 'cable'].includes(p.type), who);
+      if (p.type !== 'profile' && p.type !== 'cable') assert.equal(p.volts, 24, `${who}: low voltage, one system`);
+      if (p.type === 'cable') for (const k of ['male', 'female']) assert.ok(p[k].length === 2 && p[k].every(v => pos(v, 0.02) && v), `${who}: ${k}`);
       if (p.type === 'strip') assert.ok(pos(p.wPerM, 30) && p.wPerM && pos(p.cutEvery, 0.2) && p.tones && p.tones.warm, who);
       if (p.type === 'driver') assert.ok(p.watts > 0 && Object.keys(p.byWatts).every(k => Number(k) > 0), who);
     }
+    // a screw: what Kobo buys (its SUPPLIES key, once), its size, and its maker's numbers only with the page they're from; the core
+    // inside the thread, the pilot no wider than the core (ETA-19/0175), the head wider than the thread
+    if (p.kind === 'screw') {
+      assert.match(p.supply, /^screws\d+$/, who); assert.ok(pos(p.d, 0.012) && p.d && pos(p.len, 0.2) && p.len, `${who}: size`);
+      for (const k of ['core', 'head', 'headH', 'pilot']) assert.ok(pos(p[k], 0.03), `${who}: ${k}`);
+      if (['core', 'head', 'headH', 'pilot'].some(k => p[k] !== null)) assert.ok(p.maker && /^https:\/\//.test(p.url), `${who}: whose numbers`);
+      if (p.core) assert.ok(p.core < p.d && (p.pilot === null || p.pilot <= p.core) && (p.head === null || p.head > p.d), `${who}: core, pilot, head`);
+      assert.ok(p.pilotUpTo === null || (p.pilot && p.pilotUpTo > 300 && p.pilotUpTo < 1200), `${who}: pilotUpTo`);
+    }
   }
+  const screws = lib.parts.filter(p => p.kind === 'screw');
+  assert.equal(new Set(screws.map(p => p.supply)).size, screws.length, 'one screw a supply');
+  // the holes a screw takes without its maker's: Fabory's rows by d, the pilot narrower than the clearance; ISO 273's M4, fine to coarse
+  const rows = lib.woodScrewHoles.rows;
+  assert.match(lib.woodScrewHoles.url, /^https:\/\//); assert.ok(rows.length >= 4);
+  rows.forEach((r, i) => assert.ok(r.soft < r.hard && r.hard < r.d && r.d < r.clear && (!i || r.d > rows[i - 1].d), `Fabory row ${r.d}`));
+  const m4 = lib.boltHoles.M4; assert.ok(m4.fine < m4.medium && m4.medium < m4.coarse && m4.fine > 0.004 && m4.coarse < 0.005, 'ISO 273 M4');
   // one hinge of each kind at most: Kobo picks by kind
   for (const k of [...Object.keys(HINGES), 'fold']) assert.ok(lib.parts.filter(p => p.kind === 'hinge' && p.type === k).length <= 1, k);
   assert.ok(lib.parts.filter(p => p.kind === 'stay').length <= 1, 'one stay');
@@ -251,7 +270,7 @@ test('fixings, supplies and tools: each one product’s own Amazon listing, neve
   const { SUPPLIES, TOOLS, products } = JSON.parse(JSON.stringify(vm.runInContext('({ SUPPLIES, TOOLS, products: [...toolProducts(), ...fixingProducts()] })', kc)));
   const listing = /^https:\/\/www\.amazon\.es\/dp\/[A-Z0-9]{10}$/;
   for (const [k, e] of [...Object.entries(SUPPLIES), ...Object.entries(TOOLS)]) {
-    if (e[1] === null) { assert.ok(['legs', 'masonry', 'screws20', 'bit2'].includes(k), `${k}: only the legs, the 3.5 × 20 screws and the masonry and 2 mm bits wait for a product`); continue; }
+    if (e[1] === null) { assert.ok(['legs', 'masonry', 'screws20', 'bits'].includes(k), `${k}: only the legs, the 3.5 × 20 screws, the masonry bit and the screws' bits (no one listing has their sizes) wait for a product`); continue; }
     assert.match(e[1][0], listing, k); assert.ok(e[1][1].length > 8, `${k}: says what the product is`);
   }
   assert.equal(SUPPLIES.knobs[1][0], 'https://www.amazon.es/dp/B0D31WM4ZY');       // the library's own part, from hardware.json

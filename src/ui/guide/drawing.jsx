@@ -13,7 +13,12 @@ const partBit = (m) => `${unum(Math.round(m * 10000) / 10, 1)} mm`;
 const PART_BITS = [3, 5, 8, 10, 15, 20, 35, 50];
 const PART_FACE_NAMES = { outside: 'outside', inside: 'inside', top: 'top', underside: 'underside', front: 'front', back: 'back' };
 // a part with nothing to drill, as the dialog and the PDF say it
-const PART_BARE = 'Nothing to drill in this one: the screws that hold it come through the parts beside it.';
+const PART_BARE = 'Nothing to drill in this one: it’s pinned on, as its step says.';
+// what a part's holes into its edges are, and when the screws' holes are drilled, as the dialog and the PDF say it
+const PART_EDGES = 'Dashed lines in from an edge are holes into that edge, in the middle of its thickness.';
+const PART_JOINTS = 'The holes for a screw drilled at assembly aren’t drilled now: each is drilled through the clearance hole in the part screwed to it, once the two are clamped, so they line up.';
+// what the ring round a screw's clearance hole is
+const PART_SINK = 'A ring round a hole is its countersink, on the face the screw goes in from, as wide as the screw’s head.';
 const PART_SNAP = () => (imperial() ? INCH / 16 : 0.001);
 const partSnap = (m) => { const q = PART_SNAP(); return Math.round(Math.round(m / q) * q * 10000) / 10000; };
 
@@ -56,7 +61,7 @@ function MmField({ label, value, onChange, min = 0, max, ga, mm: always, autoFoc
 
 /* The drawing: the board seen from its second face (faces[1]: the side's inside or outside as it stands, the top, the front), u to the
    right from its first edge, v up from its second, both edges drawn heavier. Holes on the other face are dashed; a hole right through
-   is filled. Each hole's distances are written along the bottom (u) and the left (v), those too close to the last one left to the
+   is filled; a hole into an edge (a screw's, kits.js jointPilot) is two dashed lines in from that edge, as deep as it goes. Each hole's distances are written along the bottom (u) and the left (v), those too close to the last one left to the
    table. pick(id, e): a press on one of the maker's holes (to drag it). */
 function PartSvg({ d, holes, sel, pick, svgRef, edit }) {
   const W = 360, ML = 60, MR = 34, MT = 24, MB = 66, f = d.frame;
@@ -65,7 +70,8 @@ function PartSvg({ d, holes, sel, pick, svgRef, edit }) {
   const font = { font: `600 8.5px ${K.mono}` };
   // the distances worth writing: one per millimetre, at least 9 units from the last one written
   const marks = (vals, at) => { let last = -1e9; return [...new Set(vals.map(x => Math.round(x * 1000)))].sort((a, b) => a - b).filter(n => { const p = at(n / 1000); if (Math.abs(p - last) < 9) return false; last = p; return true; }).map(n => n / 1000); };
-  const us = marks(holes.map(o => o.u), X), vs = marks(holes.map(o => o.v), (v) => -Y(v));
+  // (the corner's 0 is written once: a hole on an edge at it, a screw's into the end, needs no other)
+  const us = marks(holes.map(o => o.u).filter(u => u > 5e-4), X), vs = marks(holes.map(o => o.v).filter(v => v > 5e-4), (v) => -Y(v));
   const named = holes.length <= 40;
   return (
     <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} width="100%" style={{ maxHeight: '52vh', display: 'block', touchAction: edit ? 'none' : 'auto' }} role="img"
@@ -96,12 +102,23 @@ function PartSvg({ d, holes, sel, pick, svgRef, edit }) {
       {/* the holes, numbered */}
       {holes.map((o, i) => {
         const mine = o.kind === 'mine', c = mine ? K.accent : K.fg, r = Math.max(2.2, o.dia * k / 2), far = o.face === back;
+        if (o.edge) {
+          // in from its edge (du across, dv up the board: on screen, up is less), as wide as its bit and as deep as it goes
+          const [du, dv] = holeInward(o, f), ex = du, ey = -dv, w = Math.max(1.6, o.dia * k / 2), L = Math.max(4, o.depth * k), x1 = X(o.u), y1 = Y(o.v);
+          return (
+            <g key={i}>
+              <path d={`M${x1 - ey * w} ${y1 + ex * w}l${ex * L} ${ey * L}l${2 * ey * w} ${-2 * ex * w}l${-ex * L} ${-ey * L}`} fill={K.surface} stroke={c} strokeWidth="1" strokeDasharray="2 1.5" />
+              {named && <text x={x1 + ex * (L + 3)} y={y1 + ey * (L + 3) + (ey > 0 ? 6 : ey < 0 ? 0 : 3)} textAnchor={ex > 0 ? 'start' : ex < 0 ? 'end' : 'middle'} fill={c} style={{ font: `700 7.5px ${K.mono}` }}>{i + 1}</text>}
+            </g>
+          );
+        }
         return (
           <g key={i} onPointerDown={mine && edit ? (e) => pick(o.id, e) : undefined} style={{ cursor: mine && edit ? 'grab' : 'default' }}>
             {mine && edit && <circle cx={X(o.u)} cy={Y(o.v)} r={Math.max(r, 9)} fill="transparent" />}
             {sel && o.id === sel && <circle cx={X(o.u)} cy={Y(o.v)} r={r + 3.2} fill="none" stroke={K.accent} strokeWidth="1.2" />}
             <circle cx={X(o.u)} cy={Y(o.v)} r={r} fill={o.depth === null ? c : K.surface} fillOpacity={o.depth === null ? 0.85 : 1}
               stroke={c} strokeWidth="1" strokeDasharray={far ? '2 1.5' : undefined} />
+            {o.sink ? <circle cx={X(o.u)} cy={Y(o.v)} r={Math.max(r + 1.4, o.sink * k / 2)} fill="none" stroke={c} strokeWidth="0.7" strokeDasharray={far ? '2 1.5' : undefined} /> : null}
             {named && <text x={X(o.u) + r + 1.5} y={Y(o.v) - r - 0.5} fill={c} style={{ font: `700 7.5px ${K.mono}` }}>{i + 1}</text>}
           </g>
         );
@@ -181,6 +198,9 @@ function AsmPartDialog({ kit0, first, close }) {
         <AsmNote sx={{ mt: 1 }}>
           {!holes.length && !(d.marks || []).length && `${PART_BARE} `}
           {holes.some(o => o.kind !== 'mine') && 'Kobo’s holes, in black, come from the design: drag a shelf or a door in the 3D to move them. '}
+          {holes.some(o => o.edge) && `${PART_EDGES} `}
+          {holes.some(o => o.kind === 'joint') && `${PART_JOINTS} `}
+          {holes.some(o => o.sink) && `${PART_SINK} `}
           {edit ? (ownList.length ? 'Yours are green: tap one to change it, or drag it on the drawing.' : 'Add your own holes (a cable’s, a peg’s, a fitting’s) with Add a hole.') : ''}
           {full && edit ? ` That’s as many as a part takes (${PART_HOLES}, ${PIECE_HOLES} in a piece).` : ''}
         </AsmNote>

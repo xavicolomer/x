@@ -211,8 +211,11 @@ const asmApartBy = (pc, st) => (!st.step && pc.all ? pc.all : pc.move);
 function asmDraw() {
   const A = asm, st = asmState; if (!A || !st || !A.el) return;
   const dash = [], W = A.el.clientWidth, H = A.el.clientHeight;
+  // the holes drilled at assembly (kits.js: kind 'joint') wait till then: not shown on the parts being cut, drilled or finished flat
+  const prep = !!(st.step && st.kit.steps[st.step - 1] && st.kit.steps[st.step - 1].boards);
   for (const pc of st.pieces) {
     const how = pc.how = asmHow(pc, st), e = how === 'apart' ? st.e : 0, mv = asmApartBy(pc, st);
+    if (pc.dots) for (const m of pc.dots.children) if (m.userData.hole.kind === 'joint') m.visible = !prep;
     pc.obj.visible = how !== 'hidden' && !(pc.role === 'screw' && st.look === 'real');
     pc.obj.position.copy(pc.base).addScaledVector(mv, e);
     pc.lines.material = how === 'fixed' ? ASM_MAT.faint : ASM_MAT.edge;
@@ -324,16 +327,18 @@ function asmGoStep(s, e) {
   asmTo(e ?? (s ? 1 : Math.max(st.e, st.kit.apart || 0.6)));
 }
 /* A board's holes drawn on it (kits.js: each { u, v, face, dia }, measured on the board's own frame): a thin disc on its face, in the
-   board's own place (its geometry is centred on it), for each hole not cut through it in the 3D. Null when there are none. */
+   board's own place (its geometry is centred on it), for each hole not cut through it in the 3D; one into an edge (a screw's, drilled
+   at assembly: its normal, the way out of the edge) on that edge, in the middle of the board. Null when there are none. */
 const ASM_HOLE = { kobo: new THREE.MeshBasicMaterial({ color: 0x141414 }), mine: new THREE.MeshBasicMaterial({ color: K.accent }) };
 function asmHoleDots(pc) {
   const f = pc.frame, list = pc.holes.filter(o => !o.cut);
   if (!list.length) return null;
   const g = new THREE.Group();
   for (const o of list) {
-    const at = fromPart(f, o.u, o.v, o.face), out = f.faces.indexOf(o.face) === 0 ? -1 : 1, geo = new THREE.CylinderGeometry(o.dia / 2, o.dia / 2, 0.0006, o.dia > 0.02 ? 28 : 12);
-    if (f.thin === 'x') geo.rotateZ(Math.PI / 2); else if (f.thin === 'z') geo.rotateX(Math.PI / 2);
-    const m = new THREE.Mesh(geo, o.kind === 'mine' ? ASM_HOLE.mine : ASM_HOLE.kobo), lift = 0.0004 * out, ax = f.thin === 'x' ? 0 : f.thin === 'y' ? 1 : 2;
+    const at = fromPart(f, o.u, o.v, o.face), geo = new THREE.CylinderGeometry(o.dia / 2, o.dia / 2, 0.0006, o.dia > 0.02 ? 28 : 12);
+    const ax = o.edge && o.normal ? o.normal.findIndex(c => c !== 0) : 'xyz'.indexOf(f.thin), out = o.edge && o.normal ? o.normal[ax] : f.faces.indexOf(o.face) === 0 ? -1 : 1;
+    if (ax === 0) geo.rotateZ(Math.PI / 2); else if (ax === 2) geo.rotateX(Math.PI / 2);
+    const m = new THREE.Mesh(geo, o.kind === 'mine' ? ASM_HOLE.mine : ASM_HOLE.kobo), lift = 0.0004 * out;
     m.position.set(at.x - f.c[0], at.y - f.c[1], at.z - f.c[2]);
     m.position.setComponent(ax, m.position.getComponent(ax) + lift);
     m.userData.hole = o;
@@ -1299,9 +1304,11 @@ function shopSheet(kit, on) {
       rows: [], parts: drawn.map(d => {
         const f = d.frame, heads = ['Hole', `From the ${f.edges[0]} edge`, `From the ${f.edges[1]} edge`, 'Bit', 'Depth', 'Face', 'For'];
         return { title: `${d.label}${d.count > 1 ? ` × ${d.count}` : ''}`, size: `${uLen(f.len, 'cut')} × ${uLen(f.wid, 'cut')}, ${mm(f.t)} mm thick`,
-          seen: `Seen from its ${f.faces[1]} face; measured from its ${f.edges[0]} edge (on the left) and its ${f.edges[1]} edge (at the bottom).`,
+          seen: [`Seen from its ${f.faces[1]} face; measured from its ${f.edges[0]} edge (on the left) and its ${f.edges[1]} edge (at the bottom).`,
+            d.holes.some(o => o.edge) && PART_EDGES, d.holes.some(o => o.kind === 'joint') && PART_JOINTS, d.holes.some(o => o.sink) && PART_SINK].filter(Boolean).join(' '),
           len: f.len, wid: f.wid, lenText: uLen(f.len, 'cut'), widText: uLen(f.wid, 'cut'), heads, bare: d.holes.length || d.marks.length ? '' : PART_BARE,
-          holes: d.holes.map((o, i) => ({ u: o.u, v: o.v, r: o.dia / 2, through: o.depth === null, far: o.face === f.faces[0], mine: o.kind === 'mine',
+          holes: d.holes.map((o, i) => ({ u: o.u, v: o.v, r: o.dia / 2, sink: o.sink ? o.sink / 2 : 0, through: o.depth === null, far: o.face === f.faces[0], mine: o.kind === 'mine',
+            into: o.edge ? [...holeInward(o, f), o.depth] : null,
             cells: [String(i + 1), partMm(o.u), partMm(o.v), partBit(o.dia), o.depth === null ? 'through' : partMm(o.depth), o.face, o.label] })),
           marks: d.marks.map((m, i) => ({ u: m.u, v: m.v, cells: [`+${i + 1}`, partMm(m.u), partMm(m.v), 'mark', '', m.face, m.label] })) };
       }) });

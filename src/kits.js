@@ -73,7 +73,8 @@ const TOOLS = {
   square: ['Try square', [amz('B00K6JCIX2'), 'Alyco try square, 250 mm'], 'triangle-right'],
   saw: ['A saw, or have the boards cut to size where you buy them', [amz('B0CNS2VBF4'), 'BLACK+DECKER BES602 jigsaw, 400 W'], 'slice'],
   drill: ['Drill-driver', [amz('B09PLLDCG4'), 'Bosch EasyDrill 18V-40 drill-driver, with a battery'], 'drill'],
-  bits: ['3 mm drill bit and a countersink', [amz('B004WO6E5K'), 'Bosch 3 mm drill bit with a countersink'], 'drill'],
+  // the screws' bits, their sizes from the holes (a cabinet's kit names them, bitsLine): no one listing has them all, checked yet
+  bits: ['Wood drill bits and a countersink', null, 'drill'],
   bit6: ['6 mm wood drill bit', [amz('B000R5K5JO'), 'Bosch 6 mm wood drill bit'], 'drill'],
   bit8: ['8 mm wood drill bit', [amz('B0009W86IC'), 'Bosch Professional 8 mm wood drill bit'], 'drill'],
   bit35: ['35 mm Forstner bit, and a template to mark the hinges', [amz('B000P3BU2Y'), 'wolfcraft 8728000 hinge set: a 35 mm Forstner bit and a marking template'], 'drill'],
@@ -84,19 +85,23 @@ const TOOLS = {
   holesaw: ['Hole saw the size of the hole', [amz('B07Y1K7L2K'), 'HYCHIKA hole saws, 13 from 19 to 152 mm'], 'drill'],
   // no one listing checked yet: any 8 mm masonry bit fits the anti-tip kit's plugs
   masonry: ['8 mm masonry drill bit', null, 'drill'],
-  // the fittings' pilot holes (fitPilot's bit); no one listing checked yet
-  bit2: ['2 mm wood drill bit', null, 'drill'],
 };
+/* The bits with a listing of their own, by their size as the listing names it: a hole that size is drilled with it, any other with
+   the screws' bits (TOOLS.bits). */
+const BIT_DIA = { bit6: 0.006, bit8: 0.008, bit35: 0.035 };
+const listedBit = (dia) => Object.keys(BIT_DIA).find(k => Math.abs(BIT_DIA[k] - dia) < 5e-5) || null;
+/* A hole's or a screw's size in millimetres, to the tenth (4.5, 3.5): as said in the steps and the screws' names. */
+const mmd = (m) => String(Math.round(m * 10000) / 10);
 /* What each kind of kit needs (a cabinet's 6 mm bit only for hidden runners, its 8 mm bit only for lights, its 35 mm bit only for
    doors, its hole saw only when it has holes, its roller only for a finish with a primer, paint or varnish); IKEA's booklets
    draw theirs, and the drill is for the wall. A frame's pins are punched below the face and filled; a back's needn't be. */
 const FRAME_TOOLS = ['tape', 'pencil', 'level', 'mitre', 'gun', 'hammer', 'punch', 'knife', 'sander'];
-const CABINET_TOOLS = ['tape', 'pencil', 'square', 'saw', 'drill', 'bits', 'bit2', 'bit6', 'bit8', 'bit35', 'holesaw', 'masonry', 'clamps', 'hammer', 'sander', 'roller', 'brush'];
+const CABINET_TOOLS = ['tape', 'pencil', 'square', 'saw', 'drill', 'bits', 'bit6', 'bit8', 'bit35', 'holesaw', 'masonry', 'clamps', 'hammer', 'sander', 'roller', 'brush'];
 const IKEA_TOOLS = ['screwdrivers', 'hammer', 'pencil', 'level', 'drill'];
 /* The tools, and the fixings and supplies, as products for the Catalogue (under Wood and tools): each the product How it's made links
    to, named as itself, through Kobo Paint's vendor so it takes its Amazon tag and disclosure and shows no price; each with its icon
    and what it's for. Only bought, never placed in a room. One with nothing to buy (the legs, for now) isn't listed. */
-const toolUse = (k) => (k === 'bit2' ? 'For the screws of hinges and drawer runners' : k === 'bit6' ? 'For hidden drawer runners' : k === 'bit8' ? 'For the cables of the lights in the furniture you make' : k === 'bit35' ? 'For concealed hinges' : k === 'holesaw' ? 'For holes in the furniture you make, for cables'
+const toolUse = (k) => (k === 'bit6' ? 'For hidden drawer runners' : k === 'bit8' ? 'For the cables of the lights in the furniture you make' : k === 'bit35' ? 'For concealed hinges' : k === 'holesaw' ? 'For holes in the furniture you make, for cables'
   : k === 'masonry' ? 'For fixing tall furniture to the wall' : !FRAME_TOOLS.includes(k) && !CABINET_TOOLS.includes(k) ? 'For flat-pack furniture'
   : FRAME_TOOLS.includes(k) && CABINET_TOOLS.includes(k) ? 'For frames and the furniture you make'
   : FRAME_TOOLS.includes(k) ? 'For moulding frames' : 'For the furniture you make');
@@ -208,9 +213,10 @@ function toPart(f, x, y, z) {
   if (f.thin === 'y') return { u: r4(x - (cx - sx / 2)), v: r4(cz + sz / 2 - z), face: f.faces[y < cy ? 0 : 1] };
   return { u: r4(x - (cx - sx / 2)), v: r4(y - (cy - sy / 2)), face: f.faces[z < cz ? 0 : 1] };
 }
-/* And back: a point u, v on one of a board's faces, in the piece. */
+/* And back: a point u, v on one of a board's faces, in the piece; on one of its edges (a face that isn't one of its two: 'left edge'),
+   in the middle of its thickness. */
 function fromPart(f, u, v, face) {
-  const [cx, cy, cz] = f.c, [sx, sy, sz] = f.s, k = f.faces.indexOf(face) === 0 ? -1 : 1;
+  const [cx, cy, cz] = f.c, [sx, sy, sz] = f.s, i = f.faces.indexOf(face), k = i === 0 ? -1 : i === 1 ? 1 : 0;
   if (f.thin === 'x') return { x: cx + k * sx / 2, y: cy - sy / 2 + v, z: cz + sz / 2 - u };
   if (f.thin === 'y') return { x: cx - sx / 2 + u, y: cy + k * sy / 2, z: cz + sz / 2 - v };
   return { x: cx - sx / 2 + u, y: cy - sy / 2 + v, z: cz + k * sz / 2 };
@@ -223,26 +229,70 @@ function screwSpots(len, most = 0.15, end = 0.05) {
 /* The screws a Kobo cabinet is put together with: the box's and the drawers' boxes' (W, 4 × 40 mm, through 18 mm into the end of
    the next board), and the drawers' fronts' (Z), screwed on from inside through the box's front, as long as reaches well into the
    front without coming through it: 3.5 × 30 mm for boards 17 mm or thicker (a 25 mm screw would bite only 7 mm of an 18 mm front),
-   3.5 × 25 for 14 to 16 mm, 3.5 × 16 thinner. len, head and shaft for screwGeo. */
-const SCREW_W = { key: 'screws40', len: 0.04, head: 0.008, shaft: 0.004, name: '4 × 40 mm' };
-const screwZ = (t) => (t >= 0.017 - 1e-9 ? { key: 'screws30', len: 0.03, head: 0.007, shaft: 0.0035, name: '3.5 × 30 mm' }
-  : t >= 0.014 - 1e-9 ? { key: 'screws25', len: 0.025, head: 0.007, shaft: 0.0035, name: '3.5 × 25 mm' } : { key: 'screws16', len: 0.016, head: 0.007, shaft: 0.0035, name: '3.5 × 16 mm' });
-/* Pilot holes for the screws, the knobs' and handles' screws. */
-const PILOT = 0.003, PULL_HOLE = 0.005;
+   3.5 × 25 for 14 to 16 mm, 3.5 × 16 thinner. Every size from the screw Kobo buys (hwScrew, hardware.json). */
+/* A screw Kobo buys, as a kit draws and drills it (its SUPPLIES key): len, head and shaft for screwGeo, its name, its thread's outside
+   (d) and core, and its maker's pilot bit (pilot, for wood up to pilotUpTo kg/m³). One whose head no page gives is drawn with the head
+   of the library's screw as thick that has one: every screw Kobo buys is countersunk. */
+const screwOf = (key) => {
+  const p = hwScrew(key), like = hwParts('screw').find(q => q.d === p.d && hwNum(q.head) !== null);
+  return { key, len: p.len, d: p.d, shaft: p.d, head: hwNum(p.head) ?? (like ? like.head : p.d), core: hwNum(p.core), pilot: hwNum(p.pilot),
+    pilotUpTo: hwNum(p.pilotUpTo), name: `${mmd(p.d)} × ${mmd(p.len)} mm` };
+};
+const SCREW_W = screwOf('screws40');
+const screwZ = (t) => screwOf(t >= 0.017 - 1e-9 ? 'screws30' : t >= 0.014 - 1e-9 ? 'screws25' : 'screws16');
 /* The fittings' screws, which Kobo buys: the runners', the hinges' and their plates', the centre hinges' and the lights' profiles'
    (3.5 × 16 mm, SUPPLIES.screws16), and the hidden runners' locking devices' (the size Hettich gives, SUPPLIES.screws20), each into the
    face of a board through its fitting, in a blind pilot hole (fitPilot). Where a part comes with its own screws (a castor, a push latch,
    a flap's stay, a leg), Kobo marks where they go and leaves the screws to it. */
-const SCREW_FIT = { key: 'screws16', len: 0.016, head: 0.007, shaft: 0.0035, name: '3.5 × 16 mm' };
-const SCREW_LOCK = { key: 'screws20', len: 0.02, head: 0.007, shaft: 0.0035, name: '3.5 × 20 mm' };
-/* The pilot hole for a fitting's screw S (len, shaft: its length and thickness) going through its fitting into the face of a board t
-   thick of a material (BOARD_KG_M3's keys): the bit (dia) and how deep (depth), in metres. TOOLS.bit2 is the bit it needs. */
+const SCREW_FIT = screwOf('screws16');
+const SCREW_LOCK = screwOf('screws20');
+/* The hole a box screw S goes through first (the part it pulls tight against the next): the clearance hole Fabory gives for its
+   thread, so the thread doesn't grip that part, countersunk to its head (sink). */
+const clearHole = (S) => { const r = hwWoodHole(S.d); return { dia: r ? r.clear : S.d, sink: S.head }; };
+/* The hole a knob's or a handle's machine screw goes through its front in (hwBoltHole), from the screw its part takes (pl: hwPull's;
+   one of any maker's: the screw the library's knobs and handles take), else as wide as the screw's own size (M4: 4 mm). */
+const pullHole = (pl) => {
+  const sc = (pl && pl.part && pl.part.screw) || [...hwParts('handle'), ...hwParts('knob')].map(p => p.screw).find(Boolean) || null;
+  const own = sc && /^M(\d+(?:\.\d+)?)$/.exec(sc);
+  return hwBoltHole(sc) ?? (own ? Number(own[1]) / 1000 : null);
+};
+/* The bit for the pilot hole a wood screw S's thread goes into, in a board of a material (BOARD_KG_M3's keys): what the box screws'
+   receiving holes (jointPilot) and the fittings' (fitPilot) are drilled with. */
+function pilotBit(S, material) {
+  // TODO(owner): a maker's rule, which source wins. A pilot too narrow and the screw splits the board (worst in an edge: end grain, or
+  // chipboard's and MDF's soft core); too wide and it strips out. What the sources give: the screw's maker, fischer (S.pilot, its
+  // ETA-19/0175, Table B3.1): 2.5 mm for a 4 mm Power-Fast II, 2 mm for a 3.5, the same in softwood and hardwood, never wider than
+  // the core, for wood up to 730 kg/m³ (S.pilotUpTo; Kobo's MDF is 750, BOARD_KG_M3). Fabory (hwWoodHole, for any maker's): 2.5
+  // softwood / 3 hardwood for a 4 mm, 2.5 / 3 for a 3.5. MDF: 85–95 % of the core (mdf-info.eu, "Screwing"). Until then: the
+  // maker's, else Fabory's softwood column for pine and OSB and its hardwood column for the rest.
+  if (S.pilot !== null) return S.pilot;
+  const r = hwWoodHole(S.d);
+  return r ? (['pine', 'osb'].includes(material) ? r.soft : r.hard) : S.core ?? S.d;
+}
+/* The pilot hole for a fitting's screw S going through its fitting into the face of a board t thick of a material (BOARD_KG_M3's
+   keys): its bit (pilotBit) and how deep (depth), in metres. */
 function fitPilot(S, t, material) {
-  // TODO(owner): a maker's rule. A pilot too narrow or too shallow and the screw splits plywood or MDF near an edge; too wide and it
-  // doesn't bite in pine; too deep and the bit comes out of the board's far face (a door's front). MDF and chipboard want a pilot the
-  // screw's full depth, pine hardly needs one. Until then: a 2 mm bit, as deep as the screw goes less the fitting (2 mm), stopping
-  // 4 mm short of the far face.
-  return { dia: 0.002, depth: Math.round(Math.max(0.004, Math.min(S.len - 0.002, t - 0.004)) * 1000) / 1000 };
+  // TODO(owner): a maker's rule. Too deep and the bit comes out of the board's far face (a door's front). MDF and chipboard want a
+  // pilot the screw's full depth. Until then: as deep as the screw goes less the fitting (2 mm), stopping 4 mm short of the far face.
+  // No fitting's page Kobo links gives its thickness under the screw.
+  return { dia: pilotBit(S, material), depth: Math.round(Math.max(0.004, Math.min(S.len - 0.002, t - 0.004)) * 1000) / 1000 };
+}
+/* The hole a box screw S (the W, the fronts' Z) goes into, in the part behind the one it goes through (thru: how thick that is), of a
+   material (BOARD_KG_M3's keys): into an edge (a shelf's end, a side's top edge) or a face (a drawer's front). Drilled at assembly,
+   through the clearance hole in the part in front once the two are clamped, so the two line up: its bit (pilotBit) and how deep, as
+   far as the screw goes in (screwZ keeps a front's screws short of its face). */
+const jointPilot = (S, thru, material) => ({ dia: pilotBit(S, material), depth: Math.round((S.len - thru) * 1000) / 1000 });
+/* Which way an edge hole (one of jointPilot's, its u, v on the edge it goes into) runs into its part f: [du, dv]. */
+const holeInward = (o, f) => (o.u < 1e-4 ? [1, 0] : o.u > f.len - 1e-4 ? [-1, 0] : o.v < 1e-4 ? [0, 1] : [0, -1]);
+/* Whether a maker's hole o runs into one of Kobo's, q, on a part f (2 mm of wood left between them): two in a face when they overlap
+   and either goes through or both are on the same face; one into an edge, all along it, when o goes deep enough to reach the middle
+   of the part, where the edge's hole runs. */
+function holeMeets(q, o, f) {
+  const gap = o.dia / 2 + q.dia / 2 + 0.002;
+  if (!q.edge) return Math.hypot(q.u - o.u, q.v - o.v) < gap && (q.depth === null || o.depth === null || q.face === o.face);
+  if (o.depth !== null && o.depth < f.t / 2 - q.dia / 2) return false;
+  const [du, dv] = holeInward(q, f), s = Math.max(0, Math.min(q.depth, (o.u - q.u) * du + (o.v - q.v) * dv));
+  return Math.hypot(q.u + du * s - o.u, q.v + dv * s - o.v) < gap;
 }
 /* A tall cabinet's anti-tip kit (SUPPLIES.antitip): its brackets, one kit (two) up to WALL_ONE wide, two kits over; their upright
    drawn roughly, since TOX gives no measurements. */
@@ -310,14 +360,15 @@ function cabinetKit(p, choose = null) {
   // a hole in a board at a point of the piece (hole: what's drilled, its face from where it is), and a mark (where a part is screwed on)
   const hole = (pc, x, y, z, o) => { if (pc) pc.holes.push({ ...toPart(pc.frame, x, y, z), depth: null, ...o }); };
   const markAt = (x, y, z, label) => { const pc = boardAt(pieces, x, y, z); if (pc) pc.marks.push({ ...toPart(pc.frame, x, y, z), label }); };
-  // a screw: through the board `key` (a 3 mm pilot hole, countersunk where it goes in) into the next, its head at (x, y, z) on that
-  // board's face, going in along dir. In its step it comes out along its axis from wherever its board is (mv: that board's move in this
-  // step); in All it sits in its hole, with its board (all). group: the part it fixes, which a drag moves it with
-  const screwN = { W: 0 };
+  // a screw: through the board `key` (its clearance hole, clearHole, countersunk where it goes in) into the next, its head at (x, y, z)
+  // on that board's face, going in along dir. In its step it comes out along its axis from wherever its board is (mv: that board's
+  // move in this step); in All it sits in its hole, with its board (all). group: the part it fixes, which a drag moves it with
+  const screwN = { W: 0 }, joints = [];
   const screw = (S, letter, key, x, y, z, dir, step, mv, all, group) => {
-    const pc = byKey.get(key);
-    if (pc) pc.holes.push({ ...toPart(pc.frame, x - dir[0] * 1e-4, y - dir[1] * 1e-4, z - dir[2] * 1e-4), dia: PILOT, depth: null, kind: 'pilot', screw: letter,
-      label: `For a screw ${letter}, countersunk` });
+    const pc = byKey.get(key), ch = clearHole(S);
+    joints.push({ S, letter, key, at: [x, y, z], dir });
+    if (pc) pc.holes.push({ ...toPart(pc.frame, x - dir[0] * 1e-4, y - dir[1] * 1e-4, z - dir[2] * 1e-4), dia: ch.dia, sink: ch.sink, depth: null, kind: 'clear', screw: letter,
+      label: `For a screw ${letter}, countersunk to ${mmd(ch.sink)} mm` });
     const out = k * 0.25;
     pieces.push({ letter, geo: () => screwGeo(S.len, S.head, S.shaft), mat: screwMat(x, y, z, dir), move: new THREE.Vector3(mv[0] - dir[0] * out, mv[1] - dir[1] * out, mv[2] - dir[2] * out),
       all: new THREE.Vector3(...all), from: new THREE.Vector3(...all), step, group: group || key, screw: true });
@@ -462,12 +513,12 @@ function cabinetKit(p, choose = null) {
       if (pulls && !handle) {
         bought('K', pull.part ? `Knobs, ${pull.part.maker} ${pull.part.ref}` : 'Knobs', pull.part ? `${uMm(pull.dia)} across` : 'any',
           () => new THREE.CylinderGeometry(pull.dia / 2, pull.dia / 2, pull.proj, 16).rotateX(Math.PI / 2), 0, y0 + oh / 2, d / 2 + pull.proj / 2, [0, 0, k * 2], SF);
-        hole(E, 0, y0 + oh / 2, d / 2, { dia: PULL_HOLE, kind: 'pull', label: 'For the knob’s screw' });
+        hole(E, 0, y0 + oh / 2, d / 2, { dia: pullHole(pull), kind: 'pull', label: 'For the knob’s screw' });
       }
       if (handle) {
         bought('K', pull.part ? `Handles, ${pull.part.maker} ${pull.part.ref}` : 'Handles', `${uMm(pull.centres)} between holes`,
           () => handleGeo(pull.centres, pull.proj), 0, y0 + oh - HANDLE_DROP, d / 2, [0, 0, k * 2], SF);
-        for (const sx of [-1, 1]) hole(E, sx * pull.centres / 2, y0 + oh - HANDLE_DROP, d / 2, { dia: PULL_HOLE, kind: 'pull', label: 'For the handle’s screw' });
+        for (const sx of [-1, 1]) hole(E, sx * pull.centres / 2, y0 + oh - HANDLE_DROP, d / 2, { dia: pullHole(pull), kind: 'pull', label: 'For the handle’s screw' });
       }
       // the drawer's move, and which of its parts go with it, so the guide can open it: the box, front and knob slide out together
       // (act); the runners' box parts (M) stay, and the guide draws their moving rails with the drawer (rail)
@@ -611,12 +662,12 @@ function cabinetKit(p, choose = null) {
               const hx = across ? 0 : L ? lf.x1 - 0.035 : lf.x0 + 0.035, hy = across ? lf.y1 - HANDLE_DROP : lf.y1 - 0.04 - pl.centres / 2;
               bought('K', pl.part ? `Handles, ${pl.part.maker} ${pl.part.ref}` : 'Handles', `${uMm(pl.centres)} between holes`,
                 () => (across ? handleGeo(pl.centres, pl.proj) : handleGeo(pl.centres, pl.proj).rotateZ(Math.PI / 2)), hx, hy, d / 2, [mv[0], 0, k * 2], SH);
-              for (const q of [-1, 1]) hole(Q, hx + (across ? q * pl.centres / 2 : 0), hy + (across ? 0 : q * pl.centres / 2), d / 2, { dia: PULL_HOLE, kind: 'pull', label: 'For the handle’s screw' });
+              for (const q of [-1, 1]) hole(Q, hx + (across ? q * pl.centres / 2 : 0), hy + (across ? 0 : q * pl.centres / 2), d / 2, { dia: pullHole(pl), kind: 'pull', label: 'For the handle’s screw' });
             } else {
               const ky = across ? lf.y1 - 0.04 : lf.y1 - Math.min(lf.h / 3, 0.07);
               bought('K', pl.part ? `Knobs, ${pl.part.maker} ${pl.part.ref}` : 'Knobs', pl.part ? `${uMm(pl.dia)} across` : 'any',
                 () => new THREE.CylinderGeometry(pl.dia / 2, pl.dia / 2, pl.proj, 16).rotateX(Math.PI / 2), fx, ky, d / 2 + pl.proj / 2, [mv[0], 0, k * 2], SH);
-              hole(Q, fx, ky, d / 2, { dia: PULL_HOLE, kind: 'pull', label: 'For the knob’s screw' });
+              hole(Q, fx, ky, d / 2, { dia: pullHole(pl), kind: 'pull', label: 'For the knob’s screw' });
             }
           }
         }
@@ -665,6 +716,23 @@ function cabinetKit(p, choose = null) {
   // the holes a maker added to the parts (make.parts, cleanPartHoles), each where its drawing puts it on its part: cut through in the
   // 3D when it goes right through and is big enough to see, else drawn as a dot. Those on parts that are gone (a row taken out) are
   // left out and said
+  // the holes the screws go into (jointPilot): in the part behind the one each goes through, where its tip goes in. Into an edge (a
+  // shelf's end, a side's top edge) it's on that edge, in the middle of the part's thickness, as the screw is; into a face (a drawer's
+  // front) on that face. None is drilled with the others: each is drilled at assembly, through the clearance hole in the part in front
+  for (const j of joints) {
+    const thru = byKey.get(j.key), a = j.dir.findIndex(c => c !== 0), sg = Math.sign(j.dir[a]);
+    if (!thru) continue;
+    const tt = thru.frame.s[a], e = j.at.slice(), p = j.at.slice();
+    e[a] += sg * tt; p[a] += sg * (tt + 0.004);
+    const into = pieces.find(pc => pc.key && pc !== thru && p.every((c, i) => Math.abs(c - pc.frame.c[i]) <= pc.frame.s[i] / 2));
+    if (!into) continue;
+    const f = into.frame, edge = a !== 'xyz'.indexOf(f.thin), at = toPart(f, ...e), jp = jointPilot(j.S, tt, mat);
+    // an edge's name, by the way the screw goes in: across (x) the left or right, up (y) the bottom or top, along (z) the back or front
+    const side = edge ? [['left', 'right'], ['bottom', 'top'], ['back', 'front']][a][sg > 0 ? 0 : 1] : null;
+    for (const [c, n] of [['u', f.len], ['v', f.wid]]) at[c] = Math.abs(at[c]) < 5e-4 ? 0 : Math.abs(at[c] - n) < 5e-4 ? n : at[c];
+    into.holes.push({ u: at.u, v: at.v, face: edge ? `${side} edge` : f.faces[sg > 0 ? 0 : 1], ...(edge ? { edge: side } : {}), dia: jp.dia, depth: jp.depth,
+      kind: 'joint', screw: j.letter, normal: j.dir.map(c => -c), label: `For a screw ${j.letter}, drilled at assembly through its clearance hole in ${thru.letter}` });
+  }
   const lost = [];
   for (const [key, part] of Object.entries(make.parts || {})) {
     const pc = byKey.get(key);
@@ -683,7 +751,7 @@ function cabinetKit(p, choose = null) {
     if (o.kind !== 'mine') continue;
     const f = pc.frame, r = o.dia / 2, edge = Math.min(o.u, f.len - o.u, o.v, f.wid - o.v) - r;
     if (edge < 0.015 - 1e-9) partChecks.push({ level: 'warn', code: 'part-hole-edge', key: pc.key, id: o.id, msg: `It’s ${edge < 0 ? 'over' : `${uMm(Math.max(0, edge))} from`} the part’s edge: leave at least ${uMm(0.015)} of wood round it.` });
-    else if (pc.holes.some(q => q.kind !== 'mine' && Math.hypot(q.u - o.u, q.v - o.v) < r + q.dia / 2 + 0.002 && (q.depth === null || o.depth === null || q.face === o.face)))
+    else if (pc.holes.some(q => q.kind !== 'mine' && holeMeets(q, o, f)))
       partChecks.push({ level: 'warn', code: 'part-hole-clash', key: pc.key, id: o.id, msg: 'It runs into one of Kobo’s holes on this part: move it.' });
   }
   const each = n > 1, sfx = each ? 's' : '', castorHoles = !!cas && [cas.plain, cas.braked].every(c => c && hwNum(c.plateHoles));
@@ -691,29 +759,42 @@ function cabinetKit(p, choose = null) {
   const cabN = RH ? RH.cabinet.length : 0, drwN = RH && RH.drawer ? RH.drawer.length : 0, pin = RH ? RH.pin : null;
   const railAt = RH ? `on the holes the sides’ drawings give${RH.railFront !== null ? `, the rail’s front ${uMm(t + RH.railFront)} back from the front edge` : ''}: ${cabN} screws ${ZK} a runner` : `${uMm(t)} back from the front edge`;
   const makeWhat = !each ? 'the drawer' : sizes.length > 1 ? `the ${n} drawers, each the same way from its own parts (numbered by size, 1 at the top)` : `the ${n} drawers, each the same way`;
-  // the holes, counted for the drilling step: pilot holes, the pulls', the lights' cables, the design's own, the maker's
+  // the holes, counted for the drilling step: the screws' clearance holes, the pulls', the lights' cables, the design's own, the maker's
   const allHoles = pieces.filter(pc => pc.key).flatMap(pc => pc.holes), count = (kind) => allHoles.filter(o => o.kind === kind).length;
-  const nPilot = count('pilot'), nPull = count('pull'), nMine = count('mine'), FACE = { top: 'the top B', bottom: 'the bottom C', back: 'the back D', left: 'the left side A', right: 'the right side A' };
+  const nClear = count('clear'), nPull = count('pull'), nMine = count('mine'), FACE = { top: 'the top B', bottom: 'the bottom C', back: 'the back D', left: 'the left side A', right: 'the right side A' };
+  // the holes the screws go into (jointPilot), drilled at assembly: into the parts' edges, and the drawers' fronts' backs; how deep
+  // (one depth when they share one) and with what bit (pilotBit's)
+  const joints1 = allHoles.filter(o => o.kind === 'joint'), edgeJoints = joints1.filter(o => o.edge), faceJoints = joints1.filter(o => !o.edge);
+  const jointHow = (list) => { const ds = [...new Set(list.map(o => o.depth))], bs = [...new Set(list.map(o => o.dia))];
+    return `with the ${andList(bs.map(x => `${mmd(x)} mm`))} bit, ${ds.length === 1 ? uMm(ds[0]) : 'as deep as each drawing gives'}`; };
+  const jointText = joints1.length ? 'Leave the holes the drawings say are drilled at assembly: each is drilled through the clearance hole in the part screwed to it once the two are clamped, so they line up.' : '';
   const spotsText = (spots, of) => `${spots.length} screws W ${of}, ${uLen(spots[0], 'in')} from ${spots.length > 2 ? 'each end and evenly between' : 'each end'}`;
-  const cupText = hingeN ? `Mark the hinges’ cups on the back of ${hingeLeaves > 1 ? `each ${leafW}` : `the ${leafW}`} Q${onlyFlaps ? ', along its bottom edge,' : `${fo ? ' (on a folding door, the leaf by the side)' : ''}${flapLeaves ? ' (on a flap, along its bottom edge)' : ''}`} with the template and drill them with the 35 mm bit, ${hg.part && hwNum(hg.part.cupDepth) ? `${uMm(hg.part.cupDepth)} deep` : 'as deep as the hinges’ sheet says (a strip of tape round the bit marks the depth)'}: each cup’s edge ${bore ? `${uMm(bore[0])} to ${uMm(bore[1])}` : 'as far as the hinges’ sheet says'} from the ${leafW}’s hinged edge, the first and last ${uLen(HINGE_IN, 'in')} from its ${onlyFlaps ? 'ends' : 'top and bottom edges'}${hingeMost > 2 ? ', the others evenly between' : ''}.` : '';
+  const cupText = hingeN ? `Mark the hinges’ cups on the back of ${hingeLeaves > 1 ? `each ${leafW}` : `the ${leafW}`} Q${onlyFlaps ? ', along its bottom edge,' : `${fo ? ' (on a folding door, the leaf by the side)' : ''}${flapLeaves ? ' (on a flap, along its bottom edge)' : ''}`} with the template and drill them with the ${mm(hg.cup)} mm bit, ${hg.part && hwNum(hg.part.cupDepth) ? `${uMm(hg.part.cupDepth)} deep` : 'as deep as the hinges’ sheet says (a strip of tape round the bit marks the depth)'}: each cup’s edge ${bore ? `${uMm(bore[0])} to ${uMm(bore[1])}` : 'as far as the hinges’ sheet says'} from the ${leafW}’s hinged edge, the first and last ${uLen(HINGE_IN, 'in')} from its ${onlyFlaps ? 'ends' : 'top and bottom edges'}${hingeMost > 2 ? ', the others evenly between' : ''}.` : '';
   const foldText = foldN ? `Drill the centre hinges’ cups V in both leaves of each folding door with the same bit${fo.part && hwNum(fo.part.cupDepth) ? `, ${uMm(fo.part.cupDepth)} deep` : ''}, each cup’s edge ${uMm(foldB)} from the edges that meet.` : '';
-  const pullText = !nPull ? '' : (handle && drawers) || dhandle ? `the ${mm(PULL_HOLE)} mm holes for the handles’ screws K, right through, ${mm((dpull || pull).centres)} mm apart` : `the ${mm(PULL_HOLE)} mm holes for the knobs’ screws K, right through`;
+  const pullBits = andList([...new Set(allHoles.filter(o => o.kind === 'pull').map(o => o.dia))].map(mmd));
+  const pullText = !nPull ? '' : (handle && drawers) || dhandle ? `the ${pullBits} mm holes for the handles’ screws K, right through, ${mm((dpull || pull).centres)} mm apart` : `the ${pullBits} mm holes for the knobs’ screws K, right through`;
   const own = s.holes.length ? s.holes.map(o => `the ${mm(o.dia)} mm hole in ${FACE[o.on]}`) : [];
   // the fittings' pilot holes (fit, fitPilot): blind, by their bit and how deep
   const fits = allHoles.filter(o => o.kind === 'fit'), fitSizes = [...new Map(fits.map(o => [`${o.dia}|${o.depth}`, o])).values()];
-  const fitText = fits.length ? `the ${fits.length} pilot holes for the fittings’ screws (${[...new Set(fits.map(o => o.screw))].join(' and ')}): ${fitSizes.map(o => `${mm(o.dia)} mm, ${uMm(o.depth)} deep`).join(' or ')} as each drawing gives, not right through (a strip of tape round the bit marks the depth)` : '';
-  const drillBits = [nPilot && `the ${nPilot} pilot holes for the screws (${drawers ? `W and ${ZF}` : 'W'}): ${mm(PILOT)} mm, right through, countersunk on the face the screw goes in from`,
+  const fitText = fits.length ? `the ${fits.length} pilot holes for the fittings’ screws (${[...new Set(fits.map(o => o.screw))].join(' and ')}): ${fitSizes.map(o => `${mmd(o.dia)} mm, ${uMm(o.depth)} deep`).join(' or ')} as each drawing gives, not right through (a strip of tape round the bit marks the depth)` : '';
+  const clears = allHoles.filter(o => o.kind === 'clear'), clearSizes = [...new Map(clears.map(o => [`${o.dia}|${o.sink}`, o])).values()];
+  const drillBits = [nClear && `the ${nClear} clearance holes for the screws (${[...new Set(clears.map(o => o.screw))].join(' and ')}), so their thread pulls the next part tight: ${clearSizes.map(o => `${mmd(o.dia)} mm, countersunk to ${mmd(o.sink)} mm`).join(' or ')} as each drawing gives, right through, countersunk on the face the screw goes in from`,
     fitText,
     pullText,
-    leds && `${ledRows.length > 1 ? `the ${mm(LED_HOLE)} mm holes for the lights’ cables` : `${anMm(mm(LED_HOLE))} mm hole for the light’s cable`} in the back D, with the ${mm(LED_HOLE)} mm bit: ${cm1(0.015)} below where the board above ${ledRows.length > 1 ? 'each lit row' : 'the lit row'} meets the back, and ${cm1(0.03)} in from the right side`,
+    leds && `${ledRows.length > 1 ? `the ${mmd(LED_HOLE)} mm holes for the lights’ cables` : `${anMm(mmd(LED_HOLE))} mm hole for the light’s cable`} in the back D, with the ${mmd(LED_HOLE)} mm bit (wide enough for the plug at the cable’s converter end): ${cm1(0.015)} below where the board above ${ledRows.length > 1 ? 'each lit row' : 'the lit row'} meets the back, and ${cm1(0.03)} in from the right side`,
     own.length && `${andList(own)}, with a hole saw, halfway from each face so it doesn’t splinter`,
     nMine && `the ${plural(nMine, 'hole')} you added`].filter(Boolean);
+  // the bits the holes take: each with a listing of its own by its size (bit6, bit8, bit35), the rest named in one line (TOOLS.bits),
+  // with a countersink when there are clearance holes; a hole saw cuts the design's own holes, the maker's own are theirs
+  const drilled = [...allHoles.filter(o => !['hole', 'mine'].includes(o.kind)).map(o => o.dia), ...(pin ? [pin.dia] : [])];
+  const bitsUsed = new Set(drilled.map(listedBit).filter(Boolean)), bitSizes = [...new Set(drilled.filter(v => !listedBit(v)))].sort((a, b) => a - b);
+  const bitsTool = [`${bitSizes.length > 1 ? 'Wood drill bits' : 'A wood drill bit'} of ${andList(bitSizes.map(mmd))} mm${nClear ? ', and a countersink' : ''}`, null, TOOLS.bits[2]];
   const steps = [
     { text: `Cut the parts to the sizes in the Parts list, or have them cut where you buy the boards: ${plural(boards.length, 'part')} from the ${mm(t)} mm board and ${plural(thin.length, 'part')} from the ${mm(tb)} mm back board. Mark each with its letter in pencil, on a face that won’t show.`, all: true, boards: true },
-    { text: [drillBits.length ? `Drill the parts, each as its drawing shows (Parts: tap a part), every hole measured from the two edges the drawing names, with the part on a scrap board so the bit comes out clean: ${drillBits.length > 1 ? `${drillBits.slice(0, -1).join('; ')}; and ${drillBits[drillBits.length - 1]}` : drillBits[0]}.` : '', cupText, foldText].filter(Boolean).join(' ')
+    { text: [drillBits.length ? `Drill the parts, each as its drawing shows (Parts: tap a part), every hole measured from the two edges the drawing names, with the part on a scrap board so the bit comes out clean: ${drillBits.length > 1 ? `${drillBits.slice(0, -1).join('; ')}; and ${drillBits[drillBits.length - 1]}` : drillBits[0]}.` : '', cupText, foldText, jointText].filter(Boolean).join(' ')
       || 'Nothing to drill before it goes together.', all: true, boards: true },
     ...(before ? finishSteps(fin, { mat, flat: true }).map(x => ({ ...x, all: true, boards: true })) : []),
-    { text: `Glue the bottom C between the sides A, flush at the front, and clamp them. Each time a screw goes through one part into the edge of another, drill on through the pilot hole ${uLen(0.03, 'in')} into that edge first, so it doesn’t split. Screw through each side into the bottom: ${spotsText(sideSpots, 'a side')}.` },
+    { text: `Glue the bottom C between the sides A, flush at the front, and clamp them. Each time a screw goes through one part into the edge of another, drill through its clearance hole ${edgeJoints.length ? jointHow(edgeJoints) : 'as deep as the screw goes'} into that edge first (the hole that part’s drawing gives), so it doesn’t split. Screw through each side into the bottom: ${spotsText(sideSpots, 'a side')}.` },
     { text: `Glue the top B onto the sides, flush at the back and at the sides, and screw down through it into each side: ${spotsText(sideSpots, 'a side')}.` },
     ...(shelfStep ? [{ text: `Mark the shelves’ heights on both sides with a square, then glue the shelves ${[lay.dividers.length && shelfL,
       inner && `S (behind the doors, ${uMm(t + 0.005)} back from the front edge so the doors close over them)`].filter(Boolean).join(' and ')} in and screw through each side into each: ${[lay.dividers.length && `${shelfSpots.length} screws W a side into ${shelfL}`, inner && `${innerSpots.length} into S`].filter(Boolean).join(', ')}, as the sides’ drawings show.` }] : []),
@@ -734,7 +815,7 @@ function cabinetKit(p, choose = null) {
         : run.rollers
         ? `Screw the runners’ box parts M to the box’s sides, level, the wheel at the front, ${railAt}, and their drawer parts along the lower edges of the drawer sides, the wheel at the back, a screw ${ZK} in each of their holes. Set the drawer${sfx} in.`
         : `Screw the runners M into the box, level, ${each ? 'each at its drawer’s height' : 'at the drawer’s height'}, ${railAt}, and onto the drawer${sfx}${drwN ? `, on the holes the drawer sides’ drawings give: ${drwN} screws ${ZK} a runner` : ''}; slide ${each ? 'them' : 'it'} in.` },
-      { text: `Fix the fronts E from inside the drawers, a 2 mm gap all round: ${frontScrews} screws ${ZF} (${Z.name}) each, through the corners of the box’s front G.${run.push
+      { text: `Fix the fronts E from inside the drawers, a 2 mm gap all round: ${frontScrews} screws ${ZF} (${Z.name}) each, through the corners of the box’s front G.${faceJoints.length ? ` Before each screw, with the front clamped in place, drill on through its hole ${jointHow(faceJoints)} into the front’s back, as the front’s drawing gives.` : ''}${run.push
         ? ` Push ${each ? 'each drawer' : 'the drawer'} in and let go: it should spring out (the runners’ catch sets how far).`
         : handle ? ' Screw the handles K on from inside, through their holes.'
         : pulls ? ' Fit the knobs K.' : ''}` },
@@ -820,7 +901,7 @@ function cabinetKit(p, choose = null) {
   // each board as its drawing shows it (partDrawings): its key, letter, name, row, frame and holes, the holes numbered by where they are
   const partList = pieces.filter(pc => pc.key).map(pc => ({ key: pc.key, letter: pc.letter, name: pc.name, row: pc.row, thin: !!pc.thin,
     frame: { len: pc.frame.len, wid: pc.frame.wid, t: pc.frame.t, faces: pc.frame.faces, edges: pc.frame.edges },
-    holes: pc.holes.map(({ u, v, dia, depth, face, kind, label, id, screw }) => ({ u, v, dia, depth, face, kind, label, ...(id ? { id } : {}), ...(screw ? { screw } : {}) })).sort((a, b) => a.v - b.v || a.u - b.u),
+    holes: pc.holes.map(({ u, v, dia, depth, face, kind, label, id, screw, edge, sink }) => ({ u, v, dia, depth, face, kind, label, ...(id ? { id } : {}), ...(screw ? { screw } : {}), ...(edge ? { edge } : {}), ...(sink ? { sink } : {}) })).sort((a, b) => a.v - b.v || a.u - b.u),
     marks: pc.marks.slice().sort((a, b) => a.v - b.v || a.u - b.u) }));
   return {
     title: p.name, sub: `${uDims(w, d, h)}, made from ${mm(t)} mm boards`, dims: uDims(w, d, h),
@@ -839,8 +920,8 @@ function cabinetKit(p, choose = null) {
     pieces, parts: [...parts.values()].sort((a, b) => a.letter.localeCompare(b.letter)), steps,
     stock: { kind: 'sheets', main: mb, back: bb, list: sheets, thin: sheets3,
       text: `${plural(sheets.length, 'sheet')} of ${main ? main.name : 'board'} and ${plural(sheets3.length, 'sheet')} of ${back ? back.name : 'back board'}${(main && main.board.cut) || (back && back.board.cut) ? '; the shop cuts them to size' : ', or have the parts cut to size where you buy them'} · 4 mm lost a cut` },
-    supplies, tools: CABINET_TOOLS.filter(key => (key !== 'bit2' || fits.length > 0) && (key !== 'bit6' || (drawers && run.under)) && (key !== 'bit8' || leds) && (key !== 'bit35' || doors) && (key !== 'holesaw' || s.holes.length)
-      && (key !== 'roller' || roller) && (key !== 'masonry' || wallFix)).map(key => TOOLS[key]),
+    supplies, tools: CABINET_TOOLS.filter(key => (key !== 'bits' || bitSizes.length) && (!BIT_DIA[key] || bitsUsed.has(key)) && (key !== 'holesaw' || s.holes.length)
+      && (key !== 'roller' || roller) && (key !== 'masonry' || wallFix)).map(key => (key === 'bits' ? bitsTool : TOOLS[key])),
     cost: [[main, sheets.length], [back, sheets3.length]].filter(([b, c]) => b && c && b.price !== null).map(([b, c]) => ({ text: `${plural(c, 'sheet')} of ${b.name}`, amount: c * b.price, url: b.url, ref: b.ref })),
     unpriced: [...[main, back].filter(b => b && b.price === null).map(b => `${b.name} (${b.shop}, no price)`),
       ...supplies.filter(x => x[2] && !x[2].amazon && x[2].url).map(([x, , buy]) => `${x[0]} (${buy.maker}’s shop, no price)`), 'the fixings, hardware and finish (Amazon shows their prices)'],
@@ -851,7 +932,7 @@ function cabinetKit(p, choose = null) {
 function partDrawings(kit) {
   const out = [];
   for (const b of kit.partList || []) {
-    const sig = JSON.stringify([b.letter, b.name, b.frame, b.holes.map(o => [o.u, o.v, o.dia, o.depth, o.face, o.kind]), b.marks.map(m => [m.u, m.v, m.label])]);
+    const sig = JSON.stringify([b.letter, b.name, b.frame, b.holes.map(o => [o.u, o.v, o.dia, o.depth, o.face, o.kind, o.sink || 0]), b.marks.map(m => [m.u, m.v, m.label])]);
     const same = out.find(x => x.sig === sig);
     if (same) { same.count++; same.keys.push(b.key); continue; }
     out.push({ ...b, sig, count: 1, keys: [b.key], label: partLabel(b) });
@@ -1062,8 +1143,11 @@ function finishColor(p) {
   const b = boardOf('main', p.make.main), c = (BOARD_LOOK[b ? b.board.material : 'pine'] || BOARD_LOOK.pine).color, k = look.kind === 'oil' ? 0.88 : 1;
   return '#' + [16, 8, 0].map(s => Math.round(((c >> s) & 255) * k).toString(16).padStart(2, '0')).join('');
 }
-/* How wide the hole in the back is for a light's cable (the 8 mm bit, TOOLS.bit8). */
-const LED_HOLE = 0.008;
+/* How wide the hole in the back is for a light's cable: the smallest bit with a listing of its own (BIT_DIA) that lets through the
+   plug at the cable's converter end (the MINILED cable's male plug, across its corners: hardware.json, from its sheet). */
+const LED_CABLE = hwParts('led').find(p => p.type === 'cable') || null;
+const LED_PLUG = LED_CABLE && Array.isArray(LED_CABLE.male) ? Math.hypot(LED_CABLE.male[0], LED_CABLE.male[1]) : 0;
+const LED_HOLE = Object.values(BIT_DIA).filter(v => v >= LED_PLUG - 1e-9).sort((a, b) => a - b)[0] ?? LED_PLUG;
 /* "a 19" or "an 8": the article for a number of millimetres read out. */
 const anMm = (n) => (/^(8|11|18)(\D|$)|^8\d/.test(String(n)) ? `an ${n}` : `a ${n}`);
 /* What the guide calls a light, from the top down, as the drawers: "The light", "Top light", "Bottom light", "Middle light". */

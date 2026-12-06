@@ -10,6 +10,18 @@
 const HW_PARTS = typeof HARDWARE !== 'undefined' && HARDWARE && Array.isArray(HARDWARE.parts) ? HARDWARE.parts : [];
 const hwParts = (kind) => HW_PARTS.filter(p => p.kind === kind);
 const hwNum = (v) => (typeof v === 'number' && isFinite(v) ? v : null);
+/* A screw Kobo buys (kind screw; supply: its key in kits.js's SUPPLIES), null when the library hasn't it: its thread's outside (d),
+   len, its core (the thread's inside), its countersunk head's diameter and height (head, headH) and its maker's pre-drilling bit
+   (pilot) for wood up to pilotUpTo kg/m³; null where no page Kobo links gives them. */
+const hwScrew = (supply) => hwParts('screw').find(p => p.supply === supply) || null;
+/* The holes a wood screw d thick takes when its maker gives none, from Fabory's table (HARDWARE.woodScrewHoles): the pilot in softwood
+   (soft) and hardwood (hard), and the clearance hole through the part in front (clear). A size the table skips takes the next one up
+   (a hole a touch wide rather than one that grips); null past the table. */
+const HW_WOOD = typeof HARDWARE !== 'undefined' && HARDWARE && HARDWARE.woodScrewHoles && Array.isArray(HARDWARE.woodScrewHoles.rows) ? HARDWARE.woodScrewHoles.rows : [];
+const hwWoodHole = (d) => HW_WOOD.find(r => r.d >= d - 1e-9) || null;
+/* The hole a machine screw (a knob's or a handle's: 'M4') goes through a front in: ISO 273's medium series, the one for general use
+   (HARDWARE.boltHoles); null for a screw it hasn't. */
+const hwBoltHole = (screw) => { const b = typeof HARDWARE !== 'undefined' && HARDWARE && HARDWARE.boltHoles; return (b && b[screw] && hwNum(b[screw].medium)) || null; };
 /* The lengths runners come in when the library has none of a kind: every 5 cm from 20 to 60, as before. */
 const RUNNER_STEPS = [0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6];
 

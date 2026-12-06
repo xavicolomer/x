@@ -29,7 +29,8 @@ export function pdfText(s) {
      cuts: [{ kind: 'sheets', title, sub, rows: [{ letter, name, size, count }], W, H, sheets: [{ cuts: [{ x, y, w, h, letter }] }] }
           | { kind: 'strips', title, sub, rows, L, strips: [{ cuts: [{ len, joined, label }] }] }
           | { kind: 'parts', title, sub, rows: [], parts: [{ title, size, seen, len, wid, lenText, widText, heads: [7 texts],
-              holes: [{ u, v, r, through, far, mine, cells: [7 texts] }], marks: [{ u, v, cells }], bare: what to say when it has neither }] }],
+              holes: [{ u, v, r, sink (its countersink's radius, 0 for none), through, far, mine, into: null | [du, dv, depth] (a hole into an edge: which way it runs in, how far),
+              cells: [7 texts] }], marks: [{ u, v, cells }], bare: what to say when it has neither }] }],
      cutNote }
    Returns the PDF as a Blob. */
 export async function shopPdf(sheet) {
@@ -197,8 +198,8 @@ export async function shopPdf(sheet) {
     }
     // each part as it's drilled: its name, size and how it's seen; its outline to scale (at most 46 mm tall, or 120 for a part that
     // stands tall and narrow, a side, so its holes have room), the two edges it's
-    // measured from heavy, its holes numbered (the maker's own in green; through: filled; from the other face: dashed) and its marks
-    // as crosses; then the table of where each is
+    // measured from heavy, its holes numbered (the maker's own in green; through: filled; from the other face: dashed; into an edge: two
+    // dashed lines in from it, as deep as it goes) and its marks as crosses; then the table of where each is
     if (c.kind === 'parts') {
       // the table's columns; what a hole is for wraps onto a second line when it's long
       const COLS = [0, 11, 45, 79, 93, 109, 126], cellW = (i) => (i < COLS.length - 1 ? COLS[i + 1] - COLS[i] - 1.5 : CW - COLS[i]);
@@ -227,9 +228,21 @@ export async function shopPdf(sheet) {
         for (const m of p.marks) { const cx = x0 + m.u * k, cy = yb - m.v * k; doc.setDrawColor(MUTED); doc.line(cx - 1.4, cy, cx + 1.4, cy); doc.line(cx, cy - 1.4, cx, cy + 1.4); }
         p.holes.forEach((o, i) => {
           const cx = x0 + o.u * k, cy = yb - o.v * k, r = Math.max(0.55, o.r * k), col = o.mine ? GREEN : INK;
+          if (o.into) {
+            const [ex, ey0, deep] = o.into, ey = -ey0, w = Math.max(0.45, o.r * k), L = Math.max(1.2, deep * k);
+            doc.setDrawColor(col); doc.setLineDashPattern([0.5, 0.4], 0);
+            doc.line(cx - ey * w, cy + ex * w, cx - ey * w + ex * L, cy + ex * w + ey * L);
+            doc.line(cx + ey * w, cy - ex * w, cx + ey * w + ex * L, cy - ex * w + ey * L);
+            doc.line(cx - ey * w + ex * L, cy + ex * w + ey * L, cx + ey * w + ex * L, cy - ex * w + ey * L);
+            doc.setLineDashPattern([], 0);
+            if (p.holes.length <= 40) { font(5.5, true, col); text(String(i + 1), cx + ex * (L + 0.8), cy + ey * (L + 0.8) + (ey > 0 ? 1.8 : ey < 0 ? 0 : 0.9), { align: ex > 0 ? 'left' : ex < 0 ? 'right' : 'center' }); }
+            return;
+          }
           doc.setDrawColor(col); doc.setFillColor(o.through ? col : '#ffffff');
           if (o.far) doc.setLineDashPattern([0.5, 0.4], 0);
           doc.circle(cx, cy, r, 'FD');
+          // its countersink: a ring as wide as the screw's head
+          if (o.sink) { doc.setLineWidth(0.2); doc.circle(cx, cy, Math.max(r + 0.35, o.sink * k), 'S'); doc.setLineWidth(0.3); }
           if (o.far) doc.setLineDashPattern([], 0);
           if (p.holes.length <= 40) { font(5.5, true, col); text(String(i + 1), cx + r + 0.3, cy - r - 0.2); }
         });

@@ -1,5 +1,5 @@
 {
- "about": "The hardware Kobo picks for its cabinets (src/hardware.js), read on 2026-12-03 from its makers’ own pages: the runners from Hettich’s Spanish eShop (shop.hettich.com/es_ES; the roller runners from its UK shop and catalogue page 414), the castors, handles, knob, hinges, push latch, LED parts and flap stays from Emuca’s (emuca.com/es; the hinges, latch, LED parts and stays read on 2026-12-04), the folding doors’ centre hinge from Hettich’s (2026-12-04), chosen because amazon.es sells each by its own reference (all but the push-to-open hinge, its latch and the LED parts, which Amazon doesn’t list: those link to Emuca). Every number as the page or its family table publishes it, in metres and kg; null where it publishes none. No prices: neither shop shows them to the public. amazon: the part’s own listing on amazon.es (one a length for runners), only where the listing’s page names the same reference (amazonChecked), with amazonPack how many come in it; How it’s made links there, else to the maker’s page (url, urls), where pack is how many come in one. A castor kit (brakes) is four castors, that many with brakes. A stay’s load is Emuca’s: a flap pulls on its stays with its height in cm times its weight in kg over 2 (kg·cm), and one stay takes load.one, a pair load.two. The centre hinge has a cup in each leaf (cups: 2), no plate. Where the parts are screwed (read on 2026-12-05, holesChecked): a runner's cabinetHoles and drawerHoles, one list a length, from the cabinet's front edge and the drawer box's front as the maker's sheet dimensions them for a front laid on (Kobo's inset fronts add their thickness), the wood screw going in screwBefore in front of each point, along screwLine (at, above the rail's lower edge, the drawer side's lower edge or the drawer bottom's underside: from), the rail's front railFront behind the edge; null where the sheet gives none (the hidden runners have no drawer part; the roller runners' drawer part isn't dimensioned); rearPin, the hidden runners' pin hole at the back of the drawer (dia, deep, in from the side's inside face, up from the bottom's underside). A hinge's screws: [how far apart along the hinge, how far from the cup's centre away from the edge]; its plate's plateHoles: [how far apart, the line from the carcass's front edge]. A latch's holes from the carcass's front edge with gap between it and the door; a castor's plate holes on a square plateHoles a side; screwsIncluded where the part comes with its own. The lock: the hidden runners' front locking devices, sold apart, screwed under the drawer's bottom (screws: from the side's inside face; back: behind the box's front; screw: its size). docs/CATALOG.md says how to add a part.",
+ "about": "The hardware Kobo picks for its cabinets (src/hardware.js), read on 2026-12-03 from its makers’ own pages: the runners from Hettich’s Spanish eShop (shop.hettich.com/es_ES; the roller runners from its UK shop and catalogue page 414), the castors, handles, knob, hinges, push latch, LED parts and flap stays from Emuca’s (emuca.com/es; the hinges, latch, LED parts and stays read on 2026-12-04), the folding doors’ centre hinge from Hettich’s (2026-12-04), chosen because amazon.es sells each by its own reference (all but the push-to-open hinge, its latch and the LED parts, which Amazon doesn’t list: those link to Emuca). Every number as the page or its family table publishes it, in metres and kg; null where it publishes none. No prices: neither shop shows them to the public. amazon: the part’s own listing on amazon.es (one a length for runners), only where the listing’s page names the same reference (amazonChecked), with amazonPack how many come in it; How it’s made links there, else to the maker’s page (url, urls), where pack is how many come in one. A castor kit (brakes) is four castors, that many with brakes. A stay’s load is Emuca’s: a flap pulls on its stays with its height in cm times its weight in kg over 2 (kg·cm), and one stay takes load.one, a pair load.two. The centre hinge has a cup in each leaf (cups: 2), no plate. Where the parts are screwed (read on 2026-12-05, holesChecked): a runner's cabinetHoles and drawerHoles, one list a length, from the cabinet's front edge and the drawer box's front as the maker's sheet dimensions them for a front laid on (Kobo's inset fronts add their thickness), the wood screw going in screwBefore in front of each point, along screwLine (at, above the rail's lower edge, the drawer side's lower edge or the drawer bottom's underside: from), the rail's front railFront behind the edge; null where the sheet gives none (the hidden runners have no drawer part; the roller runners' drawer part isn't dimensioned); rearPin, the hidden runners' pin hole at the back of the drawer (dia, deep, in from the side's inside face, up from the bottom's underside). A hinge's screws: [how far apart along the hinge, how far from the cup's centre away from the edge]; its plate's plateHoles: [how far apart, the line from the carcass's front edge]. A latch's holes from the carcass's front edge with gap between it and the door; a castor's plate holes on a square plateHoles a side; screwsIncluded where the part comes with its own. The lock: the hidden runners' front locking devices, sold apart, screwed under the drawer's bottom (screws: from the side's inside face; back: behind the box's front; screw: its size). The screws (kind screw, read 2026-12-05): the ones Kobo buys (supply: its key in kits.js SUPPLIES), each with its thread’s outside d, len, its core (core, the thread’s inside), its countersunk head’s diameter (head) and height (headH), and its maker’s pre-drilling diameter (pilot) up to a wood density (pilotUpTo, kg/m³), from fischer’s European Technical Assessment ETA-19/0175 (2025-09-22; Table A1.1, Table B3.1); null where no listing Kobo links names the line. The MINILED cable’s plugs (male, female: width × height) from its sheet 52049.PT01. woodScrewHoles and boltHoles: the holes a screw takes when its maker gives none (see each about). docs/CATALOG.md says how to add a part.",
  "checked": "2026-12-03",
  "parts": [
   {
@@ -913,6 +913,125 @@
    "maxW": 72,
    "range": 0.1,
    "pack": 4
+  },
+  {
+   "id": "emuca-52049",
+   "maker": "Emuca",
+   "ref": "52049",
+   "checked": "2026-12-05",
+   "kind": "led",
+   "type": "cable",
+   "name": "MINILED connection cable, 12/24 V",
+   "url": "https://www.emuca.com/led-extension-cable-miniled-12v-dc-24v-dc-52049",
+   "sheet": "https://d7rh5s3nxmpy4.cloudfront.net/CMP1941/files/52049.PT01.pdf",
+   "male": [0.0051, 0.0055],
+   "female": [0.0073, 0.006]
+  },
+  {
+   "id": "fischer-powerfast2-4x40",
+   "maker": "fischer",
+   "line": "Power-Fast II",
+   "checked": "2026-12-05",
+   "kind": "screw",
+   "supply": "screws40",
+   "name": "Power-Fast II chipboard screw, countersunk, 4 × 40 mm",
+   "url": "https://fiproductmedia.azureedge.net/media/Certification%20Documents/ETA%20European%20Technical%20Assessment/fischer/ZD_ETAB_19-0175_EN_V5.pdf",
+   "d": 0.004,
+   "len": 0.04,
+   "core": 0.0025,
+   "head": 0.008,
+   "headH": 0.0024,
+   "pilot": 0.0025,
+   "pilotUpTo": 730
+  },
+  {
+   "id": "fischer-powerfast2-3.5x30",
+   "maker": "fischer",
+   "line": "Power-Fast II",
+   "checked": "2026-12-05",
+   "kind": "screw",
+   "supply": "screws30",
+   "name": "Power-Fast II chipboard screw, countersunk, 3.5 × 30 mm",
+   "url": "https://fiproductmedia.azureedge.net/media/Certification%20Documents/ETA%20European%20Technical%20Assessment/fischer/ZD_ETAB_19-0175_EN_V5.pdf",
+   "d": 0.0035,
+   "len": 0.03,
+   "core": 0.0022,
+   "head": 0.007,
+   "headH": 0.0023,
+   "pilot": 0.002,
+   "pilotUpTo": 730
+  },
+  {
+   "id": "fischer-powerfast2-3.5x25",
+   "maker": "fischer",
+   "line": "Power-Fast II",
+   "checked": "2026-12-05",
+   "kind": "screw",
+   "supply": "screws25",
+   "name": "Power-Fast II chipboard screw, countersunk, 3.5 × 25 mm",
+   "url": "https://fiproductmedia.azureedge.net/media/Certification%20Documents/ETA%20European%20Technical%20Assessment/fischer/ZD_ETAB_19-0175_EN_V5.pdf",
+   "d": 0.0035,
+   "len": 0.025,
+   "core": 0.0022,
+   "head": 0.007,
+   "headH": 0.0023,
+   "pilot": 0.002,
+   "pilotUpTo": 730
+  },
+  {
+   "id": "fischer-3.5x16",
+   "maker": "fischer",
+   "line": null,
+   "checked": "2026-12-05",
+   "kind": "screw",
+   "supply": "screws16",
+   "name": "Wood screw, 3.5 × 16 mm",
+   "url": null,
+   "d": 0.0035,
+   "len": 0.016,
+   "core": null,
+   "head": null,
+   "headH": null,
+   "pilot": null,
+   "pilotUpTo": null
+  },
+  {
+   "id": "any-3.5x20",
+   "maker": null,
+   "line": null,
+   "checked": "2026-12-05",
+   "kind": "screw",
+   "supply": "screws20",
+   "name": "Wood screw, 3.5 × 20 mm",
+   "url": null,
+   "d": 0.0035,
+   "len": 0.02,
+   "core": null,
+   "head": null,
+   "headH": null,
+   "pilot": null,
+   "pilotUpTo": null
   }
- ]
+ ],
+ "woodScrewHoles": {
+  "about": "Fabory's pre-drilling table for metric wood screws (Basic mechanics, last updated July 2026, read 2026-12-05): for a screw's thread diameter d, the pilot hole in softwood (soft) and in hardwood (hard), and the clearance hole (clear) through the part the screw goes through first, so its thread doesn't grip it and the screw pulls the two together. Metres.",
+  "url": "https://www.fabory.com/group/basic_mechanics",
+  "checked": "2026-12-05",
+  "rows": [
+   {"d": 0.003, "soft": 0.002, "hard": 0.0025, "clear": 0.0035},
+   {"d": 0.0035, "soft": 0.0025, "hard": 0.003, "clear": 0.004},
+   {"d": 0.004, "soft": 0.0025, "hard": 0.003, "clear": 0.0045},
+   {"d": 0.0045, "soft": 0.003, "hard": 0.0035, "clear": 0.005},
+   {"d": 0.005, "soft": 0.0035, "hard": 0.004, "clear": 0.0055},
+   {"d": 0.006, "soft": 0.004, "hard": 0.0045, "clear": 0.0065},
+   {"d": 0.008, "soft": 0.0055, "hard": 0.006, "clear": 0.009},
+   {"d": 0.01, "soft": 0.007, "hard": 0.008, "clear": 0.011}
+  ]
+ },
+ "boltHoles": {
+  "about": "ISO 273's clearance holes for metric bolts and machine screws, in its fine, medium and coarse series (read in IS 1821:1987, identical to ISO 273, on 2026-12-05). Metres. A knob's or a handle's machine screw (its screw, e.g. M4) goes through the front in one.",
+  "url": "https://law.resource.org/pub/in/bis/S01/is.1821.1987.pdf",
+  "checked": "2026-12-05",
+  "M4": {"fine": 0.0043, "medium": 0.0045, "coarse": 0.0048}
+ }
 }

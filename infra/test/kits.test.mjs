@@ -24,11 +24,11 @@ const data = ['SHOP_SEEDS', 'HARDWARE', 'RAL'].map(n => n === 'SHOP_SEEDS'
 vm.runInContext(`${data}\n${src('engine.js').replace('/*@@FINISH@@*/', src('finish.js'))}\n${['app-data.js', 'hardware.js', 'design.js', 'catalog.js', 'kits.js'].map(src).join('\n')}
 this.__k = { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose, shopLines,
   cleanFinishLayers, finishPreset, finishPresetOf, finishColor, cleanMake, tinsFor, cleanRange, rangeProducts, TYPES, SHOP_SEEDS, finishLines,
-  screwSpots, screwZ, partDrawings, cleanPartHoles, dragShelf, dragRow, designIds, cleanLayout, solveRows, rowMin, boardFrame, toPart, fromPart,
+  screwSpots, screwZ, partDrawings, cleanPartHoles, dragShelf, dragRow, designIds, cleanLayout, solveRows, rowMin, boardFrame, toPart, fromPart, holeMeets,
   kitLoads, kallaxKit, pieceKit };`, ctx);
 const { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose, shopLines } = ctx.__k;
 const { cleanFinishLayers, finishPreset, finishPresetOf, finishColor, cleanMake, tinsFor, cleanRange, rangeProducts, TYPES, SHOP_SEEDS, finishLines } = ctx.__k;
-const { screwSpots, screwZ, partDrawings, cleanPartHoles, dragShelf, dragRow, designIds, cleanLayout, solveRows, rowMin, boardFrame, toPart, fromPart } = ctx.__k;
+const { screwSpots, screwZ, partDrawings, cleanPartHoles, dragShelf, dragRow, designIds, cleanLayout, solveRows, rowMin, boardFrame, toPart, fromPart, holeMeets } = ctx.__k;
 const { kitLoads, pieceKit } = ctx.__k;
 const plain = (x) => JSON.parse(JSON.stringify(x));             // the vm's arrays and objects are another realm's
 const basic = (id, extra = {}) => ({ ...BASICS.find(b => b.id === id), ...extra });
@@ -531,16 +531,19 @@ test('screws: 5 cm in from each end of a joint, at most 15 cm apart, at least tw
   assert.deepEqual([0.018, 0.015, 0.012].map(t => screwZ(t).key), ['screws30', 'screws25', 'screws16']);
 });
 
-test('kits: each part has its own frame, its pilot holes measured from two of its edges (the bedside table)', () => {
+test('kits: each part has its own frame, its holes measured from two of its edges, each the size its screw takes (the bedside table)', () => {
   const k = cabinetKit(basic('night'));
   // 45 × 40 × 50 cm on legs 7.5 cm high: the sides 39.7 cm deep (behind the 3 mm back) and 40.7 cm high, three screws into the bottom
   const side = keyed(k, 'side-l');
   assert.deepEqual(side.frame, { len: 0.397, wid: 0.407, t: 0.018, faces: ['outside', 'inside'], edges: ['front', 'bottom'] });
-  assert.deepEqual(side.holes.filter(o => o.kind === 'pilot').map(o => [o.u, o.v, o.dia, o.face, o.kind]), [[0.05, 0.009, 0.003, 'outside', 'pilot'], [0.1985, 0.009, 0.003, 'outside', 'pilot'], [0.347, 0.009, 0.003, 'outside', 'pilot']]);
+  // the box's screws W (fischer Power-Fast II 4 × 40, hardware.json): through the side in Fabory's clearance hole for a 4 mm screw,
+  // 4.5 mm, countersunk to the head's 8 mm
+  assert.deepEqual(side.holes.filter(o => o.kind === 'clear').map(o => [o.u, o.v, o.dia, o.sink, o.face]), [[0.05, 0.009, 0.0045, 0.008, 'outside'], [0.1985, 0.009, 0.0045, 0.008, 'outside'], [0.347, 0.009, 0.0045, 0.008, 'outside']]);
   // the runners' box parts (KA 4532 Silent, 35 cm): Hettich's 37, 165 and 229 mm from the front edge for a front laid on, 18 mm
-  // further back for Kobo's inset fronts, the wood screw 9 mm in front of each; on the rail's centre line, inside, blind pilots
+  // further back for Kobo's inset fronts, the wood screw 9 mm in front of each; on the rail's centre line, inside, blind pilots: the
+  // 3.5 × 16 screws' line has no maker's pilot Kobo links, so Fabory's in softwood for pine, 2.5 mm
   const fits = side.holes.filter(o => o.kind === 'fit');
-  assert.deepEqual(fits.map(o => [o.u, o.dia, o.depth, o.face]).slice(0, 3), [[0.046, 0.002, 0.014, 'inside'], [0.174, 0.002, 0.014, 'inside'], [0.238, 0.002, 0.014, 'inside']]);
+  assert.deepEqual(fits.map(o => [o.u, o.dia, o.depth, o.face]).slice(0, 3), [[0.046, 0.0025, 0.014, 'inside'], [0.174, 0.0025, 0.014, 'inside'], [0.238, 0.0025, 0.014, 'inside']]);
   assert.equal(fits.length, 6, 'three a runner, two drawers');
   // the drawers' sides: the runners' drawer parts, 37 and 257 mm from the box's front, on the same line, outside
   assert.deepEqual(keyed(k, 'drawer:r1:side-l').holes.filter(o => o.kind === 'fit').map(o => [o.u, o.face]), [[0.037, 'outside'], [0.257, 'outside']]);
@@ -550,24 +553,62 @@ test('kits: each part has its own frame, its pilot holes measured from two of it
   assert.deepEqual(keyed(k, 'side-r').frame.faces, ['inside', 'outside']);
   // the top: down through it into each side, 9 mm in from its ends
   assert.deepEqual(keyed(k, 'top').holes.map(o => [o.u, o.v, o.face]), [[0.009, 0.05, 'top'], [0.441, 0.05, 'top'], [0.009, 0.1985, 'top'], [0.441, 0.1985, 'top'], [0.009, 0.347, 'top'], [0.441, 0.347, 'top']]);
-  assert.deepEqual(keyed(k, 'bottom').holes, [], 'the bottom takes the screws: nothing to drill in it before');
-  // the drawers' fronts: the knob's hole in the middle; the screws Z from inside through the box's front, 3 cm in from its corners
-  assert.deepEqual(keyed(k, 'drawer:r1:face').holes.map(o => [o.u, o.dia, o.face, o.kind]), [[0.205, 0.005, 'front', 'pull']]);
-  assert.deepEqual(keyed(k, 'drawer:r1:front').holes.map(o => [o.u, o.v, o.face]).slice(0, 2), [[0.03, 0.03, 'back'], [0.3226, 0.03, 'back']]);
+  // the bottom takes the sides' screws: a hole into each of its ends where each goes in, drilled at assembly
+  assert.deepEqual(keyed(k, 'bottom').holes.map(o => [o.u, o.v, o.face, o.kind, o.depth]), [[0, 0.05, 'left edge', 'joint', 0.022], [0.414, 0.05, 'right edge', 'joint', 0.022],
+    [0, 0.1985, 'left edge', 'joint', 0.022], [0.414, 0.1985, 'right edge', 'joint', 0.022], [0, 0.347, 'left edge', 'joint', 0.022], [0.414, 0.347, 'right edge', 'joint', 0.022]]);
+  // the drawers' fronts: the knob's hole in the middle (its M4 screw: ISO 273's medium clearance, 4.5 mm), and in the back the
+  // screws Z's from inside, through the box's front 3 cm in from its corners (the box's 3 cm, on the wider front: 58.7 mm in), with
+  // fischer's pilot for a 3.5 mm Power-Fast II, 2 mm
+  assert.deepEqual(keyed(k, 'drawer:r1:face').holes.map(o => [o.u, o.v, o.dia, o.face, o.kind]), [[0.0587, 0.043, 0.002, 'back', 'joint'], [0.3513, 0.043, 0.002, 'back', 'joint'],
+    [0.205, 0.0953, 0.0045, 'front', 'pull'], [0.0587, 0.1375, 0.002, 'back', 'joint'], [0.3513, 0.1375, 0.002, 'back', 'joint']]);
+  assert.deepEqual(keyed(k, 'drawer:r1:front').holes.filter(o => o.kind === 'clear').map(o => [o.u, o.v, o.dia, o.face]).slice(0, 2), [[0.03, 0.03, 0.004, 'back'], [0.3226, 0.03, 0.004, 'back']]);
   // parts alike share a drawing; a left and a right are mirror images, so each has its own
   const dr = plain(partDrawings(k));
   assert.deepEqual(dr.filter(d => d.letter === 'A').map(d => [d.label, d.count]), [['A · Sides, left', 1], ['A · Sides, right', 1]]);
   assert.deepEqual(dr.filter(d => d.letter === 'E').map(d => [d.count, d.keys]), [[2, ['drawer:r1:face', 'drawer:r2:face']]]);
-  // a plinth's front and back are each screwed from their own face, so each has its own drawing, named for which it is; a part with
-  // nothing to drill still has one (its size), with no holes
+  // a plinth's front and back are each screwed from their own face, so each has its own drawing, named for which it is: four holes
+  // through it, four holes in its top edge for the bottom's screws; its sides take the front's and the back's screws in their ends
   const pl = plain(partDrawings(cabinetKit(tallCupboard({ spec: { base: { type: 'plinth', h: 0.07 } } })))).filter(d => d.letter === 'P');
-  assert.deepEqual(pl.map(d => [d.label, d.count, d.holes.length]), [['P · Plinth, front and back: the front one', 1, 4], ['P · Plinth, front and back: the back one', 1, 4],
-    ['P · Plinth, sides, left', 1, 0], ['P · Plinth, sides, right', 1, 0]]);
+  assert.deepEqual(pl.map(d => [d.label, d.count, d.holes.length]), [['P · Plinth, front and back: the front one', 1, 8], ['P · Plinth, front and back: the back one', 1, 8],
+    ['P · Plinth, sides, left', 1, 4], ['P · Plinth, sides, right', 1, 4]]);
+  assert.deepEqual([...new Set(pl[2].holes.map(o => o.face))], ['front edge', 'back edge']);
+  // a part with nothing to drill still has a drawing (its size), with no holes: the back, pinned on
+  assert.deepEqual(dr.filter(d => d.letter === 'D').map(d => [d.holes.length, d.marks.length]), [[0, 0]]);
   // a point of a part and back again
   const f = boardFrame(0.018, 0.4, 0.3, -0.2, 0.5, 0.01), p = toPart(f, -0.209, 0.4, 0.1);
   assert.deepEqual(plain(p), { u: 0.06, v: 0.1, face: 'outside' });
   const back = plain(fromPart(f, p.u, p.v, p.face));
   assert.deepEqual([back.x, back.y, back.z].map(v => Math.round(v * 1e4) / 1e4), [-0.209, 0.4, 0.1]);
+  // on one of its edges: in the middle of its thickness
+  const top = plain(fromPart(f, 0.06, 0.4, 'top edge'));
+  assert.deepEqual([top.x, top.y, top.z].map(v => Math.round(v * 1e4) / 1e4), [-0.2, 0.7, 0.1]);
+});
+
+test('kits: each screw W and Z has its hole in the part it goes into, in that part’s edge or face, drilled at assembly', () => {
+  // the tall cupboard: 36 screws W, 36 holes for them, in the sides' top edges, the bottom's ends, and each shelf's (those behind the
+  // door too, measured from their own front edge, set back)
+  const k = cabinetKit(tallCupboard()), W = k.pieces.filter(pc => pc.letter === 'W'), J = plain(k.partList).flatMap(b => b.holes.filter(o => o.kind === 'joint').map(o => ({ key: b.key, ...o })));
+  assert.equal(J.length, W.length);
+  assert.deepEqual([...new Set(J.map(o => o.key))], ['side-l', 'side-r', 'bottom', 'shelf:r2', 'shelf:r1', 'inner:r3:0', 'inner:r3:1']);
+  assert.ok(J.every(o => o.edge && o.face === `${o.edge} edge` && o.screw === 'W' && o.dia === 0.0025 && o.depth === 0.022), '40 mm screws through 18 mm: 22 mm in, with fischer’s 2.5 mm pilot');
+  assert.deepEqual(J.filter(o => o.key === 'inner:r3:0').map(o => [o.u, o.v, o.face]).slice(0, 2), [[0, 0.05, 'left edge'], [0.764, 0.05, 'right edge']]);
+  assert.deepEqual([...new Set(J.filter(o => o.key === 'side-l').map(o => [o.v, o.face].join()))], ['1.882,top edge'], 'the sides stop under the top');
+  assert.match(J[0].label, /^For a screw W, drilled at assembly through its clearance hole in B$/);
+  // the steps: not drilled with the parts, drilled through the clearance hole as each goes together, as deep as the screw goes in
+  assert.match(k.steps[1].text, /Leave the holes the drawings say are drilled at assembly: each is drilled through the clearance hole in the part screwed to it/);
+  assert.match(k.steps.find(s => /^Glue the bottom C/.test(s.text)).text, /drill through its clearance hole with the 2\.5 mm bit, 22 mm into that edge first \(the hole that part’s drawing gives\)/);
+  // the bedside table's: the drawers' boxes into their fronts' and backs' ends, and the fronts Z into the fronts' backs, 30 mm
+  // screws through the box's 18 mm front, 12 mm in
+  // (Z1: the fronts'; Z2, the runners' own, go into the boards through their fittings, in blind pilots of their own)
+  const n = cabinetKit(basic('night')), NJ = plain(n.partList).flatMap(b => b.holes.filter(o => o.kind === 'joint'));
+  assert.equal(NJ.length, n.pieces.filter(pc => pc.letter === 'W' || pc.letter === 'Z1').length);
+  assert.deepEqual([...new Set(NJ.filter(o => !o.edge).map(o => [o.face, o.depth, o.screw].join()))], ['back,0.012,Z1']);
+  assert.match(n.steps.find(s => /^Fix the fronts E/.test(s.text)).text, /Before each screw, with the front clamped in place, drill on through its hole with the 2 mm bit, 12 mm into the front’s back/);
+  // a maker's hole that runs into one of them, along it (not only where it starts), is said
+  const into = { u: 0, v: 0.05, dia: 0.003, depth: 0.022, edge: 'left' }, f = { len: 0.414, t: 0.018 };
+  assert.equal(holeMeets(into, { u: 0.015, v: 0.05, dia: 0.008, depth: null }, f), true);
+  assert.equal(holeMeets(into, { u: 0.015, v: 0.05, dia: 0.008, depth: 0.005 }, f), false, 'a shallow hole doesn’t reach it');
+  assert.equal(holeMeets(into, { u: 0.04, v: 0.05, dia: 0.008, depth: null }, f), false, 'past its end');
 });
 
 test('kits: every screw is drilled for and bought, the shelves behind the doors’ too; the back is glued as well as pinned', () => {
@@ -576,10 +617,12 @@ test('kits: every screw is drilled for and bought, the shelves behind the doors�
   assert.equal(W.length, 6 + 6 + 2 * 6 + 2 * 6);
   assert.ok(W.every(pc => pc.role === 'screw'));
   assert.equal(W.filter(pc => /^inner:/.test(pc.group)).length, 12, 'the shelves behind the doors are screwed too');
-  const pilots = plain(k.partList).flatMap(b => b.holes).filter(o => o.kind === 'pilot');
-  assert.equal(pilots.length, W.length, 'a pilot hole for each screw');
+  const clears = plain(k.partList).flatMap(b => b.holes).filter(o => o.kind === 'clear');
+  assert.equal(clears.length, W.length, 'a clearance hole for each screw');
   assert.equal(plain(k.supplies).find(x => x[0][0] === 'Wood screws, 4 × 40 mm')[1], '36, for the box');
-  assert.match(k.steps[1].text, /the 36 pilot holes for the screws \(W\): 3 mm, right through/);
+  assert.match(k.steps[1].text, /the 36 clearance holes for the screws \(W\), so their thread pulls the next part tight: 4\.5 mm, countersunk to 8 mm as each drawing gives, right through/);
+  // the bits: the sizes the holes take, in one line (no one listing has them all); a hole saw and the listed bits as before
+  assert.ok(k.tools.some(t => t[0] === 'Wood drill bits of 2.5 and 4.5 mm, and a countersink' && t[1] === null));
   assert.match(k.steps.find(s => /^Glue the bottom C/.test(s.text)).text, /3 screws W a side, 5 cm from each end and evenly between/);
   assert.match(k.steps.find(s => /back D on/.test(s.text)).text, /Run a thin line of glue along the back edges of the sides and the bottom, then pin the back D on/);
   // the drawers' fronts on 18 mm boards: 3.5 × 30, four a front
@@ -594,7 +637,8 @@ const r4 = (v) => Math.round(v * 1e4) / 1e4;
 
 test('fittings: each hinge screwed beside its cup and each plate on its side’s holes, by Emuca’s sheet; the 3.5 × 16 screws counted from them', () => {
   const k = cabinetKit(cupboard([{ h: 0.25, fill: 'open' }, { h: '1fr', fill: 'door' }]));
-  // Emuca 1011507: the hinge's two screws 48 mm apart, 6 mm from the cup's centre away from the hinged edge, blind 2 mm pilots in the back
+  // Emuca 1011507: the hinge's two screws 48 mm apart, 6 mm from the cup's centre away from the hinged edge, blind 2.5 mm pilots in the
+  // back (Fabory's in softwood for a 3.5 mm screw: the pine door)
   for (const key of ['door:r2:0', 'door:r2:1']) {
     const leaf = keyed(k, key), cups = leaf.holes.filter(o => o.kind === 'cup'), fits = fitsOf(k, key);
     assert.equal(cups.length, 2); assert.equal(fits.length, 4, `${key}: two screws a hinge`);
@@ -602,7 +646,7 @@ test('fittings: each hinge screwed beside its cup and each plate on its side’s
       const near = fits.filter(f => Math.abs(f.v - c.v) < 0.03);
       assert.deepEqual(near.map(f => r4(Math.abs(f.u - c.u))), [0.006, 0.006], `${key}: 6 mm from the cup`);
       assert.equal(r4(Math.abs(near[0].v - near[1].v)), 0.048, `${key}: 48 mm apart`);
-      assert.ok(near.every(f => f.face === c.face && f.dia === 0.002 && f.depth === 0.014 && f.screw === 'Z'));
+      assert.ok(near.every(f => f.face === c.face && f.dia === 0.0025 && f.depth === 0.014 && f.screw === 'Z'));
     }
   }
   // its plate: two holes 32 mm apart, 37 mm back from the side's front edge, on the inside; one door on each side
@@ -613,18 +657,18 @@ test('fittings: each hinge screwed beside its cup and each plate on its side’s
     const vs = fits.map(f => f.v).sort((a, b) => a - b);
     assert.deepEqual([r4(vs[1] - vs[0]), r4(vs[3] - vs[2])], [0.032, 0.032]);
   }
-  // one size of screw besides the box's, so it's Z alone; each drawn is bought, and the 2 mm bit comes with them
+  // one size of screw besides the box's, so it's Z alone; each drawn is bought, its bit in the bits' line and the hinges' 35 mm bit listed
   const Z = k.pieces.filter(pc => pc.letter === 'Z');
   assert.equal(Z.length, 16); assert.ok(Z.every(pc => pc.role === 'screw'));
   assert.equal(plain(k.supplies).find(x => x[0][0] === 'Wood screws, 3.5 × 16 mm')[1], '16, for the hinges and their plates');
-  assert.ok(k.tools.some(t => t[0] === '2 mm wood drill bit'));
-  assert.match(k.steps[1].text, /the 16 pilot holes for the fittings’ screws \(Z\): 2 mm, 14 mm deep/);
+  assert.ok(k.tools.some(t => t[0] === 'Wood drill bits of 2.5 and 4.5 mm, and a countersink') && k.tools.some(t => /^35 mm Forstner bit/.test(t[0])));
+  assert.match(k.steps[1].text, /the 16 pilot holes for the fittings’ screws \(Z\): 2\.5 mm, 14 mm deep/);
   assert.match(k.steps.find(s => /^Press a hinge R into each cup/.test(s.text)).text, /two screws Z in the holes beside its cup/);
   // the plates' screws stay on the side when the door swings
   assert.ok(Z.filter(pc => pc.group === 'door:r2:plate').every(pc => pc.act === undefined));
-  // nothing fitted, nothing to screw it with: an open bookcase has no Z, no 3.5 × 16 and no 2 mm bit
+  // nothing fitted, nothing to screw it with: an open bookcase has no Z, no 3.5 × 16 and no 35 mm bit
   const open = cabinetKit(cupboard([{ h: 0.3, fill: 'open' }, { h: '1fr', fill: 'open' }]));
-  assert.ok(!open.pieces.some(pc => /^Z/.test(pc.letter)) && !plain(open.supplies).some(x => /3\.5 × 16/.test(x[0][0])) && !open.tools.some(t => /^2 mm/.test(t[0])));
+  assert.ok(!open.pieces.some(pc => /^Z/.test(pc.letter)) && !plain(open.supplies).some(x => /3\.5 × 16/.test(x[0][0])) && !open.tools.some(t => /^35 mm/.test(t[0])));
 });
 
 test('fittings: a push latch’s holes from Emuca’s sheet under the board above; castors and legs marked where their plates go', () => {
