@@ -40,16 +40,17 @@ Each works today. The comment above each function sets out the options.
 ## 4. Built, not yet checked for real
 
 - **Project this wall, live and in modes** (built 6 December 2026 on the owner's "Lets create modes but initially the spotlight"
-  and "Over the full screen"; not committed, built or deployed). The full screen has a bar (the wall, the light's size and place,
+  and "Over the full screen"; live on 6 December 2026 as 4e4c3a8, built as 7f36628, the live page byte-identical to `dist/web`).
+  The full screen has a bar (the wall, the light's size and place,
   the spotlight's width, the mode, Guide or Result) and three modes: Spotlight (only a round patch lit, dragged, tapped or sized
   with the wheel; the picture stays where the projector puts it), Line up (drag the whole picture onto the corners) and Measure.
-  `npm test` 155/155 (the projector has no tests). Checked on the check build, in imperial, at 800 × 600 and 375 px: the spotlight
+  `npm test` 155/155 (the projector has no tests); e2e-offline 75, e2e-aws 81. Checked on the check build, in imperial, at 800 × 600 and 375 px: the spotlight
   dragged and sized on the guide and the result, Line up dragged, the left wall picked from the bar, Measure, M and Esc, no
   console errors. Not checked: with a real projector, on a second screen, and a touch screen's drag (the pane's clicks are a
   mouse's).
 
-- **The screws' holes in the parts they go into** (built 5 December 2026 on the owner's "Yes, drill at assembly"; not committed,
-  built or deployed). Each box screw W and each drawer front's Z now leaves a hole in the part behind the one it goes through: the
+- **The screws' holes in the parts they go into** (built 5 December 2026 on the owner's "Yes, drill at assembly"; live on 6
+  December 2026 as 8af84c1, built as 7f36628). Each box screw W and each drawer front's Z now leaves a hole in the part behind the one it goes through: the
   shelves' and the bottom's ends, the sides' top edges, the plinth's corners and top edges, the drawer boxes' fronts' and backs'
   ends, the fronts' backs. Drawn on each part's drawing (two dashed lines in from the edge, in the middle of its thickness), in the
   3D (hidden while the parts are cut, drilled or finished flat) and in the PDF, listed as "drilled at assembly through the hole in
@@ -60,7 +61,7 @@ Each works today. The comment above each function sets out the options.
   checked: at 375 px, and on a real board (the 2.5 mm bit 22 mm into pine's end grain).
 
 - **Every hole from its screw** (built 6 December 2026 on the owner's "Yes, fix it here" and "holes will always depend on the
-  screw. there should not be ANY number hardcoded"; not committed, built or deployed). The screws are in `hardware.json` (kind
+  screw. there should not be ANY number hardcoded"; live on 6 December 2026 as 8af84c1, built as 7f36628). The screws are in `hardware.json` (kind
   `screw`, from fischer's ETA-19/0175) with Fabory's table and ISO 273's M4: the box screws go through a clearance hole (4.5 mm for
   W, 4 mm for the fronts' Z, kind `clear`, was a 3 mm pilot their thread gripped), countersunk to the head (8 mm, 7 mm, a ring on
   the drawings and the PDF); their receiving holes and the fittings' take `pilotBit` (2.5 mm for W, 2 mm for Z, 2.5 mm for the
