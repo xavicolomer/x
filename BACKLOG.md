@@ -32,10 +32,44 @@ Each works today. The comment above each function sets out the options.
 | Which faces of a cabinet its finish covers | `finishFaces`, `src/kits.js` | Both faces of the box's boards and their front edge, both faces and every edge of the fronts and doors, the back's front face, the drawers' boxes bare. It sets every tin Shopping counts, and Real draws a back or a box finished only when it counts. The owner's rule to write |
 | How small a row can be dragged | `rowMin`, `src/design.js` | The checks' own limits: an open row 10 cm, a drawer 9 cm, a door row 21 cm or 10 cm round each shelf behind it, whichever is more. The owner's rule to write (should an open row keep room for something taller, a drawer its runners' rail?) |
 | When a shelf's sag is too much | `sagVerdict`, `src/hardware.js` | The shelf calculators' line: up to 1/600 of the span months on is fine (green), up to 1/300 worth watching (amber), more red, and the `sag` check. The owner's rule to write (judge the day it's loaded or months on? a floor for short shelves, where a millimetre is hard to see?) |
-| How the fittings' screws are pre-drilled | `fitPilot`, `src/kits.js` | A 2 mm bit, as deep as the screw goes less the fitting's 2 mm, stopping at least 4 mm short of the far face: 14 mm in an 18 mm board, blind. The owner's rule to write (a bigger bit in hardwood or plywood? none at all in chipboard, as some makers do? one depth for all?) |
+| The bit a screw's thread goes into | `pilotBit`, `src/kits.js` | The screw maker's pilot where it gives one (fischer's ETA-19/0175: 2.5 mm for the 4 × 40, 2 mm for the 3.5s, for wood up to 730 kg/m³), else Fabory's softwood column for pine and OSB and its hardwood column for the rest (2.5 mm for the 3.5 × 16 in pine). Sets the box screws' receiving holes (`jointPilot`: as deep as the screw goes in, 22 mm for a W) and the fittings' (`fitPilot`). The owner's rule to write (the ETA's pilot in MDF, which is denser than its 730 kg/m³? Fabory's hardwood column, wider than the screw's core? mdf-info.eu's 85–95 % of the core?) |
+| How deep the fittings' screws are pre-drilled | `fitPilot`, `src/kits.js` | As deep as the screw goes less the fitting's 2 mm, stopping at least 4 mm short of the far face: 14 mm in an 18 mm board, blind; the bit is `pilotBit`'s. No fitting's page Kobo links gives its thickness under the screw. The owner's rule to write (one depth for all? the screw's full length, as MDF wants?) |
+| The projector's spotlight | `pjSpotDraw`, `src/ui/guide/projector.jsx` | A round light, 60 cm across to start with (the wheel and the bar change it), its outer tenth fading to black. The owner's choice to make (the light's own shape, a rectangle, shows a frame or panel whole; a hard edge lines up better but looks less like a lamp) |
 | Which pictures of a piece are refused | `pictureVerdict`, `infra/lambda/pictures.mjs` | Strict: any moderation label at 50% or more, any face Rekognition is 90% sure of covering over 1% of the picture. The owner's call (4 December 2026): ship it strict, then tune it from the `picture check` log lines and the Feedback about wrong refusals |
 
 ## 4. Built, not yet checked for real
+
+- **Project this wall, live and in modes** (built 6 December 2026 on the owner's "Lets create modes but initially the spotlight"
+  and "Over the full screen"; not committed, built or deployed). The full screen has a bar (the wall, the light's size and place,
+  the spotlight's width, the mode, Guide or Result) and three modes: Spotlight (only a round patch lit, dragged, tapped or sized
+  with the wheel; the picture stays where the projector puts it), Line up (drag the whole picture onto the corners) and Measure.
+  `npm test` 155/155 (the projector has no tests). Checked on the check build, in imperial, at 800 × 600 and 375 px: the spotlight
+  dragged and sized on the guide and the result, Line up dragged, the left wall picked from the bar, Measure, M and Esc, no
+  console errors. Not checked: with a real projector, on a second screen, and a touch screen's drag (the pane's clicks are a
+  mouse's).
+
+- **The screws' holes in the parts they go into** (built 5 December 2026 on the owner's "Yes, drill at assembly"; not committed,
+  built or deployed). Each box screw W and each drawer front's Z now leaves a hole in the part behind the one it goes through: the
+  shelves' and the bottom's ends, the sides' top edges, the plinth's corners and top edges, the drawer boxes' fronts' and backs'
+  ends, the fronts' backs. Drawn on each part's drawing (two dashed lines in from the edge, in the middle of its thickness), in the
+  3D (hidden while the parts are cut, drilled or finished flat) and in the PDF, listed as "drilled at assembly through the hole in
+  A"; the drill step says to leave them, the gluing step says how deep (22 mm for a W through 18 mm) and the fronts' step to drill
+  through the box's holes into the front's back. `npm test` 155/155; e2e-offline 75, e2e-aws 81 on the check build. Checked on the
+  check build, in imperial: the bookcase's shelves (six holes in their ends) and sides (three in the top edge), no console errors;
+  the PDF by its drawing commands (18 edge holes, 15 holes from the far face), not by eye, since the pane can't show a PDF. Not
+  checked: at 375 px, and on a real board (the 2.5 mm bit 22 mm into pine's end grain).
+
+- **Every hole from its screw** (built 6 December 2026 on the owner's "Yes, fix it here" and "holes will always depend on the
+  screw. there should not be ANY number hardcoded"; not committed, built or deployed). The screws are in `hardware.json` (kind
+  `screw`, from fischer's ETA-19/0175) with Fabory's table and ISO 273's M4: the box screws go through a clearance hole (4.5 mm for
+  W, 4 mm for the fronts' Z, kind `clear`, was a 3 mm pilot their thread gripped), countersunk to the head (8 mm, 7 mm, a ring on
+  the drawings and the PDF); their receiving holes and the fittings' take `pilotBit` (2.5 mm for W, 2 mm for Z, 2.5 mm for the
+  3.5 × 16 in pine); the knobs' and handles' holes ISO 273's 4.5 mm for M4 (was 5); the lights' cable the 8 mm bit, the smallest
+  listed one Emuca's MINILED plug goes through. Shopping's bits line names the sizes ("Wood drill bits of 2, 2.5, 4 and 4.5 mm, and a
+  countersink", no listing) in place of Bosch's 3 mm bit and the 2 mm bit. Sources and what's still Kobo's own: docs/CATALOG.md,
+  "The screws' holes". `npm test` 155/155; e2e-offline 75, e2e-aws 81 on the check build; the bedside table's side and Shopping
+  checked on the check build (rings drawn, the table's sizes, the bits line), the PDF built (11 pages, no console errors), not
+  looked at by eye. Not checked: 375 px, a real board.
 
 - **How it's made's looks, drawers and a piece's pictures** (live on 4 December 2026, 8d7e30d; the live page matches `dist/web`,
   and the Lambda has Rekognition's rights and the 1-day `_pending/` expiry). Checked on the dev server at 1280 and 375 px: the three looks with Apart, the drawers'
@@ -232,8 +266,19 @@ Roughly in the order the product needs them:
   - The fittings whose holes no drawing gives yet: the X91N hinge's plate (1011207: its drawing wasn't read, so it keeps a mark),
     the roller runners' drawer part (Hettich doesn't dimension it: its screws go in its own holes, counted as "about"), the
     flap stays (screwed on their own template, not drawn) and legs (see "Legs").
-  - Listings for the 3.5 × 20 mm screws (the hidden runners' locking devices) and the 2 mm wood drill bit: amazon.es couldn't be
-    read on 5 December 2026, so both lines have no link.
+  - Listings for the 3.5 × 20 mm screws (the hidden runners' locking devices) and for the screws' bits (`TOOLS.bits`: one set with
+    2, 2.5, 4 and 4.5 mm and a countersink, or a line each): amazon.es couldn't be read on 5 December 2026, so both lines have no
+    link. Which line the 3.5 × 16 screws (B084T5FZ6Q) are, so their core, head and pilot can be the maker's.
+  - The lights' MINILED connection cable (Emuca 52049): the strip needs it and a converter, neither included (its sheet), and
+    Shopping lists the converter but not the cable. Its length and listing to choose.
+  - The X91 hinges' cup depth: Emuca's pages give the cup (35 mm) and where it's bored (3 to 7 mm) but not how deep, so the
+    drawings show 12.5 mm, Kobo's number (`cupDeep`'s fallback), and the step says "as deep as the hinges' sheet says". Emuca's
+    product sheet (Ficha de producto) not read yet.
+  - fischer's ETA-19/0175 covers none of a cabinet's box joints (docs/CATALOG.md, "The screws' holes"): into an 18 mm panel's
+    edge it needs the panel 5 × d thick and has no value for a 3.5 mm screw, nor for MDF or plywood; into pine's end grain it
+    needs the thread 20 × d in; into a front's face 6 × d (panels) or 4 × d (solid wood). The joints are glued as well. The
+    owner's call (6 December 2026): W stays the 4 × 40 in every material, since a thinner screw has no source either. Still
+    open: a source that covers furniture joints (the dowels or confirmat screws below).
   - The anti-tip bracket's real size (TOX gives none; it's drawn roughly), and a listing for the 8 mm masonry bit (none checked:
     the line has no link).
   - Dowels or confirmat screws instead of wood screws; a DXF or CNC export of the drawings.
