@@ -10,7 +10,7 @@ Open `dist/kobo.html` in Chrome, Edge, Firefox or Safari. Double-clicking the fi
 
 - **My homes**: start from one room or the example two-bedroom flat. Add rooms next to others, with a door between them. In Plan view, drag rooms to arrange them; they snap together with a 10 cm wall between.
 - **Pick a room** from the menu beside the home's name (or tap it) to work on it on its own: size, windows, doors, radiators, wall finishes, mouldings and furniture.
-- **Catalogue**: generic pieces plus 194 IKEA España products with their real sizes and prices (copied from ikea.com/es on 20 November and 3 December 2026; check the links for today's prices).
+- **Catalogue**: generic pieces plus 229 IKEA España products with their real sizes and prices (copied from ikea.com/es on 20 November, 3 and 8 December 2026; check the links for today's prices).
 - **For shops**: add your own products, wallpapers (with repeat and roll size) and paints (with tin size and coverage).
 - **Shopping**: furniture, wallpaper rolls and paint tins for the whole home, with links to buy.
 - **Download** saves a home as a `.kobo.json` file, pictures included. **Open a file** (in My homes) opens one, on this computer or any other. That's how to back up or share a home.
@@ -53,7 +53,7 @@ The same `kobo.html` works in all three places. Opened from disk it keeps everyt
 | `infra/` | AWS CDK stack, the API Lambda, a local dev server and API tests |
 | `src/data/ikea-es.json` | The bundled IKEA España catalogue |
 | `src/fonts/` | Bricolage Grotesque, Manrope and JetBrains Mono (Latin subsets) |
-| `tools/fetch_ikea.py` | The IKEA catalogue from ikea.com/es: `python3 tools/fetch_ikea.py src/data/ikea-es.json` rechecks every product's price on its own page and keeps them all; `--search "term"` lists more, `--add <kind> <ids>` adds them. Then `npm run build` |
+| `tools/fetch_ikea.py` | The IKEA catalogue from ikea.com/es: `python3 tools/fetch_ikea.py src/data/ikea-es.json` rechecks every product's price on its own page and keeps them all; `--popular <kind>` lists IKEA's most popular in that kind's categories, `--search "term"` lists more (best first by `rank()`: the stars, pulled towards IKEA's average until enough people rated it), `--add <kind> <ids>` adds them. Then `npm run build` |
 | `tools/fetch_fonts.py` | Downloads the fonts again |
 
 The source files share one scope: the build joins the logic and then the screens (`LOGIC` and `UI` in build.mjs) and bundles three.js, React and MUI with esbuild.

@@ -5,7 +5,11 @@
       one whose page is gone (404) or can't be checked is kept as it is and listed at the end, for a person to decide.
       Sizes the page now gives differently are listed too, and changed only with --sizes.
   python3 tools/fetch_ikea.py src/data/ikea-es.json --search "cómoda" "estantería"
-      Lists IKEA's search results, most-rated first, marking what the catalogue already has. Changes nothing.
+      Lists IKEA's search results, best first by rank() below, marking what the catalogue already has. Changes nothing.
+  python3 tools/fetch_ikea.py src/data/ikea-es.json --popular dresser bed [--top 20]
+      Lists IKEA's own "Más popular" order in the categories each Kobo kind comes from (POPULAR below; a category's key works
+      too, e.g. 10451), marking what the catalogue already has. Changes nothing. IKEA never says how many it sells: this order
+      is the nearest there is, and a category list holds only furniture, where a word search also finds bulbs and tea towels.
   python3 tools/fetch_ikea.py src/data/ikea-es.json --add dresser 60474072 29517045 ...
       Adds these products as that Kobo kind, sized from their own pages, each after the last product of its kind.
       Give a combination's number without its s (29517045 for s29517045): IKEA's search finds it that way.
@@ -42,6 +46,59 @@ def search(q):
     url = 'https://sik.search.blue.cdtapps.com/es/es/search-result-page?' + urllib.parse.urlencode({'q': q, 'types': 'PRODUCT', 'size': 40})
     items = json.loads(get(url)[1]).get('searchResultPage', {}).get('products', {}).get('main', {}).get('items', [])
     return [it['product'] for it in items if it.get('product')]
+
+
+# IKEA España's categories each Kobo kind's products come from (the categoryPath of the products already in the catalogue,
+# 8 December 2026). 'box' has none: Kobo's boxes are its own.
+POPULAR = {
+    'sofa': {'fu003': 'Sofás'},
+    'bed': {'16284': 'Camas de matrimonio', '16285': 'Camas individuales', '25205': 'Canapés y camas con cajones', '19037': 'Divanes'},
+    'cot': {'45781': 'Cunas y minicunas'},
+    'wardrobe': {'43631': 'Armarios independientes', '24337': 'Armarios PAX con puertas'},
+    'dresser': {'10451': 'Cómodas'},
+    'bookcase': {'11465': 'Estanterías', '10382': 'Librerías'},
+    'table': {'21825': 'Mesas de comedor y cocina', '20651': 'Escritorios'},
+    'chair': {'25220': 'Sillas de comedor y cocina', '20654': 'Sillas de oficina'},
+    'lamp': {'10731': 'Lámparas de pie'},
+    'rug': {'10692': 'Alfombras grandes y medianas'},
+    'plant': {'700520': 'Plantas artificiales grandes'},
+}
+# what the room can't draw as one piece, by IKEA's type name: bunk beds, sets, beds sold with their mattresses, and parts or
+# accessories that share a category with furniture (a KALLAX insert, a BILLY shelf, a chair's floor protector). Marked -- in the lists.
+UNDRAWN = re.compile(r'litera|juego|colch[oó]n|mois[eé]s|barandilla|funda|coj[ií]n'
+                     r'|^(accesorio|protector|reposapi|reposabrazos|balda|altillo|puerta|tablero|[aá]rbol)', re.I)  # "Silla ... con reposabrazos" is a chair
+
+
+def popular(key, top):
+    """IKEA's own order ("Más popular") in one category, its first `top` products."""
+    url = 'https://sik.search.blue.cdtapps.com/es/es/product-list-page/more-products?' + urllib.parse.urlencode(
+        {'category': key, 'sort': 'MOST_POPULAR', 'start': 0, 'end': top})
+    return json.loads(get(url)[1]).get('moreProducts', {}).get('productWindow', [])
+
+
+# What a product's stars are pulled towards until it has ratings of its own: the average of IKEA's stars over the 195 products in
+# its "Más popular" lists for Kobo's kinds (4.32, 8 December 2026), and how many ratings weigh as much as that average (Kobo's own
+# choice: about the lower quartile of those products' counts, 72; their median is 328).
+RANK_PRIOR, RANK_WEIGHT = 4.3, 100
+
+
+def rank(stars, count):
+    """How good a product looks by its ratings, in stars: --search lists by it, best first, and --popular shows it beside IKEA's
+    own order. stars: IKEA's average, 1 to 5 (None when nobody rated it). count: how many people rated it (None or 0 if nobody).
+    A weighted average: the product's stars counted `count` times and the typical product's RANK_WEIGHT times. Stars alone would
+    put a product one person gave 5 stars above BRIMNES's 4.4 from 1,333 people (here 4.31 against 4.39); the count alone would
+    put a well-known product people dislike above a good one (STRANDAD's 3.1 from 331 people stays at 3.38)."""
+    n = count or 0
+    return (n * (stars or 0) + RANK_WEIGHT * RANK_PRIOR) / (n + RANK_WEIGHT)
+
+
+def line(s, have):
+    """One product as a row: whether Kobo has it, its id, name, size, price, stars (count) and rank."""
+    mark = 'HAVE' if s['id'] in have else ' -- ' if UNDRAWN.search(s.get('typeName') or '') else '    '
+    stars, count = s.get('ratingValue'), s.get('ratingCount') or 0
+    return ' | '.join([mark, s['id'], f"{s['name']} {s.get('typeName', '')}, {s.get('validDesignText', '')}"[:70],
+                       s.get('itemMeasureReferenceText') or '', str((s.get('salesPrice') or {}).get('numeral')),
+                       f'{stars or "-"}★ ({count})', f'rank {rank(stars, count):.2f}'])
 
 
 def read_page(page, pid):
@@ -108,6 +165,8 @@ def size(kind, rows):
     if kind == 'lamp':
         w = max(row(rows, n) or 0 for n in ('Diámetro de la pantalla', 'Diámetro del pie', 'Diámetro de la base', 'Diámetro', 'Ancho')) or None
         return w, w, row(rows, 'Altura', 'Altura máxima')
+    # a cot's page gives its length and width (the catalogue's cots were sized this way by hand, 30 November)
+    if kind == 'cot': return row(rows, 'Longitud', 'Largo'), row(rows, 'Ancho'), row(rows, 'Altura')
     # a bed is as tall as its headboard (the bed builder draws the headboard that tall)
     if kind == 'bed': return row(rows, 'Ancho'), row(rows, 'Longitud', 'Largo'), row(rows, 'Altura cabecero', 'Altura del cabecero', 'Altura')
     # a table's length is its width in the room; an extending one, closed
@@ -128,7 +187,7 @@ SHADES = [(r'tinte blanco|blanco tinte', '#ece8df'), (r'alto brillo blanco', '#f
           (r'beige|beis', '#d8cbb5'), (r'verde claro', '#a9b89a'), (r'verde', '#8a9a7a'), (r'azul', '#7f8fa0'), (r'naranja|rojizo|rojo', '#b8674a'),
           (r'efecto roble|roble', '#cfa77a'), (r'abedul', '#dcc29b'), (r'fresno', '#d6bf9a'), (r'acacia', '#a87a52'), (r'pino', '#d8b98c'),
           (r'bamb[uú]', '#cdb17f'), (r'[aá]lamo', '#ddd2b8'), (r'marr[oó]n', '#8a6a4e'), (r'natural', '#cdb995'), (r'lat[oó]n|dorado', '#b8975a'),
-          (r'cromado|niquelado|aluminio', '#c9cacb')]
+          (r'cromado|niquelado|aluminio', '#c9cacb'), (r'transparente', '#dfe3e3')]
 
 
 def colour(kind, design):
@@ -218,6 +277,8 @@ def main():
     ap = argparse.ArgumentParser(description='Refresh, search or add to the IKEA España catalogue.')
     ap.add_argument('catalogue')
     ap.add_argument('--search', nargs='+', metavar='TERM')
+    ap.add_argument('--popular', nargs='+', metavar='KIND')
+    ap.add_argument('--top', type=int, default=12)
     ap.add_argument('--add', nargs='+', metavar=('KIND', 'ID'))
     ap.add_argument('--only', default='')
     ap.add_argument('--sizes', action='store_true')
@@ -225,15 +286,24 @@ def main():
     ap.add_argument('--about')
     a = ap.parse_args()
     cat = load(a.catalogue)
+    have = {p['id'].removeprefix('ikea-') for p in cat['products']}
     if a.search:
-        have = {p['id'].removeprefix('ikea-') for p in cat['products']}
         seen = {}
         for q in a.search:
             for s in search(q): seen.setdefault(s['id'], s)
             time.sleep(0.4)
-        for s in sorted(seen.values(), key=lambda s: -(s.get('ratingCount') or 0)):
-            print(' | '.join(['HAVE' if s['id'] in have else '    ', s['id'], f"{s['name']} {s.get('typeName', '')}, {s.get('validDesignText', '')}"[:70],
-                              s.get('itemMeasureReferenceText') or '', str((s.get('salesPrice') or {}).get('numeral')), str(s.get('ratingCount') or 0)]))
+        for s in sorted(seen.values(), key=lambda s: -rank(s.get('ratingValue'), s.get('ratingCount') or 0)): print(line(s, have))
+        return
+    if a.popular:
+        for kind in a.popular:
+            cats = POPULAR.get(kind) or ({kind: kind} if re.fullmatch(r'[a-z]{0,3}\d+', kind) else None)
+            if not cats: ap.error(f'--popular KIND ...; KIND is one of {", ".join(POPULAR)}, or a category key such as 10451')
+            for key, label in cats.items():
+                got = popular(key, a.top)
+                print(f'\n{kind}: {label} ({key}), IKEA\'s most popular first; {sum(s["id"] in have for s in got)} of {len(got)} in Kobo')
+                for s in got: print(line(s, have))
+                time.sleep(0.6)
+        print('\nAdd with: --add KIND ID ... (a combination without its s). -- marks what the room can\'t draw as one piece.')
         return
     if a.add:
         if len(a.add) < 2 or a.add[0] not in KINDS: ap.error(f'--add KIND ID ...; KIND is one of {", ".join(KINDS)}')

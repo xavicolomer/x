@@ -175,6 +175,10 @@ Each works today. The comment above each function sets out the options.
   bar. Those were checked by hand on 1 December 2026; tests would catch the next break.
 - Kobo's amazon.es affiliate tag exists but isn't in Settings' affiliate programmes yet. First check that amazon.es SiteStripe offers
   it. (`src/catalog.js`'s example, `tag=yourtag-21`, is only an example.)
+- IKEA España runs its own affiliate programme (up to 5% of the product, for publishers and creators, by application through a
+  Tradedoubler portal; read 8 December 2026). The owner applies; once approved, an admin adds a programme for ikea.com in Settings
+  with the deep-link template IKEA gives (`{url}`), and every IKEA Shop link goes through `buyLink`. No code. Its link format is
+  known only after approval: don't guess it.
 
 ## 5. Content
 
