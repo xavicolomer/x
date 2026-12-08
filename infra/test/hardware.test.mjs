@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { designPrompt, hardwareText, typicalSizes, readFit, RUNNER_KEYS, HINGE_KEYS } from '../lambda/design.mjs';
+import { designPrompt, hardwareText, typicalSizes, readFit, RUNNER_KEYS, HINGE_KEYS, LID_STRIP } from '../lambda/design.mjs';
 
 const src = (f) => readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8');
 const appData = src('app-data.js'), { RUNNERS, HINGES } = new Function(`${appData.slice(appData.indexOf('const RUNNERS = {'), appData.indexOf('const runnerOf'))} return { RUNNERS, HINGES };`)();
@@ -147,7 +147,7 @@ test('the library: every part from its maker’s page, its numbers in metres and
   const pos = (v, hi) => v === null || v === undefined || (typeof v === 'number' && v > 0 && v <= hi);
   for (const p of lib.parts) {
     const who = `${p.id}`;
-    assert.match(p.id, /^[a-z]+-[\w.-]+$/, who); assert.ok(['runner', 'leg', 'castor', 'handle', 'knob', 'hinge', 'latch', 'stay', 'led', 'lock', 'screw'].includes(p.kind), who);
+    assert.match(p.id, /^[a-z]+-[\w.-]+$/, who); assert.ok(['runner', 'leg', 'castor', 'handle', 'knob', 'hinge', 'latch', 'stay', 'piano', 'led', 'lock', 'screw'].includes(p.kind), who);
     // a screw may be any maker's (the size a fitting's maker gives): then it has no numbers but its size
     if (p.kind !== 'screw') { assert.ok(p.maker && p.ref && p.name, who); assert.match(p.url, /^https:\/\//, who); }
     assert.match(p.checked, /^\d{4}-\d{2}-\d{2}$/, who);
@@ -191,10 +191,25 @@ test('the library: every part from its maker’s page, its numbers in metres and
       if (p.type === 'fold') assert.equal(p.cups, 2, `${who}: a cup in each leaf`);
     }
     // a flap's stay: the flaps it takes (thickness, lowest), and the load one and a pair carry (kg·cm, flapLoad in src/hardware.js)
-    if (p.kind === 'stay') {
-      assert.ok(Array.isArray(p.door) && p.door.length === 2 && p.door.every(v => pos(v, 0.06)), `${who}: door`);
+    if (p.kind === 'stay') assert.ok(Array.isArray(p.door) && p.door.length === 2 && p.door.every(v => pos(v, 0.06)), `${who}: door`);
+    if (p.kind === 'stay' && p.type !== 'lid') {
       assert.ok(pos(p.minHeight, 1) && p.minHeight, `${who}: minHeight`);
       for (const k of ['one', 'two']) assert.ok(p.load && p.load[k].length === 2 && p.load[k][0] > 0 && p.load[k][0] < p.load[k][1], `${who}: load.${k}`);
+    }
+    // a lid's stay: its brackets' screws from the hinge line, in metres, and its chart, read off at each kg: the deepest lid (cm) one
+    // stay holds and two do, less as the lid weighs more, two holding more than one
+    if (p.kind === 'stay' && p.type === 'lid') {
+      for (const k of ['lidHoles', 'sideHoles']) assert.ok(p[k].length === 2 && p[k].every(v => pos(v, 0.5) && v) && p[k][0] < p[k][1], `${who}: ${k}`);
+      for (const k of ['lidIn', 'sideDown', 'plate']) assert.ok(pos(p[k], 0.1) && p[k], `${who}: ${k}`);
+      assert.ok(p.angle > 0 && p.angle <= 90, `${who}: angle`);
+      const c = p.chart, down = (a) => a.every((v, i) => !i || v <= a[i - 1]);
+      assert.ok(c.kg.every((v, i) => v > 0 && (!i || v > c.kg[i - 1])) && c.one.length === c.kg.length && c.two.length === c.kg.length, `${who}: chart`);
+      assert.ok(down(c.one) && down(c.two) && c.one.every((v, i) => v > 0 && v < c.two[i]), `${who}: chart's bands`);
+    }
+    // a piano hinge: its length (cut to size), its two leaves' width open, the pitch of its holes and how far in from a leaf's edge
+    if (p.kind === 'piano') {
+      assert.ok(pos(p.len, 3) && pos(p.width, 0.1) && pos(p.pitch, 0.2) && pos(p.holeIn, 0.05) && p.len && p.width && p.pitch && p.holeIn, who);
+      assert.ok(p.holeIn < p.width / 2 && p.pitch < p.len && typeof p.cut === 'boolean' && p.screwsIncluded === false, who);
     }
     if (p.kind === 'latch') assert.ok(p.type === 'push' && pos(p.len, 0.3), who);
     if (p.kind === 'led') {
@@ -207,7 +222,7 @@ test('the library: every part from its maker’s page, its numbers in metres and
     // a screw: what Kobo buys (its SUPPLIES key, once), its size, and its maker's numbers only with the page they're from; the core
     // inside the thread, the pilot no wider than the core (ETA-19/0175), the head wider than the thread
     if (p.kind === 'screw') {
-      assert.match(p.supply, /^screws\d+$/, who); assert.ok(pos(p.d, 0.012) && p.d && pos(p.len, 0.2) && p.len, `${who}: size`);
+      assert.match(p.supply, /^screws(\d+|[A-Z]\w*)$/, who); assert.ok(pos(p.d, 0.012) && p.d && pos(p.len, 0.2) && p.len, `${who}: size`);
       for (const k of ['core', 'head', 'headH', 'pilot']) assert.ok(pos(p[k], 0.03), `${who}: ${k}`);
       if (['core', 'head', 'headH', 'pilot'].some(k => p[k] !== null)) assert.ok(p.maker && /^https:\/\//.test(p.url), `${who}: whose numbers`);
       if (p.core) assert.ok(p.core < p.d && (p.pilot === null || p.pilot <= p.core) && (p.head === null || p.head > p.d), `${who}: core, pilot, head`);
@@ -223,7 +238,9 @@ test('the library: every part from its maker’s page, its numbers in metres and
   const m4 = lib.boltHoles.M4; assert.ok(m4.fine < m4.medium && m4.medium < m4.coarse && m4.fine > 0.004 && m4.coarse < 0.005, 'ISO 273 M4');
   // one hinge of each kind at most: Kobo picks by kind
   for (const k of [...Object.keys(HINGES), 'fold']) assert.ok(lib.parts.filter(p => p.kind === 'hinge' && p.type === k).length <= 1, k);
-  assert.ok(lib.parts.filter(p => p.kind === 'stay').length <= 1, 'one stay');
+  // one stay of each type (a flap's and a lid's) and one piano hinge: Kobo picks by type
+  for (const k of new Set(lib.parts.filter(p => p.kind === 'stay').map(p => p.type))) assert.ok(lib.parts.filter(p => p.kind === 'stay' && p.type === k).length <= 1, `stay ${k}`);
+  assert.ok(lib.parts.filter(p => p.kind === 'piano').length <= 1, 'one piano hinge');
 });
 
 test('the prompt: the hardware Kobo buys, IKEA’s typical sizes, and Kobo’s numbers checked and in words', () => {
@@ -235,6 +252,11 @@ test('the prompt: the hardware Kobo buys, IKEA’s typical sizes, and Kobo’s n
   assert.match(hw, /legs: 10 cm, 15 cm, 12 cm to 14 cm \(adjustable\) tall/);
   assert.match(hw, /castors: 6\.5 cm high carrying 30 kg each; 10 cm high carrying 60 kg each/);
   assert.match(hw, /handles: 96 mm, 128 mm, 320 mm between their two screws/);
+  // the flap's stays and the lid's are told apart; the lid's least depth and top row are the checks' own (lid-fit, lid-short)
+  const real = hardwareText(JSON.parse(src('data/hardware.json')).parts);
+  assert.match(real, /- flaps \("opens": "down"\): .*held level by stays for flaps 16 mm to 22 mm thick/);
+  assert.match(real, /- lids \("lid": true\): a strip 5 cm deep .* piano hinge that comes 102 cm long, .*reaching 16\.1 cm forward of the hinge, so over a "closed" top row the piece is at least 22\.9 cm deep in 18 mm boards; they screw to the sides 6\.9 cm below the top/);
+  assert.match(hardwareText([]), /- lids: Kobo has none yet; leave "lid" out/);
   const ikea = typicalSizes([...Array(5)].map((_, i) => ({ name: 'X mesita de noche, blanco', w: 0.4 + i / 100, d: 0.4, h: 0.6 })));
   assert.equal(ikea, '- bedside table (5 products): usually 42 × 40 × 60 cm; from 40–44 wide, 40–40 deep, 60–60 high');
   assert.equal(typicalSizes([{ name: 'X mesita de noche', w: 0.4, d: 0.4, h: 0.6 }]), '');            // fewer than 5: left out
@@ -283,6 +305,7 @@ test('the API takes the same patches as the app, and knows the same runners and 
   const api = readFileSync(new URL('../lambda/design.mjs', import.meta.url), 'utf8'), app = src('design.js');
   const list = (s, name) => { const i = s.indexOf(name); return s.slice(s.indexOf('[', i), s.indexOf('];', i)).replace(/\s+/g, ' '); };
   assert.equal(list(api, 'const PATHS ='), list(app, 'const DESIGN_PATHS ='));
+  assert.equal(LID_STRIP, vm.runInContext('LID_STRIP', ctx), 'the lid’s strip as the prompt says it is');
   assert.deepEqual(RUNNER_KEYS, Object.keys(RUNNERS));
   assert.deepEqual(HINGE_KEYS, Object.keys(HINGES));
   const [sys] = designPrompt({ text: 'a cupboard', spec: {} });

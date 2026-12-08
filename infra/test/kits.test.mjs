@@ -25,11 +25,11 @@ vm.runInContext(`${data}\n${src('engine.js').replace('/*@@FINISH@@*/', src('fini
 this.__k = { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose, shopLines,
   cleanFinishLayers, finishPreset, finishPresetOf, finishColor, cleanMake, tinsFor, cleanRange, rangeProducts, TYPES, SHOP_SEEDS, finishLines,
   screwSpots, screwZ, partDrawings, cleanPartHoles, dragShelf, dragRow, designIds, cleanLayout, solveRows, rowMin, boardFrame, toPart, fromPart, holeMeets,
-  kitLoads, kallaxKit, pieceKit };`, ctx);
+  kitLoads, kallaxKit, pieceKit, designChecks, designCtx, lidStays, hwLid, lidWell };`, ctx);
 const { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose, shopLines } = ctx.__k;
 const { cleanFinishLayers, finishPreset, finishPresetOf, finishColor, cleanMake, tinsFor, cleanRange, rangeProducts, TYPES, SHOP_SEEDS, finishLines } = ctx.__k;
 const { screwSpots, screwZ, partDrawings, cleanPartHoles, dragShelf, dragRow, designIds, cleanLayout, solveRows, rowMin, boardFrame, toPart, fromPart, holeMeets } = ctx.__k;
-const { kitLoads, pieceKit } = ctx.__k;
+const { kitLoads, pieceKit, designChecks, designCtx, lidStays, hwLid, lidWell } = ctx.__k;
 const plain = (x) => JSON.parse(JSON.stringify(x));             // the vm's arrays and objects are another realm's
 const basic = (id, extra = {}) => ({ ...BASICS.find(b => b.id === id), ...extra });
 const NL = (p) => hwRunner(pieceDesign(p), 0.018, 0.003).len;          // Kobo's basic boards: 18 mm pine, 3 mm hardboard
@@ -184,6 +184,34 @@ const posed = (P, [x, y, z]) => {
 };
 const close = (a, b, e, what) => assert.ok(a.every((v, i) => Math.abs(v - b[i]) < e), `${what}: [${a.map(v => v.toFixed(4))}] ≠ [${b.map(v => v.toFixed(4))}]`);
 
+test('kits: a closed row is shut by a fixed front between the sides, screwed through them into its edges, with nothing that moves', () => {
+  const k = cabinetKit(cupboard([{ h: 0.25, fill: 'closed' }, { h: '1fr', fill: 'open' }]));
+  const Q = plain(k.partList).filter(b => /^front:/.test(b.key));
+  assert.deepEqual(Q.map(b => [b.key, b.letter, b.name, b.frame.len, b.frame.wid]), [['front:r1', 'Q', 'Closed fronts', 0.764, 0.25]]);
+  const front = k.pieces.find(pc => pc.key === 'front:r1');
+  assert.equal(front.act, undefined, 'it never moves'); assert.equal(front.role, 'door');
+  assert.ok(Math.abs(front.frame.c[2] - (0.2 - 0.009)) < 1e-9, 'flush with the sides’ front edges');
+  // its two screws a side (25 cm: 5 cm from each end), each leaving a hole drilled at assembly in its edge
+  assert.deepEqual(Q[0].holes.map(o => [o.kind, o.face, o.v]), [['joint', 'left edge', 0.05], ['joint', 'right edge', 0.05], ['joint', 'left edge', 0.2], ['joint', 'right edge', 0.2]]);
+  assert.equal(k.pieces.filter(pc => pc.letter === 'W' && pc.group === 'front:r1').length, 4);
+  assert.deepEqual(plain(k.moves), []); assert.ok(!k.pieces.some(pc => pc.role === 'pull'), 'no knob on a fixed front');
+  assert.match(k.steps[front.step - 1].text, /glue the shelves E and the closed front Q \(flush with the sides’ front edges, standing on the board under it\) in .*2 screws W a side into Q/);
+  // nothing goes behind it: only the top carries; with a door row the fixed fronts take Q2, the doors keep Q
+  assert.deepEqual(Object.keys(plain(kitLoads(k, 'books').of)), ['top']);
+  const both = cabinetKit(cupboard([{ h: 0.25, fill: 'closed' }, { h: '1fr', fill: 'door' }]));
+  assert.deepEqual(plain(both.partList).filter(b => /^(front|door):/.test(b.key)).map(b => [b.key, b.letter]).sort(), [['door:r2:0', 'Q'], ['door:r2:1', 'Q'], ['front:r1', 'Q2']]);
+});
+
+test('kits: a tall piece that opens from its end is fixed to the wall along its side, the brackets 5 cm in from its front and back', () => {
+  const k = cabinetKit(cupboard([{ h: '1fr', fill: 'drawer' }, { h: '1fr', fill: 'drawer' }, { h: '1fr', fill: 'drawer' }], { runners: 'ball' }, { w: 0.22, d: 0.8, h: 0.95 }));
+  const Y = k.pieces.filter(pc => pc.letter === 'Y');
+  assert.deepEqual(plain(Y.map(pc => pc.mat.t.map(v => Math.round(v * 1000)))), [[-110, 950, -350], [-110, 950, 350]]);
+  assert.match(k.steps.find(st => /anti-tip/.test(st.text)).text, /onto the top B along its left side \(it opens from its end, so it tips sideways: stand that side against the wall\), 5 cm in from its front and back/);
+  // the usual piece keeps them at the back
+  const tall = cabinetKit(cupboard([{ h: '1fr', fill: 'open' }], {}, { w: 0.8, d: 0.3, h: 1.8 }, { type: 'none' }));
+  assert.ok(tall.pieces.filter(pc => pc.letter === 'Y').every(pc => Math.abs(pc.mat.t[2] + 0.15) < 1e-9));
+});
+
 test('kits: a drop-down flap across its row, on the row’s hinges along its bottom edge and the stays its weight needs, its knob at its top', () => {
   const k = cabinetKit(cupboard([{ h: 0.25, fill: 'open' }, { h: '1fr', fill: 'door', opens: 'down' }]));
   assert.deepEqual(plain(k.moves.map(m => [m.kind, m.name, m.motion, m.angle])), [['flap', 'The flap', 'soft', 90]]);
@@ -217,6 +245,105 @@ test('kits: a drop-down flap across its row, on the row’s hinges along its bot
   close(posed(plain(movePose(mv, flap, 0)), top), top, 1e-9, 'shut');
   close(posed(plain(movePose(mv, flap, 1)), top), [0, mv.y, mv.z + h], 1e-9, 'level');
   assert.ok(plain(movePath(mv, 0, 1))[0][1] >= 1000 * 0.99, 'it comes down slowly');
+});
+
+// the sofa console's middle module: a lid over a closed top row, 80 cm wide and 23 cm deep (the least its stay fits in)
+const lidded = (rows, size = { w: 0.8, d: 0.23, h: 0.7 }, extra = {}) =>
+  basic('bookcase', { ...size, make: { spec: { base: { type: 'plinth', h: 0.07 }, rows, pull: 'knob', lid: true, ...extra } } });
+const console3 = () => lidded([{ h: 0.3, fill: 'closed' }, { h: '1fr', fill: 'open' }]);
+
+test('kits: a lid on a piano hinge behind a fixed strip, held up by the stays its weight needs, its knob on top', () => {
+  const k = cabinetKit(console3()), P = plain(k.partList);
+  // the top splits: the strip keeps the top's key and letter and stays put; the lid moves, lifting about the joint between them
+  assert.deepEqual(P.filter(b => ['top', 'lid'].includes(b.key)).map(b => [b.key, b.letter, b.name, b.frame.len, b.frame.wid]),
+    [['top', 'B', 'Top strip', 0.8, 0.05], ['lid', 'B2', 'Lid', 0.8, 0.18]]);
+  assert.deepEqual(plain(k.moves), [{ kind: 'lid', name: 'The lid', motion: 'plain', angle: 90, y: 0.7, z: -0.065 }]);
+  assert.equal(lettersOf(k, 0), 'BKRX', 'the lid, its knob, the hinge’s lid leaf and the stay’s lid bracket move');
+  assert.equal(k.pieces.find(pc => pc.key === 'top').act, undefined);
+  // the piano hinge cut to 80 cm, its 13 holes a leaf 60 mm apart and 4 cm from each end, 9 mm from the joint on both boards
+  const pilots = (key) => keyed(k, key).holes.filter(o => o.kind === 'fit').map(o => [r4(o.u), r4(o.v), o.screw]);
+  const along = Array.from({ length: 13 }, (_, i) => r4(0.04 + 0.06 * i));
+  assert.deepEqual(pilots('top'), along.map(u => [u, 0.009, 'Z']));
+  assert.deepEqual(pilots('lid'), along.map(u => [u, 0.171, 'Z']));
+  assert.equal(k.pieces.filter(pc => pc.letter === 'Z' && pc.act === 0).length, 13, 'the lid leaf’s screws go with it');
+  // their 2.5 mm thread: Fabory's table starts at 3 mm, whose softwood pilot (2 mm) they take in any board; its hardwood one, 2.5, holds nothing
+  const mdfLid = cabinetKit({ ...console3(), make: { ...console3().make, main: 'basic:board-mdf18' } });
+  for (const kk of [k, mdfLid]) assert.deepEqual([...new Set(keyed(kk, 'lid').holes.filter(o => o.kind === 'fit').map(o => o.dia))], [0.002]);
+  // one Elbow stay (1.2 kg of pine 18 cm deep: Emuca's chart says one), on the right side and under the lid, from its drawing:
+  // 117 and 149 mm from the hinge line and 59 mm under the lid on the side, 119 and 151 mm and 12 mm in on the lid
+  const X = k.pieces.filter(pc => pc.letter === 'X');
+  assert.deepEqual(plain(X.map(pc => [pc.role, pc.act])), [['stay', null], ['stay', 0]], 'its side bracket stays, its lid bracket lifts');
+  assert.deepEqual(keyed(k, 'side-l').marks, []);
+  assert.deepEqual(keyed(k, 'side-r').marks.map(m => [m.face, r4(m.u), r4(m.v)]), [['inside', 0.031, 0.553], ['inside', 0.063, 0.553]]);
+  assert.deepEqual(keyed(k, 'lid').marks.map(m => [m.face, r4(m.u), r4(m.v)]), [['underside', 0.77, 0.029], ['underside', 0.77, 0.061]]);
+  // the knob on top, 4 cm from the lid's front edge, through its own hole
+  assert.deepEqual(keyed(k, 'lid').holes.filter(o => o.kind === 'pull').map(o => [r4(o.u), r4(o.v)]), [[0.4, 0.04]]);
+  close(plain(k.pieces.find(pc => pc.letter === 'K').mat.t).slice(0, 3).filter((_, i) => i !== 1), [0, 0.075], 1e-9, 'the knob');
+  // the steps: the strip with the box, the lid once it's together, then its stay
+  const st = (re) => k.steps.find(x => re.test(x.text)).text;
+  assert.match(st(/^Glue the top strip B/), /2 screws W a side, a quarter of the way in from each end\. The lid goes on once the box is together\.$/);
+  assert.match(st(/^Hang the lid B2/), /Cut the hinge to 80\.0 cm with metal shears, cutting between two holes so it ends 4\.0 cm past the last hole at each end \(13 holes along each leaf\), then screw it on: 26 screws Z \(2\.5 × 16 mm\)/);
+  assert.match(st(/^Screw the stay X in/), /inside the right side: its side bracket on the marks the side’s drawing gives, 59 mm below its top.*until the lid stays where you leave it\.$/);
+  assert.ok(k.steps.findIndex(x => /^Hang the lid/.test(x.text)) > k.steps.findIndex(x => /pin the back D on/.test(x.text)), 'after the box is together');
+  // Shopping: the hinge by its Amazon listing, cut to size; its screws and the stay from their makers, by their packs
+  const sup = plain(k.supplies), line = (re) => sup.find(x => re.test(x[0][0]));
+  assert.deepEqual(line(/^AMIG 18419/).slice(1), ['1', { url: 'https://www.amazon.es/dp/B01N2ZZDPU', amazon: true, maker: 'AMIG',
+    page: 'https://amig.es/es/piano-hinge-mod-2-18419.html', packs: { amazon: 1, maker: 1 } }]);
+  assert.match(line(/^AMIG 18419/)[0][0], /, cut to 80\.0 cm$/);
+  // Hettich's piano-hinge screws: no page of Hettich's opens 9169523 (hardware.json, about), so the line has no link, like a supply with none
+  assert.deepEqual(line(/^Hettich 9169523/).slice(1), ['26, for the piano hinge']);
+  assert.deepEqual([line(/^Emuca 1259707/)[1], line(/^Emuca 1259707/)[2].amazon, line(/^Emuca 1259707/)[2].maker], ['1 · sold in packs of 20', false, 'Emuca']);
+  assert.ok(!sup.some(x => /^Wood screws, 3\.5/.test(x[0][0])), 'no fittings’ screws but the hinge’s');
+  // it lifts up and back about the joint: the front edge's top, shut, ends upright above the hinge line
+  const mv = k.moves[0], lid = k.pieces.find(pc => pc.key === 'lid'), edge = [0, mv.y, mv.z + 0.18];
+  close(posed(plain(movePose(mv, lid, 0)), edge), edge, 1e-9, 'shut');
+  close(posed(plain(movePose(mv, lid, 1)), edge), [0, mv.y + 0.18, mv.z], 1e-9, 'upright');
+  close(posed(plain(movePose(mv, lid, 0.5)), edge).slice(1), [mv.y + 0.18 * Math.SQRT1_2, mv.z + 0.18 * Math.SQRT1_2], 1e-9, 'half way, up and still forward');
+});
+
+test('kits: under a lid the compartment holds things; the same cabinet with a fixed top builds as it always did', () => {
+  // the shelf under the lid's closed row is a floor someone fills; with a fixed top that row is shut, and carries nothing
+  assert.ok('shelf:r1' in plain(kitLoads(cabinetKit(console3()), 'books').of));
+  const fixed = basic('bookcase', { w: 0.8, d: 0.23, h: 0.7, make: { spec: { base: { type: 'plinth', h: 0.07 }, rows: [{ h: 0.3, fill: 'closed' }, { h: '1fr', fill: 'open' }], pull: 'knob' } } });
+  const f = cabinetKit(fixed);
+  assert.ok(!('shelf:r1' in plain(kitLoads(f, 'books').of)));
+  assert.deepEqual(plain(f.partList).filter(b => /^(top|lid)$/.test(b.key)).map(b => [b.key, b.letter, b.name, b.frame.wid]), [['top', 'B', 'Top', 0.23]]);
+  assert.deepEqual(plain(f.moves), []);
+  assert.ok(!plain(f.supplies).some(x => /AMIG|Hettich 9169523|1259707/.test(x[0][0])));
+  assert.match(f.steps.find(x => /^Glue the top B/.test(x.text)).text, /2 screws W a side, 5 cm from each end\.$/);
+});
+
+test('design: a lid goes over a closed or open top row tall and deep enough for its stay, with a knob, and stays enough for its weight', () => {
+  const s0 = pieceDesign(console3()), lidCodes = (s) => plain(designChecks(s, designCtx(s))).filter(c => c.level === 'error').map(c => [c.code, c.path]);
+  assert.deepEqual(lidCodes(s0), []);
+  assert.deepEqual(lidCodes({ ...s0, rows: [{ h: 0.3, fill: 'open' }, { h: '1fr', fill: 'open' }] }), [], 'an open box under it');
+  for (const r0 of [{ h: 0.3, fill: 'door' }, { h: 0.3, fill: 'drawer' }, { h: 0.3, fill: 'open', led: true }])
+    assert.deepEqual(lidCodes({ ...s0, rows: [r0, { h: '1fr', fill: 'open' }] }).filter(c => c[0] === 'lid-row'), [['lid-row', 'rows/0']], JSON.stringify(r0));
+  // the stay's brackets reach 16.1 cm forward of the hinge line, 5 cm from the back: over a fixed front 23 cm deep is the least
+  const deep = (d, fill = 'closed') => lidCodes({ ...s0, size: { ...s0.size, d }, rows: [{ h: 0.3, fill }, { h: '1fr', fill: 'open' }] });
+  assert.deepEqual(deep(0.228), [['lid-fit', 'size/d']]); assert.deepEqual(deep(0.229), []);
+  assert.match(plain(designChecks({ ...s0, size: { ...s0.size, d: 0.2 } }, designCtx(s0))).find(c => c.code === 'lid-fit').msg, /make it at least 23\.0 cm deep\.$/);
+  assert.deepEqual(deep(0.211, 'open'), [], 'with no fixed front its board’s thickness is free');
+  // the side bracket's screws go 59 mm down, on a plate 10 mm round them
+  assert.deepEqual(lidCodes({ ...s0, rows: [{ h: 0.068, fill: 'closed' }, { h: '1fr', fill: 'open' }] }), [['lid-short', 'rows/0']]);
+  assert.deepEqual(lidCodes({ ...s0, pull: 'none' }), [['no-pull', 'pull']]);
+  assert.deepEqual(lidCodes({ ...s0, size: { ...s0.size, w: 1.03 } }).filter(c => c[0] === 'lid-hinge'), [['lid-hinge', 'size/w']], 'the hinge comes 102 cm long');
+  assert.deepEqual(lidCodes({ ...s0, size: { ...s0.size, d: 0.9 } }), [['lid-stays', 'size']], '6 kg of pine 85 cm deep: more than two hold');
+  // the stays, by Emuca's 90° chart: one up to its line, two up to theirs, none past them or past 10 kg
+  const lh = hwLid(), n = (hcm, kg) => lidStays(lh, hcm, kg);
+  assert.deepEqual([n(18, 1.2), n(110, 1), n(111, 1), n(150, 1), n(151, 1), n(40, 3), n(41, 3), n(23, 10), n(10, 10.5), n(100, 0.5)], [1, 1, 2, 2, null, 1, 2, 2, null, 1]);
+});
+
+test('design: a closed compartment under a lid deeper than lidWell is out of reach, a warning; a blanket box or an open row is not', () => {
+  const deep = (s) => plain(designChecks(s, designCtx(s))).filter(c => c.code === 'lid-deep'), at = (s) => deep(s).map(c => [c.level, c.path]);
+  // a 75 cm console 25 cm deep, one compartment the whole height: 64.4 cm down through 18.2 cm (25 less the strip and the front)
+  const well = pieceDesign(lidded([{ h: '1fr', fill: 'closed' }], { w: 0.8, d: 0.25, h: 0.75 }));
+  assert.deepEqual(at(well), [['warn', 'rows/0']]);
+  assert.match(deep(well)[0].msg, /goes 64\.4 cm down through an opening 18\.2 cm across: its bottom is out of reach\. Make row 1 at most 36\.3 cm high, with a closed or open row under it\.$/);
+  assert.deepEqual(at(pieceDesign(console3())), [], 'a 30 cm compartment over an open shelf');
+  assert.deepEqual(at({ ...well, rows: [{ h: '1fr', fill: 'open' }] }), [], 'an open row is reached from its front');
+  assert.deepEqual(at(pieceDesign(lidded([{ h: '1fr', fill: 'closed' }], { w: 1, d: 0.45, h: 0.5 }, { base: { type: 'none', h: 0 } }))), [], 'a blanket box 45 cm deep');
+  assert.deepEqual([lidWell(0.182), lidWell(0.4)].map(v => Math.round(v * 1000) / 1000), [0.364, 0.6]);
 });
 
 test('kits: a folding door: its first leaf on the side’s hinges, which carry both, its second on folding hinges, with the knob', () => {

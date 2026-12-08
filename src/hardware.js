@@ -131,7 +131,7 @@ function hwHinge(s) {
    flap flush with the board below instead of on it: BACKLOG.md says why it waits. */
 const FLAP_MIN_H = 0.3;
 function hwFlap() {
-  const stay = hwParts('stay')[0] || null, load = (stay && stay.load) || {};
+  const stay = hwParts('stay').find(p => p.type !== 'lid') || null, load = (stay && stay.load) || {};
   const range = (a, d) => (Array.isArray(a) && a.length === 2 && a.every(v => hwNum(v) !== null) ? a : d);
   return { stay, door: stay && Array.isArray(stay.door) ? stay.door : null, minH: (stay && hwNum(stay.minHeight)) || FLAP_MIN_H,
     one: range(load.one, [20, 70]), two: range(load.two, [40, 140]) };
@@ -146,6 +146,39 @@ function flapStays(fh, load, flapW) {
   // overlap), and says nothing on width or below 20. One stay holds a flap from one side only, so a wide one can twist as it falls.
   // Until then, the sheet alone: as few as carry it.
   return load <= fh.one[1] ? 1 : load <= fh.two[1] ? 2 : null;
+}
+/* A lid's stay (kind stay, type lid: Emuca's Elbow) and the piano hinge it's hung on (kind piano), as their makers draw them, or null
+   when the library hasn't one. A lid is the top of a piece that lifts up and back, hinged along a fixed strip at the back of the top
+   (design.js, LID_STRIP), and held open upright by one stay or two, one a side.
+   - stay: the stay's part; door, the lid thicknesses it takes; angle, how far it opens it; from its drawing, measured from the hinge
+     line: lid, its lid bracket's two screws along the lid's underside, lidIn in from the side's inner face; side, its side bracket's
+     two screws along the side's inner face, sideDown below the side's top edge; plate, how far a bracket's plate reaches past its
+     outer screw (read off the drawing at its scale); chart, how many stays a lid needs (lidStays).
+   - piano: the hinge's part, its length (cut to the lid's width), the width of its two leaves open, the pitch of its holes along each
+     leaf and how far in from a leaf's outer edge they are (holeIn). Its holes face each other across the knuckle. */
+function hwLid() {
+  const stay = hwParts('stay').find(p => p.type === 'lid') || null, piano = hwParts('piano')[0] || null;
+  const two = (a) => (Array.isArray(a) && a.length === 2 && a.every(v => hwNum(v) !== null) ? a : null);
+  const c = stay && stay.chart, chart = c && Array.isArray(c.kg) && ['one', 'two'].every(k => Array.isArray(c[k]) && c[k].length === c.kg.length) ? c : null;
+  return { stay, door: stay ? two(stay.door) : null, angle: (stay && hwNum(stay.angle)) || 90,
+    lid: stay ? two(stay.lidHoles) : null, lidIn: stay ? hwNum(stay.lidIn) : null, side: stay ? two(stay.sideHoles) : null,
+    sideDown: stay ? hwNum(stay.sideDown) : null, plate: (stay && hwNum(stay.plate)) || 0, chart,
+    piano, pianoLen: piano ? hwNum(piano.len) : null, pianoW: piano ? hwNum(piano.width) : null,
+    pitch: piano ? hwNum(piano.pitch) : null, holeIn: piano ? hwNum(piano.holeIn) : null };
+}
+/* How many stays hold a lid lidHcm deep (from its hinge to its front edge, in cm: the chart's "height of top") that weighs lidKg,
+   on the chart lh gives (hwLid: Emuca's Elbow, its "90º lift-up lid", read off at each kg): 1 or 2, or null past what two carry.
+   It sets the stays in Shopping and drawn in How it's made, and the check that a lid can be held (design.js, lid-stays). */
+function lidStays(lh, lidHcm, lidKg) {
+  // TODO(owner): Kobo's rule. Emuca's chart only: a band where one stay holds the lid, one where two do, and "Excess load" past it,
+  // from 1 kg to 10 kg (a lid lighter than 1 kg isn't on it). It says nothing about width: one stay holds a lid from one side only,
+  // so a wide lid can twist as it's lifted (the flap's rule, flapStays, has the same question). Until then, the chart alone, a lid
+  // lighter than 1 kg read as 1 kg: as few as carry it.
+  const c = lh.chart; if (!c) return 1;
+  const kg = Math.max(lidKg, c.kg[0]); if (kg > c.kg[c.kg.length - 1] + 1e-9) return null;
+  const i = Math.max(0, c.kg.findIndex((k, j) => j < c.kg.length - 1 && kg <= c.kg[j + 1] + 1e-9));
+  const at = (ys) => ys[i] + (ys[i + 1] - ys[i]) * (kg - c.kg[i]) / (c.kg[i + 1] - c.kg[i]);
+  return lidHcm <= at(c.one) ? 1 : lidHcm <= at(c.two) ? 2 : null;
 }
 /* The hinges that join a folding door's two leaves (kind hinge, type fold; null: any maker's), the door thickness they take, their cup
    and how far they fold. The first leaf hangs on the design's own hinges (hwHinge), carrying both leaves. */
@@ -196,13 +229,13 @@ function pieceKg(s, ctx) {
   const baseH = s.base.type === 'plinth' || s.base.type === 'legs' ? s.base.h : s.base.type === 'castors' ? 0.07 : 0;
   const body = h - baseH, sd = d - tb, divs = rows.filter((r, i) => i < n - 1 && !(r.fill === 'drawer' && rows[i + 1].fill === 'drawer')).length;
   const drawers = rows.filter(r => r.fill === 'drawer').length, rowH = (body - 2 * t) / Math.max(1, n);
-  const doorRows = rows.filter(r => r.fill === 'door'), loose = doorRows.reduce((a, r) => a + (r.shelves || 0), 0);
+  const doorRows = rows.filter(r => r.fill === 'door'), loose = doorRows.reduce((a, r) => a + (r.shelves || 0), 0), closed = rows.filter(r => r.fill === 'closed').length;
   let main = 2 * (body - t) * sd + w * d + (w - 2 * t) * sd + divs * (w - 2 * t) * (sd - 0.01);
   if (s.base.type === 'plinth') main += 2 * w * baseH + 2 * (d - 0.03 - 2 * t) * baseH;
   // a drawer: its front, two sides and a front and back of the box, each about its row's height less 4 cm, and its bottom
   main += drawers * ((w - 2 * t) * rowH + 2 * (rowH - 0.04) * (sd - 0.02) + 2 * (w - 4 * t) * (rowH - 0.04));
-  // a door row: its doors across the opening, and the loose shelves behind them
-  main += doorRows.length * (w - 2 * t) * rowH + loose * (w - 2 * t) * (sd - 0.02);
+  // a door row: its doors across the opening, and the loose shelves behind them; a closed row: its fixed front across the opening
+  main += (doorRows.length + closed) * (w - 2 * t) * rowH + loose * (w - 2 * t) * (sd - 0.02);
   const back = w * (body - t) + drawers * (w - 2 * t) * (sd - 0.02);
   const kg = main * t * (BOARD_KG_M3[ctx.material] || 600) + back * tb * (BOARD_KG_M3[ctx.backMaterial] || 900);
   return Math.round(kg * 10) / 10;

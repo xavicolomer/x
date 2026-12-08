@@ -252,6 +252,46 @@ test('design: a flap hangs on the row’s hinges and its stays hold it by its we
   assert.ok(designChecks(tall('fold'), { ...boards, material: 'mdf' }).some(c => c.code === 'hinge-count'));
 });
 
+test('design: a closed row keeps only its height: no doors, hinge side, shelves, opening or light behind a fixed front', () => {
+  const s = cleanDesign({ rows: [{ h: 0.25, fill: 'closed', doors: 2, hinge: 'left', shelves: 2, opens: 'down', led: true }, { h: '1fr', fill: 'open' }] });
+  assert.deepEqual(s.rows, [{ h: 0.25, fill: 'closed' }, { h: '1fr', fill: 'open' }]);
+  assert.deepEqual(applyDesignPatch(s, [{ op: 'replace', path: '/rows/1/fill', value: 'closed' }]).design.rows[1], { h: '1fr', fill: 'closed' });
+  // nothing to pull: a piece shut all round by fixed fronts needs no knob, and has nothing in it to bend under books
+  const blind = cleanDesign({ size: { w: 1.2, d: 0.4, h: 0.9 }, base: { type: 'plinth', h: 0.07 }, pull: 'none', rows: [{ h: '1fr', fill: 'closed' }, { h: '1fr', fill: 'closed' }] });
+  assert.deepEqual(designChecks(blind, boards).filter(c => c.level === 'error'), []);
+  assert.ok(!codes(blind).includes('sag'), 'nobody reaches a shelf behind a fixed front');
+  assert.ok(codes(cleanDesign({ ...blind, rows: [{ h: '1fr', fill: 'closed' }, { h: '1fr', fill: 'open' }] })).includes('sag'), 'an open row’s shelf does');
+});
+
+test('design: a piece that opens from its end is narrow and long: the least width for drawers passes, and it tips across its width', () => {
+  const end = (w) => cleanDesign({ size: { w, d: 0.8, h: 0.95 }, base: { type: 'plinth', h: 0.07 }, runners: 'ball', pull: 'knob',
+    rows: [{ h: '1fr', fill: 'drawer' }, { h: '1fr', fill: 'drawer' }, { h: '1fr', fill: 'drawer' }] });
+  const narrow = designChecks(end(0.2), boards).find(c => c.code === 'drawer-width');
+  assert.match(narrow.msg, /their boxes would be [\d.]+ cm wide, and they need 15\.0 cm; make it at least ([\d.]+) cm wide\.$/);
+  const least = Number(/at least ([\d.]+) cm wide\.$/.exec(narrow.msg)[1]) / 100;
+  assert.ok(!codes(end(least)).includes('drawer-width'), `the width it names, ${least}, passes`);
+  assert.ok(codes(end(least - 0.002)).includes('drawer-width'), 'and 2 mm less doesn’t (it names the least rounded up, at most 1.3 mm over)');
+  // 95 cm high and 22 cm wide: it tips sideways, across its width, though it's 80 cm deep
+  assert.match(designChecks(end(0.22), boards).find(c => c.code === 'tip').msg, /tall for its width/);
+  assert.match(designChecks(cleanDesign({ ...end(0.8), size: { w: 0.8, d: 0.22, h: 0.95 } }), boards).find(c => c.code === 'tip').msg, /tall for its depth/);
+  assert.ok(!codes(end(0.32)).includes('tip'), 'three times its width is under its height');
+});
+
+test('design: a lid is kept only as true, patched on and off, and goes back onto the piece; it needs parts Kobo has', () => {
+  const chest = cleanDesign({ size: { w: 0.8, d: 0.23, h: 0.7 }, base: { type: 'plinth', h: 0.07 }, pull: 'knob', lid: true,
+    rows: [{ h: 0.3, fill: 'closed' }, { h: '1fr', fill: 'open' }] });
+  assert.equal(chest.lid, true);
+  for (const lid of ['yes', 1, false, null]) assert.ok(!('lid' in cleanDesign({ ...chest, lid })), `${lid} is no lid`);
+  assert.ok(!('lid' in night), 'a piece without one doesn’t say so');
+  const on = applyDesignPatch(night, [{ op: 'add', path: '/lid', value: true }]);
+  assert.equal(on.design.lid, true); assert.equal(on.skipped, 0);
+  assert.ok(!('lid' in applyDesignPatch(chest, [{ op: 'remove', path: '/lid' }]).design), 'taken off: a fixed top again');
+  const p = designToPiece({ ref: 'basic:night', kind: 'dresser', name: 'Bedside table', w: 0.45, d: 0.4, h: 0.5 }, chest);
+  assert.equal(p.make.spec.lid, true); assert.equal(pieceDesign(p).lid, true);
+  // this file's library is empty: no stay or piano hinge to hang it on, so the lid is the only thing said about it
+  assert.deepEqual(designChecks(chest, boards).filter(c => /^lid/.test(c.code)).map(c => [c.level, c.code, c.path]), [['error', 'lid-parts', 'lid']]);
+});
+
 test('design: back onto a piece, its layout in make.spec and its kind from its rows', () => {
   const p = designToPiece({ ref: 'basic:night', kind: 'dresser', name: 'Bedside table', w: 0.45, d: 0.4, h: 0.5 }, { ...night, rows: [{ h: '1fr', fill: 'open' }] });
   assert.equal(p.kind, 'bookcase'); assert.equal(p.w, 0.8); assert.equal(p.ref, 'basic:night');

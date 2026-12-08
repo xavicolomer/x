@@ -6,9 +6,9 @@
    go back to the model to fix (designAsk).
    A design, lengths in metres, rows from the top down:
      { v: 1, size: {w, d, h}, base: {type: legs|plinth|castors|none, h}, board: {main: <board ref>|null, back: <board ref>|null},
-       rows: [{h: "1fr"|metres, fill: drawer|open|door, opens?: down|fold, doors?: 1|2, hinge?: left|right, shelves?: 1-3, led?: true}],
+       rows: [{h: "1fr"|metres, fill: drawer|open|door|closed, opens?: down|fold, doors?: 1|2, hinge?: left|right, shelves?: 1-3, led?: true}],
        runners: <RUNNERS key>, hinges: <HINGES key>, drawerLen: null|metres, pull: knob|handle|none, ledTone: warm|neutral|cool,
-       holes: [{on: top|bottom|back|left|right, u, v, dia}] }
+       lid?: true, holes: [{on: top|bottom|back|left|right, u, v, dia}] }
    A door row is closed by inset doors (doorLeaves), opening the way its opens says (left out: to the side):
    - to the side, on concealed hinges: one door, or two when it says so or is over 60 cm across inside; a single door hangs on its
      hinge side (the left when it doesn't say);
@@ -16,7 +16,10 @@
    - fold: folding doors, each two leaves hinged together, the first on concealed hinges on the side, the second folding back
      against it as it opens: one, or two when it says so or is over 1.2 m across inside; a single one hangs on its hinge side.
    shelves are the loose shelves behind the doors. led: an LED strip under the board above an open or door row, near its front, in
-   the design's ledTone.
+   the design's ledTone. A closed row is shut by a fixed front that never opens.
+   lid: the top lifts up and back (a chest, a toy box, a console behind a sofa): a strip LID_STRIP deep stays fixed at the back of the
+   top, and the rest is the lid, hinged to it by a piano hinge on top and held open by a stay or two (hwLid). Only over a closed or an
+   open top row; its knob or handle is on its top, by its front edge.
    drawerLen: how long the drawers are, front to back (their runners' length); null is as long as fits. Shorter drawers leave room
    behind them, for a cable through a hole in the top. The parts (the runners at their length, the legs, the castors, the handles
    or knobs) are Kobo's to pick from its hardware library (hardware.js); a castors base's h is the castors' own (settleCastors).
@@ -26,7 +29,7 @@
    (where How it's made's pickers put them), and the rest, its layout, in p.make.spec (cleanLayout); a piece with no layout is built
    as it always was (pieceDesign), so homes from before keep their pieces.
    ===================================================================== */
-const DESIGN_FILLS = ['drawer', 'open', 'door'], DESIGN_OPENS = ['down', 'fold'], DESIGN_LED_TONES = ['warm', 'neutral', 'cool'], DESIGN_BASES = ['legs', 'plinth', 'castors', 'none'], DESIGN_FACES = ['top', 'bottom', 'back', 'left', 'right'];
+const DESIGN_FILLS = ['drawer', 'open', 'door', 'closed'], DESIGN_OPENS = ['down', 'fold'], DESIGN_LED_TONES = ['warm', 'neutral', 'cool'], DESIGN_BASES = ['legs', 'plinth', 'castors', 'none'], DESIGN_FACES = ['top', 'bottom', 'back', 'left', 'right'];
 const DESIGN_PULLS = ['knob', 'handle', 'none'], DESIGN_ROWS = 8, DESIGN_HOLES = 6;
 /* A number, or one written as text: the model sometimes sends "0.1" for 0.1 (deepseek-flash, 2026-12-03 evals), which read as no
    number turned a 10 cm drawer back into a share of the rest without a word. */
@@ -54,7 +57,8 @@ function designBase(b) {
 const designDrawerLen = (v) => (isFinite(dNum(v)) ? dClamp(v, 0.15, 1.2, null) : null);
 /* A row: its height and fill, and only what its fill uses, so a row from before stays {h, fill}: on a door row how it opens (down
    or fold; to the side is left out), its doors (1 or 2; none, by its width) and the side a single one hangs on (not on a flap,
-   which is one across the row and hangs on its bottom edge), and its loose shelves (1 to 3); led on a row you can see into. */
+   which is one across the row and hangs on its bottom edge), and its loose shelves (1 to 3); led on a row you can see into. A closed
+   row is shut by a fixed front that never opens (behind a sofa, a blind panel): only its height. */
 function designRow(r) {
   r = r && typeof r === 'object' ? r : {};
   const fill = DESIGN_FILLS.includes(r.fill) ? r.fill : 'open', out = { h: designRowH(r.h), fill };
@@ -70,7 +74,7 @@ function designRow(r) {
     if (out.shelves && Array.isArray(r.shelfAt) && r.shelfAt.length === out.shelves && r.shelfAt.every(v => isFinite(dNum(v))))
       out.shelfAt = r.shelfAt.map(v => Math.round(dClamp(v, 0, 2.5, 0) * 10000) / 10000);
   }
-  if (r.led === true && fill !== 'drawer') out.led = true;
+  if (r.led === true && fill !== 'drawer' && fill !== 'closed') out.led = true;
   // its id, once something hangs on it (a maker's holes on its parts, a drag that moved it): designIds
   if (typeof r.id === 'string' && DESIGN_ROW_ID.test(r.id)) out.id = r.id;
   return out;
@@ -97,6 +101,7 @@ function cleanLayout(m) {
   const out = { base: designBase(m.base), rows, pull: DESIGN_PULLS.includes(m.pull) ? m.pull : 'knob', drawerLen: designDrawerLen(m.drawerLen),
     holes: (Array.isArray(m.holes) ? m.holes : []).map(designHole).filter(Boolean).slice(0, DESIGN_HOLES) };
   if (DESIGN_LED_TONES.includes(m.ledTone) && m.ledTone !== 'warm') out.ledTone = m.ledTone;
+  if (m.lid === true) out.lid = true;
   return out;
 }
 const designHinges = (k) => (Object.prototype.hasOwnProperty.call(HINGES, k) ? k : 'soft');
@@ -108,7 +113,7 @@ function cleanDesign(s) {
   return { v: 1, size: { w: dClamp(size.w, 0.15, 3, 0.45), d: dClamp(size.d, 0.15, 1.2, 0.4), h: dClamp(size.h, 0.15, 2.6, 0.5) },
     base: lay.base, board: { main: dRef(board.main), back: dRef(board.back) }, rows: lay.rows,
     runners: Object.prototype.hasOwnProperty.call(RUNNERS, s.runners) ? s.runners : 'soft', hinges: designHinges(s.hinges), drawerLen: lay.drawerLen,
-    pull: lay.pull, ledTone: lay.ledTone || 'warm', holes: lay.holes };
+    pull: lay.pull, ledTone: lay.ledTone || 'warm', holes: lay.holes, ...(lay.lid ? { lid: true } : {}) };
 }
 /* The design of a Kobo cabinet as it stands. With no layout, the one it has always had: a chest of drawers or a bedside table on
    legs (15% of its height, at most 14 cm) with a drawer about every 25 cm, at most 5; a bookcase on the floor with a shelf about
@@ -127,7 +132,7 @@ function pieceDesign(p) {
   }
   return { v: 1, size: { w, d, h }, base: lay.base, board: { main: make.main || null, back: make.back || null }, rows: lay.rows,
     runners: Object.prototype.hasOwnProperty.call(RUNNERS, make.runners) ? make.runners : 'soft', hinges: designHinges(make.hinges), drawerLen: lay.drawerLen,
-    pull: lay.pull, ledTone: lay.ledTone || 'warm', holes: lay.holes };
+    pull: lay.pull, ledTone: lay.ledTone || 'warm', holes: lay.holes, ...(lay.lid ? { lid: true } : {}) };
 }
 /* A design back onto a piece: its size, boards, runners and hinges where the rest of Kobo reads them, its layout in make.spec. A piece with
    drawers is a chest of drawers, one without a bookcase (what the room draws and the filters show). */
@@ -251,8 +256,9 @@ function designChecks(s, ctx) {
         ? ` ${runnerWords(fit)} runners fit at this depth.` : ''}`);
     }
     else if (!run.ok) add('error', 'drawer-len', 'drawerLen', `Drawers ${uLen(s.drawerLen, 'in')} long are shorter than the shortest ${RUNNERS[run.key].name.toLowerCase()}, ${uLen(run.shortest, 'in')}: make drawerLen at least that.`);
+    // the box's width outside (its sides stand inside it): the least width it needs is said rounded up, so the width it names passes
     const bw = w - 2 * t - 2 * run.gap;
-    if (bw < 0.15) add('error', 'drawer-width', 'size/w', `It’s too narrow for drawers: they’d be ${uLen(bw, 'cut')} wide inside; make it at least ${uLen(0.15 + 2 * t + 2 * run.gap)} wide.`);
+    if (bw < 0.15) add('error', 'drawer-width', 'size/w', `It’s too narrow for drawers: their boxes would be ${uLen(bw, 'cut')} wide, and they need ${uLen(0.15, 'cut')}; make it at least ${lenUp(0.15 + 2 * t + 2 * run.gap)} wide.`);
     else if (bw > 1.2) add('warn', 'drawer-wide', 'size/w', `Drawers ${uLen(bw)} wide sag and rack; split them into columns, or keep them under ${uLen(1.2)}.`);
     // the drawer sides the runners take, by their maker's sheet; the sides are cut from the main board
     const [lo, hi] = run.sides || [null, null];
@@ -318,6 +324,25 @@ function designChecks(s, ctx) {
       add('error', 'door-handle-fit', path, o === 'down' ? `The shortest handle doesn’t fit across a flap ${uLen(lf.w, 'in')} wide, with ${uLen(0.02, 'in')} of flap beside it each side: use knobs, or make it wider.`
         : `The shortest handle doesn’t fit up a door ${uLen(lf.h, 'in')} high, with ${uLen(0.02, 'in')} of door above and below it: use knobs, or make the row taller.`);
   }
+  // a lid (hwLid): over a closed or an open top row, hung on its piano hinge and held up by its stays, as their makers draw them
+  if (s.lid) {
+    const lh = hwLid(), r0 = lay.rows[0], lid = lidOf(s, t, ctx.material);
+    if (!lh.stay || !lh.piano || !lh.lid || !lh.side || lh.sideDown === null || !lh.pitch || !lh.pianoLen) add('error', 'lid-parts', 'lid', 'Kobo has no stay and piano hinge to hang a lid on yet: leave the lid out.');
+    else {
+      if (r0 && (!['closed', 'open'].includes(r0.fill) || r0.led)) add('error', 'lid-row', 'rows/0', `Under the lid the top row is closed or open, with no light: ${r0.fill === 'drawer' ? 'a drawer' : r0.fill === 'door' ? 'a door' : 'a light'} there would be in the lid’s way. Make row 1 closed or open.`);
+      if (lh.door) thick(lh.door, 'The lid’s stay', 'its bracket screws into the lid', 'lids');
+      if (w > lh.pianoLen + 1e-9) add('error', 'lid-hinge', 'size/w', `The lid’s piano hinge comes ${uLen(lh.pianoLen, 'in')} long and is cut to the lid’s width: make it at most ${uLen(lh.pianoLen, 'in')} wide.`);
+      // the stay's brackets reach forward from the hinge line (its drawing): they must clear a fixed front under the lid's front edge,
+      // and the side's must fit in the top row, under the lid
+      const reach = Math.max(lh.lid[1], lh.side[1]) + lh.plate, front = r0 && r0.fill === 'closed' ? t : 0;
+      if (reach + front > lid.depth + 1e-9) add('error', 'lid-fit', 'size/d', `The lid’s stay reaches ${uLen(reach, 'cut')} forward from the lid’s hinge, which is ${uLen(LID_STRIP, 'cut')} from the back${front ? ', and has to clear the fixed front' : ''}: make it at least ${lenUp(LID_STRIP + reach + front)} deep.`);
+      // a closed compartment under the lid is reached only from above, through the lid: past lidWell its bottom is out of reach
+      const across = Math.min(lid.depth - front, w - 2 * t), well = lidWell(across);
+      if (lay.ok && r0 && r0.fill === 'closed' && r0.h > well + 1e-9) add('warn', 'lid-deep', 'rows/0', `Under the lid the closed compartment goes ${uLen(r0.h, 'cut')} down through an opening ${uLen(across, 'cut')} across: its bottom is out of reach. Make row 1 at most ${lenDown(well)} high, with a closed or open row under it.`);
+      if (lay.ok && r0 && r0.h < lh.sideDown + lh.plate - 1e-9) add('error', 'lid-short', 'rows/0', `The lid’s stay is screwed to the sides down to ${uLen(lh.sideDown + lh.plate, 'cut')} below their top: make row 1 at least that high.`);
+      if (!lidStays(lh, lid.depth * 100, lid.kg)) add('error', 'lid-stays', 'size', `A lid ${uLen(lid.depth, 'cut')} deep and about ${lid.kg} kg is more than two stays hold up: make it shallower, or cut it from a lighter board.`);
+    }
+  }
   // the lights: all on one plug-in driver (hwLed), so their watts can't pass the biggest Kobo has
   if (lay.rows.some(r => r.led)) {
     const led = hwLed(s, t);
@@ -327,6 +352,7 @@ function designChecks(s, ctx) {
   const stuckD = drawers.length > 0 && !RUNNERS[s.runners].push, stuckE = doorRows.length > 0 && !HINGES[s.hinges].push;
   if (s.pull === 'none' && (stuckD || stuckE)) add('error', 'no-pull', 'pull', `With no knobs ${stuckD && stuckE ? 'the drawers need push-to-open runners and the doors push-to-open hinges'
     : stuckD ? 'the drawers need push-to-open runners' : 'the doors need push-to-open hinges'}, or they can’t be opened.`);
+  if (s.pull === 'none' && s.lid) add('error', 'no-pull', 'pull', 'With no knob or handle the lid has nothing to lift it by: give it a knob or a handle.');
   if (drawers.length && s.pull === 'handle' && !RUNNERS[s.runners].push) {
     const fw = w - 2 * t - 0.004, pull = hwPull('handle', fw);
     if (!pull.ok) add('error', 'handle-fit', 'pull', `The shortest handle is ${uLen(pull.len, 'in')} long, and a drawer front ${uLen(fw, 'in')} wide needs ${uLen(0.02, 'in')} of front beside it each side: use knobs, or make it wider.`);
@@ -375,16 +401,44 @@ function designChecks(s, ctx) {
       }
     }
   });
-  if (tipsOver(d, h)) add('warn', 'tip', 'size', 'It’s tall for its depth: fix it to the wall so it can’t tip over.');
+  if (tipsOver(w, d, h)) add('warn', 'tip', 'size', `It’s tall for its ${w < d ? 'width' : 'depth'}: fix it to the wall so it can’t tip over.`);
   // the shelves under books, the shallowest there is (behind doors, they're set back by a door's thickness)
   const span = w - 2 * t, depth = lay.rows.some(r => r.fill === 'door' && r.shelves) ? d - tb - t - 0.015 : d - tb - 0.01;
-  const sag = lay.rows.some(r => r.fill !== 'drawer') ? shelfSags(span, t, ctx.material, depth) : null;
+  const sag = lay.rows.some((r, i) => rowHolds(s, i, r.fill)) ? shelfSags(span, t, ctx.material, depth) : null;
   if (sag) add('warn', 'sag', 'rows', `Shelves ${uLen(span)} wide bend under books in this board, more as the months go by; keep them under ${uLen(sag)}, or use a thicker or stiffer board.`);
   return out;
 }
-/* Tall for its depth: more than three times as tall as it's deep, and over 90 cm. The check warns ('tip'), and How it's made fixes
-   such a piece to the wall (cabinetKit), unless it stands on castors. */
-function tipsOver(d, h) { return h > 3 * d && h > 0.9; }
+/* Whether things are put in row i (fill: its fill): an open or a door row, not a drawer (its things go in the box, on its runners)
+   nor a closed row (behind a fixed front nothing can reach), unless it's the top row under a lid, which opens over it. */
+function rowHolds(s, i, fill) { return fill === 'open' || fill === 'door' || (fill === 'closed' && !!s.lid && i === 0); }
+/* Tall for its footprint: more than three times as tall as its narrow side, and over 90 cm. The narrow side is usually its depth; a
+   piece turned to open from its end (w less than d) tips across its width. The check warns ('tip'), and How it's made fixes such a
+   piece to the wall (cabinetKit), unless it stands on castors. */
+function tipsOver(w, d, h) { return h > 3 * Math.min(w, d) && h > 0.9; }
+/* A lid's fixed strip: how deep the board at the back of the top is that stays put, the lid hinged to its front edge. Kobo's own
+   proportion (docs/CATALOG.md, "The lid"): room for two screws a side down into the sides (screwSpots) and for the hinge's leaf,
+   and it keeps the lid, standing open, off the wall behind. */
+const LID_STRIP = 0.05;
+/* A lid as it's built (s: a design with lid), for boards t thick of a material (BOARD_KG_M3's keys): where its hinge line is (z0, from
+   the piece's centre, where the strip meets the lid), how deep it is from there to its front edge, and what it weighs (kg). */
+function lidOf(s, t, material) {
+  const { w, d } = s.size, depth = d - LID_STRIP;
+  return { z0: -d / 2 + LID_STRIP, depth, kg: Math.round(w * depth * t * (BOARD_KG_M3[material] || 600) * 10) / 10 };
+}
+/* How deep a closed compartment under a lid may go and its bottom still be reached through the lid, for an opening `across` metres
+   at its narrowest (front to back, from the strip to the fixed front, or the inside width when that's less), in metres:
+   designChecks' lid-deep warns past it. TODO(owner): Kobo's rule. As it stands, Kobo's stand-in, from no source: twice the
+   opening's narrow side, at most 60 cm (about a grown-up's arm). A 45 cm blanket box passes; a 75 cm console 23 cm deep, one
+   compartment the whole height, doesn't. Does a wide chest you lean into go deeper than a slot only an arm fits in? Who reaches in
+   (a child, at a toy chest)? Does it stand where you can lean over it, or behind a sofa? */
+function lidWell(across) {
+  return Math.min(0.6, 2 * across);
+}
+/* A least length said so the length it names passes: lengths show to the millimetre or the sixteenth of an inch, rounded to the
+   nearest, so 0.8 mm more (just over half a sixteenth) is never shown as less than it is. */
+const lenUp = (m) => uLen(m + 0.0008, 'cut');
+// and a most length said so the length it names passes: 0.8 mm less, so it's never shown as more than it is
+const lenDown = (m) => uLen(m - 0.0008, 'cut');
 /* Where the shelves behind a door row's doors are (r: a row as solveRows places it), for boards t thick: each shelf's underside, up
    from the row's bottom. Where they were dragged to (shelfAt) while they still fit in the row in order, else evenly spaced. */
 function innerShelves(r, t) {
@@ -462,12 +516,12 @@ function hingePlates(s, lay, side, t, material) {
 }
 /* The paths of a design a patch may change (RFC 6902, add, replace and remove only). The API's design.mjs keeps the same list. */
 const DESIGN_PATHS = [/^\/size(\/(w|d|h))?$/, /^\/base(\/(type|h))?$/, /^\/board(\/(main|back))?$/, /^\/rows(\/(\d+|-)(\/(h|fill|opens|doors|hinge|shelves|led))?)?$/,
-  /^\/(runners|hinges|pull|drawerLen|ledTone)$/, /^\/holes(\/(\d+|-)(\/(on|u|v|dia))?)?$/];
+  /^\/(runners|hinges|pull|drawerLen|ledTone|lid)$/, /^\/holes(\/(\d+|-)(\/(on|u|v|dia))?)?$/];
 /* A whole /size or /board changes what it names and keeps the rest: DeepSeek often sends the three sizes as one object, and once
    only some of them. */
 const DESIGN_MERGED = ['size', 'board'];
 /* A patch applied to a copy of a design, an operation at a time; one that doesn't apply is skipped and counted. Cleaned after.
-   Of the design's own parts only the holes (no holes) and drawerLen (drawers as long as fit) can be removed whole; its rows, size
+   Of the design's own parts only the holes (no holes), drawerLen (drawers as long as fit) and the lid (a fixed top) can be removed whole; its rows, size
    and the rest can only be changed. */
 function applyDesignPatch(s, ops) {
   const doc = JSON.parse(JSON.stringify(s));
@@ -485,7 +539,7 @@ function applyDesignPatch(s, ops) {
         else if (op.op === 'replace') parent[i] = parent === doc.rows && parent[i] && parent[i].id && op.value && typeof op.value === 'object' && !op.value.id ? { ...op.value, id: parent[i].id } : op.value;
         else parent.splice(i, 1);
       } else if (op.op === 'remove') {
-        if (!(last in parent) || (parent === doc && last !== 'holes' && last !== 'drawerLen')) throw 0;
+        if (!(last in parent) || (parent === doc && !['holes', 'drawerLen', 'lid'].includes(last))) throw 0;
         delete parent[last];
       } else {
         const merge = parent === doc && DESIGN_MERGED.includes(last) && op.value && typeof op.value === 'object' && !Array.isArray(op.value);

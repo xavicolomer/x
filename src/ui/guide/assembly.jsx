@@ -441,7 +441,7 @@ function asmPlay(which, to) {
 }
 /* Each kind of move's icons, shut and open (or off and on). */
 const ASM_MOVE_ICONS = { slide: [PanelBottomCloseIcon, PanelBottomOpenIcon], swing: [DoorClosedIcon, DoorOpenIcon], fold: [DoorClosedIcon, DoorOpenIcon],
-  flap: [PanelTopCloseIcon, PanelTopOpenIcon], light: [LightbulbOffIcon, LightbulbIcon] };
+  flap: [PanelTopCloseIcon, PanelTopOpenIcon], lid: [PackageIcon, PackageOpenIcon], light: [LightbulbOffIcon, LightbulbIcon] };
 /* The ray under the pointer, and the piece it meets first (and where), so a drawer behind a side panel isn't reached through it. */
 function asmRay(e) {
   const A = asm, b = A.r.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
@@ -470,8 +470,8 @@ function asmDragOf(st, pc) {
   const kit = st.kit;
   if (!pc || !pc.key || !kit.choose || !kit.design || !asmNow || asmNow.kit !== kit || st.e > 0.02) return null;
   if (/^(shelf:r\d+|inner:r\d+:\d)$/.test(pc.key)) return dragShelf(kit.design, pc.key, pc.frame.c[1], kit.t) ? { kind: 'shelf', key: pc.key } : null;
-  const m = /^(?:drawer:(r\d+):face|door:(r\d+):\d)$/.exec(pc.key);
-  return m && st.open.every(o => Math.abs(o) < 0.01) ? { kind: 'row', id: m[1] || m[2] } : null;
+  const m = /^(?:drawer:(r\d+):face|door:(r\d+):\d|front:(r\d+))$/.exec(pc.key);
+  return m && st.open.every(o => Math.abs(o) < 0.01) ? { kind: 'row', id: m[1] || m[2] || m[3] } : null;
 }
 function asmDown(e) {
   asmPress = e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
@@ -1495,7 +1495,8 @@ function AsmBody({ now, phone, page }) {
               <Typography variant="body2" sx={{ m: 0, overflowWrap: 'anywhere' }}>{step ? kit.steps[step - 1].text : 'Take it apart with the slider, or go through it step by step.'}</Typography>
             </Paper>
           )}
-          <ToggleButtonGroup exclusive size="small" value={step} aria-label="Step" hidden={loadOn} onChange={(e, v) => { if (v !== null) asmGoStep(v); }} sx={{ bgcolor: 'background.paper', '&[hidden]': { display: 'none' } }}>
+          {/* ten steps or more are wider than a phone: the row keeps to its width and scrolls, so All is never cut off */}
+          <ToggleButtonGroup exclusive size="small" value={step} aria-label="Step" hidden={loadOn} onChange={(e, v) => { if (v !== null) asmGoStep(v); }} sx={{ bgcolor: 'background.paper', maxWidth: '100%', minWidth: 0, overflowX: 'auto', '&[hidden]': { display: 'none' } }}>
             <ToggleButton value={0} data-step="0" sx={{ minWidth: 36, minHeight: 36 }}>All</ToggleButton>
             {kit.steps.map((_, i) => <ToggleButton key={i} value={i + 1} data-step={i + 1} aria-label={`Step ${i + 1}`} sx={{ minWidth: 36, minHeight: 36 }}>{i + 1}</ToggleButton>)}
           </ToggleButtonGroup>

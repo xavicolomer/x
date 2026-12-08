@@ -37,9 +37,11 @@ function designFacts(p, s) {
   const run = drawers && hwRunner(s, c.t, c.tb), hg = doorRow && hwHinge(s), led = s.rows.some(r => r.led) ? hwLed(s, c.t) : null;
   // what's on the fronts: sized for the drawers' fronts, else up a door (across a flap)
   const lf = doorRow && doorLeaves(s, doorRow, c.t)[0];
-  const pull = (drawers || doorRow) && hwPull(s.pull, drawers || s.pull !== 'handle' ? s.size.w - 2 * c.t - 0.004 : lf.opens === 'down' ? lf.w : lf.h);
+  const pull = (drawers || doorRow || s.lid) && hwPull(s.pull, drawers || s.pull !== 'handle' ? s.size.w - 2 * c.t - 0.004 : doorRow ? (lf.opens === 'down' ? lf.w : lf.h) : s.size.w);
+  // a lid: its piano hinge and its stays, by their maker and ref
+  const lidHw = s.lid && hwLid();
   const fill = (r) => {
-    if (r.fill !== 'door') return r.fill === 'drawer' ? 'drawer' : 'open';
+    if (r.fill !== 'door') return r.fill === 'drawer' ? 'drawer' : r.fill === 'closed' ? 'closed' : 'open';
     const n = doorLeaves(s, r, c.t).length;
     return r.opens === 'down' ? 'flap' : r.opens === 'fold' ? (n > 2 ? 'folding doors' : 'folding door') : n > 1 ? 'doors' : 'door';
   };
@@ -56,6 +58,7 @@ function designFacts(p, s) {
     hg && ['Hinges', `${HINGES[hg.key].chip}, ${hg.angle}°${ref(hg.part)}`],
     fo && ['Centre hinges', `${fo.angle}°${ref(fo.part)}`],
     fh && ['Flap stays', fh.stay ? ref(fh.stay).slice(3) : 'any'],
+    lidHw && ['Lid', `Lifts up on a piano hinge${ref(lidHw.piano)}, held by stays${ref(lidHw.stay)}`],
     pull && (s.pull === 'handle' ? ['Handles', `holes ${uMm(pull.centres)} apart${ref(pull.part)}`]
       : s.pull === 'knob' ? ['Knobs', pull.part ? ref(pull.part).slice(3) : 'any'] : ['Fronts', 'No knobs']),
     led && ['Lights', `${led.n === 1 ? 'An LED strip' : `${led.n} LED strips`}, ${LAMP_TONES[led.tone][0].toLowerCase()} white${ref(led.stripRef ? led.strip : null, led.stripRef)}`],

@@ -409,7 +409,15 @@ function buildWardrobe(p) {
 function buildCabinet(p) {
   const s = pieceDesign(p), t = designCtx(s).t, lay = solveRows(s, t), { w, d, h } = p, b = lay.baseH, H = h - b;
   const g = new THREE.Group(), m = pieceSurface(p, wood), inside = paintM(shade(p.color, 0.78), 0.9), dark = paintM(shade(p.color, 0.45), 0.8);
-  put(g, box(w, t, d, m), 0, h - t / 2, 0);
+  // the top; with a lid, its fixed strip at the back and the lid in front of it, a hairline between, the lid's knob or handle on top
+  // by its front edge (cabinetKit's B and B2). Nothing opens in the room
+  if (s.lid) {
+    const gap = 0.001, lz = -d / 2 + LID_STRIP, kz = d / 2 - 0.04;
+    put(g, box(w, t, LID_STRIP - gap / 2, m), 0, h - t / 2, -d / 2 + (LID_STRIP - gap / 2) / 2);
+    put(g, box(w, t, d - LID_STRIP - gap / 2, m), 0, h - t / 2, lz + gap / 2 + (d - LID_STRIP - gap / 2) / 2);
+    if (s.pull === 'handle') { const hp = hwPull('handle', w); put(g, new THREE.Mesh(handleGeo(hp.centres, hp.proj).rotateX(-Math.PI / 2), paintM('#8c8a86', 0.35)), 0, h, kz); }
+    else if (s.pull !== 'none') { const kp = hwPull('knob', w); put(g, new THREE.Mesh(new THREE.CylinderGeometry(kp.dia / 2, kp.dia / 2, kp.proj, 16), paintM(shade(p.color, 0.45), 0.8)), 0, h + kp.proj / 2, kz); }
+  } else put(g, box(w, t, d, m), 0, h - t / 2, 0);
   for (const sx of [-1, 1]) put(g, box(t, H - t, d, m), sx * (w / 2 - t / 2), b + (H - t) / 2, 0);
   put(g, box(w - 2 * t, t, d, m), 0, b + t / 2, 0);
   put(g, box(w - 2 * t, H - 2 * t, 0.006, inside), 0, b + H / 2, -d / 2 + 0.003);
@@ -432,6 +440,9 @@ function buildCabinet(p) {
       }
       continue;
     }
+    // a closed row's fixed front, inset between the sides and flush with their front edges (cabinetKit's Q, or the letter after the
+    // doors')
+    if (r.fill === 'closed') { put(g, box(w - 2 * t, r.h, t, m), 0, (r.y0 + r.y1) / 2, d / 2 - t / 2); continue; }
     if (r.fill !== 'drawer') continue;
     const y = (r.y0 + r.y1) / 2;
     put(g, box(w - 2 * t - 0.004, r.h - 0.004, t, m), 0, y, d / 2 - t / 2);

@@ -22,7 +22,7 @@ import {
   FilterIcon, FlagIcon, FocusIcon, FolderOpenIcon, FrameIcon, GlobeIcon, Grid2x2Icon, HammerIcon, HistoryIcon, HouseIcon, HousePlusIcon, ImageIcon, ImagePlusIcon,
   InfoIcon, LampIcon, LayersIcon, LightbulbIcon, LightbulbOffIcon, LayoutGridIcon, LinkIcon, ListIcon, LockIcon, LockOpenIcon, LogOutIcon, MailIcon, MapPinIcon,
   MaximizeIcon, MegaphoneIcon, MenuIcon, MessageSquareTextIcon, Minimize2Icon, MinusIcon, MoonIcon, MoreHorizontalIcon, MoveIcon,
-  PackageIcon, PaintbrushIcon, PanelBottomCloseIcon, PanelBottomOpenIcon, PanelTopCloseIcon, PanelTopOpenIcon, PaletteIcon, PencilIcon, PlusIcon, ProjectorIcon, Redo2Icon, Rotate3dIcon, RotateCcwIcon, RotateCwIcon,
+  PackageIcon, PackageOpenIcon, PaintbrushIcon, PanelBottomCloseIcon, PanelBottomOpenIcon, PanelTopCloseIcon, PanelTopOpenIcon, PaletteIcon, PencilIcon, PlusIcon, ProjectorIcon, Redo2Icon, Rotate3dIcon, RotateCcwIcon, RotateCwIcon,
   RulerIcon, SaveIcon, ScissorsIcon, SearchIcon, SendIcon, SettingsIcon, Share2Icon, ShieldCheckIcon, ShoppingCartIcon,
   SlidersHorizontalIcon, SofaIcon, SquareDashedIcon, StarIcon, StoreIcon, SunIcon, TagIcon, ThumbsUpIcon, ToolboxIcon, TrashIcon,
   TriangleAlertIcon, Undo2Icon, UploadIcon, UserIcon, UserPlusIcon, UsersIcon, WrenchIcon, XIcon,

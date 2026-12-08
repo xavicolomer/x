@@ -11,7 +11,7 @@ import ikea from '../../src/data/ikea-es.json' with { type: 'json' };
 
 /* The design's paths a patch may touch: the same as DESIGN_PATHS in src/design.js. */
 const PATHS = [/^\/size(\/(w|d|h))?$/, /^\/base(\/(type|h))?$/, /^\/board(\/(main|back))?$/, /^\/rows(\/(\d+|-)(\/(h|fill|opens|doors|hinge|shelves|led))?)?$/,
-  /^\/(runners|hinges|pull|drawerLen|ledTone)$/, /^\/holes(\/(\d+|-)(\/(on|u|v|dia))?)?$/];
+  /^\/(runners|hinges|pull|drawerLen|ledTone|lid)$/, /^\/holes(\/(\d+|-)(\/(on|u|v|dia))?)?$/];
 export const RUNNER_KEYS = ['ball', 'soft', 'push', 'hidden', 'hiddenPush', 'rollers'];
 const RUNNER_WORDS = { ball: 'ball-bearing', soft: 'soft-close', push: 'push to open, no knobs', hidden: 'hidden under the drawer, soft-close',
   hiddenPush: 'hidden under the drawer, push to open, no knobs', rollers: 'rollers, the cheapest' };
@@ -20,6 +20,7 @@ export const HINGE_KEYS = ['soft', 'plain', 'push'];
 const HINGE_WORDS = { soft: 'soft-close, the door shuts gently', plain: 'standard, a spring pulls the door shut', push: 'push to open, no knobs: a latch pushes the door open' };
 const clip = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').slice(0, n);
 const cm = (m) => `${Math.round(m * 1000) / 10} cm`, mm = (m) => `${Math.round(m * 1000)} mm`;
+export const LID_STRIP = 0.05;            // how deep a lid's fixed strip is: the same as LID_STRIP in src/design.js
 
 /* HARDWARE: the parts Kobo picks from, as the model needs them: each kind of runner with its lengths and how much narrower the drawer
    is than its opening, each kind of hinge with how far it opens and the doors it takes, the legs' heights, the castors' heights and
@@ -45,10 +46,18 @@ export function hardwareText(parts = []) {
   }
   // a flap (opens: down) hangs on the row's hinges and stays hold it level; a folding door's leaves are joined by centre hinges (hwFlap,
   // hwFold in src/hardware.js)
-  const stay = of('stay')[0], fold = of('hinge').find(x => x.type === 'fold');
+  const stay = of('stay').find(x => x.type !== 'lid'), fold = of('hinge').find(x => x.type === 'fold');
   const [slo, shi] = stay && Array.isArray(stay.door) ? stay.door : [null, null], minH = stay && typeof stay.minHeight === 'number' ? stay.minHeight : 0.3;
   lines.push(`- flaps ("opens": "down"): on the row's hinges along the bottom edge, held level by stays for flaps ${slo !== null && shi !== null ? `${mm(slo)} to ${mm(shi)} thick and ` : ''}at least ${cm(minH)} high; Kobo sets how many stays and checks they hold it`);
   lines.push(`- folding doors ("opens": "fold"): the first leaf on the row's hinges, the second on ${fold && typeof fold.angle === 'number' ? `centre hinges that fold ${fold.angle}°` : "any maker's centre hinges"}${fold && Array.isArray(fold.door) && typeof fold.door[0] === 'number' ? `, leaves at least ${mm(fold.door[0])} thick` : ''}; Kobo sets how many`);
+  // a lid (lid: true): a strip fixed at the back of the top, the lid on a piano hinge cut to the piece's width, stays from the hinge
+  // line to the sides (hwLid; LID_STRIP in src/design.js, which hardware.test.mjs compares with this one)
+  const lidStay = of('stay').find(x => x.type === 'lid'), piano = of('piano')[0], num = (v) => typeof v === 'number';
+  if (lidStay && piano && num(piano.len)) {
+    const reach = Array.isArray(lidStay.lidHoles) && Array.isArray(lidStay.sideHoles) && num(lidStay.plate) ? Math.max(lidStay.lidHoles[1], lidStay.sideHoles[1]) + lidStay.plate : null;
+    const down = num(lidStay.sideDown) && num(lidStay.plate) ? lidStay.sideDown + lidStay.plate : null, [llo, lhi] = Array.isArray(lidStay.door) ? lidStay.door : [null, null];
+    lines.push(`- lids ("lid": true): a strip ${cm(LID_STRIP)} deep stays fixed at the back of the top and the rest lifts on a piano hinge that comes ${cm(piano.len)} long, so the piece is at most that wide; stays hold it up${llo !== null && lhi !== null ? ` (lids ${mm(llo)} to ${mm(lhi)} thick)` : ''}${reach !== null ? `, reaching ${cm(reach)} forward of the hinge, so over a "closed" top row the piece is at least ${cm(LID_STRIP + reach + 0.018)} deep in 18 mm boards` : ''}${down !== null ? `; they screw to the sides ${cm(down)} below the top, so the top row is at least that high` : ''}; Kobo sets how many stays and checks they hold it`);
+  } else lines.push('- lids: Kobo has none yet; leave "lid" out and put a lid in unsupported');
   const legs = of('leg').map(p => (p.adjust ? `${cm(p.adjust[0])} to ${cm(p.adjust[1])} (adjustable)` : cm(p.h)));
   lines.push(`- legs: ${legs.length ? `${legs.join(', ')} tall; base.h for legs is one of these` : 'any height from 3 cm to 40 cm'}`);
   const cas = of('castor').filter(p => typeof p.h === 'number');
@@ -120,16 +129,18 @@ THE DESIGN (lengths in metres):
   "size": {"w": across the front, "d": front to back, "h": floor to top},
   "base": {"type": "legs" | "plinth" | "castors" | "none", "h": its height},   (legs: a height from HARDWARE; plinth 0.04 to 0.2; castors: Kobo sets h; none 0)
   "board": {"main": a ref from BOARDS for the box and drawers, "back": a ref from BOARDS for the back and drawer bottoms},   (null: Kobo's default, 18 mm pine and 3 mm hardboard)
-  "rows": [{"h": "1fr" or metres, "fill": "drawer" | "open" | "door"}],   (the body from the TOP down, at most 8; "2fr" is twice a "1fr"; rows in metres keep their height and the fr rows share the rest)
+  "rows": [{"h": "1fr" or metres, "fill": "drawer" | "open" | "door" | "closed"}],   (the body from the TOP down, at most 8; "2fr" is twice a "1fr"; rows in metres keep their height and the fr rows share the rest)
       a "door" row may also have "opens": "down" or "fold" (left out: doors hung on their side), "doors": 1 or 2 (left out: one door up to 60 cm across inside, a pair over), "hinge": "left" or "right" (the side a single door hangs on; left out: left), "shelves": 1 to 3 (shelves behind the doors)
       "opens": "down": one flap across the whole row, hinged along its bottom edge, that falls open until it's level and rests on stays (a drop-down desk, a bar); no "doors" or "hinge"
       "opens": "fold": folding doors, each two leaves that fold flat against each other as it opens, so it swings out half as far; "doors" is how many folding doors (left out: one up to 120 cm across inside, a pair over)
       an "open" or "door" row may have "led": true (an LED strip under the board above it, lighting the row; never on a drawer row)
+      a "closed" row is shut by a fixed board across its front that never opens; it takes only "h"
   "runners": a key of RUNNERS,
   "hinges": a key of HINGES,   (the doors' hinges)
   "ledTone": "warm" | "neutral" | "cool",   (the LED strips' white; warm unless they say)
   "drawerLen": null or metres,   (how long the drawers are, front to back; null: as long as the piece's depth allows)
-  "pull": "knob" | "handle" | "none",   (on the drawers and doors; none only when the drawers' runners and the doors' hinges push to open)
+  "pull": "knob" | "handle" | "none",   (on the drawers, doors and lid; none only when the drawers' runners and the doors' hinges push to open and there's no lid)
+  "lid": true or left out,   (the top lifts up and back: a strip at the back stays fixed and the rest is a lid on a piano hinge, held open by stays; HARDWARE says what it needs)
   "holes": [{"on": "top" | "bottom" | "back" | "left" | "right", "u": metres or "center", "v": metres or "center", "dia": metres}]   (at most 6)
 }
 Where a hole is: on the top and the bottom, u from the left side and v from the FRONT edge; on the back, u from the left side as you face the piece and v up from the FLOOR; on the left and right sides, u from the front edge and v up from the floor. "center" is the middle of that board.
@@ -150,12 +161,16 @@ RULES
 - Three sizes given without saying which is which are width × depth × height; say so in assumptions.
 - "Top" is the top face of the piece, "back" the back panel, "middle" across a face is "center".
 - "Wood" with no kind: keep the board as it is and say so. A wood or material not in BOARDS: the nearest board in BOARDS, and say in unsupported what you couldn't do.
-- Drawers need openings 9 to 40 cm high, and runners as long as HARDWARE has. A low piece suits short legs or a plinth.
+- Drawers need openings at least 9 cm high, boxes at least 15 cm wide (with side runners, a piece about 21 cm wide or more: the checks say exactly), and runners as long as HARDWARE has. A low piece suits short legs or a plinth.
 - A new piece's sizes they didn't give: TYPICAL SIZES for its kind ("usually"), and their ranges for the options you offer.
 - "No legs" or "on the floor": base type "none", unless they ask for a plinth. "On wheels", "castors", "rolling": base type "castors".
 - "Handles" or "a bar": pull "handle"; "knobs": "knob".
-- "Doors", "a cupboard", "closed", "behind doors": a row with fill "door"; it needs at least 20 cm of height. Kobo's doors sit inside the box's front on concealed hinges. Doors that close gently: hinges "soft"; doors with no knobs that open with a push: hinges "push" (and pull "none" when nothing else needs a knob).
+- "Doors", "a cupboard", "closed storage", "behind doors": a row with fill "door"; it needs at least 20 cm of height. Kobo's doors sit inside the box's front on concealed hinges. Doors that close gently: hinges "soft"; doors with no knobs that open with a push: hinges "push" (and pull "none" when nothing else needs a knob).
 - "A desk that folds down", "drop-down", "a flap", "a bar that opens": "opens": "down" on that door row (HARDWARE says what a flap needs). "Folding", "bi-fold", "zig-zag" or "concertina" doors, or doors that mustn't swing out far: "opens": "fold". Doors that lift up, slide or roll go in unsupported.
+- "A lid", "opens from the top", a chest, a blanket box, a storage bench, a box behind a sofa: "lid": true, its top row "closed" (or "open" when they want to see in from the front, never drawers, doors or a light) and a knob or handle to lift it by. A lid is the whole top, never a front: a front that lifts up is still unsupported. A closed top row under a lid is reached only from above, so keep it shallow enough for a hand to reach its bottom through the lid: on a tall or thin piece (a console behind a sofa) end it partway down, with a closed or open row under it.
+- A front that never opens (fixed, blank, a side nobody can reach): fill "closed".
+- A piece that opens from one of its ends, not its long side (the ends of a console between a sofa and a wall): make that end its front, so "w" is the end's width and "d" its length, and say in assumptions that it stands turned in the room.
+- Several pieces or modules at once: draw the one they're changing (the first, if it's new) and say in unsupported that each other one is made as its own piece.
 - "Lit", "lights", "LED", "a light inside": "led": true on the open or door rows they mean (all of them when they don't say which). "Warm" or "cosy" light: ledTone "warm"; "neutral": "neutral"; "cold", "cool" or "daylight": "cool". Kobo lights a row with a 24 V strip under the board above it, all on one plug-in driver and a switch; coloured (RGB) lights, lights a door or a sensor switches on, and lamps or spotlights go in unsupported.
 - A hole in the back behind a drawer would catch the cable: put cable holes in the top near the back, or in the back behind an open row.
 - A hole in the top of a piece whose top row is drawers must clear the drawers, or a cable through it drops in: set drawerLen to at most the hole's v minus its radius minus 0.03 (KOBO'S NUMBERS say how far back the drawers reach now), and say so in assumptions.

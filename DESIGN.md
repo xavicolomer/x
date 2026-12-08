@@ -59,7 +59,7 @@ Every project's card names who made it with an author chip: a 24 px round avatar
 
 ## Scrollbars
 
-As quiet as macOS's, everywhere (the page, panels, dialogs, lists): no track and no arrows, a thin rounded thumb in ink at 14% at rest, 26% while the pointer is over what scrolls, 42% on the thumb. A row of chips that scrolls sideways on a phone shows none at all. The header's sections, which don't all fit on a phone, show none either: a 24 px fade and a small chevron at each end that has more beyond it say the row scrolls (the fade alone shows nothing when the row ends between two sections). A tap on the chevron scrolls the row; keys and screen readers skip it, as they move through the sections themselves.
+As quiet as macOS's, everywhere (the page, panels, dialogs, lists): no track and no arrows, a thin rounded thumb in ink at 14% at rest, 26% while the pointer is over what scrolls, 42% on the thumb. A row of chips that scrolls sideways on a phone shows none at all. How it's made's row of steps scrolls sideways within its width when the steps don't fit (ten or more on a phone), so the row never runs off the screen and All stays in reach. The header's sections, which don't all fit on a phone, show none either: a 24 px fade and a small chevron at each end that has more beyond it say the row scrolls (the fade alone shows nothing when the row ends between two sections). A tap on the chevron scrolls the row; keys and screen readers skip it, as they move through the sections themselves.
 
 ## Logo
 

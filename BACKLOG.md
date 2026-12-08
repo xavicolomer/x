@@ -32,7 +32,9 @@ Each works today. The comment above each function sets out the options.
 | Which faces of a cabinet its finish covers | `finishFaces`, `src/kits.js` | Both faces of the box's boards and their front edge, both faces and every edge of the fronts and doors, the back's front face, the drawers' boxes bare. It sets every tin Shopping counts, and Real draws a back or a box finished only when it counts. The owner's rule to write |
 | How small a row can be dragged | `rowMin`, `src/design.js` | The checks' own limits: an open row 10 cm, a drawer 9 cm, a door row 21 cm or 10 cm round each shelf behind it, whichever is more. The owner's rule to write (should an open row keep room for something taller, a drawer its runners' rail?) |
 | When a shelf's sag is too much | `sagVerdict`, `src/hardware.js` | The shelf calculators' line: up to 1/600 of the span months on is fine (green), up to 1/300 worth watching (amber), more red, and the `sag` check. The owner's rule to write (judge the day it's loaded or months on? a floor for short shelves, where a millimetre is hard to see?) |
-| The bit a screw's thread goes into | `pilotBit`, `src/kits.js` | The screw maker's pilot where it gives one (fischer's ETA-19/0175: 2.5 mm for the 4 × 40, 2 mm for the 3.5s, for wood up to 730 kg/m³), else Fabory's softwood column for pine and OSB and its hardwood column for the rest (2.5 mm for the 3.5 × 16 in pine). Sets the box screws' receiving holes (`jointPilot`: as deep as the screw goes in, 22 mm for a W) and the fittings' (`fitPilot`). The owner's rule to write (the ETA's pilot in MDF, which is denser than its 730 kg/m³? Fabory's hardwood column, wider than the screw's core? mdf-info.eu's 85–95 % of the core?) |
+| The bit a screw's thread goes into | `pilotBit`, `src/kits.js` | The screw maker's pilot where it gives one (fischer's ETA-19/0175: 2.5 mm for the 4 × 40, 2 mm for the 3.5s, for wood up to 730 kg/m³), else Fabory's softwood column for pine and OSB and its hardwood column for the rest (2.5 mm for the 3.5 × 16 in pine). Sets the box screws' receiving holes (`jointPilot`: as deep as the screw goes in, 22 mm for a W) and the fittings' (`fitPilot`). The owner's rule to write (the ETA's pilot in MDF, which is denser than its 730 kg/m³? Fabory's hardwood column, wider than the screw's core? mdf-info.eu's 85–95 % of the core?) A screw thinner than Fabory's first row (the piano hinge's 2.5 mm; the table starts at 3) takes that row's softwood pilot, 2 mm, in every board, since its hardwood one is as wide as the screw: Kobo's stand-in, no source |
+| How many stays a lid gets | `lidStays`, `src/hardware.js` | Emuca's 90° chart for the Elbow alone: one stay up to its line for the lid's weight (110 cm high at 1 kg down to 11 cm at 10 kg; under 1 kg read as 1 kg), two up to theirs, none past them or past 10 kg (`lid-stays`). The chart says nothing on width: an 80 cm lid gets one stay, on its right side. The owner's rule to write |
+| How deep a closed compartment under a lid may go | `lidWell`, `src/design.js` | Kobo's stand-in, from no source: twice the lid's opening at its narrowest (front to back, from the strip to the fixed front, or the inside width when less), at most 60 cm, about a grown-up's arm. Past it `lid-deep` warns and says how high row 1 may be, with a row under it; Describe it's prompt asks for a floor partway on a tall or thin piece, in words, with no number, so it doesn't go stale when the rule changes. A 45 cm blanket box passes; a 75 cm console 25 cm deep in one compartment (64 cm down through 18 cm) doesn't. The owner's rule to write (a chest you lean into against a slot only an arm fits in; a child at a toy chest; a piece behind a sofa you can't lean over) |
 | How deep the fittings' screws are pre-drilled | `fitPilot`, `src/kits.js` | As deep as the screw goes less the fitting's 2 mm, stopping at least 4 mm short of the far face: 14 mm in an 18 mm board, blind; the bit is `pilotBit`'s. No fitting's page Kobo links gives its thickness under the screw. The owner's rule to write (one depth for all? the screw's full length, as MDF wants?) |
 | The projector's spotlight | `pjSpotDraw`, `src/ui/guide/projector.jsx` | A round light, 60 cm across to start with (the wheel and the bar change it), its outer tenth fading to black. The owner's choice to make (the light's own shape, a rectangle, shows a frame or panel whole; a hard edge lines up better but looks less like a lamp) |
 | Which pictures of a piece are refused | `pictureVerdict`, `infra/lambda/pictures.mjs` | Strict: any moderation label at 50% or more, any face Rekognition is 90% sure of covering over 1% of the picture. The owner's call (4 December 2026): ship it strict, then tune it from the `picture check` log lines and the Feedback about wrong refusals |
@@ -86,6 +88,20 @@ Each works today. The comment above each function sets out the options.
   back to day, the room's doors and its glow in the evening, Shopping and the steps. `npm test` 116/116; the evals 43/44 on the
   PC gateway (the miss, `cable-top`, passed on a rerun: it sometimes asks a fair second question). Not checked: a real phone, and
   Describe it live (it's switched off). The dev data has three pieces to try them on (`pc-doors`, `pc-push`, `pc-lit`).
+- **The sofa console: lids, closed rows and pieces that open from their end** (built 6 December 2026 on the owner's "Console";
+  not committed, not built into `dist/`, not deployed). Checked: `npm test` 163/163; both browser suites on a check build (75 and
+  81); the dev server on a check build with a scripted model (no cost): the middle module (80 × 23 × 75 cm, a lid over a closed
+  compartment, an open shelf below) and an end module (22 × 80 × 75 cm, three drawers on 70 cm runners) drawn by Describe it,
+  added to a room and the end one turned; the lid lifting on its toggle with its knob and its stay's lid bracket, at 1280 and
+  375 px; its steps, the lid's drawing, Shopping, and the list-and-parts PDF built (11 pages, read in the page, not saved); the
+  end module's drawer sliding 70 cm out of its end. Evals on deepseek-flash through the local gateway, 7 December 2026 (the owner's
+  "Yes do all"): all 50 cases, answers read 50/50, checks passed 50/50, intent right 48/50 (`legs20` asked first needlessly and
+  `door-shelves` answered a Spanish request in English; both passed 3 of 3 when run again: the model's noise, not the prompt);
+  the four console cases (`console-centre`, `end-pullout`, `blanket-box`, `lift-up`) 16 of 16 over four runs. The middle module
+  came back 23 or 25 cm deep, saying why (the stays need 22.9 cm), the end module turned with its end as its front, and lift-up
+  fronts still unsupported. Not checked: a real phone, the three modules side by side to the centimetre, and the
+  console built for real from its PDF. For the owner to measure first: the sofa's back height (the modules' height) and the gap
+  between the sofa and the wall (all three share the middle's depth, at least 22.9 cm in 18 mm boards).
 - **Flaps and folding doors** (live on 4 December 2026, night, 84fa7a9; the live page matches `dist/web`, and live the sage
   sideboard's Left door toggle still swung that door alone). Checked on the dev
   server (a check build): the flap desk falling slowly to level with its hinge cups and plates, its Shopping (two X91 hinges, one
@@ -244,11 +260,33 @@ Roughly in the order the product needs them:
   - Push-to-open's hinge, the latch and the lights link to Emuca, not Amazon (none is on amazon.es by its own ref on 4 December
     2026). The 35 mm cup's depth isn't published; the 8 mm drill bit's listing was down to its last one.
   - Nothing opens in the room: only How it's made moves its parts.
+- **The lid's parts' links.** Hettich's piano-hinge screws (9169523) have no link: the address their own product name gives
+  opened another part on 6 December 2026, and neither of Hettich's eShops finds the ref. A 2.5 × 16 mm screw for piano hinges on
+  its own amazon.es listing or its maker's page would close it, with its pilot (no source gives one under 3 mm: `pilotBit`'s
+  stand-in, docs/CATALOG.md). AMIG's piano hinge's listing (B01N2ZZDPU) was matched from search results, not read: open it. The
+  Elbow stay is sold in twenties at Emuca.
+- **Lids, what's next** (after 6 December 2026):
+  - How deep a lid's compartment may go: Describe it drew the console's middle module as one closed row the whole height under
+    its lid in all four eval runs of 7 December 2026, a well about 60 cm deep and 20 cm wide behind a sofa. On the owner's "Yes"
+    (set a rule) Kobo now warns past `lidWell` (`lid-deep`, a stand-in for the owner to write, §3) and the prompt asks for a
+    floor partway on a tall or thin piece. Run again four times the same day (`console-centre`, `blanket-box`): 8 of 8, the
+    middle module a closed row of 20 or 30 cm under the lid over a closed row in all four, the blanket box still one
+    compartment with no `lid-deep` (its `sag` warning was there before the change too). The lower row is sealed: a fixed
+    front with the compartment's floor over it, room nobody reaches behind a sofa. Whether it should be open, a plinth or
+    left as it is, the owner hasn't said.
+  - Sets of pieces: the console's three modules are three pieces, each with its own guide and Shopping. One project holding
+    several, placed together with one list, isn't built.
+  - Finishing doesn't take the lid off (doors and flaps come off to be finished flat).
+  - The Load look judges the lid as a board on its two ends, though it rests on the closed front under it too: on the safe side.
+  - Closed fronts share the doors' letter, numbered after the doors' sizes (Q2 beside a door Q): a letter of their own would read
+    better, but every single letter but I and O is taken.
+  - Häfele's hidden lid hinges, a lid on cup hinges along a rail, and soft-lowering lid stays.
 - **Mechanisms, what's next** (after flaps and folding doors, 4 December 2026):
   - A flap flush with the desk on Emuca's secretary hinge (1000107): the board below must be set back by the flap's thickness
     plus 1 mm, and Kobo should check the flap's edge clears that board mid-swing (by its own geometry, with the pivot at the
     centre of the square, it cuts 2–3 mm into it; read the hinge's sheet first). Not on amazon.es by its ref.
-  - The stays are drawn still: they don't fold with the flap as it falls.
+  - The stays are drawn still: they don't fold with the flap as it falls, and a lid's stay has no arm between its brackets.
+  - The room draws drawers, doors, flaps and lids shut: only How it's made moves them.
   - Doors that lift up (gas struts or lift systems), sliding and rolling doors: Describe it puts them in unsupported.
   - Makers' own mechanisms: a joint editor (a pivot or a hinge between any two parts, with its limits), once makers ask for
     one. Flaps and folding doors are choices on a door row until then.
