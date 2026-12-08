@@ -89,7 +89,7 @@ Each works today. The comment above each function sets out the options.
   PC gateway (the miss, `cable-top`, passed on a rerun: it sometimes asks a fair second question). Not checked: a real phone, and
   Describe it live (it's switched off). The dev data has three pieces to try them on (`pc-doors`, `pc-push`, `pc-lit`).
 - **The sofa console: lids, closed rows and pieces that open from their end** (built 6 December 2026 on the owner's "Console";
-  not committed, not built into `dist/`, not deployed). Checked: `npm test` 163/163; both browser suites on a check build (75 and
+  live since 8 December 2026). Checked: `npm test` 163/163; both browser suites on a check build (75 and
   81); the dev server on a check build with a scripted model (no cost): the middle module (80 × 23 × 75 cm, a lid over a closed
   compartment, an open shelf below) and an end module (22 × 80 × 75 cm, three drawers on 70 cm runners) drawn by Describe it,
   added to a room and the end one turned; the lid lifting on its toggle with its knob and its stay's lid bracket, at 1280 and
@@ -193,8 +193,8 @@ Roughly in the order the product needs them:
   so makers can only publish those. This is the biggest gap between the product and its users.
 - **Billing and the pricing in PRODUCT.md:** more private homes as a small paid plan (price not set), and seller accounts, which
   are given by hand today. Nothing is enforced, and nobody is charged.
-- **Buying AI credits** (the owner, 3 December 2026: "Credits first"). The wallet is built (3 December 2026, not built into `dist/`, not
-  deployed): 50 free credits a month on every account, one per Send with its fix rounds free, a ledger of every move, refunds on
+- **Buying AI credits** (the owner, 3 December 2026: "Credits first"). The wallet is built (3 December 2026, live since 4 December, unused
+  until Describe it has its key): 50 free credits a month on every account, one per Send with its fix rounds free, a ledger of every move, refunds on
   failed answers, and a `bought` count spent after the free ones (infra/README.md, "Describe it"). What's left is payments:
   - Top-ups through Stripe Checkout, its webhook adding `bought` credits once per payment (a conditional put on `PAY#<session id>`)
     with a ledger row that never expires (`kind: 'topup'`), its secret in Parameter Store as the model's key is. Credits buy Kobo's
