@@ -44,12 +44,14 @@ Each works today. The comment above each function sets out the options.
 
 - **Every piece opens in 3D, one structure for all, columns and rails** (built 8 December 2026 on the owner's "it should be the
   same engine. and the same structure for Ikea and made in the portal or any other client" and "could we allow to configure
-  this somehow?"; not committed or deployed). `npm test` 175 of 175; both browser suites on `dist-check`, 81 and 81 checks.
+  this somehow?"; live 8 December as 2140c8e, built as 4b21d0e). `npm test` 175 of 175; both browser suites on `dist-check`, 81 and 81 checks.
   Checked on the dev server as the dev admin: IKEA products with no structure open in 3D only; the HEMNES 8 drawers set as four
   rows, the top two split in two, open drawer by drawer ("Left drawer, top row"…) and all at once with no console errors; the
   BRIMNES 2-door wardrobe with a rail draws the bar under its top; For shops' editor saves a vendor's product; the editor fits
-  375 px. Before it goes live: the API's `settings/structures` for real (an admin's PUT, everyone's GET); `structures` in the
-  live `SETTINGS` needs the API deployed with the page. After: a shop product with its own GLB model, opened in 3D.
+  375 px. Checked live on 8 December: the page is the build, `GET /api/settings/structures` answers (nothing set), a signed-out
+  PUT is refused, a Catalogue card opens its 3D view, the HEMNES 8 opens 3D only with no console errors. Not checked yet: an
+  admin's PUT for real (the first "Set how it opens" on the live site), a shop product with its own GLB model, opened in 3D.
+  Until an IKEA piece has a structure, its 3D is the room's old drawing guessed from its size (the HEMNES 8 shows 3 drawers).
 - The guide's `asmReloadMake` rebuilds the view after a save; an item already placed keeps the copy of the product it was placed
   with, so a structure set later shows only in new placements. Say so if anyone asks why their room didn't change.
 
