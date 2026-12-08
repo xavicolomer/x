@@ -662,7 +662,8 @@ const S = { db: null, user: null, assets: null, uid: null, canWrite: null, isAdm
   lists: new Map(), listsAt: 0,          // your lists (on the web, signed in): id -> { ...cleanList, id, token (while shared) }
   ready: { homes: false, shops: false, drafts: false, shared: false, pieces: false, lists: false }, profiles: {},
   shared: new Map(),                     // homes others shared with you (on the web only): "owner/id" -> { owner, id, role, ownerName, home, rev }
-  affiliates: { programmes: [] } };      // Kobo's affiliate programmes, per shop website (Settings; cleanAffiliates in catalog.js)
+  affiliates: { programmes: [] },       // Kobo's affiliate programmes, per shop website (Settings; cleanAffiliates in catalog.js)
+  structures: { products: {} } };        // how copied-in catalogues' products open, by ref (settings/structures; cleanStructures in catalog.js)
 const LOCAL_KEY = 'kobo-drafts-v1', LOCAL_KEY_NIDO = 'nido-drafts-v1';      // the old key still reads (FROM_NIDO)
 function localDrafts() { try { return JSON.parse(localStorage.getItem(LOCAL_KEY) || localStorage.getItem(LOCAL_KEY_NIDO) || '{}') || {}; } catch (e) { return {}; } }
 function saveLocalDrafts() { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(Object.fromEntries(S.drafts))); } catch (e) {} }
@@ -714,6 +715,7 @@ async function connect() {
     catalogueChanged(); S.ready.shops = true; render();
   }, () => { S.ready.shops = true; render(); });
   S.db.doc('settings/affiliates').get().then((d) => { S.affiliates = cleanAffiliates(d && d.exists ? d.data() : null); catalogueChanged(); render(); }).catch(() => {});
+  S.db.doc('settings/structures').get().then((d) => { S.structures = cleanStructures(d && d.exists ? d.data() : null); catalogueChanged(); render(); }).catch(() => {});
   S.db.doc('settings/explore').get().then((d) => { S.explore = cleanExplore(d && d.exists ? d.data() : null); render(); }).catch(() => {});
   if (!S.local) S.db.collection('data/users/' + S.uid).onSnapshot((snap) => {
     for (const ch of snap.docChanges()) {

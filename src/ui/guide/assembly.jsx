@@ -56,8 +56,12 @@ function asmLookMats(kit, pc, mats) {
     : look ? mk(new THREE.MeshStandardMaterial({ color: look.kind === 'oil' ? new THREE.Color(L.color).multiplyScalar(0.88) : L.color, map: tex,
       roughness: look.kind === 'varnish' ? 0.3 : look.kind === 'oil' ? 0.5 : L.rough }))
     : kit.wall || main === 'mdf' || main === 'melamine' ? mk(std(fin, 0.5)) : mk(oakLike(fin)));
+  // a piece to look at (kits.js, productKit, modelKit): in its own colours, as the room draws it, not in Kobo's boards; a model's
+  // pieces in their own colour each (tint)
+  if (role === 'model') return { textured: mk(new THREE.MeshLambertMaterial({ color: pc.tint })), real: mk(std(pc.tint, 0.6)) };
+  if (kit.lookOnly && !['runner', 'pull', 'hinge', 'latch', 'stay', 'castor', 'light', 'bar'].includes(role)) return { textured: mk(new THREE.MeshLambertMaterial({ color: fin })), real: mk(oakLike(fin)) };
   switch (role) {
-    case 'runner': case 'pull': case 'hinge': case 'latch': case 'stay': case 'screw': case 'bracket': return { textured: mk(new THREE.MeshLambertMaterial({ color: 0xa9a8a3 })),
+    case 'runner': case 'pull': case 'hinge': case 'latch': case 'stay': case 'screw': case 'bracket': case 'bar': return { textured: mk(new THREE.MeshLambertMaterial({ color: 0xa9a8a3 })),
       real: mk(new THREE.MeshStandardMaterial({ color: 0xb4b3ae, metalness: 0.75, roughness: 0.32 })) };
     case 'castor': return { textured: mk(new THREE.MeshLambertMaterial({ color: 0x3d3d3b })), real: mk(std(0x303030, 0.6)) };
     case 'light': { const own = (m) => { m.userData.base = m.color.clone(); return mk(m); };
@@ -363,10 +367,10 @@ function asmBuild(kit, tags, setStep, setX) {
       new THREE.LineDashedMaterial({ color: 0x6a6a66, dashSize: 0.02, gapSize: 0.012 }));
     ol.material.userData.own = true; ol.computeLineDistances(); A.root.add(ol);
   }
-  const hardware = new Set(['runner', 'pull', 'castor', 'hinge', 'latch', 'light', 'stay', 'screw', 'bracket']);
+  const hardware = new Set(['runner', 'pull', 'castor', 'hinge', 'latch', 'light', 'stay', 'screw', 'bracket', 'bar']);
   const pieces = kit.pieces.map(pc => {
     const geo = pc.geo(), obj = new THREE.Group(), lines = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), ASM_MAT.edge);
-    if (!pc.whole && !hardware.has(pc.role)) asmGrainUV(geo);
+    if (!pc.whole && !hardware.has(pc.role) && pc.role !== 'model') asmGrainUV(geo);
     const mesh = new THREE.Mesh(geo, pc.whole ? ASM_MAT.whole : ASM_MAT.face);
     obj.add(mesh, lines);
     const dots = pc.holes && pc.frame ? asmHoleDots(pc) : null;
@@ -618,16 +622,24 @@ async function guideLoadPiece(g) {
   kit.piece = { owner: g.owner, id: g.id, pc, by, house: r.house === true, pictures: asmPics(r.pictures), url: `${location.origin}${location.pathname}#${route}` };
   return kit;
 }
-/* How it's made for a product in the catalogue, at its own address: Place in a room, its shop, its link, and the projects published
-   as made with it (what a project made from a whole one, like a KALLAX on legs, opens on double-clicking its grey block). */
-function guideLoadMake(g) {
+/* A product of the catalogue in 3D, at its own address (viewKit, kits.js): How it's made for one Kobo takes apart, else one to look at,
+   its drawers and doors opening when it has a structure; with Place in a room, its shop, its link, and the projects published as made
+   with it (what a project made from a whole one, like a KALLAX on legs, opens on double-clicking its grey block). */
+async function guideLoadMake(g) {
   const route = `make=${g.shop}/${g.product}`, ref = g.shop === 'basic' ? 'basic:' + g.product : `shop:${g.shop}:${g.product}`, p = allProducts().find(x => x.ref === ref);
-  const kit = p && canTakeApart(p) ? pieceKit(JSON.parse(JSON.stringify(p))) : null;
-  if (!kit) { guideLeave('Kobo can’t show how that one is made.'); return null; }
+  let kit = null;
+  try { kit = p && KINDS[p.kind] ? await viewKit(JSON.parse(JSON.stringify(p))) : null; } catch (e) { kit = null; }
+  if (!kit) { guideLeave(p ? 'Kobo can’t show that one in 3D.' : 'That product isn’t in the catalogue any more.'); return null; }
   const made = piecesOn() ? (S.pieces || []).filter(x => x.uses.some(u => u.ref === ref)) : [];
   kit.route = route;
   kit.piece = { pc: { p, name: p.name }, url: `${location.origin}${location.pathname}#${route}`, made };
   return kit;
+}
+/* A product's 3D view at its address built again, once how it opens has been set (structureDialog), if it's still the one open. */
+async function asmReloadMake(kit) {
+  const m = /^make=([\w-]+)\/([\w-]+)$/.exec(kit.route || ''); if (!m) return;
+  const next = await guideLoadMake({ shop: m[1], product: m[2] });
+  if (next && asmNow && asmNow.kit === kit) openAssembly(next);
 }
 /* Whether what a guide at its address reads has come: a shop's product needs the shops' catalogue (Kobo's basics are built in), and
    a product's guide lists the projects made with it. On a fresh load both arrive after Kobo connects; without the wait a KALLAX's
@@ -784,8 +796,9 @@ function AsmSummary({ kit }) {
   // the piece as Explore's cards have it (exploreList, social.js), so its chip names Kobo for Kobo's own and its stars are its total
   const P = kit.piece, r = P && P.owner ? (S.pieces || []).find(q => q.owner === P.owner && q.id === P.id) : null;
   const x = r ? { type: 'piece', owner: r.owner, id: r.id, rating: r.rating, saves: r.saves, r } : null;
-  const parts = kit.parts.reduce((t, p) => t + p.count, 0), price = kit.bought ? kit.cost.reduce((t, c) => t + c.amount, 0) : 0;
-  const facts = [kit.dims, plural(parts, 'part'), price > 0 ? euro(price) : ''].filter(Boolean).join(' · ');
+  // a piece to look at: its size and its shop's price; one to make: its parts too
+  const parts = kit.parts.reduce((t, p) => t + p.count, 0), price = kit.lookOnly ? (P && P.pc.p.price) || 0 : kit.bought ? kit.cost.reduce((t, c) => t + c.amount, 0) : 0;
+  const facts = [kit.dims, !kit.lookOnly && plural(parts, 'part'), price > 0 ? euro(price) : ''].filter(Boolean).join(' · ');
   return (
     <Stack spacing={3} sx={{ p: 4, pb: 3 }}>
       {x && (
@@ -794,7 +807,7 @@ function AsmSummary({ kit }) {
         </Stack>
       )}
       {facts && <Typography variant="body2" color="text.secondary" sx={{ m: 0 }}>{facts}</Typography>}
-      {P && (
+      {P && !P.inRoom && (
         <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>
           <Button variant="contained" data-pc="place" onClick={() => { closeAssembly(); placeDialog(P.pc.p); }}>Place in a room</Button>
           {P.owner && <SaveButton kind="piece" owner={P.owner} id={P.id} word />}
@@ -807,10 +820,10 @@ function AsmSummary({ kit }) {
 }
 /* Whether a guide has an About tab: a published piece always (its maker's words and its stars); a catalogue product when its shop
    or the projects made with it have something to say. */
-const asmAboutOn = (kit) => { const P = kit.piece; return !!P && (!!P.owner || !!(P.made && P.made.length) || !!(P.pc.p.url && catDisclosure([P.pc.p]))); };
+const asmAboutOn = (kit) => { const P = kit.piece; return !!P && (!!kit.lookOnly || !!P.owner || !!(P.made && P.made.length) || !!(P.pc.p.url && catDisclosure([P.pc.p]))); };
 function AsmAbout({ kit, onPhoto }) {
   const P = kit.piece;
-  return P.owner ? <AsmPieceAbout P={P} onPhoto={onPhoto} /> : <AsmMakeAbout P={P} />;
+  return P.owner ? <AsmPieceAbout P={P} onPhoto={onPhoto} /> : <AsmMakeAbout P={P} kit={kit} />;
 }
 /* A published piece's pictures as the API lists them ([{ id, at }]; infra/lambda/pictures.mjs): its maker's, each checked before
    anyone sees it. Only blob ids go on the page. */
@@ -978,10 +991,22 @@ function AsmPieceAbout({ P, onPhoto }) {
     </>
   );
 }
-function AsmMakeAbout({ P }) {
-  const p = P.pc.p, made = P.made || [], shop = p.url ? catDisclosure([p]) : '';
+function AsmMakeAbout({ P, kit }) {
+  const p = P.pc.p, made = P.made || [], shop = p.url ? catDisclosure([p]) : '', only = !!kit.lookOnly;
+  // a piece to look at: its shop's words, who sells it, and how it opens: its drawers and doors when it has a structure, else, for a
+  // piece that could have some, that nobody has said yet
+  const how = !only ? '' : kit.moves.length ? 'Tap a drawer or a door to open it, or use the buttons under it.'
+    : SPEC_KINDS.has(p.kind) ? 'Shown in 3D only: how its drawers and doors open isn’t set yet.' : '';
   return (
     <>
+      {only && p.about && <Typography variant="body2" sx={{ m: 0, overflowWrap: 'anywhere' }}>{p.about}</Typography>}
+      {only && <AsmNote>{[shopName(p), p.material].filter(Boolean).join(' · ')}</AsmNote>}
+      {how && <AsmNote>{how}</AsmNote>}
+      {/* a catalogue Kobo copied in (IKEA's): an admin says how its products open (settings/structures); a vendor sets their own in For shops */}
+      {only && S.isAdmin && p.curated && SPEC_KINDS.has(p.kind) && kit.route && (
+        <Box><Button variant="outlined" size="small" startIcon={<Rows2Icon size={16} />} onClick={() => structureDialog(p, () => asmReloadMake(kit))} data-ga="str-open">
+          {p.make ? 'Change how it opens' : 'Set how it opens'}</Button></Box>
+      )}
       {shop && <AsmNote>{shop}</AsmNote>}
       {made.length > 0 && (
         <>
@@ -1415,8 +1440,9 @@ function AsmBody({ now, phone, page }) {
   const looks = [...ASM_LOOKS, ...(loads ? [['load', 'Load']] : []), ...(pics.length ? [['photos', 'Photos']] : [])];
   const loadOn = look === 'load' && !!loads && !showPhotos;
   const pickUse = (k) => { asmPickUse(k); setUse(k); };
-  // the panel's tabs (UI_CONTROLS: the page's one row of tabs): About for a published piece or a product with something to say
-  const tabs = [...(asmAboutOn(kit) ? [['about', 'About']] : []), ['parts', 'Parts'], ['shop', 'Shopping']];
+  // the panel's tabs (UI_CONTROLS: the page's one row of tabs): About for a published piece or a product with something to say; a
+  // piece to look at (kit.lookOnly: a product you buy) has only About, since Kobo doesn't cut it
+  const only = !!kit.lookOnly, tabs = only ? [['about', 'About']] : [...(asmAboutOn(kit) ? [['about', 'About']] : []), ['parts', 'Parts'], ['shop', 'Shopping']];
   const shown = tabs.some(([k]) => k === tab) ? tab : tabs[0][0];
   // another tab starts at its top: on a phone, where the whole panel scrolls, just under the tabs (they stick there)
   const pickTab = (v) => {
@@ -1451,7 +1477,7 @@ function AsmBody({ now, phone, page }) {
     setStep(0); setX(0); setMoving([...asmState.openTo]);
     asmResize();
     if (was) { asmState.e = was.e; setX(Math.round(was.e * 100)); asmGoStep(Math.min(was.step, kit.steps.length), was.e); info.current.scrollTop = was.scroll; return; }
-    info.current.scrollTop = 0; setTab(asmAboutOn(kit) ? 'about' : 'parts'); setPhotos(false); setPhotoAt(0); asmFit(); asmGoStep(0, asmLook === 'load' ? 0 : undefined);
+    info.current.scrollTop = 0; setTab(asmAboutOn(kit) ? 'about' : 'parts'); setPhotos(false); setPhotoAt(0); asmFit(); asmGoStep(0, asmLook === 'load' || kit.lookOnly ? 0 : undefined);   // a look-only kit stays whole: it has no slider to put it back
   }, [now.n]);
   // another thing in it: the colours and the bends again
   useLayoutEffect(() => { if (asmState && asmState.kit === kit && asmState.loads !== loads) { asmState.loads = loads; asmApplyLook(); } }, [loads]);
@@ -1475,7 +1501,7 @@ function AsmBody({ now, phone, page }) {
       </Box>
       <Box ref={stage} sx={{ position: 'relative', minHeight: 0, overflow: 'hidden', '& canvas': { display: 'block', touchAction: 'none', outline: 'none' } }}>
         <Box ref={labels} aria-hidden="true" sx={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-          {kit.pieces.map((pc, i) => <AsmTag key={i} hidden sx={{ position: 'absolute', transform: 'translate(-50%, -50%)' }}>{pc.letter}</AsmTag>)}
+          {!only && kit.pieces.map((pc, i) => <AsmTag key={i} hidden sx={{ position: 'absolute', transform: 'translate(-50%, -50%)' }}>{pc.letter}</AsmTag>)}
         </Box>
         {showPhotos && <AsmPhotos pics={pics} at={photoAt} setAt={setPhotoAt} name={kit.title} phone={phone} />}
         {/* how it's shown (UI_CONTROLS: display options, the stage's top right, as the projector's Guide · Result): three ways of
@@ -1489,18 +1515,18 @@ function AsmBody({ now, phone, page }) {
         <Stack ref={ctrl} direction="row" aria-hidden={showPhotos || undefined} sx={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', flexWrap: 'wrap', gap: 2, justifyContent: 'center', alignItems: 'center', pointerEvents: 'none', visibility: showPhotos ? 'hidden' : 'visible', '& > *': { pointerEvents: 'auto' } }}>
           {/* what the step says, over the 3D it describes (on a phone only in a step: All needs no words there); in the Load look,
               what it can carry in its place */}
-          {loadOn ? <AsmLoadCard loads={loads} onUse={pickUse} phone={phone} /> : (
+          {loadOn ? <AsmLoadCard loads={loads} onUse={pickUse} phone={phone} /> : only ? null : (
             <Paper variant="outlined" aria-live="polite" hidden={!step && phone} sx={{ flexBasis: '100%', maxWidth: 560, px: 3, py: 2, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
               <Typography component="b" variant="caption" sx={{ fontWeight: 700, color: 'primary.main' }}>{step ? `Step ${step} of ${kit.steps.length}` : 'All the parts'}</Typography>
               <Typography variant="body2" sx={{ m: 0, overflowWrap: 'anywhere' }}>{step ? kit.steps[step - 1].text : 'Take it apart with the slider, or go through it step by step.'}</Typography>
             </Paper>
           )}
           {/* ten steps or more are wider than a phone: the row keeps to its width and scrolls, so All is never cut off */}
-          <ToggleButtonGroup exclusive size="small" value={step} aria-label="Step" hidden={loadOn} onChange={(e, v) => { if (v !== null) asmGoStep(v); }} sx={{ bgcolor: 'background.paper', maxWidth: '100%', minWidth: 0, overflowX: 'auto', '&[hidden]': { display: 'none' } }}>
+          <ToggleButtonGroup exclusive size="small" value={step} aria-label="Step" hidden={loadOn || only} onChange={(e, v) => { if (v !== null) asmGoStep(v); }} sx={{ bgcolor: 'background.paper', maxWidth: '100%', minWidth: 0, overflowX: 'auto', '&[hidden]': { display: 'none' } }}>
             <ToggleButton value={0} data-step="0" sx={{ minWidth: 36, minHeight: 36 }}>All</ToggleButton>
             {kit.steps.map((_, i) => <ToggleButton key={i} value={i + 1} data-step={i + 1} aria-label={`Step ${i + 1}`} sx={{ minWidth: 36, minHeight: 36 }}>{i + 1}</ToggleButton>)}
           </ToggleButtonGroup>
-          <Stack direction="row" spacing={3} hidden={loadOn} sx={{ alignItems: 'center', px: 4, minHeight: 44, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 999, fontSize: 12, fontWeight: 700, color: 'text.secondary', '&[hidden]': { display: 'none' } }}>
+          <Stack direction="row" spacing={3} hidden={loadOn || only} sx={{ alignItems: 'center', px: 4, minHeight: 44, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 999, fontSize: 12, fontWeight: 700, color: 'text.secondary', '&[hidden]': { display: 'none' } }}>
             <span>Together</span>
             <Slider size="small" value={x} min={0} max={100} aria-label="How far apart" data-ga="asm-x" sx={{ width: phone ? 110 : 150 }}
               onChange={(e, v) => { if (!asmState) return; cancelAnimationFrame(asmAnim); asmState.e = asmState.target = v / 100; setX(v); asmDraw(); }} />

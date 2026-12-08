@@ -31,17 +31,22 @@
    ===================================================================== */
 const DESIGN_FILLS = ['drawer', 'open', 'door', 'closed'], DESIGN_OPENS = ['down', 'fold'], DESIGN_LED_TONES = ['warm', 'neutral', 'cool'], DESIGN_BASES = ['legs', 'plinth', 'castors', 'none'], DESIGN_FACES = ['top', 'bottom', 'back', 'left', 'right'];
 const DESIGN_PULLS = ['knob', 'handle', 'none'], DESIGN_ROWS = 8, DESIGN_HOLES = 6;
+/* The kinds of furniture a structure fits: a box with fronts. Kobo's own cabinets are chests of drawers and bookcases; a product you
+   buy can be any of these (catalog.js, productMake), and the room and its 3D view open it from its structure. */
+const SPEC_KINDS = new Set(['dresser', 'bookcase', 'wardrobe', 'box']);
 /* A number, or one written as text: the model sometimes sends "0.1" for 0.1 (deepseek-flash, 2026-12-03 evals), which read as no
    number turned a 10 cm drawer back into a share of the rest without a word. */
 const dNum = (v) => (typeof v === 'number' ? v : typeof v === 'string' && /^\s*\d+(\.\d+)?\s*$/.test(v) ? parseFloat(v) : NaN);
 const dClamp = (v, lo, hi, d) => { const n = dNum(v); return isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const dRef = (v) => (typeof v === 'string' && v ? v.slice(0, 140) : null);
-/* A row's height: a share of what's left ("2fr" is twice a "1fr") or a height in metres. */
-function designRowH(h) {
-  if (isFinite(dNum(h))) return dClamp(h, 0.03, 2.5, 0.2);
-  const m = /^\s*(\d+(?:\.\d+)?)\s*fr\s*$/.exec(String(h || ''));
+/* A length that's a share of what's left ("2fr" is twice a "1fr") or metres, from lo to hi. */
+function designShare(v, lo, hi, d) {
+  if (isFinite(dNum(v))) return dClamp(v, lo, hi, d);
+  const m = /^\s*(\d+(?:\.\d+)?)\s*fr\s*$/.exec(String(v || ''));
   return m ? `${dClamp(parseFloat(m[1]), 0.1, 10, 1)}fr` : '1fr';
 }
+// a row's height
+const designRowH = (h) => designShare(h, 0.03, 2.5, 0.2);
 const designFr = (h) => (typeof h === 'string' ? parseFloat(h) : 0);
 function designHole(o) {
   if (!o || typeof o !== 'object' || !DESIGN_FACES.includes(o.on)) return null;
@@ -61,7 +66,19 @@ const designDrawerLen = (v) => (isFinite(dNum(v)) ? dClamp(v, 0.15, 1.2, null) :
    row is shut by a fixed front that never opens (behind a sofa, a blind panel): only its height. */
 function designRow(r) {
   r = r && typeof r === 'object' ? r : {};
+  // a row split into columns (designCell): two or more, else the one column is the row
+  if (r.fill === 'cells') {
+    const cells = (Array.isArray(r.cells) ? r.cells : []).slice(0, DESIGN_CELLS).map(designCell);
+    if (cells.length >= 2) {
+      const out = { h: designRowH(r.h), fill: 'cells', cells };
+      if (r.led === true) out.led = true;
+      if (typeof r.id === 'string' && DESIGN_ROW_ID.test(r.id)) out.id = r.id;
+      return out;
+    }
+    r = { ...(cells[0] || {}), h: r.h, led: r.led, id: r.id };
+  }
   const fill = DESIGN_FILLS.includes(r.fill) ? r.fill : 'open', out = { h: designRowH(r.h), fill };
+  const rail = r.rail === true && (fill === 'open' || fill === 'door');
   if (fill === 'door') {
     const n = dNum(r.doors), sh = dNum(r.shelves);
     if (DESIGN_OPENS.includes(r.opens)) out.opens = r.opens;
@@ -69,15 +86,52 @@ function designRow(r) {
       if (n === 1 || n === 2) out.doors = n;
       if (r.hinge === 'left' || r.hinge === 'right') out.hinge = r.hinge;
     }
-    if (isFinite(sh) && sh >= 1) out.shelves = Math.min(3, Math.round(sh));
+    // shelves behind the doors, or a rail: not both (a rail's space is the row's height)
+    if (!rail && isFinite(sh) && sh >= 1) out.shelves = Math.min(3, Math.round(sh));
     // where its shelves were dragged to: each shelf's underside, up from the row's bottom (innerShelves checks they fit)
     if (out.shelves && Array.isArray(r.shelfAt) && r.shelfAt.length === out.shelves && r.shelfAt.every(v => isFinite(dNum(v))))
       out.shelfAt = r.shelfAt.map(v => Math.round(dClamp(v, 0, 2.5, 0) * 10000) / 10000);
   }
+  if (rail) out.rail = true;
   if (r.led === true && fill !== 'drawer' && fill !== 'closed') out.led = true;
   // its id, once something hangs on it (a maker's holes on its parts, a drag that moved it): designIds
   if (typeof r.id === 'string' && DESIGN_ROW_ID.test(r.id)) out.id = r.id;
   return out;
+}
+/* A column of a split row (fill 'cells', 2 to DESIGN_CELLS of them side by side, a board between each two): its width, a share of
+   what's left ("1fr") or metres, and its fill with only what that fill uses, as a row's: a door column's doors (1 or 2, else by its
+   width) and the side a single one hangs on, its shelves; an open or door column's hanging rail (rail: true), with no shelves. Its
+   doors open to the side: flaps and folding doors take a whole row. A row with no cells is one column across the inside (solveRows),
+   so rows from before are as they were. Only the structures of products people buy have them (structure.jsx): Kobo doesn't cut a
+   split row or a rail yet (designChecks, split-cut). */
+const DESIGN_CELLS = 4;
+function designCell(c) {
+  c = c && typeof c === 'object' ? c : {};
+  const fill = DESIGN_FILLS.includes(c.fill) ? c.fill : 'open', out = { w: designShare(c.w, 0.1, 3, 0.3), fill };
+  const rail = c.rail === true && (fill === 'open' || fill === 'door');
+  if (fill === 'door') {
+    const n = dNum(c.doors), sh = dNum(c.shelves);
+    if (n === 1 || n === 2) out.doors = n;
+    if (c.hinge === 'left' || c.hinge === 'right') out.hinge = c.hinge;
+    if (!rail && isFinite(sh) && sh >= 1) out.shelves = Math.min(3, Math.round(sh));
+  }
+  if (rail) out.rail = true;
+  return out;
+}
+/* A hanging rail (rail: true on an open or a door row or column): a round bar across it under the board above, in the middle of its
+   depth. Kobo's own drawing, not a maker's numbers (docs/CATALOG.md, "Hanging rails"): its centre RAIL_DROP below that board, and
+   RAIL_DIA across. */
+const RAIL_DROP = 0.05, RAIL_DIA = 0.025;
+// the space under a rail, from its centre to the floor of its row or column (c: as solveRows places it)
+const railSpace = (c) => c.y1 - RAIL_DROP - c.y0;
+/* What hangs on a rail with `space` metres under it (railSpace): 'long' (coats, dresses), 'short' (shirts, jackets, trousers folded
+   over a hanger) or null (too low to hang clothes). It sets the line under a rail in the editor and designChecks' rail-short.
+   TODO(owner): Kobo's rule. As it stands, Kobo's stand-in, from no source: nothing under 80 cm, short things under 1.4 m, long ones
+   from there. Does a child's wardrobe count (its clothes are half as long)? Should a rail too near the floor for long coats still
+   say "short" when its space is as tall as a long coat's hem would need? Is a coat measured from the bar or from the hanger's hook? */
+function hangFits(space) {
+  if (space < 0.8) return null;
+  return space < 1.4 ? 'short' : 'long';
 }
 /* A row's id: r1, r2… Rows have none until something needs them to stay put (designIds); a row with none is known by where it is. */
 const DESIGN_ROW_ID = /^r[1-9]\d{0,2}$/;
@@ -145,11 +199,14 @@ function designToPiece(p, s) {
 }
 /* Where the rows go, for boards t thick: the body between the bottom board's top and the top board's underside, a divider board
    between two rows unless both are drawers (drawers stack on their runners), fixed heights first and the rest shared by the fr rows.
-   With no fr row the bottom row takes what's left. Each row: its opening from y0 to y1 (from the floor). ok is false when the rows
-   don't fit. */
+   With no fr row the bottom row takes what's left. Each row: its opening from y0 to y1 (from the floor), its columns (rowCells:
+   cells, each with its own x0, x1 and the row's y0, y1, h; ri its row, n how many in it), the boards between them (vdivs) and
+   whether they fit (cellsOk). ok is false when the rows don't fit. Two rows of drawers stack with no board between them when their
+   columns match (a plain row of drawers is one column). */
 function solveRows(s, t) {
-  const baseH = s.base.type === 'none' ? 0 : s.base.h, H = s.size.h, rows = s.rows, n = rows.length;
-  const divAfter = rows.map((r, i) => i < n - 1 && !(r.fill === 'drawer' && rows[i + 1].fill === 'drawer'));
+  const baseH = s.base.type === 'none' ? 0 : s.base.h, H = s.size.h, rows = s.rows, n = rows.length, iw = s.size.w - 2 * t;
+  const stack = (r) => (r.fill === 'drawer' ? '1' : r.fill === 'cells' && r.cells.every(c => c.fill === 'drawer') ? r.cells.map(c => String(c.w)).join('|') : null);
+  const divAfter = rows.map((r, i) => i < n - 1 && !!(stack(r) === null || stack(r) !== stack(rows[i + 1])));
   const inner = H - baseH - 2 * t - divAfter.filter(Boolean).length * t;
   const fixed = rows.reduce((a, r) => a + (typeof r.h === 'number' ? r.h : 0), 0), fr = rows.reduce((a, r) => a + designFr(r.h), 0);
   const hs = fr > 0 ? rows.map(r => (typeof r.h === 'number' ? r.h : designFr(r.h) * (inner - fixed) / fr))
@@ -157,12 +214,35 @@ function solveRows(s, t) {
   const out = [], dividers = [];
   let y = H - t;
   rows.forEach((r, i) => {
-    out.push({ ...r, y0: y - hs[i], y1: y, h: hs[i] });
+    const row = { ...r, y0: y - hs[i], y1: y, h: hs[i] }, at = rowCells(r, iw, t);
+    row.cells = at.cells.map(c => ({ ...c, y0: row.y0, y1: row.y1, h: row.h, ri: i, n: at.cells.length }));
+    row.vdivs = at.vdivs; row.cellsOk = at.ok;
+    out.push(row);
     y -= hs[i];
     if (divAfter[i]) { dividers.push({ y0: y - t, y1: y, after: i }); y -= t; }
   });
   return { baseH, t, rows: out, dividers, ok: hs.every(v => v >= 0.03) };
 }
+/* A row's columns across the inside, iw wide, for boards t thick: a row with no cells is one column, with its own fill and what goes
+   with it; a split row's cells share what the boards between them leave, set widths first (as rows share a height). Each cell: x0,
+   x1 from the piece's centre line and i from the left; vdivs: the boards between, x0 to x1. ok is false when one is under 10 cm. */
+function rowCells(r, iw, t) {
+  const { cells: list, ...own } = r;
+  if (r.fill !== 'cells') return { cells: [{ ...own, x0: -iw / 2, x1: iw / 2, i: 0 }], vdivs: [], ok: true };
+  const n = list.length, room = iw - (n - 1) * t;
+  const fixed = list.reduce((a, c) => a + (typeof c.w === 'number' ? c.w : 0), 0), fr = list.reduce((a, c) => a + designFr(c.w), 0);
+  const ws = fr > 0 ? list.map(c => (typeof c.w === 'number' ? c.w : designFr(c.w) * (room - fixed) / fr)) : list.map((c, i) => (i === n - 1 ? room - (fixed - c.w) : c.w));
+  const cells = [], vdivs = [];
+  let x = -iw / 2;
+  list.forEach((c, i) => {
+    cells.push({ ...c, x0: x, x1: x + ws[i], i });
+    x += ws[i];
+    if (i < n - 1) { vdivs.push({ x0: x, x1: x + t, after: i }); x += t; }
+  });
+  return { cells, vdivs, ok: ws.every(v => v >= 0.1 - 1e-9) };
+}
+// every column of every row, from the top, each row's left to right (lay: solveRows')
+const layCells = (lay) => lay.rows.flatMap(r => r.cells);
 /* A door row's leaves (r: a row as solveRows places it), for boards t thick, set in the opening with the hinges' gap round each. Each
    leaf: [x0, x1] across and [y0, y1] up from the floor, its width and height, how it opens (opens: side, down or fold), the side its
    hinges are on, and whether the knob, handle or push latch is on it (pull):
@@ -174,20 +254,22 @@ function solveRows(s, t) {
      the left); the second leaf has the pull, by its free edge. */
 const DOOR_ONE = 0.6;
 function doorLeaves(s, r, t) {
-  const g = (HINGES[s.hinges] || HINGES.soft).gap, iw = s.size.w - 2 * t, opens = DESIGN_OPENS.includes(r.opens) ? r.opens : 'side';
-  const leaf = (x0, lw, side, more) => ({ x0, x1: x0 + lw, y0: r.y0 + g, y1: r.y1 - g, w: lw, h: r.h - 2 * g, opens, side, pull: true, ...more });
-  if (opens === 'down') return [leaf(-iw / 2 + g, iw - 2 * g, 'bottom')];
+  // r: a row, across the whole inside, or one of a split row's columns (rowCells), across its own width
+  const g = (HINGES[s.hinges] || HINGES.soft).gap, inside = s.size.w - 2 * t, x0 = r.x0 !== undefined ? r.x0 : -inside / 2;
+  const iw = r.x1 !== undefined ? r.x1 - r.x0 : inside, opens = DESIGN_OPENS.includes(r.opens) ? r.opens : 'side';
+  const leaf = (lx, lw, side, more) => ({ x0: lx, x1: lx + lw, y0: r.y0 + g, y1: r.y1 - g, w: lw, h: r.h - 2 * g, opens, side, pull: true, ...more });
+  if (opens === 'down') return [leaf(x0 + g, iw - 2 * g, 'bottom')];
   const most = opens === 'fold' ? 2 * DOOR_ONE : DOOR_ONE, one = r.hinge === 'right' ? 'right' : 'left';
   const n = r.doors === 1 || r.doors === 2 ? r.doors : iw > most + 1e-9 ? 2 : 1;
   if (opens === 'side') {
     const lw = (iw - (n + 1) * g) / n;
-    return Array.from({ length: n }, (_, i) => leaf(-iw / 2 + g + i * (lw + g), lw, n === 2 ? (i ? 'right' : 'left') : one));
+    return Array.from({ length: n }, (_, i) => leaf(x0 + g + i * (lw + g), lw, n === 2 ? (i ? 'right' : 'left') : one));
   }
   // folding: 2n leaves with a gap between each, numbered from each door's hinged side
   const lw = (iw - (2 * n + 1) * g) / (2 * n), out = [];
   for (let i = 0; i < 2 * n; i++) {
     const side = n === 2 ? (i < 2 ? 'left' : 'right') : one, k = side === 'left' ? i % 2 : 1 - (i % 2);
-    out.push(leaf(-iw / 2 + g + i * (lw + g), lw, side, { fold: k, pull: k === 1 }));
+    out.push(leaf(x0 + g + i * (lw + g), lw, side, { fold: k, pull: k === 1 }));
   }
   return out;
 }
@@ -237,13 +319,23 @@ const runnerWords = (keys) => {
 function designChecks(s, ctx) {
   const t = ctx.t, tb = ctx.tb, { w, d, h } = s.size, out = [];
   const add = (level, code, path, msg) => out.push({ level, code, path, msg });
-  const lay = solveRows(s, t), drawers = lay.rows.filter(r => r.fill === 'drawer'), baseH = lay.baseH, sideH = h - baseH - t;
+  const lay = solveRows(s, t), cells = layCells(lay), drawers = cells.filter(c => c.fill === 'drawer'), baseH = lay.baseH, sideH = h - baseH - t;
+  const cw = (c) => c.x1 - c.x0, split = (i) => lay.rows[i].fill === 'cells';
+  // a drawer in words: by its row from the top, or, in a split row, as one of that row's
+  const drawerIn = (i) => (split(i) ? `A drawer in row ${i + 1}` : `Drawer ${i + 1} from the top`);
   if (!lay.ok) add('error', 'rows-fit', 'rows', `The rows don’t fit in the body: it’s ${uLen(h - baseH - 2 * t)} inside, less ${uMm(t)} for each board between rows.`);
   lay.rows.forEach((r, i) => {
+    if (!r.cellsOk) add('error', 'cells-fit', `rows/${i}/cells`, `The columns in row ${i + 1} don’t fit: it’s ${uLen(w - 2 * t)} inside, less ${uMm(t)} for each board between columns, and each needs at least ${uLen(0.1, 'in')}.`);
     // the drawer's box is 4 cm lower than its opening (kits.js), so 9 cm is a box 5 cm tall inside: less isn't a drawer anyone uses
-    if (r.fill === 'drawer' && lay.ok && r.h < 0.09)
-      add('error', 'drawer-opening', `rows/${i}`, `Drawer ${i + 1} from the top would open ${uLen(r.h, 'cut')} high; drawers need at least ${uLen(0.09, 'in')}, so the drawer inside is at least ${uLen(0.05, 'in')} tall.`);
+    if (r.cells.some(c => c.fill === 'drawer') && lay.ok && r.h < 0.09)
+      add('error', 'drawer-opening', `rows/${i}`, `${split(i) ? `The drawers in row ${i + 1}` : `Drawer ${i + 1} from the top`} would open ${uLen(r.h, 'cut')} high; drawers need at least ${uLen(0.09, 'in')}, so the drawer inside is at least ${uLen(0.05, 'in')} tall.`);
+    // what hangs on its rails (hangFits)
+    for (const c of r.cells) if (c.rail && lay.ok && hangFits(railSpace(c)) === null)
+      add('warn', 'rail-short', `rows/${i}`, `The rail in row ${i + 1} has ${uLen(railSpace(c), 'in')} under it: too low to hang clothes. Make the row taller, or take the rail out.`);
   });
+  // Kobo's own pieces: it doesn't give the parts of a split row or a rail yet (a product's structure only draws them)
+  if (lay.rows.some(r => r.fill === 'cells' || r.cells.some(c => c.rail)))
+    add('error', 'split-cut', 'rows', 'Kobo can’t give the cut list for columns in a row or a hanging rail yet: make each row one across, with no rail.');
   const run = drawers.length ? hwRunner(s, t, tb) : null;
   if (run) {
     // the runners Kobo has for this kind (hardware.js): what the shortest needs, and the length the design asks for
@@ -256,10 +348,14 @@ function designChecks(s, ctx) {
         ? ` ${runnerWords(fit)} runners fit at this depth.` : ''}`);
     }
     else if (!run.ok) add('error', 'drawer-len', 'drawerLen', `Drawers ${uLen(s.drawerLen, 'in')} long are shorter than the shortest ${RUNNERS[run.key].name.toLowerCase()}, ${uLen(run.shortest, 'in')}: make drawerLen at least that.`);
-    // the box's width outside (its sides stand inside it): the least width it needs is said rounded up, so the width it names passes
-    const bw = w - 2 * t - 2 * run.gap;
-    if (bw < 0.15) add('error', 'drawer-width', 'size/w', `It’s too narrow for drawers: their boxes would be ${uLen(bw, 'cut')} wide, and they need ${uLen(0.15, 'cut')}; make it at least ${lenUp(0.15 + 2 * t + 2 * run.gap)} wide.`);
-    else if (bw > 1.2) add('warn', 'drawer-wide', 'size/w', `Drawers ${uLen(bw)} wide sag and rack; split them into columns, or keep them under ${uLen(1.2)}.`);
+    // the box's width outside (its sides stand inside it): the least width it needs is said rounded up, so the width it names passes;
+    // in a split row, its column's
+    const thin = drawers.reduce((a, c) => (cw(c) < cw(a) ? c : a)), wide = drawers.reduce((a, c) => (cw(c) > cw(a) ? c : a));
+    const bw = cw(thin) - 2 * run.gap, bwMost = cw(wide) - 2 * run.gap;
+    if (bw < 0.15) add('error', 'drawer-width', thin.n > 1 ? `rows/${thin.ri}/cells` : 'size/w', thin.n > 1
+      ? `${drawerIn(thin.ri)} would have a box ${uLen(bw, 'cut')} wide, and drawers need ${uLen(0.15, 'cut')}: make its column at least ${lenUp(0.15 + 2 * run.gap)} wide.`
+      : `It’s too narrow for drawers: their boxes would be ${uLen(bw, 'cut')} wide, and they need ${uLen(0.15, 'cut')}; make it at least ${lenUp(0.15 + 2 * t + 2 * run.gap)} wide.`);
+    else if (bwMost > 1.2) add('warn', 'drawer-wide', 'size/w', `Drawers ${uLen(bwMost)} wide sag and rack; split them into columns, or keep them under ${uLen(1.2)}.`);
     // the drawer sides the runners take, by their maker's sheet; the sides are cut from the main board
     const [lo, hi] = run.sides || [null, null];
     if ((lo !== null && t < lo - 1e-6) || (hi !== null && t > hi + 1e-6))
@@ -267,21 +363,24 @@ function designChecks(s, ctx) {
     // a tall drawer isn't wrong (pans, toys, blankets): a heavy one is. Full of clothes (LOAD_USES), against what its runners carry
     // (hardware.js, drawerHolds); with no rating in the library, nothing is said
     const carries = run.part ? hwNum(run.part.load) : null;
+    // (drawerHolds takes the piece's width; a column's drawer, its column's and the two sides it stands between)
     if (carries) lay.rows.forEach((r, i) => {
-      if (r.fill !== 'drawer' || !lay.ok) return;
-      const full = drawerHolds(r.h, w, t, tb, run, ctx.material, LOAD_USES.clothes.perL);
+      const most = r.cells.filter(c => c.fill === 'drawer').reduce((a, c) => (!a || cw(c) > cw(a) ? c : a), null);
+      if (!most || !lay.ok) return;
+      const full = drawerHolds(r.h, cw(most) + 2 * t, t, tb, run, ctx.material, LOAD_USES.clothes.perL);
       if (carryVerdict(full.kg, carries) === 'over')
-        add('warn', 'drawer-load', `rows/${i}`, `Drawer ${i + 1} from the top holds about ${Math.round(full.litres)} litres: full of clothes it would weigh about ${Math.round(full.kg)} kg, and its runners carry ${carries} kg. Make it lower, or choose runners that carry more.`);
+        add('warn', 'drawer-load', `rows/${i}`, `${drawerIn(i)} holds about ${Math.round(full.litres)} litres: full of clothes it would weigh about ${Math.round(full.kg)} kg, and its runners carry ${carries} kg. Make it lower, or choose runners that carry more.`);
     });
     // a drawer's box is 4 cm lower than its opening (kits.js): the runners' rail has to fit on its side
     if (run.railH && !RUNNERS[run.key].under) lay.rows.forEach((r, i) => {
-      if (r.fill === 'drawer' && lay.ok && r.h >= 0.09 && r.h - 0.04 < run.railH - 1e-9)
-        add('error', 'runner-rail', `rows/${i}`, `Drawer ${i + 1} from the top is too low for its runners: their rail is ${uMm(run.railH)} high and the drawer’s side would be ${uMm(r.h - 0.04)}.`);
+      if (r.cells.some(c => c.fill === 'drawer') && lay.ok && r.h >= 0.09 && r.h - 0.04 < run.railH - 1e-9)
+        add('error', 'runner-rail', `rows/${i}`, `${drawerIn(i)} is too low for its runners: their rail is ${uMm(run.railH)} high and the drawer’s side would be ${uMm(r.h - 0.04)}.`);
     });
   }
   // doors: hung on the hinges Kobo has for their kind (hardware.js), each big enough for its hinges and light enough for them. A
   // folding door's first leaf carries the second; a flap hangs on the same hinges along its bottom edge and comes down on its stays
-  const doorRows = lay.rows.map((r, i) => [r, i]).filter(([r]) => r.fill === 'door'), opensOf = (r) => (DESIGN_OPENS.includes(r.opens) ? r.opens : 'side');
+  // each door row, or door column of a split row, with its row's index
+  const doorRows = cells.filter(c => c.fill === 'door').map(c => [c, c.ri]), opensOf = (r) => (DESIGN_OPENS.includes(r.opens) ? r.opens : 'side');
   const hg = doorRows.length ? hwHinge(s) : null, fh = doorRows.some(([r]) => opensOf(r) === 'down') ? hwFlap() : null;
   const fo = doorRows.some(([r]) => opensOf(r) === 'fold') ? hwFold() : null;
   const thick = (range, what, why, noun = 'doors') => {
@@ -293,6 +392,7 @@ function designChecks(s, ctx) {
   if (fo) thick(fo.door, 'The hinges between a folding door’s leaves', 'their cups are sunk into both leaves');
   if (fh && fh.door) thick(fh.door, 'The flap’s stays', 'their brackets screw into it', 'flaps');
   if (lay.ok) for (const [r, i] of doorRows) {
+    if (!lay.rows[i].cellsOk) continue;
     const leaves = doorLeaves(s, r, t), lf = leaves[0], path = `rows/${i}`, kg = doorKg(lf, t, ctx.material), o = lf.opens, many = leaves.length > 1;
     const what = o === 'down' ? 'flap' : o === 'fold' ? `folding door${leaves.length > 2 ? 's' : ''}` : `door${many ? 's' : ''}`;
     const least = o === 'down' ? fh.minH : 0.2;
@@ -329,7 +429,7 @@ function designChecks(s, ctx) {
     const lh = hwLid(), r0 = lay.rows[0], lid = lidOf(s, t, ctx.material);
     if (!lh.stay || !lh.piano || !lh.lid || !lh.side || lh.sideDown === null || !lh.pitch || !lh.pianoLen) add('error', 'lid-parts', 'lid', 'Kobo has no stay and piano hinge to hang a lid on yet: leave the lid out.');
     else {
-      if (r0 && (!['closed', 'open'].includes(r0.fill) || r0.led)) add('error', 'lid-row', 'rows/0', `Under the lid the top row is closed or open, with no light: ${r0.fill === 'drawer' ? 'a drawer' : r0.fill === 'door' ? 'a door' : 'a light'} there would be in the lid’s way. Make row 1 closed or open.`);
+      if (r0 && (!['closed', 'open'].includes(r0.fill) || r0.led || r0.rail)) add('error', 'lid-row', 'rows/0', `Under the lid the top row is closed or open, with no light: ${r0.fill === 'drawer' ? 'a drawer' : r0.fill === 'door' ? 'a door' : r0.fill === 'cells' ? 'columns' : r0.rail ? 'a rail' : 'a light'} there would be in the lid’s way. Make row 1 closed or open.`);
       if (lh.door) thick(lh.door, 'The lid’s stay', 'its bracket screws into the lid', 'lids');
       if (w > lh.pianoLen + 1e-9) add('error', 'lid-hinge', 'size/w', `The lid’s piano hinge comes ${uLen(lh.pianoLen, 'in')} long and is cut to the lid’s width: make it at most ${uLen(lh.pianoLen, 'in')} wide.`);
       // the stay's brackets reach forward from the hinge line (its drawing): they must clear a fixed front under the lid's front edge,
@@ -354,7 +454,7 @@ function designChecks(s, ctx) {
     : stuckD ? 'the drawers need push-to-open runners' : 'the doors need push-to-open hinges'}, or they can’t be opened.`);
   if (s.pull === 'none' && s.lid) add('error', 'no-pull', 'pull', 'With no knob or handle the lid has nothing to lift it by: give it a knob or a handle.');
   if (drawers.length && s.pull === 'handle' && !RUNNERS[s.runners].push) {
-    const fw = w - 2 * t - 0.004, pull = hwPull('handle', fw);
+    const fw = Math.min(...drawers.map(cw)) - 0.004, pull = hwPull('handle', fw);
     if (!pull.ok) add('error', 'handle-fit', 'pull', `The shortest handle is ${uLen(pull.len, 'in')} long, and a drawer front ${uLen(fw, 'in')} wide needs ${uLen(0.02, 'in')} of front beside it each side: use knobs, or make it wider.`);
   }
   // what it stands on: legs Kobo can buy near its height; castors that carry it, and a piece that won't tip over on them
@@ -384,7 +484,7 @@ function designChecks(s, ctx) {
         ? `The ${dia} hole in the back is behind a drawer, which would catch the cable: put it beside an open row, or in the top, behind the drawers.`
         : `The ${dia} hole on the ${o.on} is where a drawer’s runner goes: put it beside an open row.`);
     }
-    if (o.on === 'top' && lay.rows[0].fill === 'drawer' && run) {
+    if (o.on === 'top' && lay.rows[0].cells.some(c => c.fill === 'drawer') && run) {
       // the drawers reach run.reach back from the front: a cable through the top behind them needs the hole's edge 1 cm further back.
       // Shorter drawers clear it: the longest runners that end 1 cm before the hole's front edge
       const front = d / 2 - (at.z + at.r), clear = front - t - 0.01;
@@ -403,8 +503,10 @@ function designChecks(s, ctx) {
   });
   if (tipsOver(w, d, h)) add('warn', 'tip', 'size', `It’s tall for its ${w < d ? 'width' : 'depth'}: fix it to the wall so it can’t tip over.`);
   // the shelves under books, the shallowest there is (behind doors, they're set back by a door's thickness)
-  const span = w - 2 * t, depth = lay.rows.some(r => r.fill === 'door' && r.shelves) ? d - tb - t - 0.015 : d - tb - 0.01;
-  const sag = lay.rows.some((r, i) => rowHolds(s, i, r.fill)) ? shelfSags(span, t, ctx.material, depth) : null;
+  // (in a split row, the widest column that holds things: the board between columns holds the shelf up)
+  const holds = cells.filter(c => rowHolds(s, c.ri, c.fill)), span = holds.length ? Math.max(...holds.map(cw)) : w - 2 * t;
+  const depth = cells.some(c => c.fill === 'door' && c.shelves) ? d - tb - t - 0.015 : d - tb - 0.01;
+  const sag = holds.length ? shelfSags(span, t, ctx.material, depth) : null;
   if (sag) add('warn', 'sag', 'rows', `Shelves ${uLen(span)} wide bend under books in this board, more as the months go by; keep them under ${uLen(sag)}, or use a thicker or stiffer board.`);
   return out;
 }
@@ -507,7 +609,8 @@ function dragRow(s, id, to) {
    are screwed to the sides too; where depends on the stay's sheet, so they aren't checked yet. */
 function hingePlates(s, lay, side, t, material) {
   const out = [], z1 = s.size.d / 2 - t;
-  for (const r of lay.rows) if (r.fill === 'door') for (const lf of doorLeaves(s, r, t)) {
+  // (in a split row, only the end columns' doors hang on a side; the others hang on the boards between columns)
+  for (const c of layCells(lay)) if (c.fill === 'door' && c.i === (side === 'left' ? 0 : c.n - 1)) for (const lf of doorLeaves(s, c, t)) {
     if (lf.side !== side || lf.opens === 'down' || lf.fold === 1) continue;
     const kg = doorKg(lf, t, material) * (lf.opens === 'fold' ? 2 : 1);
     for (const y of hingeYs(lf, hingeCount(lf.h, kg) || 2)) out.push({ y0: y - 0.03, y1: y + 0.03, z0: z1 - 0.07, z1 });

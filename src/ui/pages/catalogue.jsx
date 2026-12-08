@@ -117,7 +117,7 @@ function catWatch(el, fn) {
 /* The picture at the top of a card. Products the 3D can draw get pictures made by it (engine.js, productPreview): a three-quarter
    view, then side, top and front while the pointer is on the picture, or a tap at a time on a phone. A shop's photo, when there
    is one, comes first. */
-function CatPic({ p }) {
+function CatPic({ p, opens = false }) {
   const preview = canPreview(p);
   const views = useMemo(() => (p.photo ? ['photo', '3q', 'side', 'top'] : ['3q', 'side', 'top', 'front']), [p.photo]);
   const [at, setAt] = useState(0), [urls, setUrls] = useState({});
@@ -132,7 +132,7 @@ function CatPic({ p }) {
     <Box ref={box} title={preview ? 'Point at it to see it from other sides' : undefined}
       onPointerEnter={preview ? (e) => { if (!mouse(e)) return; clearInterval(timer.current); show(1); timer.current = setInterval(() => show(now.current + 1 < views.length ? now.current + 1 : 1), 1100); } : undefined}
       onPointerLeave={preview ? (e) => { if (!mouse(e)) return; clearInterval(timer.current); show(0); } : undefined}
-      onClick={preview ? (e) => { if (e.pointerType === 'mouse' || e.detail === 0) return; show((now.current + 1) % views.length); } : undefined}
+      onClick={preview && !opens ? (e) => { if (e.pointerType === 'mouse' || e.detail === 0) return; show((now.current + 1) % views.length); } : undefined}
       sx={{ position: 'relative', aspectRatio: '16 / 10', bgcolor: 'grey.50', display: 'grid', placeItems: 'center', color: 'text.secondary', overflow: 'hidden', borderBottom: 1, borderColor: 'divider', cursor: preview ? 'pointer' : 'default' }}>
       <CatArt p={p} />
       {preview && view !== 'photo' && urls[view] && <Box component="img" alt="" src={urls[view]} sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', bgcolor: 'grey.50' }} />}
@@ -203,16 +203,25 @@ function RalStandIn({ s, same = false }) {
 }
 /* What search reads of a paint's RAL: "RAL 7035" and "RAL7035", so either finds it. */
 const ralWords = (p) => (p.ral ? `RAL ${p.ral.code} RAL${p.ral.code}` : '');
-/* A product's How it's made guide address, for the ones Kobo can take apart: basic:<id> is basic/<id>, shop:<shop>:<id> is <shop>/<id>. */
+/* A product's 3D view address (#make=…: GuideHost, guide/assembly.jsx): basic:<id> is basic/<id>, shop:<shop>:<id> is <shop>/<id>. Every
+   piece of furniture has one: How it's made for the ones Kobo takes apart, a view to look at (and open) for the others. */
 const catMakeRoute = (p) => (p.ref.startsWith('basic:') ? 'basic/' + p.ref.slice(6) : p.ref.startsWith('shop:') ? p.ref.slice(5).replace(':', '/') : '');
+const catViewRoute = (p) => (KINDS[p.kind] ? catMakeRoute(p) : '');
 
 function CatCard({ p }) {
-  const can = placeable(p), make = canTakeApart(p) && catMakeRoute(p);
+  // a piece of furniture opens in 3D from its picture (the mouse's: the name is the one in the tab order) and its name, as Explore's
+  // cards open a project; materials keep their picture's views
+  const can = placeable(p), route = catViewRoute(p), open = route ? () => go(`make=${route}`) : null;
   return (
     <Card component="article" sx={{ display: 'flex', flexDirection: 'column' }}>
-      <CatPic p={p} />
+      {open ? (
+        <CardActionArea onClick={open} tabIndex={-1} aria-hidden="true" data-ga="cat-3d" sx={{ display: 'block' }}><CatPic p={p} opens /></CardActionArea>
+      ) : <CatPic p={p} />}
       <CardContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, p: 4, '&:last-child': { pb: 4 }, flex: 1 }}>
-        <Typography variant="subtitle1" component="h3" sx={{ overflowWrap: 'anywhere' }}>{p.name}</Typography>
+        <Typography variant="subtitle1" component="h3" sx={{ overflowWrap: 'anywhere' }}>
+          {open ? <Link component="button" type="button" onClick={open} underline="hover" color="text.primary" data-ga="cat-3d"
+            sx={{ font: 'inherit', textAlign: 'left', border: 0, p: 0, bgcolor: 'transparent', cursor: 'pointer', overflowWrap: 'anywhere' }}>{p.name}</Link> : p.name}
+        </Typography>
         <MetaRow>
           <span>{shopName(p)}</span>
           {p.curated && <Tooltip title="Copied from the shop’s website by Kobo, not listed by the shop itself"><Chip size="small" variant="outlined" label="Added by Kobo" /></Tooltip>}
@@ -223,10 +232,9 @@ function CatCard({ p }) {
           <CatPrice p={p} />
         </MetaRow>
         {p.kind === 'paint' && <CatRal p={p} />}
-        {/* round icon buttons, each named in its tooltip (DESIGN.md, "Round actions"); the hammer is How it's made's everywhere */}
+        {/* round icon buttons, each named in its tooltip (DESIGN.md, "Round actions"); the picture and the name open it in 3D */}
         <Box sx={{ mt: 'auto', pt: 1, display: 'flex', gap: 2, alignItems: 'center' }}>
           {can && <RoundAction label="Place in a room" onClick={() => placeDialog(p)} data-place={p.ref} data-ga="place"><HousePlusIcon size={20} /></RoundAction>}
-          {make && <RoundAction label="How it’s made" onClick={() => go(`make=${make}`)} data-ga="how-made"><HammerIcon size={20} /></RoundAction>}
           <CatShopLink p={p} round />
         </Box>
       </CardContent>
@@ -321,7 +329,7 @@ function CatFilters({ pool }) {
   const set = (patch) => { Object.assign(f, patch); catSet({}); };
   return (
     <Box role="group" aria-label="Filters" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 3 }}>
-      {/* a yes or no, so a chip: on, only what How it's made takes apart. Its hammer is the one on the cards' round button, which this names */}
+      {/* a yes or no, so a chip: on, only what How it's made takes apart. Its hammer is How it's made's own, as on See how it's made */}
       <CatChip label="How it’s made" icon={<HammerIcon size={16} />} on={f.make} onClick={() => set({ make: !f.make })} data-ga="cat-make" />
       <Typography variant="subtitle2" component="span" color="text.secondary">Fits in</Typography>
       <CatFitField key={'w' + unitSys()} k="w" label="Width" />

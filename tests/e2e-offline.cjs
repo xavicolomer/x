@@ -231,8 +231,9 @@ async function launch() {
     const chest = page.locator('article').filter({ hasText: 'Kobo basics' }).filter({ has: page.getByRole('heading', { name: 'Chest of drawers', exact: true }) });
     await see(chest, 'searching finds Kobo’s chest of drawers');
 
-    // How it's made, from its card
-    await chest.getByRole('button', { name: /How it.s made/ }).click();
+    // How it's made, from its card's name (its picture too: the hammer is gone)
+    check(await chest.getByRole('button', { name: /How it.s made/ }).count() === 0, 'the card has no hammer: its name and picture open it');
+    await chest.getByRole('heading', { name: 'Chest of drawers', exact: true }).getByRole('button').click();
     await until(() => page.evaluate(() => location.hash === '#make=basic/dresser'), 'How it’s made has its own address');
     const guide = page.getByRole('region', { name: 'Chest of drawers' });   // a guide at its own address is a page (a region), not a dialog
     await see(guide, 'How it’s made opens for the chest of drawers');
@@ -241,6 +242,18 @@ async function launch() {
     await guide.getByRole('button', { name: 'Close' }).click();
     await gone(guide, 'Close closes it');
     check(await page.evaluate(() => location.hash) === '#catalogue', 'and goes back to the Catalogue', await page.evaluate(() => location.hash));
+
+    // a product you buy opens in the same 3D view, to look at: no steps, only About
+    await page.getByRole('searchbox', { name: 'Search products, shops or colour codes' }).fill('MALM');
+    const malm = page.locator('article').filter({ hasText: 'IKEA' }).first(), malmName = (await malm.getByRole('heading').innerText()).trim();
+    await malm.getByRole('heading').getByRole('button').click();
+    await until(() => page.evaluate(() => location.hash.startsWith('#make=ikea-es/')), 'an IKEA product has its 3D view at its own address');
+    const look = page.getByRole('region', { name: malmName });
+    await see(look, 'it opens in 3D');
+    check(await look.getByRole('button', { name: 'Step 1', exact: true }).count() === 0, 'with no steps: Kobo doesn’t make it');
+    check(await look.getByRole('tab', { name: 'About' }).count() === 1 && await look.getByRole('tab', { name: 'Parts' }).count() === 0, 'and only its About tab');
+    await look.getByRole('button', { name: 'Close' }).click();
+    await gone(look, 'Close closes it');
 
     // the file
     const j = JSON.parse(fs.readFileSync(saved, 'utf8'));

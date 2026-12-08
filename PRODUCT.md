@@ -104,6 +104,13 @@ Live since 2026-12-05 (278d529, built as 2a6430c):
 
 - Every fitting is screwed where its maker's drawing says: the drawer runners on Hettich's holes for each length (the hidden ones with their rear pins and front locking devices), the hinges beside their cups and their plates on their own holes, the push latch, the castors' plates and the lights' profiles; the legs' plates are marked. Each part's drawing shows those holes (2 mm, not right through), the steps say which screw goes where, and Shopping counts the screws from them, a size each.
 
+Built on 2026-12-08, not committed or deployed yet (the owner: "it should be the same engine. and the same structure for Ikea and made in the portal or any other client"):
+
+- Every piece of furniture in the Catalogue opens in 3D from its picture and its name; the cards' How it's made button goes. In the studio, a piece's panel has "See it in 3D".
+- One structure for every piece: Kobo's own, IKEA's and a vendor's are described the same way (a base, then rows from the top of drawers, shelves, doors or a fixed front) and built by the same engine. With one, the 3D view opens its drawers and doors one by one or all at once, and the room draws it from the same structure. With none, it's shown in 3D only, as the room draws it (its shop's 3D model, else Kobo's drawing of its kind). A bought piece's view has no steps, parts, cut plan, Shopping or Load: Kobo doesn't know where a shop drills its pieces, and never tested what they carry.
+- "How it opens", the structure editor: in For shops a vendor sets it for each of their own pieces of furniture; for IKEA, an admin sets it from the product's 3D view ("Set how it opens"), kept apart from the bundled catalogue so refreshing IKEA's list doesn't lose it. Nothing is guessed from a name or a size: until someone sets it, a piece is 3D only. None is set yet, and offline there are none.
+- Container and content: a row can be split into two to four columns side by side (a chest with two drawers a row, drawers over doors, a wardrobe's two bays), and an open or door row or column can have a hanging rail, with a line saying what hangs there (long coats and dresses, or shirts and jackets). For now only for pieces you buy: Kobo can't give the cut list, screws or holes for columns or a rail on its own cabinets yet, and Describe it doesn't offer them.
+
 Not built on 2026-11-29, and never to be described as working:
 
 - The building scale.

@@ -103,10 +103,28 @@ function cleanCatalogProduct(p) {
   p = p && typeof p === 'object' ? p : {};
   const type = TYPES[p.type] ? p.type : 'box', T = TYPES[type];
   const specs = (Array.isArray(p.specs) ? p.specs.slice(0, 30) : []).map(cleanSpec).filter(Boolean).filter((s, i, a) => a.findIndex(x => x.key === s.key) === i);
+  const make = SPEC_KINDS.has(type) ? productMake(p.make) : null;
   return { id: /^[\w-]{1,40}$/.test(p.id || '') ? p.id : newId('p'), type, name: str(p.name, 80, 'Product'), about: str(p.about, 600), material: str(p.material, 60),
     unit: T.sold.includes(p.unit) ? p.unit : T.sold[0], price: num(p.price, 0, 1e6, null), currency: CURRENCIES[p.currency] ? p.currency : 'EUR',
     color: HEX.test(p.color || '') ? p.color : '#d4dad5', image: ASSET.test(p.image || '') ? p.image : null, imageAspect: num(p.imageAspect, 0.05, 20, 1),
-    model: ASSET.test(p.model || '') ? p.model : null, specs };
+    model: ASSET.test(p.model || '') ? p.model : null, specs, ...(make ? { make } : {}) };
+}
+/* How a product you buy opens (its structure, design.js): the layout, and the runners and hinges that set how its drawers and doors
+   move (soft, push). None of what Kobo cuts (boards, finish, a maker's holes): a shop's product isn't cut by Kobo. Null with no layout:
+   it's shown in 3D only. */
+function productMake(m) {
+  const spec = m && typeof m === 'object' ? cleanLayout(m.spec) : null;
+  if (!spec) return null;
+  return { spec, ...(hasKey(RUNNERS, m.runners) ? { runners: m.runners } : {}), ...(hasKey(HINGES, m.hinges) ? { hinges: m.hinges } : {}) };
+}
+/* How the products of catalogues Kobo copied in (IKEA's) open, set by an admin from a product's 3D view (settings/structures): a
+   product's make (productMake) by its ref. Kept apart from the product because those catalogues are bundled: saving one through For
+   shops would store a copy that hides every later refresh of the bundled file. */
+const STRUCTURE_REF = /^shop:[\w-]{1,80}:[\w-]{1,40}$/, STRUCTURES = 500;
+function cleanStructures(d) {
+  const src = d && typeof d === 'object' && d.products && typeof d.products === 'object' && !Array.isArray(d.products) ? d.products : {}, products = {};
+  for (const [ref, m] of Object.entries(src).slice(0, STRUCTURES)) { const c = STRUCTURE_REF.test(ref) ? productMake(m) : null; if (c) products[ref] = c; }
+  return { products };
 }
 function cleanOffer(o) {
   if (!o || typeof o !== 'object' || !/^[\w-]{1,40}$/.test(o.productId || '')) return null;
@@ -211,7 +229,7 @@ function legacyProduct(p) {
   else if (type === 'wallpaper') { const t = p.wallpaper || {}; specs = [row('repeat', 'Pattern repeat (width)', t.width, 'cm'), row('rollWidth', 'Roll width', t.rollW, 'cm'), row('rollLength', 'Roll length', typeof t.rollL === 'number' ? t.rollL / 100 : t.rollL, 'm'), row('mural', 'Mural, made to measure', t.mural ? 'yes' : 'no', '')]; unit = t.unit === 'm2' ? 'm2' : 'roll'; image = t.tile; aspect = t.aspect; }
   else if (type === 'moulding') { const t = p.moulding || {}; specs = [row('width', 'Face width', typeof t.face === 'number' ? t.face * 1000 : t.face, 'mm'), row('thickness', 'Thickness', typeof t.depth === 'number' ? t.depth * 1000 : t.depth, 'mm'), row('length', 'Strip length', t.len, 'm'), row('shape', 'Shape', t.shape, '')]; unit = 'strip'; }
   else specs = [row('width', 'Width', p.w * 100, 'cm'), row('depth', 'Depth', p.d * 100, 'cm'), row('height', type === 'rug' ? 'Thickness' : 'Height', p.h * 100, 'cm')];
-  const product = cleanCatalogProduct({ id: p.id, type, name: p.name, about: p.about, unit, price: p.price, color: p.color, image, imageAspect: aspect, model: p.model, specs: specs.filter(s => s.value !== undefined && s.value !== null && !(typeof s.value === 'number' && !isFinite(s.value))) });
+  const product = cleanCatalogProduct({ id: p.id, type, name: p.name, about: p.about, unit, price: p.price, color: p.color, image, imageAspect: aspect, model: p.model, make: p.make, specs: specs.filter(s => s.value !== undefined && s.value !== null && !(typeof s.value === 'number' && !isFinite(s.value))) });
   return { product, offer: cleanOffer({ id: 'o-' + product.id, productId: product.id, url: p.url }) };
 }
 
@@ -324,7 +342,8 @@ function productView(v, p, o) {
   const T = TYPES[p.type], per = (u) => priceOf(p, o, u), out = T.view(p, per), onSite = v.priceOnSite || !!(programmeFor(o && o.url) || {}).priceOnSite;
   return { ref: `shop:${v.id}:${p.id}`, id: p.id, kind: p.type, name: p.name, about: p.about, material: p.material, color: p.color, photo: p.type === 'wallpaper' || p.type === 'paint' || p.type === 'flooring' ? null : p.image,
     image: p.image, model: p.model, w: 0.6, d: 0.6, h: 0.6, ...out, price: onSite ? null : out.price ?? null, priceOnSite: onSite, currency: (o && o.currency) || p.currency,
-    url: (o && o.url) || null, sku: (o && o.sku) || '', shop: v.name, line: p.line || '', shopId: v.id, shopUrl: v.url, curated: v.curated, editable: false };
+    url: (o && o.url) || null, sku: (o && o.sku) || '', shop: v.name, line: p.line || '', shopId: v.id, shopUrl: v.url, curated: v.curated, editable: false,
+    ...(p.make ? { make: p.make } : {}) };
 }
 /* Every product anyone can use: Kobo's basics (furniture and boards), then each vendor's offers, then the tools, fixings and supplies
    How it's made uses (toolProducts and fixingProducts, assembly.js), last so they don't crowd Everything. The vendors' part is kept
@@ -337,7 +356,14 @@ function allProducts() {
     shopViews = []; const seen = new Set();
     for (const [, v] of S.shops) {
       const byId = new Map(v.products.map(p => [p.id, p]));
-      for (const o of v.offers) { const p = byId.get(o.productId), ref = p && `shop:${v.id}:${p.id}`; if (p && !seen.has(ref)) { seen.add(ref); shopViews.push(productView(v, p, o)); } }
+      for (const o of v.offers) {
+        const p = byId.get(o.productId), ref = p && `shop:${v.id}:${p.id}`;
+        if (!p || seen.has(ref)) continue;
+        seen.add(ref);
+        const view = productView(v, p, o), set = S.structures.products[ref];
+        if (set && !view.make && SPEC_KINDS.has(view.kind)) view.make = set;      // a structure an admin set (settings/structures); a vendor's own wins
+        shopViews.push(view);
+      }
     }
     ralMark(shopViews);
   }
@@ -355,6 +381,18 @@ async function saveVendor(v) {                // a colour chart's products go ba
   await S.db.doc('shops/' + (v.id || S.uid)).set(body);
 }
 const saveShop = saveVendor;
+/* How a product opens (productMake), saved by an admin for a catalogue Kobo copied in (settings/structures); null takes it out, so
+   the product shows in 3D only. Read again first, so two admins working on different products don't undo each other. */
+async function saveStructure(ref, make) {
+  if (!STRUCTURE_REF.test(ref)) throw new Error('bad-ref');
+  let now = S.structures;
+  try { const d = await S.db.doc('settings/structures').get(); now = cleanStructures(d && d.exists ? d.data() : null); } catch (e) { /* the copy we have */ }
+  const products = { ...now.products }, c = make && productMake(make);
+  if (c) products[ref] = c; else delete products[ref];
+  const doc = cleanStructures({ products });
+  await S.db.doc('settings/structures').set(JSON.parse(JSON.stringify(doc)));
+  S.structures = doc; catalogueChanged(); render();
+}
 /* Kobo's affiliate programmes, saved by an admin from Settings. */
 async function saveAffiliates(list) {
   const doc = cleanAffiliates({ programmes: list });

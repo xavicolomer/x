@@ -129,6 +129,16 @@ function propsHow(it) {
     if (mine) { buildItem(it); changed(false); }
   }));
 }
+/* Any other piece of furniture in 3D (viewKit, kits.js): to look at, its drawers and doors opening when it has a structure. It's in the
+   room already, so its view has no Place in a room or link (inRoom). */
+async function propsView(it) {
+  const p = JSON.parse(JSON.stringify(it.p));
+  let kit = null;
+  try { kit = await viewKit(p); } catch (e) { kit = null; }
+  if (!kit) { toast('Kobo can’t show that one in 3D.'); return; }
+  kit.piece = { pc: { p, name: p.name }, url: null, made: [], inRoom: true };
+  openAssembly(kit);
+}
 
 function PropsPiece({ it, room }) {
   const p = it.p, edit = studio.mode === 'edit', locked = !!it.locked, canSize = edit && p.editable && !locked;
@@ -138,15 +148,16 @@ function PropsPiece({ it, room }) {
   const kit = canTakeApart(p) ? pieceKit(p) : null, how = !!kit, made = kit && !kit.bought ? kit.cost.reduce((t, c) => t + c.amount, 0) : 0;
   const cost = made > 0 ? <><Num sx={{ fontWeight: 700 }}>{euro(made)}</Num> <Typography component="span" variant="body2" color="text.secondary">to make</Typography></>
     : (!kit || kit.bought) && p.price !== null ? <Num sx={{ fontWeight: 700 }}>{euro(p.price)}</Num> : null;
-  const canPublish = how && edit && !studio.share && !studio.version && piecesOn() && !!S.uid;
+  const canPublish = how && edit && !studio.share && !studio.version && piecesOn() && !!S.uid, look = !how && !!KINDS[p.kind];
   const l = it.light || {};
   return (
     <Box data-area="piece-props">
       <PropsHead title={p.name} closeLabel="Close" onClose={() => selectItem(null)} ga="pr:close">
-        {(cost || how) && (
+        {(cost || how || look) && (
           <Stack direction="row" spacing={3} sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
             {cost && <Typography>{cost}</Typography>}
             {how && <Button variant="contained" size="small" startIcon={<HammerIcon size={16} />} onClick={() => propsHow(it)} data-ga="pr:how">See how it’s made</Button>}
+            {look && <Button variant="contained" size="small" startIcon={<Rotate3dIcon size={16} />} onClick={() => propsView(it)} data-ga="pr:view3d">See it in 3D</Button>}
           </Stack>
         )}
       </PropsHead>

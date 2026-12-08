@@ -37,9 +37,21 @@ Each works today. The comment above each function sets out the options.
 | How deep a closed compartment under a lid may go | `lidWell`, `src/design.js` | Kobo's stand-in, from no source: twice the lid's opening at its narrowest (front to back, from the strip to the fixed front, or the inside width when less), at most 60 cm, about a grown-up's arm. Past it `lid-deep` warns and says how high row 1 may be, with a row under it; Describe it's prompt asks for a floor partway on a tall or thin piece, in words, with no number, so it doesn't go stale when the rule changes. A 45 cm blanket box passes; a 75 cm console 25 cm deep in one compartment (64 cm down through 18 cm) doesn't. The owner's rule to write (a chest you lean into against a slot only an arm fits in; a child at a toy chest; a piece behind a sofa you can't lean over) |
 | How deep the fittings' screws are pre-drilled | `fitPilot`, `src/kits.js` | As deep as the screw goes less the fitting's 2 mm, stopping at least 4 mm short of the far face: 14 mm in an 18 mm board, blind; the bit is `pilotBit`'s. No fitting's page Kobo links gives its thickness under the screw. The owner's rule to write (one depth for all? the screw's full length, as MDF wants?) |
 | The projector's spotlight | `pjSpotDraw`, `src/ui/guide/projector.jsx` | A round light, 60 cm across to start with (the wheel and the bar change it), its outer tenth fading to black. The owner's choice to make (the light's own shape, a rectangle, shows a frame or panel whole; a hard edge lines up better but looks less like a lamp) |
+| What hangs on a rail | `hangFits`, `src/design.js` | Kobo's stand-in, from no source: from the bar's centre to the floor of its row or column, nothing under 80 cm, shirts and jackets under 1.4 m, coats and dresses from there. Sets the editor's line under a rail and `rail-short`. The owner's rule to write (a child's wardrobe? measured from the bar or the hanger's hook?) |
 | Which pictures of a piece are refused | `pictureVerdict`, `infra/lambda/pictures.mjs` | Strict: any moderation label at 50% or more, any face Rekognition is 90% sure of covering over 1% of the picture. The owner's call (4 December 2026): ship it strict, then tune it from the `picture check` log lines and the Feedback about wrong refusals |
 
 ## 4. Built, not yet checked for real
+
+- **Every piece opens in 3D, one structure for all, columns and rails** (built 8 December 2026 on the owner's "it should be the
+  same engine. and the same structure for Ikea and made in the portal or any other client" and "could we allow to configure
+  this somehow?"; not committed or deployed). `npm test` 175 of 175; both browser suites on `dist-check`, 81 and 81 checks.
+  Checked on the dev server as the dev admin: IKEA products with no structure open in 3D only; the HEMNES 8 drawers set as four
+  rows, the top two split in two, open drawer by drawer ("Left drawer, top row"…) and all at once with no console errors; the
+  BRIMNES 2-door wardrobe with a rail draws the bar under its top; For shops' editor saves a vendor's product; the editor fits
+  375 px. Before it goes live: the API's `settings/structures` for real (an admin's PUT, everyone's GET); `structures` in the
+  live `SETTINGS` needs the API deployed with the page. After: a shop product with its own GLB model, opened in 3D.
+- The guide's `asmReloadMake` rebuilds the view after a save; an item already placed keeps the copy of the product it was placed
+  with, so a structure set later shows only in new placements. Say so if anyone asks why their room didn't change.
 
 - **Project this wall, live and in modes** (built 6 December 2026 on the owner's "Lets create modes but initially the spotlight"
   and "Over the full screen"; live on 6 December 2026 as 4e4c3a8, built as 7f36628, the live page byte-identical to `dist/web`).
@@ -184,6 +196,9 @@ Each works today. The comment above each function sets out the options.
 
 - Explore needs homes and projects from people other than Kobo. At the last count (late November) it had no published homes, and
   its furniture projects were all Kobo's own.
+- IKEA's structures: none is set, so every IKEA piece opens in 3D only. An admin sets them from each product's 3D view ("Set how
+  it opens"), from IKEA's photos and assembly booklets, best sellers first (`fetch_ikea.py --popular`'s list). Never from the
+  product's name or size.
 
 ## 6. Product, not built (PRODUCT.md)
 
@@ -249,7 +264,8 @@ Roughly in the order the product needs them:
 - **Search by meaning, later.** The prompt carries the library whole (12 parts, under 1,000 characters, as each kind's range).
   It holds a few hundred parts that way; past that, a plain filter by kind and size first. Search by meaning (embeddings) only
   pays once people's words, not a design's fields, have to find a part among thousands.
-- **Shapes Describe it can't make yet:** drawers side by side, curves (doors since 4 December 2026). It says so (`unsupported` in its answer); what
+- **Shapes Describe it can't make yet:** drawers side by side and hanging rails (a product's structure has them since 8 December
+  2026, but Kobo can't cut them yet: "Structures, what's next"), curves (doors since 4 December 2026). It says so (`unsupported` in its answer); what
   people ask for most, once it's live, decides which comes first.
 
 - **Doors and lights, what's next** (after 4 December 2026):
@@ -326,7 +342,7 @@ Roughly in the order the product needs them:
     the line has no link).
   - Dowels or confirmat screws instead of wood screws; a DXF or CNC export of the drawings.
   - A published piece's owner editing its guide's holes and layout from the guide itself (today only in the studio).
-  - Columns, and drawers side by side.
+  - Columns and drawers side by side on Kobo's own pieces: "Structures, what's next".
 - **What it can carry, what's next** (after the Load look, 5 December 2026; the owner: stop adding features after it):
   - `LOAD_USES` are Kobo's estimates (books 30 kg a metre, clothes 0.25 kg a litre…): the owner's numbers, and `castorLoad`
     could take them instead of its 30 kg.
@@ -335,6 +351,16 @@ Roughly in the order the product needs them:
   - Describe it's prompt still says drawers open 9 to 40 cm (`infra/lambda/design.mjs`); change it with the evals run, which
     cost money.
   - Not a stress map of the joints: nobody publishes how stiff a screw in chipboard is, so it would look precise and be wrong.
+- **Structures, what's next** (after every piece opening in 3D, 8 December 2026):
+  - The maker's side of columns and rails on Kobo's own pieces: the boards between columns screwed and drilled, a rail's
+    sockets and screws from a real part on its exact listing (no rail is in the hardware library), their drawings, loads and
+    drag. Until then `split-cut` stops a Kobo cabinet with either, and the holes code assumes one column a row. Then Describe it
+    can offer them (its `DESIGN_PATHS` and prompt).
+  - Flaps, folding doors and lights in a column: a column's doors open to the side only, and a light runs the whole row.
+  - Drawers inside a door row (PAX's KOMPLEMENT) and dividers inside drawers.
+  - A shop's 3D model's textures in the 3D view (they show as their base colour; the room draws them).
+  - Seeding IKEA's structures from its booklets, as the KALLAX was (§5 says how to set them by hand meanwhile).
+  - A placed item takes a structure set later only when it's placed again.
 
 Still open from the 21 November handoff:
 

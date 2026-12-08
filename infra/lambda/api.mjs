@@ -85,8 +85,9 @@ const PICTURE_URL = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
 export const BUILTIN_SHOPS = [['ikea-es', ikea], ['servei-estacio', serveiEstacio], ['kobo-paint', koboPaint], ['bruguer', bruguer], ['titanlux', titanlux], ['proa', proa]]
   .map(([id, doc]) => ({ id, doc: JSON.stringify(doc) }));
 /* Kobo's own settings, one document each, which everyone reads and only admins write. affiliates: the affiliate programmes
-   whose tracking the app adds to links to each shop's website (Settings, in the app). */
-export const SETTINGS = new Set(['affiliates', 'explore', 'services']);
+   whose tracking the app adds to links to each shop's website (Settings, in the app). structures: how the products of catalogues
+   Kobo copied in (IKEA's) open, by product ref (src/catalog.js, cleanStructures), set from a product's 3D view. */
+export const SETTINGS = new Set(['affiliates', 'explore', 'services', 'structures']);
 /* Feedback: what people tell Kobo from the app, signed in (with their account) or not; only admins read it and mark it done. */
 const FEEDBACK_KINDS = new Set(['idea', 'problem', 'praise', 'privacy', 'other']), MAX_FEEDBACK = 2000, MAX_FEEDBACK_LIST = 500;
 /* Kobo's own projects: an admin can publish a piece as Kobo (asKobo), shown by HOUSE instead of their name and marked house; it stays

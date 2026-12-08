@@ -311,7 +311,14 @@ function ShopProductDialog({ close, pid, vendorId }) {
   const [sku, setSku] = useState(o.sku || '');
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
-  const T = TYPES[type];
+  // how it opens (structure.jsx): a box of furniture's drawers and doors, inside the size its spec rows give, in metres
+  const [make, setMake] = useState(() => init.p.make || null);
+  const T = TYPES[type], opens = SPEC_KINDS.has(type);
+  const size = useMemo(() => {
+    const sp = shopReadSpecRows(rows), m = (k) => { const r = sp.find(x => x.key === k); const v = r && typeof r.value === 'number' && r.value > 0 ? convert(r.value, r.unit || 'cm', 'm') : null; return v > 0 ? v : null; };
+    const w = m('width'), d = m('depth'), h = m('height');
+    return w && d && h ? { w, d, h } : null;
+  }, [rows]);
   const wp = type === 'wallpaper', pt = type === 'paint', fl = type === 'flooring', furniture = T.group === 'furniture';
 
   const changeType = (next) => {
@@ -353,6 +360,8 @@ function ShopProductDialog({ close, pid, vendorId }) {
     if (missing) { setStatus(`Fill in the ${missing.label.toLowerCase()}.`); return; }
     if (type === 'wallpaper' && !next.image) { setStatus('Upload the pattern first: one repeat, cut so it tiles.'); return; }
     if (type === 'flooring' && unitNow === 'pack' && !specs.find(r => r.key === 'pack' && typeof r.value === 'number' && r.value > 0)) { setStatus('Fill in how much one pack covers, or sell it by the m².'); return; }
+    if (opens && make && size && strBlocked(strPiece(size, type, color, make))) { setStatus('Its rows don’t fit in it: make one shorter, or take one out.'); return; }
+    if (opens && make) next.make = make; else delete next.make;
     next.specs = specs.filter(r => r.value !== '' && r.key).map(({ key, label, value, unit: u, price: pr }) => ({ key, label, value, unit: u, price: pr, currency }));
     if (T.group !== 'furniture') next.model = null;
     const offer = { ...o, url: safeUrl(url.trim()), sku: sku.trim().slice(0, 40), price: oprice === '' ? null : Math.max(0, +oprice) };
@@ -405,6 +414,15 @@ function ShopProductDialog({ close, pid, vendorId }) {
         <Box><Button size="small" variant="outlined" startIcon={<PlusIcon size={16} />} data-ga="spec-add"
           onClick={() => setRows(rs => [...rs, { rid: 'r' + Math.random().toString(36).slice(2, 8), key: '', label: '', value: '', unit: '', price: '', own: true }])}>Add a spec</Button></Box>
         <Typography variant="body2" color="text.secondary">A price on a spec is for one of what the product is sold by. The product’s price comes before it, and your listing’s price before both.</Typography>
+
+        {opens && (
+          <Stack spacing={3}>
+            <Typography variant="subtitle2" component="h3">How it opens</Typography>
+            <Typography variant="body2" color="text.secondary">Its drawers and doors, from the top. People open them in its 3D view, from the Catalogue.</Typography>
+            {size ? <StructureEditor size={size} kind={type} color={color} make={make} onChange={setMake} />
+              : <Typography variant="body2" color="text.secondary">Fill in its width, depth and height first: its drawers and doors go inside them.</Typography>}
+          </Stack>
+        )}
 
         <Stack direction="row" spacing={3} sx={{ alignItems: 'center' }}>
           <ShopThumb p={{ image: p.image, color: color, type: 'photo' }} size={56} />

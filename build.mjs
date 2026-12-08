@@ -22,7 +22,7 @@ mkdirSync(DIST, { recursive: true });
 const LOGIC = ['runtime-local.js', 'runtime-aws.js', 'app-data.js', 'hardware.js', 'design.js', 'catalog.js', 'plans.js', 'kits.js', 'fits.js', 'social.js', 'analytics.js'];
 // The screens, in order: a file may use the names of the ones before it at load, and any of them at run time.
 const UI = ['store.jsx', 'theme.jsx', 'router.jsx', 'parts.jsx', 'dialogs.jsx', 'cards.jsx', 'account.jsx', 'pages/explore.jsx', 'pages/homes.jsx',
-  'pages/saved.jsx', 'pages/catalogue.jsx', 'pages/shop.jsx', 'pages/makers.jsx', 'pages/admin.jsx', 'studio/studio.jsx', 'studio/room.jsx', 'studio/walls.jsx', 'studio/pickers.jsx', 'studio/list.jsx', 'studio/design.jsx', 'studio/spaces.jsx', 'studio/props.jsx', 'studio/dialogs.jsx', 'guide/assembly.jsx', 'guide/drawing.jsx', 'guide/projector.jsx',
+  'pages/saved.jsx', 'pages/catalogue.jsx', 'pages/shop.jsx', 'pages/makers.jsx', 'pages/admin.jsx', 'studio/studio.jsx', 'studio/room.jsx', 'studio/walls.jsx', 'studio/pickers.jsx', 'studio/list.jsx', 'studio/design.jsx', 'studio/spaces.jsx', 'studio/props.jsx', 'studio/structure.jsx', 'studio/dialogs.jsx', 'guide/assembly.jsx', 'guide/drawing.jsx', 'guide/projector.jsx',
   'shell.jsx', 'boot.jsx'];
 const imports = `import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';

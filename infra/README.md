@@ -187,7 +187,7 @@ One table, keys `PK` and `SK`, and one index `GSI1`:
 | `USER#<owner>` | `VERS#<id>#<time>` | A version of a home: when, and who saved it | |
 | `VERDOC#<owner>#<id>#<time>` | `DOC` | That version's home | |
 | `SHOP#<sub>` | `SHOP` | A shop and its products | `SHOPS` / id |
-| `SETTING#<id>` | `SETTING` | One of Kobo's settings (`SETTINGS` in `lambda/api.mjs`: `affiliates`, the affiliate programmes; `explore`, Explore's seasons and ads). Everyone reads it, admins write it | |
+| `SETTING#<id>` | `SETTING` | One of Kobo's settings (`SETTINGS` in `lambda/api.mjs`: `affiliates`, the affiliate programmes; `explore`, Explore's seasons and ads; `services`, the Makers' services; `structures`, how IKEA's products open, by ref). Everyone reads it, admins write it | |
 | `USER#<sub>` | `RATED#<kind>#<owner>#<id>` | Someone's stars (1 to 5) for a published home or piece (`kind` home or piece) | |
 | `USER#<sub>` | `DESIGN#<yyyy-mm-dd>` | How many times someone asked DeepSeek for a design that day (`n`, at most 30); gone two days later (`expiresAt`) | |
 | `USER#<sub>` | `WALLET` | Their AI credits: the month the free ones belong to, `free`, `bought`, and `rev`, which every change expects as it read it | |

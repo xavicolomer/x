@@ -58,6 +58,19 @@ On the API: `GET /api/settings/{id}` (anyone) and `PUT /api/settings/{id}` (admi
 
 The rest of the app never reads specs directly: it asks `allProducts()`, which goes through each type's `view`. To add a type (boards, tools, tiles), add an entry to `TYPES`, and only add 3D or sums if the type needs them.
 
+## How a product opens (its structure)
+
+A piece of furniture (a dresser, bookcase, wardrobe or box: `SPEC_KINDS` in `src/design.js`) can carry the structure Kobo's own cabinets are built from: `make: { spec, runners?, hinges? }` on the product, where `spec` is a cabinet's design (its base, pulls and rows from the top; CLAUDE.md, "Describe it"). Nothing else of a Kobo cabinet's `make` is kept on a product: no boards, finish or maker's holes (`productMake`, `cleanCatalogProduct` in `src/catalog.js`). With one, its 3D view (How it's made, look only) opens its drawers and doors and the room draws it from the same structure; with none, it's shown in 3D only. Nothing is guessed from a product's name or size.
+
+- **A vendor's own product**: set in For shops, the product's "How it opens" section, and saved with the product.
+- **A catalogue Kobo copied in (IKEA's)**: set by an admin from the product's 3D view ("Set how it opens"), saved in `settings/structures` by the product's ref, at most 500 (`cleanStructures`, `saveStructure`). It's kept apart from the product because those catalogues are bundled: a copy saved through For shops would hide every later refresh of the bundled file. A product's own structure wins over the setting. Offline the setting is empty, so IKEA's products show in 3D only there. Set them from the shop's photos and assembly booklets, best sellers first.
+
+A row can be split into columns side by side (`fill: 'cells'`, 2 to 4: a chest with two drawers a row, drawers over doors, a wardrobe's two door bays), and an open or door row or column can have a hanging rail. For now only products' structures have either: Kobo can't give a split row's or a rail's screws, holes and parts on its own cabinets yet (the check `split-cut`).
+
+### Hanging rails
+
+A rail is drawn as a round bar across its row or column, in the middle of its depth: its centre `RAIL_DROP` (5 cm) under the board above and `RAIL_DIA` (25 mm) across (`src/design.js`). Both are Kobo's own drawing, from no maker's sheet: no rail in the hardware library yet, so nothing is bought, linked or screwed for it. What hangs under one is `hangFits` (from the bar's centre to the floor of its row or column), the owner's rule to write; until then Kobo's stand-in, from no source: nothing under 80 cm, shirts and jackets under 1.4 m, coats and dresses from there.
+
 ## Colour charts (ranges)
 
 A brand's whole colour chart would be thousands of products, too many to send as products: a vendor document keeps it as `ranges[]`, and the app turns each colour into a paint product and its offer when it reads the vendor (`cleanVendor`, `rangeProducts` in `src/catalog.js`). A range is colours that share everything but the colour:

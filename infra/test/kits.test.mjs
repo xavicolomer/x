@@ -25,11 +25,15 @@ vm.runInContext(`${data}\n${src('engine.js').replace('/*@@FINISH@@*/', src('fini
 this.__k = { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose, shopLines,
   cleanFinishLayers, finishPreset, finishPresetOf, finishColor, cleanMake, tinsFor, cleanRange, rangeProducts, TYPES, SHOP_SEEDS, finishLines,
   screwSpots, screwZ, partDrawings, cleanPartHoles, dragShelf, dragRow, designIds, cleanLayout, solveRows, rowMin, boardFrame, toPart, fromPart, holeMeets,
-  kitLoads, kallaxKit, pieceKit, designChecks, designCtx, lidStays, hwLid, lidWell };`, ctx);
+  kitLoads, kallaxKit, pieceKit, designChecks, designCtx, lidStays, hwLid, lidWell,
+  productKit, modelKit, viewKit, cleanCatalogProduct, cleanStructures, cleanVendor, allProducts, catalogueChanged, S,
+  doorLeaves, hangFits, railSpace, layCells, RAIL_DROP };`, ctx);
 const { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose, shopLines } = ctx.__k;
 const { cleanFinishLayers, finishPreset, finishPresetOf, finishColor, cleanMake, tinsFor, cleanRange, rangeProducts, TYPES, SHOP_SEEDS, finishLines } = ctx.__k;
 const { screwSpots, screwZ, partDrawings, cleanPartHoles, dragShelf, dragRow, designIds, cleanLayout, solveRows, rowMin, boardFrame, toPart, fromPart, holeMeets } = ctx.__k;
 const { kitLoads, pieceKit, designChecks, designCtx, lidStays, hwLid, lidWell } = ctx.__k;
+const { productKit, modelKit, viewKit, cleanCatalogProduct, cleanStructures, cleanVendor, allProducts, catalogueChanged } = ctx.__k;
+const { doorLeaves, hangFits, railSpace, layCells, RAIL_DROP } = ctx.__k;
 const plain = (x) => JSON.parse(JSON.stringify(x));             // the vm's arrays and objects are another realm's
 const basic = (id, extra = {}) => ({ ...BASICS.find(b => b.id === id), ...extra });
 const NL = (p) => hwRunner(pieceDesign(p), 0.018, 0.003).len;          // Kobo's basic boards: 18 mm pine, 3 mm hardboard
@@ -1010,4 +1014,163 @@ test('kits: what it can carry, part by part: the bookcase’s shelves, the chest
   assert.equal(kx.pieces.filter(pc => pc.carry === 'kx:cube').length, 2); assert.equal(kx.pieces.filter(pc => pc.carry === 'kx:top').length, 1);
   assert.equal(kl.lines[0].name, 'The top'); assert.match(kl.lines[0].text, /IKEA says the top carries 25 kg/);
   assert.equal(kitLoads(null, 'books'), null);
+});
+
+/* ---------- Every piece of furniture in the same 3D view, from one structure (catalog.js productMake, kits.js productKit) ---------- */
+const STRUCT = { base: { type: 'legs', h: 0.1 }, rows: [{ h: '1fr', fill: 'drawer' }, { h: '1fr', fill: 'drawer' }, { h: '1fr', fill: 'door', doors: 2 }] };
+const dims = [{ key: 'width', label: 'Width', value: 80, unit: 'cm' }, { key: 'depth', label: 'Depth', value: 45, unit: 'cm' }, { key: 'height', label: 'Height', value: 90, unit: 'cm' }];
+
+test('one structure on any product: furniture that is a box keeps it, cleaned, with only how it opens', () => {
+  const chest = cleanCatalogProduct({ id: 'b', type: 'dresser', specs: dims,
+    make: { spec: STRUCT, runners: 'push', hinges: 'nope', main: 'basic:board-pine18', finish: { layers: [{ kind: 'oil', coats: 2 }] }, parts: { top: { holes: [{ id: 'h1', u: 0.1, v: 0.1 }] } } } });
+  assert.deepEqual(Object.keys(chest.make).sort(), ['runners', 'spec']);               // no boards, finish or maker's holes: Kobo doesn't cut it
+  assert.deepEqual(plain(chest.make.spec.rows.map(r => r.fill)), ['drawer', 'drawer', 'door']);
+  assert.equal(cleanCatalogProduct({ id: 'a', type: 'sofa', make: { spec: STRUCT } }).make, undefined);         // a sofa has no structure
+  assert.equal(cleanCatalogProduct({ id: 'c', type: 'paint', make: { spec: STRUCT } }).make, undefined);
+  assert.equal(cleanCatalogProduct({ id: 'd', type: 'wardrobe', make: { spec: { rows: [] } } }).make, undefined);  // no rows: none
+  assert.equal(cleanCatalogProduct({ id: 'e', type: 'wardrobe', make: { spec: { rows: [{ fill: 'drawer' }] } } }).make.spec.rows[0].h, '1fr');
+});
+
+test('structures an admin sets: by a shop product\'s ref, cleaned, at most 500', () => {
+  const st = cleanStructures({ products: { 'shop:ikea-es:ikea-1': { spec: STRUCT, hinges: 'push' }, 'basic:dresser': { spec: STRUCT }, 'shop:ikea-es:ikea-2': { spec: 'no' },
+    'shop:bad id:x': { spec: STRUCT }, ['__proto__']: { spec: STRUCT } } });
+  assert.deepEqual(Object.keys(st.products), ['shop:ikea-es:ikea-1']);
+  assert.equal(st.products['shop:ikea-es:ikea-1'].hinges, 'push');
+  assert.deepEqual(plain(cleanStructures(null)), { products: {} });
+  assert.deepEqual(plain(cleanStructures({ products: [] })), { products: {} });
+  const many = Object.fromEntries(Array.from({ length: 600 }, (_, i) => [`shop:v:p${i}`, { spec: STRUCT }]));
+  assert.equal(Object.keys(cleanStructures({ products: many }).products).length, 500);
+});
+
+test('the catalogue: a structure set for a product reaches it, a product that can\'t have one ignores it, and a vendor\'s own wins', () => {
+  const S = ctx.__k.S, own = { rows: [{ h: '1fr', fill: 'open' }] };
+  S.shops.set('ikea-es', cleanVendor({ name: 'IKEA', curated: true, products: [{ id: 'ikea-1', kind: 'dresser', name: 'Chest', w: 0.8, d: 0.48, h: 1, url: 'https://www.ikea.com/es/es/p/x' },
+    { id: 'ikea-2', kind: 'sofa', name: 'Sofa', w: 2, d: 0.9, h: 0.8 }] }, 'ikea-es'));
+  S.shops.set('v1', cleanVendor({ name: 'Maker', products: [{ id: 'own', type: 'dresser', name: 'Own', specs: dims, make: { spec: own } }], offers: [{ productId: 'own', url: 'https://maker.example/own' }] }, 'v1'));
+  S.structures = cleanStructures({ products: { 'shop:ikea-es:ikea-1': { spec: STRUCT }, 'shop:ikea-es:ikea-2': { spec: STRUCT }, 'shop:v1:own': { spec: STRUCT } } });
+  catalogueChanged();
+  try {
+    const all = allProducts(), get = (r) => all.find(p => p.ref === r);
+    assert.equal(get('shop:ikea-es:ikea-1').make.spec.rows.length, 3);
+    assert.equal(get('shop:ikea-es:ikea-2').make, undefined);
+    assert.deepEqual(plain(get('shop:v1:own').make.spec.rows.map(r => r.fill)), ['open']);
+    assert.equal(viewKit(get('shop:ikea-es:ikea-1')).moves.length, 4);                // two drawers and two doors, as for a Kobo cabinet
+  } finally { S.shops.clear(); S.structures = { products: {} }; catalogueChanged(); }
+});
+
+test('a product you buy opens from its structure: its moves, with none of Kobo\'s screws, holes, steps, Shopping or loads', () => {
+  const p = { ref: 'shop:v:chest', kind: 'dresser', name: 'Chest', w: 0.8, d: 0.45, h: 0.9, color: '#ffffff', price: 199, make: { spec: STRUCT } };
+  const kit = productKit(p), full = cabinetKit(p);
+  assert.ok(kit.lookOnly);
+  assert.equal(kit.moves.length, full.moves.length);
+  assert.deepEqual(plain(kit.moves.map(m => m.kind)), ['slide', 'slide', 'swing', 'swing']);
+  for (let i = 0; i < kit.moves.length; i++) assert.ok(kit.pieces.some(pc => pc.act === i), `move ${i} has its pieces`);
+  assert.ok(full.pieces.some(pc => pc.role === 'screw'));
+  assert.ok(!kit.pieces.some(pc => pc.role === 'screw' || pc.role === 'bracket'));
+  assert.ok(kit.pieces.every(pc => !pc.holes.length && !pc.marks.length));
+  assert.deepEqual([kit.steps.length, kit.parts.length, kit.supplies.length, kit.partList], [0, 0, 0, null]);
+  assert.equal(kitLoads(kit, 'books'), null);
+  assert.equal(kit.finish, '#ffffff');
+  // the 3D view of anything: How it's made for a Kobo cabinet, this for a product with a structure
+  assert.ok(viewKit(basic('dresser')).steps.length > 0);
+  assert.ok(viewKit(p).lookOnly);
+});
+
+test('a piece with no structure is shown in 3D only: as the room draws it, one piece per colour, nothing moving', async () => {
+  const P = { count: 3, getX: () => 0, getY: () => 0, getZ: () => 0 };
+  const geo = () => { const g = { index: null, attributes: { position: P, normal: P }, clone: () => g, applyMatrix4: () => g, dispose() {} }; return g; };
+  const mesh = (hex) => ({ isMesh: true, geometry: geo(), material: { color: { getHexString: () => hex } }, matrixWorld: { clone: () => ({}) } });
+  const meshes = [mesh('aaaaaa'), { isMesh: false }, mesh('aaaaaa'), mesh('bbbbbb')], was = ctx.previewObject;
+  ctx.previewObject = async () => ({ updateMatrixWorld() {}, traverse: (f) => meshes.forEach(f) });
+  try {
+    const kit = await modelKit({ kind: 'sofa', name: 'Sofa', w: 2, d: 0.9, h: 0.8, color: '#aaaaaa' });
+    assert.ok(kit.lookOnly && kit.model);
+    assert.deepEqual(plain(kit.pieces.map(pc => [pc.role, pc.tint])), [['model', '#aaaaaa'], ['model', '#bbbbbb']]);
+    assert.deepEqual([kit.moves.length, kit.steps.length], [0, 0]);
+    const sofa = await viewKit({ kind: 'sofa', name: 'Sofa', w: 2, d: 0.9, h: 0.8, make: { spec: STRUCT } });      // a sofa's structure is ignored
+    assert.ok(sofa.model);
+  } finally { ctx.previewObject = was; }
+});
+
+/* Container and content: a row split side by side into columns, and hanging rails. Only a product's structure has them; a row with
+   neither is one column across the inside, and builds as it always did (every test above). */
+const SPLIT = { base: { type: 'none' }, rows: [
+  { h: '1fr', fill: 'cells', cells: [{ w: '1fr', fill: 'drawer' }, { w: '1fr', fill: 'drawer' }] },
+  { h: '1fr', fill: 'cells', cells: [{ w: '1fr', fill: 'drawer' }, { w: '1fr', fill: 'drawer' }] },
+  { h: '2fr', fill: 'cells', cells: [{ w: 0.3, fill: 'open' }, { w: '1fr', fill: 'door', doors: 1, hinge: 'right' }] }] };
+const splitP = (spec = SPLIT, extra = {}) => ({ ref: 'shop:v:split', kind: 'dresser', name: 'Split', w: 1.0, d: 0.5, h: 1.0, color: '#ffffff', price: 1, make: { spec }, ...extra });
+
+test('a split row: its columns cleaned, one column is a plain row again, and a rail takes the place of shelves', () => {
+  const lay = plain(cleanLayout({ rows: [{ h: 0.4, fill: 'cells', led: true, cells: [{ w: '2fr', fill: 'door', shelves: 2, rail: true, doors: 3 }, { w: 'x', fill: 'bin' }, {}, {}, { fill: 'drawer' }] }] }));
+  assert.deepEqual(lay.rows[0], { h: 0.4, fill: 'cells', cells: [{ w: '2fr', fill: 'door', rail: true }, { w: '1fr', fill: 'open' }, { w: '1fr', fill: 'open' }, { w: '1fr', fill: 'open' }], led: true });
+  assert.deepEqual(plain(cleanLayout({ rows: [{ h: '1fr', fill: 'cells', cells: [{ w: 0.5, fill: 'door', shelves: 2 }] }] })).rows[0], { h: '1fr', fill: 'door', shelves: 2 });
+  assert.deepEqual(plain(cleanLayout({ rows: [{ h: '1fr', fill: 'door', shelves: 2, rail: true }] })).rows[0], { h: '1fr', fill: 'door', rail: true });
+  assert.deepEqual(plain(cleanLayout({ rows: [{ h: '1fr', fill: 'drawer', rail: true }] })).rows[0], { h: '1fr', fill: 'drawer' }, 'a drawer has no rail');
+});
+
+test('solveRows: a row not split is one column across the inside; a split one shares what its boards leave, set widths first', () => {
+  const s = pieceDesign(splitP()), t = 0.018, lay = plain(solveRows(s, t)), iw = 1.0 - 2 * t;
+  const one = plain(solveRows(pieceDesign(basic('dresser')), t));
+  const iw1 = basic('dresser').w - 2 * t;
+  for (const r of one.rows) { assert.equal(r.cells.length, 1); assert.ok(Math.abs(r.cells[0].x0 + iw1 / 2) < 1e-9 && Math.abs(r.cells[0].x1 - iw1 / 2) < 1e-9); assert.deepEqual(r.vdivs, []); }
+  const [a, b] = lay.rows[0].cells;
+  assert.ok(Math.abs((a.x1 - a.x0) - (iw - t) / 2) < 1e-9 && Math.abs(b.x0 - (a.x1 + t)) < 1e-9 && Math.abs(b.x1 - iw / 2) < 1e-9);
+  const [o, dr] = lay.rows[2].cells;
+  assert.ok(Math.abs((o.x1 - o.x0) - 0.3) < 1e-9 && Math.abs((dr.x1 - dr.x0) - (iw - t - 0.3)) < 1e-9, 'the set width first, the share takes the rest');
+  // two rows of drawers split alike stack on their runners; under them, an open-and-door row has a board between
+  assert.deepEqual(lay.dividers.map(v => v.after), [1]);
+  const odd = plain(solveRows(pieceDesign(splitP({ ...SPLIT, rows: [SPLIT.rows[0], { h: '1fr', fill: 'cells', cells: [{ w: 0.3, fill: 'drawer' }, { w: '1fr', fill: 'drawer' }] }, SPLIT.rows[2]] })), t));
+  assert.deepEqual(odd.dividers.map(v => v.after), [0, 1], 'columns that don\'t match need the board between');
+  const plainDrawer = plain(solveRows(pieceDesign(splitP({ ...SPLIT, rows: [{ h: '1fr', fill: 'drawer' }, SPLIT.rows[1], SPLIT.rows[2]] })), t));
+  assert.deepEqual(plainDrawer.dividers.map(v => v.after), [0, 1], 'a plain row of drawers is one column');
+  // a door in a column is the column's width
+  const leaves = plain(doorLeaves(s, solveRows(s, t).rows[2].cells[1], t));
+  assert.equal(leaves.length, 1);
+  assert.ok(leaves[0].x0 > dr.x0 && leaves[0].x1 < dr.x1 && leaves[0].side === 'right');
+});
+
+test('kits: a split row has a board between each two columns, drawers sized to their column, and a move for each drawer and door', () => {
+  const kit = cabinetKit(splitP()), t = 0.018, gap = hwRunner(pieceDesign(splitP()), t, 0.003).gap;
+  const divs = kit.pieces.filter(pc => /^div:/.test(pc.key || ''));
+  assert.deepEqual(plain(divs.map(pc => pc.key)), ['div:r1:0', 'div:r2:0', 'div:r3:0']);
+  assert.deepEqual(plain(kit.moves.map(m => [m.kind, m.name])), [['slide', 'Left drawer, top row'], ['slide', 'Right drawer, top row'],
+    ['slide', 'Left drawer, row 2'], ['slide', 'Right drawer, row 2'], ['swing', 'Right door, bottom row']]);
+  const iw = 1.0 - 2 * t, cw = (iw - t) / 2;
+  for (const id of ['r1c0', 'r1c1', 'r2c0', 'r2c1']) {
+    const side = kit.pieces.find(pc => pc.key === `drawer:${id}:side-l`), face = kit.pieces.find(pc => pc.key === `drawer:${id}:face`);
+    assert.ok(side && face, id);
+    assert.ok(Math.abs(face.frame.s[0] - (cw - 0.004)) < 1e-6, `${id}: its front is its column’s width`);
+  }
+  // the right drawers' runners are screwed to the board between, not to the side
+  const right = kit.pieces.filter(pc => pc.role === 'screw' && pc.group === 'drawer:r1c0:runner');
+  assert.ok(right.length > 0);
+  const div = kit.pieces.find(pc => pc.key === 'div:r1:0');
+  assert.ok(div.holes.some(o => o.kind === 'fit'), 'the board between takes the runners’ screws');
+  // a product: the same, to look at
+  const look = productKit(splitP());
+  assert.equal(look.moves.length, 5);
+  assert.ok(look.pieces.some(pc => pc.key === 'div:r3:0'));
+});
+
+test('kits: a hanging rail is a bar across its column, under the board above; what hangs there is hangFits’', () => {
+  const spec = { base: { type: 'none' }, rows: [{ h: 0.3, fill: 'open' }, { h: '1fr', fill: 'cells', cells: [{ w: '1fr', fill: 'door', rail: true }, { w: '1fr', fill: 'open', rail: true }] }] };
+  const p = splitP(spec, { kind: 'wardrobe', h: 2.0 }), kit = cabinetKit(p), t = 0.018;
+  const bars = kit.pieces.filter(pc => pc.role === 'bar');
+  assert.equal(bars.length, 2);
+  const lay = solveRows(pieceDesign(p), t), c = lay.rows[1].cells[0];
+  assert.ok(Math.abs(bars[0].mat.t[1] - (c.y1 - RAIL_DROP)) < 1e-9 && Math.abs(bars[0].mat.t[0] - (c.x0 + c.x1) / 2) < 1e-9);
+  assert.equal(hangFits(railSpace(c)), 'long');
+  assert.equal(hangFits(0.5), null);
+  assert.equal(hangFits(1.0), 'short');
+  assert.equal(productKit(p).pieces.filter(pc => pc.role === 'bar').length, 2, 'a product shows its rails');
+});
+
+test('design: columns that don\'t fit and a rail too low are said; Kobo won\'t cut either yet', () => {
+  const ctx2 = (p) => { const s = pieceDesign(p); return designChecks(s, designCtx(s)).map(c => c.code); };
+  const codes = ctx2(splitP());
+  assert.ok(codes.includes('split-cut'));
+  assert.ok(!codes.includes('cells-fit'));
+  assert.ok(ctx2(splitP({ base: { type: 'none' }, rows: [{ h: '1fr', fill: 'cells', cells: [{ w: 0.9, fill: 'open' }, { w: '1fr', fill: 'open' }] }] })).includes('cells-fit'));
+  assert.ok(ctx2(splitP({ base: { type: 'none' }, rows: [{ h: '1fr', fill: 'open', rail: true }, { h: '1fr', fill: 'open' }] })).includes('rail-short'));
+  assert.ok(!ctx2(basic('dresser')).includes('split-cut'), 'Kobo’s own pieces, as they were');
 });

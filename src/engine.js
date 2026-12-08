@@ -422,11 +422,17 @@ function buildCabinet(p) {
   put(g, box(w - 2 * t, t, d, m), 0, b + t / 2, 0);
   put(g, box(w - 2 * t, H - 2 * t, 0.006, inside), 0, b + H / 2, -d / 2 + 0.003);
   for (const dv of lay.dividers) put(g, box(w - 2 * t, t, d - 0.01, m), 0, (dv.y0 + dv.y1) / 2, 0.005);
-  const pull = !runnerOf(p).push && s.pull !== 'none' ? hwPull(s.pull, w - 2 * t - 0.004) : null, metal = paintM('#8c8a86', 0.35);
+  const drawerPull = !runnerOf(p).push && s.pull !== 'none', metal = paintM('#8c8a86', 0.35);
   const doorPull = !(HINGES[s.hinges] || HINGES.soft).push && s.pull !== 'none';
-  for (const r of lay.rows) {
+  // a split row's boards between its columns, set back like the shelves
+  for (const r of lay.rows) for (const v of r.vdivs) put(g, box(t, r.h, d - 0.01, m), (v.x0 + v.x1) / 2, (r.y0 + r.y1) / 2, 0.005);
+  // each row's columns (a row not split is one across the inside, rowCells): x is a column's centre, cw its width
+  for (const r of layCells(lay)) {
+    const x = (r.x0 + r.x1) / 2, cw = r.x1 - r.x0, pull = drawerPull ? hwPull(s.pull, cw - 0.004) : null;
+    // a hanging rail under the board above, across the column, in the middle of the inside's depth (RAIL_DROP, RAIL_DIA)
+    if (r.rail) put(g, new THREE.Mesh(new THREE.CylinderGeometry(RAIL_DIA / 2, RAIL_DIA / 2, cw, 16).rotateZ(Math.PI / 2), metal), x, r.y1 - RAIL_DROP, (designCtx(s).tb - (r.fill === 'door' ? t : 0)) / 2);
     if (r.fill === 'door') {
-      put(g, box(w - 2 * t, r.h, 0.004, inside, false), 0, (r.y0 + r.y1) / 2, d / 2 - t - 0.002);       // what the gaps round the doors show
+      put(g, box(cw, r.h, 0.004, inside, false), x, (r.y0 + r.y1) / 2, d / 2 - t - 0.002);       // what the gaps round the doors show
       // each leaf (a door, a flap, a folding door's two), and the knob or handle on the leaves that have one: by a door's free edge,
       // up it; across a flap's top
       for (const lf of doorLeaves(s, r, t)) {
@@ -442,13 +448,13 @@ function buildCabinet(p) {
     }
     // a closed row's fixed front, inset between the sides and flush with their front edges (cabinetKit's Q, or the letter after the
     // doors')
-    if (r.fill === 'closed') { put(g, box(w - 2 * t, r.h, t, m), 0, (r.y0 + r.y1) / 2, d / 2 - t / 2); continue; }
+    if (r.fill === 'closed') { put(g, box(cw, r.h, t, m), x, (r.y0 + r.y1) / 2, d / 2 - t / 2); continue; }
     if (r.fill !== 'drawer') continue;
     const y = (r.y0 + r.y1) / 2;
-    put(g, box(w - 2 * t - 0.004, r.h - 0.004, t, m), 0, y, d / 2 - t / 2);
-    put(g, box(w - 2 * t, r.h, 0.004, inside, false), 0, y, d / 2 - t - 0.002);          // what the gaps round a front show
-    if (pull && s.pull === 'handle') put(g, new THREE.Mesh(handleGeo(pull.centres, pull.proj), metal), 0, r.y1 - HANDLE_DROP, d / 2);
-    else if (pull) put(g, new THREE.Mesh(new THREE.CylinderGeometry(pull.dia / 2, pull.dia / 2, pull.proj, 16).rotateX(Math.PI / 2), dark), 0, y, d / 2 + pull.proj / 2);
+    put(g, box(cw - 0.004, r.h - 0.004, t, m), x, y, d / 2 - t / 2);
+    put(g, box(cw, r.h, 0.004, inside, false), x, y, d / 2 - t - 0.002);          // what the gaps round a front show
+    if (pull && s.pull === 'handle') put(g, new THREE.Mesh(handleGeo(pull.centres, pull.proj), metal), x, r.y1 - HANDLE_DROP, d / 2);
+    else if (pull) put(g, new THREE.Mesh(new THREE.CylinderGeometry(pull.dia / 2, pull.dia / 2, pull.proj, 16).rotateX(Math.PI / 2), dark), x, y, d / 2 + pull.proj / 2);
   }
   if (s.base.type === 'legs') for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.015, b, 14), m);
@@ -467,7 +473,7 @@ function buildCabinet(p) {
     const pw = (led.profile && hwNum(led.profile.w)) || 0.018, ph = (led.profile && hwNum(led.profile.h)) || 0.011, glow = paintM('#eeede9', 0.4);
     const color = new THREE.Color(...LAMP_TONES[led.tone][2]);
     for (const r of lay.rows) if (r.led) {
-      const z = (r.fill === 'door' ? d / 2 - t : d / 2) - 0.02 - pw / 2;
+      const z = (r.cells.some(c => c.fill === 'door') ? d / 2 - t : d / 2) - 0.02 - pw / 2;
       put(g, box(led.len, ph, pw, glow, false), 0, r.y1 - ph / 2, z).userData.strip = { mat: glow, color, y: r.y1 - ph, z, len: led.len, h: r.h };
     }
   }
@@ -643,6 +649,9 @@ function buildSpace(p) {
 const BUILD = { sofa: buildSofa, bed: buildBed, cot: buildCot, wardrobe: buildWardrobe, dresser: buildDresser, bookcase: buildBookcase,
   table: buildTable, chair: buildChair, lamp: buildLamp, rug: buildRug, plant: buildPlant, box: buildBox, [SPACE_KIND]: buildSpace };
 const assetUrl = (id) => blobSrc('/_blob/' + id);
+/* What draws a piece: its structure when it has one (a Kobo cabinet, or a product you buy whose structure is set: design.js, SPEC_KINDS),
+   else its kind's builder. A shop's 3D model still replaces it in the room (buildItem): the structure is what opens, in its 3D view. */
+const builderOf = (p) => (p.make && p.make.spec && SPEC_KINDS.has(p.kind) ? buildCabinet : BUILD[p.kind] || buildBox);
 
 /* Shop 3D models (glTF), scaled to the product's measured size and stood on the floor. */
 const gltfCache = new Map();
@@ -705,7 +714,7 @@ function mouldingPiece(m, color) {
 async function previewObject(p) {
   if (p.kind === 'moulding' && p.moulding) return mouldingPiece(p.moulding, p.color);
   if (p.model) { try { return fitModel(await loadModel(p.model), p); } catch (e) { /* drawn by its builder instead */ } }
-  const g = new THREE.Group(); g.add((BUILD[p.kind] || buildBox)(p)); return g;
+  const g = new THREE.Group(); g.add(builderOf(p)(p)); return g;
 }
 function productPreview(p, view = '3q') {
   const key = [p.ref, view, p.kind, p.w, p.d, p.h, p.color, p.model, p.moulding && JSON.stringify(p.moulding), p.make && JSON.stringify(p.make)].join('|');
@@ -767,7 +776,7 @@ function buildItem(it, room) {
   const g = new THREE.Group();
   g.userData.itemId = it.id;
   const p = it.p;
-  g.add((BUILD[p.kind] || buildBox)(p));
+  g.add(builderOf(p)(p));
   if (p.model) loadModel(p.model).then(src => {
     if (meshes.get(it.id) !== g) return;
     disposeTree(g); g.clear(); g.add(fitModel(src, p));

@@ -213,6 +213,13 @@ test('ratings: a rating that lands in between is read again, not lost', async ()
   assert.deepEqual(JSON.parse(r.body), { sum: 6, count: 2, stars: 5 });
 });
 
+test('settings: structures (how copied-in catalogues’ products open) is one of them, admins only', async () => {
+  const h = setup(), doc = { products: { 'shop:ikea-es:ikea-1': { spec: { rows: [{ h: '1fr', fill: 'drawer' }] } } } };
+  assert.equal((await call(h, 'PUT /api/settings/{id}', { params: { id: 'structures' }, body: { doc }, user: as('ana') })).status, 403);
+  assert.equal((await call(h, 'PUT /api/settings/{id}', { params: { id: 'structures' }, body: { doc }, user: as('kobo-admin', 'Admin', '[admins]') })).status, 200);
+  assert.deepEqual(JSON.parse((await call(h, 'GET /api/settings/{id}', { params: { id: 'structures' } })).body.doc), doc);
+});
+
 test('settings: explore (the hero and the ads) is one of them', async () => {
   const h = setup(), doc = { seasons: [], ads: [] };
   assert.equal((await call(h, 'PUT /api/settings/{id}', { params: { id: 'explore' }, body: { doc }, user: as('ana') })).status, 403);
