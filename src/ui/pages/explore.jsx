@@ -78,7 +78,7 @@ function Hero({ season, picks }) {
 
 /* ---------- An author's page ----------
    Their avatar and name, how many projects, their stars all together and how many times their projects were saved, then the
-   projects, newest first. #by=kobo is Kobo's own (pieces published as Kobo). */
+   projects, newest first. #by=kobo is Kobo's own (pieces and homes published as Kobo). */
 function AuthorPage({ route }) {
   useExploreData();
   const owner = route.owner, kobo = owner === 'kobo';
@@ -94,7 +94,7 @@ function AuthorPage({ route }) {
         <Box sx={{ minWidth: 0 }}>
           <Typography variant="display" sx={{ fontSize: { xs: 30, sm: 38 } }}>{a.name || ' '}</Typography>
           <Typography color="text.secondary" sx={{ mt: 1 }}>{facts}</Typography>
-          {kobo && <Typography color="text.secondary" sx={{ mt: 1, maxWidth: 620 }}>Kobo’s own designs. Nobody has built them yet: each comes with its parts, its cut plan and what it costs to make.</Typography>}
+          {kobo && <Typography color="text.secondary" sx={{ mt: 1, maxWidth: 620 }}>Kobo’s own designs and example rooms. Nobody has built the designs yet: each comes with its parts, its cut plan and what it costs to make.</Typography>}
         </Box>
       </Stack>
       {list.length ? <CardGrid>{list.map(x => <ProjectCard key={`${x.type}|${x.owner}|${x.id}`} x={x} />)}</CardGrid>

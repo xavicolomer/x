@@ -452,7 +452,8 @@ function StudioBar() {
 }
 /* Whose published home it is: their chip, linking to their page. */
 function StudioOwner() {
-  const x = { type: 'home', owner: studio.owner, id: studio.id, r: {} };
+  const sum = (S.homes.get(studio.owner) || []).find(s => s.id === studio.id);      // the published list says when it's Kobo's
+  const x = { type: 'home', owner: studio.owner, id: studio.id, r: { house: !!(sum && sum.house) && piecesOn() } };
   return <AuthorChip x={x} />;
 }
 const whenText = (t) => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -481,6 +482,12 @@ function StudioActions() {
   if (S.cloud && S.cloud.feedback) add('st-feedback', 'Send feedback…', () => feedbackDialog());
   if (edit && !st.share && !st.version) {
     if (h.published && S.isAdmin) add('st-feature', 'Feature on Explore…', () => featureDialog({ kind: 'home', owner: S.uid, id: st.id, name: h.name }));
+    // an admin's home can go out as Kobo's own (an example room): kept with the home, it shows from its next publish
+    if (S.isAdmin && piecesOn()) add('st-kobo', h.asKobo ? 'Publish under my name' : 'Publish as Kobo', () => {
+      if (h.asKobo) delete h.asKobo; else h.asKobo = true;
+      changed();
+      toast(h.asKobo ? `It shows as Kobo’s ${h.published ? 'from its next update in Explore' : 'when you publish it'}.` : `It shows under your name ${h.published ? 'from its next update in Explore' : 'when you publish it'}.`);
+    });
     if (h.published) add('st-unpub', 'Take out of Explore', async () => { try { await unpublish(st.id); toast('Taken out of Explore. It’s still in My homes.'); } catch (er) { toast('Couldn’t unpublish. Try again.'); } render(); });
   }
   if (!edit && !st.version && !st.share && S.isAdmin) {
@@ -538,7 +545,7 @@ async function copyToMine() {
   const st = studio; if (!st) return;
   if (st.mode === 'edit') flushSave();
   const id = newId('r'), copy = cleanHome(JSON.parse(JSON.stringify(st.home)));
-  copy.name = ('Copy of ' + st.home.name).slice(0, 60); copy.published = false; copy.cover = null; delete copy.coverPicked; unlinkPieces(copy); copy.recent = [];
+  copy.name = ('Copy of ' + st.home.name).slice(0, 60); copy.published = false; copy.cover = null; delete copy.coverPicked; delete copy.asKobo; unlinkPieces(copy); copy.recent = [];
   copy.from = { owner: st.owner || S.uid, id: st.id, name: st.home.name };
   await saveDraft(id, copy); toast('Copied to My homes. Change the sizes to match yours.'); openEditor(id);
 }

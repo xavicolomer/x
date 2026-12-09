@@ -99,9 +99,9 @@ function awsRuntime(cfg) {
       if (kind === 'homes') {
         const r = await api('GET', '/homes'), by = new Map();
         for (const h of r.homes || []) {
-          if (h.ownerName) names.set(h.owner, h.ownerName);
+          if (h.ownerName && !h.house) names.set(h.owner, h.ownerName);      // one published as Kobo doesn't name its admin
           if (!by.has(h.owner)) by.set(h.owner, { rooms: [] });
-          by.get(h.owner).rooms.push({ ...(h.summary || {}), id: h.id, rating: h.rating || null, saves: h.saves || 0 });     // the server's total, never the owner's
+          by.get(h.owner).rooms.push({ ...(h.summary || {}), id: h.id, rating: h.rating || null, saves: h.saves || 0, house: !!h.house });     // the server's total and mark, never the owner's
         }
         cache.homes = by;
       } else if (kind === 'shops') {
@@ -135,7 +135,7 @@ function awsRuntime(cfg) {
     return {
       id: path.split('/').pop(), path,
       async get() {
-        if (r.kind === 'home') { try { const x = await api('GET', `/homes/${encodeURIComponent(r.owner)}/${encodeURIComponent(r.id)}`); if (x.ownerName) names.set(r.owner, x.ownerName); return snap(r.id, parse(x.doc) || undefined); } catch (e) { if (e.status === 404) return snap(r.id, undefined); throw e; } }
+        if (r.kind === 'home') { try { const x = await api('GET', `/homes/${encodeURIComponent(r.owner)}/${encodeURIComponent(r.id)}`); if (x.ownerName && !x.house) names.set(r.owner, x.ownerName); return snap(r.id, parse(x.doc) || undefined); } catch (e) { if (e.status === 404) return snap(r.id, undefined); throw e; } }
         if (r.kind === 'draft') return snap(r.id, cache.drafts && cache.drafts.get(r.id));
         if (r.kind === 'shop') return snap(r.id, cache.shops && cache.shops.get(r.id));
         if (r.kind === 'setting') { const x = await api('GET', `/settings/${encodeURIComponent(r.id)}`); return snap(r.id, (x.doc && parse(x.doc)) || undefined); }
@@ -147,7 +147,7 @@ function awsRuntime(cfg) {
           const res = await api('PUT', `/me/drafts/${encodeURIComponent(r.id)}`, { doc: data, baseRev: revs.get(r.id) || 0 });
           revs.set(r.id, res.rev); return;
         }
-        if (r.kind === 'home') { await api('PUT', `/homes/${encodeURIComponent(r.id)}`, { home: data, summary: roomSummary(cleanHome(data), r.id) }); refresh('homes'); return; }
+        if (r.kind === 'home') { await api('PUT', `/homes/${encodeURIComponent(r.id)}`, { home: data, summary: roomSummary(cleanHome(data), r.id), asKobo: data.asKobo === true }); refresh('homes'); return; }
         if (r.kind === 'homeList') { refresh('homes'); return; }           // the server keeps the published list
         if (r.kind === 'shop') { await api('PUT', r.id === me() ? '/shops/me' : `/shops/${encodeURIComponent(r.id)}`, { doc: data }); refresh('shops'); return; }
         if (r.kind === 'setting') { await api('PUT', `/settings/${encodeURIComponent(r.id)}`, { doc: data }); return; }

@@ -16,7 +16,7 @@ const money = (v, cur) => v.toLocaleString(undefined, { style: 'currency', curre
 const pieceCount = (r) => r.items.filter(i => i.p.kind !== SPACE_KIND).length;
 const cleanSummary = (x, owner) => ({ id: str(x.id, 60), owner, name: str(x.name, 60, 'Room'), w: num(x.w, 1, 15, 3), l: num(x.l, 1, 15, 3), h: num(x.h, 2, 5, 2.5),
   cover: ASSET.test(x.cover || '') ? x.cover : null, items: num(x.items, 0, 9999, 0), rooms: num(x.rooms, 1, 99, 1), area: num(x.area, 0, 10000, num(x.w, 1, 15, 3) * num(x.l, 1, 15, 3)), shops: Array.isArray(x.shops) ? x.shops.slice(0, 6).map(s => str(s, 60)) : [],
-  total: num(x.total, 0, 1e8, 0), updatedAt: num(x.updatedAt, 0, 1e14, 0), rating: cleanRating(x.rating), saves: saveCount(x.saves) });
+  total: num(x.total, 0, 1e8, 0), updatedAt: num(x.updatedAt, 0, 1e14, 0), rating: cleanRating(x.rating), saves: saveCount(x.saves), house: x.house === true && piecesOn() });     // house: the server's mark, on the web only
 
 /* ---------- Explore ---------- */
 /* How Top ranks a project from its ratings ({ sum, count }: everyone's stars added up, and how many people rated it). Higher first.
@@ -66,10 +66,10 @@ function accessNote() {
   return '';
 }
 /* An author's page (#by=<owner>, or kobo for Kobo's own): their projects, newest first, and their numbers together. A person's page
-   leaves out what they published as Kobo, as Explore shows those by Kobo. */
+   leaves out the pieces and homes they published as Kobo, as Explore shows those by Kobo. */
 function authorProjects(owner) {
   const kobo = owner === 'kobo';
-  const mine = exploreList().filter(x => (kobo ? x.type === 'piece' && x.r.house : x.owner === owner && !(x.type === 'piece' && x.r.house))).sort((a, b) => b.at - a.at);
+  const mine = exploreList().filter(x => (kobo ? !!x.r.house : x.owner === owner && !x.r.house)).sort((a, b) => b.at - a.at);
   const rated = mine.filter(x => x.rating && x.rating.count);
   return { list: mine, votes: rated.reduce((t, x) => t + x.rating.count, 0), stars: rated.reduce((t, x) => t + x.rating.sum, 0), saves: mine.reduce((t, x) => t + (x.r.saves || 0), 0) };
 }

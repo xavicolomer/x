@@ -35,7 +35,7 @@
    checks it too. An invite's link holds a random token; the table keeps only its SHA-256, so the table alone opens nothing.
    Roles: the owner does everything; 'edit' opens, saves, and sees and restores versions; 'view' opens. Only the owner shares.
    Vendors (the Cognito group vendors, and admins): only they list products (For shops) and sell a piece, with links to where
-   they sell it made or as a kit. Anyone signed in publishes homes and pieces; admins can publish a piece as Kobo (HOUSE).
+   they sell it made or as a kit. Anyone signed in publishes homes and pieces; admins can publish either as Kobo (HOUSE).
    Ratings: 1 to 5 stars, one per person per home or piece, changed or taken back at any time; nobody rates their own. A rating and
    its project's total change together (one transaction, conditional on the total as it was read), and the lists of homes and
    pieces carry each total, set here and never from the owner's summary. Totals outlive unpublishing, so publishing again keeps them.
@@ -90,8 +90,8 @@ export const BUILTIN_SHOPS = [['ikea-es', ikea], ['servei-estacio', serveiEstaci
 export const SETTINGS = new Set(['affiliates', 'explore', 'services', 'structures']);
 /* Feedback: what people tell Kobo from the app, signed in (with their account) or not; only admins read it and mark it done. */
 const FEEDBACK_KINDS = new Set(['idea', 'problem', 'praise', 'privacy', 'other']), MAX_FEEDBACK = 2000, MAX_FEEDBACK_LIST = 500;
-/* Kobo's own projects: an admin can publish a piece as Kobo (asKobo), shown by HOUSE instead of their name and marked house; it stays
-   theirs to update or take out. Nobody else is ever shown by that name: a person whose name is it shows as Someone. */
+/* Kobo's own projects: an admin can publish a piece or a home as Kobo (asKobo), shown by HOUSE instead of their name and marked house;
+   it stays theirs to update or take out. Nobody else is ever shown by that name: a person whose name is it shows as Someone. */
 const HOUSE = 'Kobo', HOUSE_NAME = /^[\s\p{P}\p{S}]*kobo[\s\p{P}\p{S}]*$/iu;
 /* What can be rated, and the sort key of its published item. */
 const KINDS = { home: 'HOME', piece: 'PIECE' };
@@ -463,11 +463,11 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
         // ----- public reads -----
         case 'GET /api/homes': {
           const [items, t, sv] = await Promise.all([queryAll({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :p', ExpressionAttributeValues: { ':p': 'PUBLISHED' }, ScanIndexForward: false }), totals('home'), saveTotals('home')]);
-          return json(200, { homes: items.map(i => ({ owner: i.owner, id: i.id, ownerName: i.ownerName, summary: i.summary, rating: t.get(`${i.owner}#${i.id}`) || null, saves: sv.get(`${i.owner}#${i.id}`) || 0 })) });
+          return json(200, { homes: items.map(i => ({ owner: i.owner, id: i.id, ownerName: i.ownerName, house: !!i.house, summary: i.summary, rating: t.get(`${i.owner}#${i.id}`) || null, saves: sv.get(`${i.owner}#${i.id}`) || 0 })) });
         }
         case 'GET /api/homes/{owner}/{id}': {
           const r = await db.send(new GetCommand({ TableName: table, Key: { PK: `USER#${p.owner}`, SK: `HOME#${p.id}` } }));
-          return r.Item ? json(200, { doc: r.Item.doc, ownerName: r.Item.ownerName }) : fail(404, 'Not published');
+          return r.Item ? json(200, { doc: r.Item.doc, ownerName: r.Item.ownerName, house: !!r.Item.house }) : fail(404, 'Not published');
         }
         case 'GET /api/pieces': {
           const [items, t, sv] = await Promise.all([queryAll({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :p', ExpressionAttributeValues: { ':p': 'PIECES' }, ScanIndexForward: false }), totals('piece'), saveTotals('piece')]);
@@ -511,9 +511,11 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
           const b = readBody(ev), doc = b && docString(b.home);
           const summary = b && b.summary && typeof b.summary === 'object' && !Array.isArray(b.summary) && Buffer.byteLength(JSON.stringify(b.summary)) <= MAX_SUMMARY ? b.summary : null;
           if (!doc || !summary) return fail(400, 'The home is missing or too big');
+          const house = b.asKobo === true;
+          if (house && !u.admin) return fail(403, 'Only Kobo’s admins publish as Kobo');
           await db.send(new PutCommand({ TableName: table, Item: {
             PK: `USER#${u.sub}`, SK: `HOME#${p.id}`, GSI1PK: 'PUBLISHED', GSI1SK: `${time()}#${u.sub}#${p.id}`,
-            owner: u.sub, id: p.id, ownerName: u.name, summary: { ...summary, id: p.id }, doc, updatedAt: now() } }));
+            owner: u.sub, id: p.id, ownerName: house ? HOUSE : u.name, house, summary: { ...summary, id: p.id }, doc, updatedAt: now() } }));
           return json(200, { ok: true });
         }
         case 'DELETE /api/homes/{owner}/{id}': {

@@ -48,7 +48,7 @@ function wantProfile(id) {
 }
 /* Who a project is by: { house, to (the page it links to), name } (name null while it loads). */
 function authorOf(x) {
-  const house = x.type === 'piece' && !!x.r.house;
+  const house = !!x.r.house;
   if (house) return { house, to: 'kobo', name: 'Kobo' };
   if (x.owner === S.uid) return { house, to: x.owner, name: 'You' };
   if (x.type === 'piece' && x.r.ownerName) return { house, to: x.owner, name: x.r.ownerName };

@@ -509,6 +509,7 @@ function cleanHome(src) {
   linkFrames(rooms);
   return { v: 2, name: str(src.name, 60, rooms[0].name), rooms, ...cleanLooks(src, rooms), evening: !!src.evening, seams: !!src.seams, recent: cleanRecent(src.recent), updatedAt: num(src.updatedAt, 0, 1e14, 0), published: !!src.published,
     cover: ASSET.test(src.cover || '') ? src.cover : null, ...(src.coverPicked && ASSET.test(src.cover || '') ? { coverPicked: true } : {}),   // its owner chose this view: publishing keeps it
+    ...(src.asKobo === true ? { asKobo: true } : {}),       // an admin publishes it as Kobo's own (the API checks they're one)
     from: src.from && typeof src.from === 'object' && OWNER_ID.test(src.from.owner || '') && PART_ID.test(src.from.id || '') ? { owner: src.from.owner, id: src.from.id, name: str(src.from.name, 60) } : null };
 }
 /* ---------- Looks: the same home decorated in different ways ----------
