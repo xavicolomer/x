@@ -206,7 +206,8 @@ Each works today. The comment above each function sets out the options.
   hinged doors) are live since 9 December (c83b9a3), written as `settings/structures` on the owner's yes. The other 25, added the same
   evening (the PAX / FORSAND 170 on the owner's report, then "The rest of IKEA's"), are every other IKEA piece with a drawer or door
   the structure can say. They pass the editor's checks; four were opened on `dist-check` (HEMNES glass-door cabinet, BYÅS, TROFAST,
-  EKET) and the PAX 170. They're not live until the setting is written again. Left out, until the structure can say them: the shoe
+  EKET) and the PAX 170. Live since 9 December (617d5d6, the setting written again on the owner's yes, "Yes, make them live"):
+  the API serves all 50, and the PAX 170 and HEMNES TV unit open live with no console errors; the other 23 weren't opened live. Left out, until the structure can say them: the shoe
   cabinets whose compartments tilt out (BISSA, STÄLL, BRUSALI), the four wardrobes with sliding doors (KLEPPSTAD, RAKKESTAD, HAUGA,
   ANKARUDDEN), and VILHATTEN and VISTHUS, whose tall door stands beside stacked drawers. Beds (canapés, beds with drawers) can't have
   a structure at all yet. Never from the product's name or size.
