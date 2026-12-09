@@ -108,8 +108,14 @@ Live since 2026-12-08 (2140c8e, built as 4b21d0e; the owner: "it should be the s
 
 - Every piece of furniture in the Catalogue opens in 3D from its picture and its name; the cards' How it's made button goes. In the studio, a piece's panel has "See it in 3D".
 - One structure for every piece: Kobo's own, IKEA's and a vendor's are described the same way (a base, then rows from the top of drawers, shelves, doors or a fixed front) and built by the same engine. With one, the 3D view opens its drawers and doors one by one or all at once, and the room draws it from the same structure. With none, it's shown in 3D only, as the room draws it (its shop's 3D model, else Kobo's drawing of its kind). A bought piece's view has no steps, parts, cut plan, Shopping or Load: Kobo doesn't know where a shop drills its pieces, and never tested what they carry.
-- "How it opens", the structure editor: in For shops a vendor sets it for each of their own pieces of furniture; for IKEA, an admin sets it from the product's 3D view ("Set how it opens"), kept apart from the bundled catalogue so refreshing IKEA's list doesn't lose it. Nothing is guessed from a name or a size: until someone sets it, a piece is 3D only. None is set yet, and offline there are none.
+- "How it opens", the structure editor: in For shops a vendor sets it for each of their own pieces of furniture; for IKEA, an admin sets it from the product's 3D view ("Set how it opens"), kept apart from the bundled catalogue so refreshing IKEA's list doesn't lose it. Nothing is guessed from a name or a size: until someone sets it, a piece is 3D only. Offline there are none.
 - Container and content: a row can be split into two to four columns side by side (a chest with two drawers a row, drawers over doors, a wardrobe's two bays), and an open or door row or column can have a hanging rail, with a line saying what hangs there (long coats and dresses, or shirts and jackets). For now only for pieces you buy: Kobo can't give the cut list, screws or holes for columns or a rail on its own cabinets yet, and Describe it doesn't offer them.
+
+Live since 2026-12-09 (c83b9a3, built as ae6b657; the owner: "Yes, all of it"):
+
+- IKEA's 15 most popular chests of drawers and 10 most popular wardrobes with hinged doors open their drawers and doors, each read from IKEA's own photos and product page. Wardrobes with sliding doors, and the ones with a tall door beside a stack of drawers, are still 3D only.
+- What hangs under a rail comes from IKEA's PAX buying guide: shirts, blouses and jackets from 80 cm, coats and dresses from 1.2 m.
+- A piece shown in 3D only keeps the surfaces the room draws from both sides: a cot's curved ends and a paper lamp's shade no longer vanish from one side.
 
 Not built on 2026-11-29, and never to be described as working:
 

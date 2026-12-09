@@ -50,7 +50,8 @@ Each works today. The comment above each function sets out the options.
   375 px. Checked live on 8 December: the page is the build, `GET /api/settings/structures` answers (nothing set), a signed-out
   PUT is refused, a Catalogue card opens its 3D view, the HEMNES 8 opens 3D only with no console errors. Not checked yet: an
   admin's PUT for real (the first "Set how it opens" on the live site), a shop product with its own GLB model, opened in 3D.
-  Until an IKEA piece has a structure, its 3D is the room's old drawing guessed from its size (the HEMNES 8 shows 3 drawers).
+  IKEA's first 25 structures went live 9 December (c83b9a3, written as the setting on the owner's yes): live, the HEMNES 8 opens
+  8 drawers and the PAX 250 5 doors, with no console errors. Any other IKEA piece's 3D is still the room's old drawing.
 - The guide's `asmReloadMake` rebuilds the view after a save; an item already placed keeps the copy of the product it was placed
   with, so a structure set later shows only in new placements. Say so if anyone asks why their room didn't change.
 
@@ -199,8 +200,7 @@ Each works today. The comment above each function sets out the options.
   its furniture projects were all Kobo's own.
 - IKEA's structures: 25 are ready in `tools/ikea-structures.json` (9 December 2026): IKEA's 15 most popular chests of drawers and
   the 10 most popular wardrobes with hinged doors, read from IKEA's own photos and pages (docs/CATALOG.md, "IKEA's structures").
-  Not live yet: they go into `settings/structures` with the owner's yes (an admin's "Set how it opens" one by one, or the file
-  written as the setting). Left out: the four with sliding doors (KLEPPSTAD, RAKKESTAD, HAUGA, ANKARUDDEN), and VILHATTEN and
+  Live since 9 December (c83b9a3): written as `settings/structures` on the owner's yes. Left out: the four with sliding doors (KLEPPSTAD, RAKKESTAD, HAUGA, ANKARUDDEN), and VILHATTEN and
   VISTHUS, whose tall door stands beside stacked drawers: rows across can't say either yet. The rest, best sellers first
   (`fetch_ikea.py --popular`'s list), from IKEA's photos and booklets. Never from the product's name or size.
 
