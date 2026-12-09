@@ -1166,6 +1166,24 @@ test('kits: a hanging rail is a bar across its column, under the board above; wh
   assert.equal(productKit(p).pieces.filter(pc => pc.role === 'bar').length, 2, 'a product shows its rails');
 });
 
+test('kits: doors hung on the same board between two columns open only square, so they never pass through each other', () => {
+  // IKEA's PAX / FORSAND 170: a pair of doors over a rail, one door hung on the board beside the pair's right door, an end unit
+  const pax = splitP({ base: { type: 'none' }, rows: [{ h: '1fr', fill: 'cells', cells: [{ w: '10fr', fill: 'door', doors: 2, rail: true },
+    { w: '5fr', fill: 'door', doors: 1, hinge: 'left', shelves: 3 }, { w: '2fr', fill: 'closed' }] }] }, { kind: 'wardrobe', w: 1.7, d: 0.6, h: 2.364 });
+  const [outer, pairRight, single] = productKit(pax).moves.filter(m => m.kind === 'swing');
+  assert.ok(outer.angle > 90, 'a door hung on the piece’s side opens as far as its hinges go');
+  assert.equal(pairRight.angle, 90);
+  assert.equal(single.angle, 90);
+  assert.ok(pairRight.dir === 1 && single.dir === -1 && single.x - pairRight.x > 0.018 && single.x - pairRight.x < 0.03, 'either side of one board');
+  // beside a column where nothing comes out, a door opens all the way; beside drawers it stops square, as beside a door
+  const beside = (fill) => productKit(splitP({ base: { type: 'none' }, rows: [{ h: '1fr', fill: 'cells',
+    cells: [{ w: '1fr', fill: 'door', doors: 1, hinge: 'right' }, { w: '1fr', fill }] }] })).moves.find(m => m.kind === 'swing').angle;
+  assert.equal(beside('open'), outer.angle);
+  assert.equal(beside('closed'), outer.angle);
+  assert.equal(beside('drawer'), 90);
+  assert.equal(beside('door'), 90);
+});
+
 test('design: columns that don\'t fit and a rail too low are said; Kobo won\'t cut either yet', () => {
   const ctx2 = (p) => { const s = pieceDesign(p); return designChecks(s, designCtx(s)).map(c => c.code); };
   const codes = ctx2(splitP());

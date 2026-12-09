@@ -651,6 +651,9 @@ function cabinetKit(p, choose = null) {
   // - fold (a folding door, hwFold): its first leaf hangs on the side's concealed hinges, which carry both leaves, and turns like a
   //   door; its second (leaf 1), joined to it by the centre hinges (V: a cup in each leaf), turns back the other way as it goes
   //   (movePose), its pull or latch by its free edge.
+  // A door hung on the board between two columns opens only to DOOR_BESIDE when the column beside it has doors or drawers: past
+  // square it leans over that column's front, into the door or drawer coming out of it, so two doors hung on the same board would
+  // pass through each other (doorBeside).
   // Doors of different sizes are numbered by size, 1 the first from the top
   const hk = HINGES[s.hinges] || HINGES.soft, hg = doors ? hwHinge(s) : null, dpulls = doors && !hk.push && s.pull !== 'none', dhandle = dpulls && s.pull === 'handle';
   const fh = doorRows.some(r => r.opens === 'down') ? hwFlap() : null, fo = doorRows.some(r => r.opens === 'fold') ? hwFold() : null;
@@ -689,7 +692,7 @@ function cabinetKit(p, choose = null) {
       const mv = opens === 'down' ? [0, -k * 0.2, k * 1.6] : [dir * k * 0.3, 0, k * 1.6];
       const mi = moves.push(opens === 'down' ? { kind: 'flap', name, motion, angle: 90, y: lf0.y0, z: d / 2 }
         : opens === 'fold' ? { kind: 'fold', name, motion, angle: 88, x: L ? lf0.x0 : lf0.x1, z: d / 2, dir, jx: L ? (lf0.x1 + grp[1].x0) / 2 : (lf0.x0 + grp[1].x1) / 2, jz: d / 2 - t }
-        : { kind: 'swing', name, motion, angle: hg.angle, x: L ? lf0.x0 : lf0.x1, z: d / 2, dir }) - 1;
+        : { kind: 'swing', name, motion, angle: doorBeside(cells, r, L) ? Math.min(hg.angle, DOOR_BESIDE) : hg.angle, x: L ? lf0.x0 : lf0.x1, z: d / 2, dir }) - 1;
       const plates = [];
       for (const lf of grp) {
         let si = dsizes.findIndex(x => Math.abs(x.w - lf.w) < 1e-6 && Math.abs(x.h - lf.h) < 1e-6);
@@ -1184,6 +1187,17 @@ function cellName(c, nr, noun) {
   const col = CELL_AT[c.n][c.i], row = nr === 1 ? '' : c.ri === 0 ? ', top row' : c.ri === nr - 1 ? ', bottom row' : `, row ${c.ri + 1}`;
   const name = /^(left|right) door$/.test(noun) ? `${col} column, ${noun}` : `${col} ${noun}`;
   return name.charAt(0).toUpperCase() + name.slice(1) + row;
+}
+/* How far a door opens, in degrees, when it's hung on the board between two columns and the column beside it has doors or drawers:
+   square to the front. There the board between them and the gaps either side keep it clear of the door or drawer beside it; any
+   further and it leans over that column's front, into whatever comes out of it. */
+const DOOR_BESIDE = 90;
+/* Whether a door in column c (layCells', of a door row) is hung on the board between it and the column beside it on its hinged side
+   (left: hung on its left), with doors or drawers in that column. A row not split has no board between columns: its doors hang on
+   the piece's sides. */
+function doorBeside(cells, c, left) {
+  const j = c.i + (left ? -1 : 1), next = j >= 0 && j < c.n ? cells.find(o => o.ri === c.ri && o.i === j) : null;
+  return !!next && (next.fill === 'door' || next.fill === 'drawer');
 }
 /* The step a cabinet's lights are fitted in: after its box (step), its drawers' three, its doors' two and its finish's (one when
    none was chosen; finishStepCount). */

@@ -90,6 +90,8 @@ Then every other IKEA piece with a drawer or a door the structure can say (the o
 
 Left out because nothing on them opens: the changing tables SNIGLAR and GULLIVER, KNARREVIK, the LACK and BESTÅ TV units (BESTÅ's doors are sold apart), and the open bookcases. Left out because their compartments tilt out part of the way, not down to level as a flap does: the shoe cabinets BISSA, STÄLL and BRUSALI.
 
+A door hung on the board between two columns opens only square to the front when the column beside it has doors or drawers (`DOOR_BESIDE` in kits.js), as the doors of a real one do: past square it leans over that column's front and meets the door or drawer coming out of it. It's Kobo's own rule from the geometry, not a maker's number; it stops the PAX / FORSAND pairs' doors passing through each other (the owner's report, 9 December 2026), and the 3-door BRIMNES, RAKKESTAD and KLEPPSTAD and FJÄLLBO's middle door from swinging into their neighbours.
+
 Left out until the structure can say them: the shoe cabinets above, the four wardrobes with sliding doors (KLEPPSTAD, RAKKESTAD, HAUGA, ANKARUDDEN), and VILHATTEN and VISTHUS, whose tall door stands beside a stack of drawers (rows go across the whole piece). Every one passes the editor's checks (`STR_CHECKS`) and opens as many drawers and doors as its photo shows.
 
 ### Hanging rails
