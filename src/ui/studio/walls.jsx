@@ -77,12 +77,18 @@ function wallApplyShopPaper(f, p) {
   f.imgW = wp.width;
 }
 function wallSetType(f, t) {
+  if (t === 'film' && !f.film) { wallPickFilm(f); return; }        // a film is chosen first: there's no plain one to start from
   f.type = t;
   if (t === 'image' && !f.img) {
     const { shopWp, mine } = wallPapers();
     if (shopWp[0]) wallApplyShopPaper(f, shopWp[0]); else if (mine[0]) f.img = { ...mine[0] };
   }
   changed(true);
+}
+/* An adhesive film for the wall, from the shops' films (catalog.js). The wall keeps its own colour, for when it's painted again. */
+function wallPickFilm(f) {
+  pickMaterial({ kind: 'film', title: 'Adhesive film', cur: f.film && f.film.ref,
+    onPick: (p) => { const film = p && coverFromProduct(p, 'film'); if (!film) return; f.film = film; f.type = 'film'; changed(true); } });
 }
 /* A ready-made colour sets the wall's colour; one mixed in the shop keeps it and asks for the code. */
 function wallPickPaint(f) {
@@ -191,12 +197,25 @@ function WallFinish({ f, wall }) {
       </>
     );
   }
+  if (f.type === 'film' && f.film) {
+    const cur = f.film;
+    body = (
+      <>
+        <PickField label="Adhesive film" onClick={() => wallPickFilm(f)} ga="pickfilm"
+          cur={{ thumb: cur.src ? pickImg(blobSrc(cur.src)) : catSwatch(cur.surface, cur.color), name: cur.name,
+            sub: pickSub(cur.shop, cur.price !== null ? pickEach(cur.price, 'a roll') : null) }} />
+        <RoomNote>{`Rolls of ${uLen(cur.rollW)} × ${uRun(cur.rollL)}, ${FILM_SURFACES[cur.surface].toLowerCase()}. It goes on a smooth, clean, dry wall: let fresh paint cure first, as long as its tin says.`}{cur.url ? ' ' : ''}<RoomShopLink url={cur.url} itemRef={cur.ref} /></RoomNote>
+        <RoomDisclosure url={cur.url} itemRef={cur.ref} />
+      </>
+    );
+  }
   return (
     <Stack spacing={3}>
       <RoomIconChoice label="Finish" value={f.type} options={roomWithIcons(FIN_TYPES, FIN_ICONS)} onChange={(t) => wallSetType(f, t)} ga="ftype" />
       {body}
       {wall && f.type === 'image' && f.img && <WallSeams img={f.img} />}
       <WallPaperNote f={f} />
+      <WallFilmNote f={f} />
       <WallBaseNote f={f} />
       <WallPaintNote f={f} />
     </Stack>
@@ -227,6 +246,18 @@ function WallPaperNote({ f }) {
       <Typography>{plan.text}</Typography>
       {plan.cost !== null && <RoomPrice v={plan.cost} />}
       <RoomNote>Across the whole home. {img.ref ? 'Roll size from the shop.' : `For your own image, rolls of ${uLen(0.53, 'in')} × ${uRun(10.05, 2)} are assumed.`}</RoomNote>
+    </RoomBox>
+  );
+}
+function WallFilmNote({ f }) {
+  const film = f && f.type === 'film' && f.film;
+  if (!film) return null;
+  const plan = filmPlan(studio.home.rooms, film);
+  return (
+    <RoomBox title="How much film">
+      <Typography>{plan.text}</Typography>
+      {plan.cost !== null && <RoomPrice v={plan.cost} />}
+      <RoomNote>Across the whole home, in strips the height of the wall with {uLen(0.1)} to trim, joined where a strip is longer than a roll. Roll size from the shop.</RoomNote>
     </RoomBox>
   );
 }

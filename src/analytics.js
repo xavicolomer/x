@@ -73,6 +73,7 @@ function pagePath(hash = location.hash) {
   if (/^list=/.test(h)) return '/shared-list';
   if (/^saved\//.test(h)) return '/saved/list';
   if (/^maker=/.test(h)) return '/maker';                 // a maker's id is their account's: never sent
+  if ((m = /^makers=([a-z][\w-]{0,39})$/.exec(h))) return '/makers/' + m[1];     // Makers by a service: Kobo's own ids
   if (/^by=/.test(h)) return h === 'by=kobo' ? '/by/kobo' : '/by';       // an author's page: the same
   return '/' + (/^[a-z]{1,20}$/.test(h) ? h : 'explore');
 }

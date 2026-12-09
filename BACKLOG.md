@@ -18,6 +18,8 @@ Each works today. The comment above each function sets out the options.
 
 | What it decides | Where | What it does now |
 | --- | --- | --- |
+| Which IKEA fabric is a velvet, a bouclé or a linen (none yet: every IKEA sofa but one draws as a plain weave) | `FABRICS`, `tools/fetch_ikea.py` (then `--fabrics`) | Empty |
+| How an IKEA variant's surface reads (velvet, bouclé, foil with a grain or without) | `surface_of`, `tools/fetch_ikea.py` | The first of IKEA's words that matches: piel → leather, terciopelo → velvet, bouclé/chenilla/pana → textured, lino → linen, else a weave; alto brillo → gloss, chapa → veneer, efecto → print, lámina → foil, madera maciza → wood, pintura → matte, acero → metal |
 | Explore's ranking (Top) | `topScore`, `src/social.js` | An unrated project counts as three ratings of 3.5 stars; newer projects get no lift |
 | Which countries start in imperial | `countryUnits`, `src/app-data.js` | The US, Liberia and Myanmar; the UK is the hard case |
 | A room added while another look is open | `unseenRoom`, `src/app-data.js` | Bare in the other looks: white walls, oak floor |
@@ -37,9 +39,59 @@ Each works today. The comment above each function sets out the options.
 | How deep a closed compartment under a lid may go | `lidWell`, `src/design.js` | Kobo's stand-in, from no source: twice the lid's opening at its narrowest (front to back, from the strip to the fixed front, or the inside width when less), at most 60 cm, about a grown-up's arm. Past it `lid-deep` warns and says how high row 1 may be, with a row under it; Describe it's prompt asks for a floor partway on a tall or thin piece, in words, with no number, so it doesn't go stale when the rule changes. A 45 cm blanket box passes; a 75 cm console 25 cm deep in one compartment (64 cm down through 18 cm) doesn't. The owner's rule to write (a chest you lean into against a slot only an arm fits in; a child at a toy chest; a piece behind a sofa you can't lean over) |
 | How deep the fittings' screws are pre-drilled | `fitPilot`, `src/kits.js` | As deep as the screw goes less the fitting's 2 mm, stopping at least 4 mm short of the far face: 14 mm in an 18 mm board, blind; the bit is `pilotBit`'s. No fitting's page Kobo links gives its thickness under the screw. The owner's rule to write (one depth for all? the screw's full length, as MDF wants?) |
 | The projector's spotlight | `pjSpotDraw`, `src/ui/guide/projector.jsx` | A round light, 60 cm across to start with (the wheel and the bar change it), its outer tenth fading to black. The owner's choice to make (the light's own shape, a rectangle, shows a frame or panel whole; a hard edge lines up better but looks less like a lamp) |
+| What goes over what in a work stack (paint over oil, film over varnish, anything over film) | `overOk`, `src/processes.js` | The advice How it's made gave before stacks (paint or primer over oil, varnish over oil), and three about film: it needs a smooth, sealed, dry face; nothing grips it; sanding goes through it. All warnings, no stops. Each should come from a maker's own instructions |
+| How much bigger a film is cut than the face it covers | `FILM_WRAP`, `src/processes.js` | 2 cm all round, from no source. It sets the rolls Shopping counts. The film maker's own instructions should give it |
+| Which faces of a bought piece its paint or film covers | `productFaces`, `src/processes.js` | From the shop's width, depth and height only: a cupboard's front, sides and top; open shelves' sides and top; a table's top. Nothing for a chair, a cover or legs (Shopping says to ask) |
+| Whether a board's parts keep its grain along their length | `keepGrain`, `src/kits.js` | Never: the cut plan lays parts along or across the sheet, whichever takes fewer sheets (the plans Kobo always made). Pine and plywood have a grain that shows and that a shelf's stiffness follows; MDF and hardboard have none; a melamine printed with a wood has one that only shows. Keeping it can cost a sheet. The owner's rule to write |
 | Which pictures of a piece are refused | `pictureVerdict`, `infra/lambda/pictures.mjs` | Strict: any moderation label at 50% or more, any face Rekognition is 90% sure of covering over 1% of the picture. The owner's call (4 December 2026): ship it strict, then tune it from the `picture check` log lines and the Feedback about wrong refusals |
 
 ## 4. Built, not yet checked for real
+
+- **Work stacks, fabric and film** (built 9 December 2026 on the owner's "each material should have like a stack of processes having
+  the final state cached and recalculated when changed the order or added or removed steps", "Textile should be similar to paint, a
+  gallery" and his answers: where, as a chart, metres typed, real films on amazon.es, choose where to apply, link to Makers, cut and
+  drill movable; not committed, built or deployed). `npm test` 200 of 200. Checked on a `dist-check` build on the dev server as the
+  dev admin, with two test charts in the dev data only (Test films, Test fabrics): a bookcase's two stacks and its guide's order;
+  shared steps moving in every stack, their warnings and stops; the shop cutting and a maker oiling; Shopping; a chest of drawers
+  with gloss-red film fronts and an off-white painted box (guide: cut, drill, film the fronts, put it together, prime and paint the
+  rest) drawn so in the room; the dining table's top painted green, and a three-seat sofa re-covered in bottle-green velvet, 6.5 m
+  at 22 €, with the room's Shopping rows; the back wall in oak film, drawn and counted (12 rolls, 14 strips, 114 €); the chart editor
+  pasting rows (one with no colour skipped) and the colours reaching the film gallery; `#makers=upholstery`; 375 px. Since then
+  the films are real: 35 rolls on amazon.es, each on its own `/dp/` listing (d-c-fix 28 and Vénilia 7, `src/data/dc-fix.json` and
+  `src/data/venilia.json`, price on Amazon's site; their screen colours estimated from the colour's name, never a maker's swatch),
+  shown in the Catalogue's Fabrics and films on `dist-check`. Not checked: a step naming real makers (the dev data has none), a
+  colour's own photo uploaded in a chart, and the listings themselves after today (Amazon's come and go). If the live Makers page
+  doesn't show Adhesive film and wrapping and Upholstery and covers after the API is deployed, admins saved their own services
+  list: add the two there.
+
+- **A part's timeline** (built 9 and 10 December 2026 on the owner's "a user buys a piece of wood, cuts it to shape, sands it, adds
+  holes for screws, and finally paints it… double click to see a scrollable transformation timeline", "from the same piece of wood
+  many parts could be cut, and that's an algorithm" and his answers: in the guide's own 3D, scroll the steps and it morphs, from the
+  board as bought, bought pieces' parts too; not committed, built or deployed). `npm test` 212 of 212 (the cut plan's keys and
+  saw order, film before the cut on sheets of its own, `keepGrain` off and on, `stackStages` from the cache, `partTimeline` on the
+  bedside table plain, painted and filmed, `layFlat` on three pieces, a velvet sofa's `productTimeline`, bought pieces' parts in
+  `productKit` and `modelKit`). Checked on a `dist-check` build on the dev server at 1280 and 375 px: the chest of drawers' side by
+  double-click and by "See it made" (sheet, saw lines in order, lifting out, drilled flat, put together, the last stage matching
+  Real; scrolling back; Escape and × putting the guide back as it was; a single click still opening the drawing after 300 ms); the
+  dev home's bookcase (cut by the shop, three sandings and an oil, the back painted white by its own stack); its three-seat sofa's
+  cover in See it in 3D (as bought, then bottle-green velvet, the camera backing off to fit and coming back on closing). Not
+  checked: a real phone's double tap (only the browser's mobile emulation), a film put on before the cut in the 3D (tested in
+  `partTimeline` only), a bought piece drawn by its shop's 3D model (it has no parts to tag, so no timeline: by design), and a
+  trim the shop gives no colour for, whose "As bought" shows as the view draws it, work and all.
+
+- **Variants and surfaces** (built 9 December 2026 on the owner's "we need a way to add some options, on each furniture, like the
+  finish or the cloth type… bump mapping… reflection mapping" and "Variants"; not committed, built or deployed). `npm test` 184 of
+  185 (six new: the surfaces match the cleaners' keys, variants cleaned and capped, choosing one and back, two choices, Shopping
+  a line per variant, three.js still has the line a gloss raises). Checked on a `dist-check` build (the owner's "Yes") on the dev
+  server as the dev admin, with the run half done: the Catalogue cards' dots (six, then "+1"); KALLAX 77 × 77's colour chips in
+  its guide and Real; KIVIK's 15 covers (Tallmyra verde oscuro at 579 €, title and price following); a KALLAX placed in
+  black-brown, copied and changed to walnut from its panel, Shopping two lines at 29.99 € and 34.99 €; For shops' Options saved
+  (a vendor's wardrobe in gloss with a matt option, a sofa in velvet with a bouclé option, both read back from the API); velvet's
+  sheen and bouclé's loops in Real; 375 px. Found and fixed on the way: a gloss read matt (`reflective`), black-brown drew as
+  walnut and dark green as sage (`colour()`), the chosen chip's dot vanished into its fill, For shops' empty choices showed
+  blank. Not checked: POÄNG's frame keeping its cover (the dev server's catalogue was read before the run reached it), links
+  (the run's file still has the old pattern until its fix-up). Seen and left: bouclé's loops stretch flatter on the seat
+  cushions' tops than on the back; 15 chips push Place in a room below the fold on a phone.
 
 - **Every piece opens in 3D, one structure for all, columns and rails** (built 8 December 2026 on the owner's "it should be the
   same engine. and the same structure for Ikea and made in the portal or any other client" and "could we allow to configure
@@ -246,6 +298,15 @@ Roughly in the order the product needs them:
 
 ## 7. The studio
 
+- **Work stacks, what's next** (left out of the 9 December plan): walls as full stacks (primer then paint, wallpaper over lining
+  paper; a wall takes film as a finish only); cutting a bought piece down (an IKEA hack that changes a size); joining steps of the
+  same kind across stacks into one guide step ("sand the doors and the sides together"); picking one maker for a step (`by.maker`
+  is kept but nothing sets it); prices for a maker's work (Kobo takes no quotes).
+- **Timelines, what's next** (left out of the 10 December plan): a packer that fills a strip's spare height (no sheet saved on
+  Kobo's three pieces today: the chest of drawers takes 2 sheets, the least its area allows); timelines for the legs and the
+  hardware (bought, not cut), and for a wall's finish; "See it change" from the room's Work dialog (the guide would have to wait for
+  its build); a bought piece's "As bought" for a trim the shop gives no colour, which needs the room's builders to say what they
+  draw it in before any work.
 - **Hardware Amazon doesn't sell.** Each part links to that exact part: its Amazon listing, else its maker's page (the owner,
   3 December 2026; never a search, as a similar part can be a few millimetres off). Since then Kobo's basic pieces can be bought on
   Amazon part by part (docs/CATALOG.md, "Hardware"), but the hidden runners, the push-to-open ones other than 45 and 50 cm and the

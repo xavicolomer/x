@@ -50,6 +50,8 @@ const FURNITURE_VIEW = (p) => ({ w: num(specOf(p, 'width', 'm', 0.6), 0.05, 8, 0
 
 /* Every type of product. group: furniture is placed in rooms, wall goes on walls, floor is laid in a room. sold: units it can be sold by (first is the default).
    view(p, perUnit): what the app needs from it; perUnit(u) gives the price for one u (or null). */
+/* A length read from a spec row in cm, to the millimetre (140 cm is 1.4 m, not 1.4000000000000001). */
+const nearMm = (m) => (typeof m === 'number' ? Math.round(m * 1000) / 1000 : m);
 const TYPES = {
   ...Object.fromEntries(Object.entries(KINDS).map(([k, label]) => [k, { label, group: 'furniture', sold: ['piece'], specs: dimSpecs(k === 'rug' ? 'Thickness' : 'Height'), view: (p, per) => ({ ...FURNITURE_VIEW(p), price: per('piece') }) }])),
   cot: { label: KINDS.cot, group: 'furniture', sold: ['piece'], specs: [...dimSpecs(), ...COT_SPECS], view: (p, per) => ({ ...FURNITURE_VIEW(p), price: per('piece'), ...cotView(p) }) },
@@ -95,6 +97,28 @@ const TYPES = {
       return { price: pack ? per('pack') ?? (perM2 !== null ? perM2 * pack : null) : perM2,
         flooring: { tile: p.image, aspect: p.imageAspect, width: num(specOf(p, 'repeat', 'cm', 100), 10, 1000, 100), pack, unit: pack ? 'pack' : 'm2', surface: FLOOR_SURFACES[s] ? s : 'wood' } };
     } },
+  /* A fabric to cover a sofa, its cushions or a headboard, an upholsterer's work (a piece's work stacks, processes.js): sold by the
+     metre off a roll its width. Its surface (the soft SURFACES, finish.js) draws it; its photo, when it has one, tiled at the width
+     of fabric the photo shows (repeat). Martindale rubs: how much wear it takes (a sofa's cover wants 20,000 or more). */
+  fabric: { label: 'Fabric', group: 'covers', sold: ['m'],
+    specs: [{ key: 'width', label: 'Width', unit: 'cm', need: true }, { key: 'surface', label: 'Surface', options: FABRIC_SURFACES },
+      { key: 'repeat', label: 'Width the picture shows', unit: 'cm' }, { key: 'composition', label: 'Made of', unit: '' },
+      { key: 'rubs', label: 'Martindale rubs', unit: '' }, { key: 'code', label: 'Colour code', unit: '' }],
+    view: (p, per) => ({ price: per('m'), fabric: { tile: p.image, aspect: p.imageAspect, width: num(nearMm(specOf(p, 'width', 'm', 1.4)), 0.3, 4, 1.4),
+      repeat: num(nearMm(specOf(p, 'repeat', 'm', 0.5)), 0.02, 5, 0.5), surface: FABRIC_SURFACES[specOf(p, 'surface')] ? specOf(p, 'surface') : 'weave',
+      composition: str(String(specOf(p, 'composition', undefined, '')), 60), rubs: num(specOf(p, 'rubs', '', null), 1000, 500000, null),
+      code: str(String(specOf(p, 'code', undefined, '')), 40) } }) },
+  /* An adhesive vinyl film for furniture, doors or a wall (d-c-fix and the like): sold by the roll (its width and length), or by the
+     metre off one. Its surface draws it (a wood printed on it takes the fine grain, a gloss reflects); its photo, when it has one,
+     tiled at the width it shows. A piece's films are counted in rolls from the faces they cover (processes.js, filmLines). */
+  film: { label: 'Adhesive film', group: 'covers', sold: ['roll', 'm'],
+    specs: [{ key: 'rollWidth', label: 'Roll width', unit: 'cm', need: true }, { key: 'rollLength', label: 'Roll length', unit: 'm', need: true },
+      { key: 'surface', label: 'Surface', options: FILM_SURFACES }, { key: 'repeat', label: 'Width the picture shows', unit: 'cm' }, { key: 'code', label: 'Code', unit: '' }],
+    view: (p, per) => {
+      const rollL = num(specOf(p, 'rollLength', 'm', 2), 0.5, 100, 2), perM = per('m');
+      return { price: per('roll') ?? (perM !== null ? perM * rollL : null), film: { tile: p.image, aspect: p.imageAspect, rollW: num(nearMm(specOf(p, 'rollWidth', 'm', 0.45)), 0.1, 3, 0.45), rollL,
+        repeat: num(nearMm(specOf(p, 'repeat', 'm', 0.5)), 0.02, 5, 0.5), surface: FILM_SURFACES[specOf(p, 'surface')] ? specOf(p, 'surface') : 'foil', code: str(String(specOf(p, 'code', undefined, '')), 40) } };
+    } },
   /* Wood to make things from (How it's made cuts cabinets from it): a sheet's length, width and thickness, its material, and whether
      the shop cuts it to size. Sold by the sheet, or by the m² (then a sheet is its area at that price). */
   board: { label: 'Board', group: 'wood', sold: ['sheet', 'm2'],
@@ -114,15 +138,64 @@ function cleanSpec(r) {
   const value = typeof r.value === 'number' && isFinite(r.value) ? Math.round(r.value * 1e6) / 1e6 : str(r.value, 60);
   return { key: r.key, label: str(r.label, 40, r.key), value, unit: str(r.unit, 12), price: num(r.price, 0, 1e6, null), currency: CURRENCIES[r.currency] ? r.currency : 'EUR' };
 }
-function cleanCatalogProduct(p) {
+function cleanCatalogProduct(p, variantUrl) {
   p = p && typeof p === 'object' ? p : {};
-  const type = TYPES[p.type] ? p.type : 'box', T = TYPES[type];
+  const type = TYPES[p.type] ? p.type : 'box', T = TYPES[type], vs = KINDS[type] ? cleanVariants(p, variantUrl) : null;
   const specs = (Array.isArray(p.specs) ? p.specs.slice(0, 30) : []).map(cleanSpec).filter(Boolean).filter((s, i, a) => a.findIndex(x => x.key === s.key) === i);
   const make = SPEC_KINDS.has(type) ? productMake(p.make) : null;
   return { id: /^[\w-]{1,40}$/.test(p.id || '') ? p.id : newId('p'), type, name: str(p.name, 80, 'Product'), about: str(p.about, 600), material: str(p.material, 60),
     unit: T.sold.includes(p.unit) ? p.unit : T.sold[0], price: num(p.price, 0, 1e6, null), currency: CURRENCIES[p.currency] ? p.currency : 'EUR',
     color: HEX.test(p.color || '') ? p.color : '#d4dad5', image: ASSET.test(p.image || '') ? p.image : null, imageAspect: num(p.imageAspect, 0.05, 20, 1),
-    model: ASSET.test(p.model || '') ? p.model : null, specs, ...(make ? { make } : {}) };
+    model: ASSET.test(p.model || '') ? p.model : null, specs, ...(make ? { make } : {}), ...(KINDS[type] ? surfaceFields({ surface: p.surface, trim: p.trim }) : {}),
+    ...(vs || {}) };
+}
+/* ---------- Variants: one product in other covers, colours, frames or finishes (IKEA's style picker, a vendor's options) ----------
+   A product's `styles` are its choices, in order (at most three of STYLE_NAMES), and each of its `variants` (at most VARIANTS_MAX,
+   the product itself among them, IKEA's first) is a real article: its id, its `pick` (a value for each style), the `design` IKEA
+   names it by when the picks don't say it, its price, link, colour, surface and trim. A variant's link is its own, else made from its
+   shop's `variantUrl` ({id} the variant's id, {code} its last part: IKEA's article number), which IKEA sends on to the article's page.
+   Every variant is the product's size: tools/fetch_ikea.py never keeps one of another size. Placing one copies it onto the piece
+   (withVariant), and Shopping buys that article. */
+const STYLE_NAMES = { cover: 'Cover', colour: 'Colour', frame: 'Frame', finish: 'Finish' }, VARIANTS_MAX = 60;
+function cleanVariants(p, variantUrl) {
+  const styles = (Array.isArray(p.styles) ? p.styles : []).filter(x => hasKey(STYLE_NAMES, x)).filter((x, i, a) => a.indexOf(x) === i).slice(0, 3);
+  if (!styles.length || !Array.isArray(p.variants)) return null;
+  const tpl = typeof variantUrl === 'string' && LINK.test(variantUrl) && variantUrl.length <= 200 ? variantUrl : null;
+  const variants = p.variants.slice(0, VARIANTS_MAX).map(v => {
+    if (!v || typeof v !== 'object' || !VARIANT_ID.test(v.id || '') || !Array.isArray(v.pick) || v.pick.length !== styles.length) return null;
+    const pick = v.pick.map(x => str(x, 60));
+    if (pick.some(x => !x)) return null;
+    const made = tpl && tpl.split('{id}').join(encodeURIComponent(v.id)).split('{code}').join(encodeURIComponent(v.id.split('-').pop()));
+    return { id: v.id, pick, ...(str(v.design, 80) ? { design: str(v.design, 80) } : {}), price: num(v.price, 0, 1e6, null),
+      url: safeUrl(v.url) || safeUrl(made), color: HEX.test(v.color || '') ? v.color : '#d4dad5', ...surfaceFields({ surface: v.surface, trim: v.trim }) };
+  }).filter(Boolean).filter((v, i, a) => a.findIndex(x => x.id === v.id) === i);
+  return variants.length > 1 ? { styles, variants } : null;
+}
+/* Which variant a product, or a piece placed from it, is: the one it was placed as, else the product itself, else the first. */
+const variantNow = (p) => p.variants.find(v => v.id === p.variant) || p.variants.find(v => v.id === p.id) || p.variants[0];
+const variantName = (v) => v.design || v.pick.join(' / ');
+/* The product as one of its variants: that variant's name (the product's own before its design, then the variant's, as IKEA names
+   them), price, link, colour, surface and trim, and `variant`, its id. Null when the product has no such variant. Pure. */
+function withVariant(p, id) {
+  const v = p && Array.isArray(p.variants) ? p.variants.find(x => x.id === id) : null;
+  if (!v) return null;
+  const tail = ', ' + variantName(variantNow(p)), name = String(p.name || '');
+  const base = name.toLowerCase().endsWith(tail.toLowerCase()) ? name.slice(0, -tail.length) : name.split(', ')[0];
+  const { surface, trim, ...rest } = p;
+  return { ...rest, name: `${base}, ${variantName(v)}`.slice(0, 80), price: v.price, url: v.url || p.url, color: v.color,
+    ...(v.surface ? { surface: v.surface } : {}), ...(v.trim ? { trim: v.trim } : {}), variant: v.id };
+}
+/* The variant to show when someone picks `value` for style i: the one that keeps what the other styles are now (POÄNG's frame when its
+   cover changes), else the first with that value. Pure. */
+function pickVariant(p, i, value, nowId) {
+  const vs = (p && p.variants) || [], now = vs.find(v => v.id === nowId) || vs[0];
+  return vs.find(v => v.pick[i] === value && v.pick.every((x, j) => j === i || !now || x === now.pick[j])) || vs.find(v => v.pick[i] === value) || null;
+}
+/* A style's values, in IKEA's order, each with the colour its chip shows (a frame's its trim's) and the variant it would pick. */
+function styleValues(p, i, nowId) {
+  const seen = new Map(), frame = p.styles[i] === 'frame';
+  for (const v of p.variants) if (!seen.has(v.pick[i])) seen.set(v.pick[i], { value: v.pick[i], color: frame && v.trim ? v.trim.color : v.color });
+  return [...seen.values()].map(x => ({ ...x, id: (pickVariant(p, i, x.value, nowId) || {}).id }));
 }
 /* How a product you buy opens (its structure, design.js): the layout, and the runners and hinges that set how its drawers and doors
    move (soft, push). None of what Kobo cuts (boards, finish, a maker's holes): a shop's product isn't cut by Kobo. Null with no layout:
@@ -193,7 +266,8 @@ function buyLink(url, ref) {
 }
 const cleanLocation = (l) => (l && typeof l === 'object' && (l.name || l.address) ? { name: str(l.name, 60), address: str(l.address, 160), map: safeUrl(l.map) } : null);
 
-/* A brand's colour chart, kept compact in its vendor document: ranges of colours that share a line name, tin, coverage, coats, finish
+/* A brand's colour chart, kept compact in its vendor document (a paint's, a fabric's or an adhesive film's: `type`, paint when it's
+   left out, so the charts kept before there were others read as they did): ranges of colours that share a line name, tin, coverage, coats, finish
    and link pattern, each colour a row [id, name, code, hex, tin when it differs]. Each colour becomes a paint product and its offer
    (rangeProducts), marked with its range, so saving the vendor writes the compact ranges, not a thousand products. A link pattern
    can hold {id}, {code}, {slug} (the name as a page address: "Rojo Inglés" -> rojo-ingles) and {q} (the name as search words).
@@ -204,14 +278,28 @@ const RANGE_ID = /^[a-z][\w-]{0,15}$/, COLOUR_ID = /^[\w-]{1,30}$/, MAX_CHARTED 
 const slugOf = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const searchWords = (s) => s.split(/\s+/).filter(Boolean).map(encodeURIComponent).join('+');
 const ownLink = (links, id) => (links && typeof links === 'object' && Object.prototype.hasOwnProperty.call(links, id) ? links[id] : null);
+const RANGE_TYPES = ['paint', 'fabric', 'film'];
 function cleanRange(r) {
   if (!r || typeof r !== 'object' || !RANGE_ID.test(r.id || '') || !Array.isArray(r.colours)) return null;
+  const type = RANGE_TYPES.includes(r.type) ? r.type : 'paint';
+  // a colour's row: [id, name, code, hex], then a paint's tin when it differs, a film's surface when it differs from its line's
   const colours = r.colours.slice(0, MAX_CHARTED).filter(c => Array.isArray(c) && COLOUR_ID.test(c[0] || '') && HEX.test(c[3] || '')).map(c => {
-    const row = [c[0], str(c[1], 60), str(c[2], 40), c[3].toLowerCase()], tin = num(c[4], 0.1, 30, null);
+    const row = [c[0], str(c[1], 60), str(c[2], 40), c[3].toLowerCase()];
+    if (type === 'film') return hasKey(FILM_SURFACES, c[4]) ? [...row, c[4]] : row;
+    const tin = type === 'paint' ? num(c[4], 0.1, 30, null) : null;
     return tin ? [...row, tin] : row;
   }).filter((c, i, a) => a.findIndex(x => x[0] === c[0]) === i);
   const okLink = (u) => typeof u === 'string' && LINK.test(u) && u.length <= 300;
   const links = Object.fromEntries(colours.map(c => [c[0], ownLink(r.links, c[0])]).filter(([, u]) => okLink(u)));
+  // a photo of a colour, a vendor's own upload (an asset id, as a product's picture), with its aspect; imageW: the width of it the photos show, in cm
+  const images = Object.fromEntries(colours.map(c => [c[0], ownLink(r.images, c[0])]).filter(([, im]) => im && typeof im === 'object' && ASSET.test(im.src || ''))
+    .map(([id, im]) => [id, { src: im.src, aspect: num(im.aspect, 0.05, 20, 1) }]));
+  const common = { id: r.id, line: str(r.line, 60), about: str(r.about, 600), link: okLink(r.link) ? r.link : null, links, colours,
+    ...(Object.keys(images).length ? { images, imageW: num(r.imageW, 2, 500, 50) } : {}) };
+  if (type === 'fabric') return { type, ...common, width: num(r.width, 30, 400, 140), surface: hasKey(FABRIC_SURFACES, r.surface) ? r.surface : 'weave',
+    price: num(r.price, 0, 10000, null), composition: str(r.composition, 60), rubs: num(r.rubs, 1000, 500000, null) };
+  if (type === 'film') return { type, ...common, rollW: num(r.rollW, 10, 300, 45), rollL: num(r.rollL, 0.5, 100, 2), surface: hasKey(FILM_SURFACES, r.surface) ? r.surface : 'foil',
+    price: num(r.price, 0, 10000, null) };
   return { id: r.id, line: str(r.line, 60), about: str(r.about, 600), finish: str(r.finish, 30), tin: num(r.tin, 0.1, 30, 4), coverage: num(r.coverage, 2, 25, 10),
     coats: num(Math.round(r.coats), 1, 4, 2), link: okLink(r.link) ? r.link : null, links, colours,
     ...(r.wood === true ? { wood: true } : {}),             // its maker sells it for wood (an enamel), not for walls
@@ -225,6 +313,17 @@ function rangeProducts(ranges) {
   for (const r of ranges) for (const c of r.colours) {
     if (products.length >= MAX_CHARTED) break;
     const id = `${r.id}-${c[0]}`.slice(0, 40);
+    if (r.type === 'fabric' || r.type === 'film') {
+      const im = r.images && ownLink(r.images, c[0]), fabric = r.type === 'fabric';
+      products.push({ id, type: r.type, name: c[1] || c[2] || 'Colour', about: r.about, material: fabric ? r.composition : '', unit: fabric ? 'm' : 'roll', price: r.price, currency: 'EUR',
+        color: c[3], image: im ? im.src : null, imageAspect: im ? im.aspect : 1, model: null, line: r.line, range: r.id,
+        specs: [...(fabric ? [row('width', 'Width', r.width, 'cm'), row('surface', 'Surface', r.surface, ''), ...(r.composition ? [row('composition', 'Made of', r.composition, '')] : []),
+          ...(r.rubs ? [row('rubs', 'Martindale rubs', r.rubs, '')] : [])]
+          : [row('rollWidth', 'Roll width', r.rollW, 'cm'), row('rollLength', 'Roll length', r.rollL, 'm'), row('surface', 'Surface', c[4] || r.surface, '')]),
+          row('code', fabric ? 'Colour code' : 'Code', c[2], ''), ...(im ? [row('repeat', 'Width the picture shows', r.imageW, 'cm')] : [])] });
+      offers.push({ id: 'o-' + id, productId: id, url: rangeLink(r, c), sku: '', price: null, currency: null, unit: null });
+      continue;
+    }
     products.push({ id, type: 'paint', name: c[1] || c[2] || 'Colour', about: r.about, material: '', unit: 'tin', price: null, currency: 'EUR', color: c[3],
       image: null, imageAspect: 1, model: null, line: r.line, range: r.id,
       specs: [row('tin', 'Tin size', c[4] || r.tin, 'L'), row('coverage', 'Covers', r.coverage, 'm2/L'), row('coats', 'Coats', r.coats, ''), row('code', 'Colour code', c[2], ''), row('finish', 'Finish', r.finish, ''),
@@ -236,7 +335,7 @@ function rangeProducts(ranges) {
 }
 
 /* A product as old shops saved it (kind, sizes in metres, paint / wallpaper / moulding blocks, its own price and link): product + offer. */
-function legacyProduct(p) {
+function legacyProduct(p, variantUrl) {
   p = p && typeof p === 'object' ? p : {};
   const row = (key, label, value, unit) => ({ key, label, value, unit });
   let type = KINDS[p.kind] || MATERIALS[p.kind] ? p.kind : 'box', specs = [], unit, image = p.photo, aspect = 1;
@@ -245,18 +344,20 @@ function legacyProduct(p) {
   else if (type === 'moulding') { const t = p.moulding || {}; specs = [row('width', 'Face width', typeof t.face === 'number' ? t.face * 1000 : t.face, 'mm'), row('thickness', 'Thickness', typeof t.depth === 'number' ? t.depth * 1000 : t.depth, 'mm'), row('length', 'Strip length', t.len, 'm'), row('shape', 'Shape', t.shape, '')]; unit = 'strip'; }
   else specs = [row('width', 'Width', p.w * 100, 'cm'), row('depth', 'Depth', p.d * 100, 'cm'), row('height', type === 'rug' ? 'Thickness' : 'Height', p.h * 100, 'cm'),
     ...(type === 'cot' && cleanCot(p.cot) ? cotRows(cleanCot(p.cot)) : [])];
-  const product = cleanCatalogProduct({ id: p.id, type, name: p.name, about: p.about, unit, price: p.price, color: p.color, image, imageAspect: aspect, model: p.model, make: p.make, specs: specs.filter(s => s.value !== undefined && s.value !== null && !(typeof s.value === 'number' && !isFinite(s.value))) });
+  const product = cleanCatalogProduct({ id: p.id, type, name: p.name, about: p.about, unit, price: p.price, color: p.color, image, imageAspect: aspect, model: p.model, make: p.make,
+    surface: p.surface, trim: p.trim, styles: p.styles, variants: p.variants, specs: specs.filter(s => s.value !== undefined && s.value !== null && !(typeof s.value === 'number' && !isFinite(s.value))) }, variantUrl);
   return { product, offer: cleanOffer({ id: 'o-' + product.id, productId: product.id, url: p.url }) };
 }
 
 function cleanVendor(s, id) {
   s = s && typeof s === 'object' ? s : {};
   let products, offers;
+  const variantUrl = typeof s.variantUrl === 'string' && LINK.test(s.variantUrl) && s.variantUrl.length <= 200 ? s.variantUrl : null;
   if (Array.isArray(s.offers)) {
-    products = (Array.isArray(s.products) ? s.products.slice(0, 400) : []).map(cleanCatalogProduct);
+    products = (Array.isArray(s.products) ? s.products.slice(0, 400) : []).map(x => cleanCatalogProduct(x, variantUrl));
     offers = s.offers.slice(0, 800).map(cleanOffer).filter(o => o && products.some(p => p.id === o.productId));
   } else {                                // an old shop: one offer per product, with the product's link
-    const old = (Array.isArray(s.products) ? s.products.slice(0, 400) : []).map(legacyProduct);
+    const old = (Array.isArray(s.products) ? s.products.slice(0, 400) : []).map(x => legacyProduct(x, variantUrl));
     products = old.map(x => x.product); offers = old.map(x => x.offer);
   }
   const ranges = (Array.isArray(s.ranges) ? s.ranges.slice(0, 30) : []).map(cleanRange).filter(Boolean).filter((r, i, a) => a.findIndex(x => x.id === r.id) === i);
@@ -264,7 +365,7 @@ function cleanVendor(s, id) {
   return { id, name: str(s.name, 60, 'Shop'), url: safeUrl(s.url), about: str(s.about, 400), logo: ASSET.test(s.logo || '') ? s.logo : null, curated: !!s.curated,
     locations: (Array.isArray(s.locations) ? s.locations.slice(0, 20) : []).map(cleanLocation).filter(Boolean),
     products: [...products, ...charted.products], offers: [...offers, ...charted.offers], ranges, updatedAt: num(s.updatedAt, 0, 1e14, 0),
-    affiliate: cleanAffiliate(s.affiliate), priceOnSite: !!s.priceOnSite };     // priceOnSite: the shop's rules keep prices on its own site (Amazon)
+    affiliate: cleanAffiliate(s.affiliate), priceOnSite: !!s.priceOnSite, ...(variantUrl ? { variantUrl } : {}) };     // priceOnSite: the shop's rules keep prices on its own site (Amazon)
 }
 const cleanShop = cleanVendor;
 
@@ -356,10 +457,11 @@ const paintStandIn = (ref) => { if (!shopViews) allProducts(); return ralStandIn
 /* One product at one offer, in the shape rooms, walls and the shopping list use (and copy into homes). */
 function productView(v, p, o) {
   const T = TYPES[p.type], per = (u) => priceOf(p, o, u), out = T.view(p, per), onSite = v.priceOnSite || !!(programmeFor(o && o.url) || {}).priceOnSite;
-  return { ref: `shop:${v.id}:${p.id}`, id: p.id, kind: p.type, name: p.name, about: p.about, material: p.material, color: p.color, photo: p.type === 'wallpaper' || p.type === 'paint' || p.type === 'flooring' ? null : p.image,
+  return { ref: `shop:${v.id}:${p.id}`, id: p.id, kind: p.type, name: p.name, about: p.about, material: p.material, color: p.color, photo: ['wallpaper', 'paint', 'flooring', 'fabric', 'film'].includes(p.type) ? null : p.image,
     image: p.image, model: p.model, w: 0.6, d: 0.6, h: 0.6, ...out, price: onSite ? null : out.price ?? null, priceOnSite: onSite, currency: (o && o.currency) || p.currency,
     url: (o && o.url) || null, sku: (o && o.sku) || '', shop: v.name, line: p.line || '', shopId: v.id, shopUrl: v.url, curated: v.curated, editable: false,
-    ...(p.make ? { make: p.make } : {}) };
+    ...(p.make ? { make: p.make } : {}), ...(p.surface ? { surface: p.surface } : {}), ...(p.trim ? { trim: p.trim } : {}),
+    ...(p.variants ? { styles: p.styles, variants: onSite ? p.variants.map(x => ({ ...x, price: null })) : p.variants } : {}) };
 }
 /* Every product anyone can use: Kobo's basics (furniture and boards), then each vendor's offers, then the tools, fixings and supplies
    How it's made uses (toolProducts and fixingProducts, assembly.js), last so they don't crowd Everything. The vendors' part is kept

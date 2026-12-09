@@ -73,12 +73,14 @@ function syncWallMark() {
 /* What a finish is, in a few words. */
 function roomFinishText(f) {
   if (f.type === 'image') return f.img ? `Wallpaper · ${f.img.name}` : 'Wallpaper, none chosen';
+  if (f.type === 'film') return f.film ? `Adhesive film · ${f.film.name}` : 'Adhesive film, none chosen';
   if (f.type === 'pattern') return `Pattern · ${PATTERNS[f.pattern]}`;
   const what = f.type === 'panel' ? 'Panelling' : 'Paint', pre = PRESETS.find(([, c]) => c === String(f.color).toLowerCase());
   return `${what} · ${f.paint ? f.paint.name + (f.paint.mix && f.paint.code ? ' ' + f.paint.code : '') : pre ? pre[0] : f.color}`;
 }
 /* Its picture, as a thumb's sx: the wallpaper or the colour. */
-const roomFinishPic = (f) => ({ sx: f.type === 'image' && f.img ? pickImg(blobSrc(f.img.src)) : pickBg(f.color) });
+const roomFinishPic = (f) => ({ sx: f.type === 'image' && f.img ? pickImg(blobSrc(f.img.src))
+  : f.type === 'film' && f.film ? (f.film.src ? pickImg(blobSrc(f.film.src)) : catSwatch(f.film.surface, f.film.color)) : pickBg(f.color) });
 const roomPartOf = (r, f) => (r.walls[f.wall].layout === 'split' && f.v + f.h / 2 > Math.min(r.walls[f.wall].split, r.h) ? 'hi' : 'lo');
 /* The mouldings on a wall, or on one part of a split wall (key), left to right. */
 function roomFramesOn(r, wid, key) {
@@ -150,7 +152,7 @@ const RAIL_ICONS = { straight: roomLineIcon('M3 10h18M3 14h18'), scallop: roomLi
 /* One icon, one meaning, across the studio: an icon here is never also a tool, a section or another choice (the sofa is furniture,
    the square a moulding, the paint roller a paint finish, the grid the plan view). */
 const FRAME_ICONS = { mould: SquareIcon, arch: ArchShapeIcon, soft: SquircleIcon, tops: PaintbrushIcon };
-const FIN_ICONS = { paint: PaintRollerIcon, pattern: ShapesIcon, panel: Columns4Icon, image: WallpaperIcon };
+const FIN_ICONS = { paint: PaintRollerIcon, pattern: ShapesIcon, panel: Columns4Icon, image: WallpaperIcon, film: StickyNoteIcon };
 const roomWithIcons = (list, icons) => list.map(([k, n]) => [k, n, icons[k]]);
 /* A choice among a few, as a row of icons named by their tooltips (UI_CONTROLS.md, inputs). A phone has no hover, so the chosen
    one's name stays beside the label. options: [key, name, Icon]. */

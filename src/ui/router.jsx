@@ -15,6 +15,7 @@ function parseRoute(hash = location.hash) {
   if ((m = /^make=([\w-]{1,60})\/([\w-]{1,80})$/.exec(h))) return { page: routeUnderGuide(), guide: { kind: 'make', shop: m[1], product: m[2] }, hash: h };
   if ((m = /^by=([\w-]{1,80})$/.exec(h))) return { page: 'by', owner: m[1], hash: h };
   if ((m = /^maker=([\w-]{1,60})$/.exec(h))) return { page: 'makers', maker: m[1], hash: h };
+  if ((m = /^makers=([a-z][\w-]{0,39})$/.exec(h))) return { page: 'makers', service: m[1], hash: h };      // Makers showing one service
   if ((m = /^saved\/([\w-]{1,60})$/.exec(h))) return { page: 'saved', list: m[1], hash: h };
   if ((m = /^list=([\w-]{20,100})$/.exec(h))) return { page: 'saved', token: m[1], hash: h };
   if ((m = /^join=([\w-]{20,100})$/.exec(h))) return { page: 'rooms', join: m[1], hash: h };

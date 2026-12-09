@@ -46,8 +46,8 @@ test('drafts are private to each person', async () => {
   assert.equal((await call(h, 'GET /api/me/drafts', { user: as('ana') })).body.drafts.length, 0);
 });
 
-const BUILTIN = ['ikea-es', 'servei-estacio', 'kobo-paint', 'bruguer', 'titanlux', 'proa'];
-test('shops: the built-in catalogues (IKEA, Servei Estació, Kobo Paint, Bruguer, Titanlux, PROA) plus each person\'s own shop', async () => {
+const BUILTIN = ['ikea-es', 'servei-estacio', 'kobo-paint', 'bruguer', 'titanlux', 'proa', 'dc-fix', 'venilia'];
+test('shops: the built-in catalogues (IKEA, Servei Estació, Kobo Paint, Bruguer, Titanlux, PROA, d-c-fix, Vénilia) plus each person\'s own shop', async () => {
   const h = setup();
   let shops = (await call(h, 'GET /api/shops')).body.shops;
   assert.deepEqual(shops.map(s => s.id), BUILTIN);
@@ -59,7 +59,9 @@ test('shops: the built-in catalogues (IKEA, Servei Estació, Kobo Paint, Bruguer
   assert.ok(paint.offers.length === paint.products.length && paint.offers.every(o => o.url.startsWith('https://www.amazon.es/')));
   for (const s of shops.slice(3)) {                        // the brands' colour charts and PROA's RAL enamels: compact ranges, small enough to send every time
     const v = JSON.parse(s.doc), n = v.ranges.reduce((k, r) => k + r.colours.length, 0);
-    assert.ok(n > (s.id === 'proa' ? 40 : 500) && s.doc.length < 60 * 1024 && v.ranges.every(r => r.link.startsWith('https://') && r.colours.every(c => /^#[0-9a-f]{6}$/.test(c[3]))));
+    const film = v.ranges.every(r => r.type === 'film');    // the adhesive films: a few dozen rolls, each its own listing
+    assert.ok(n > (film ? 5 : s.id === 'proa' ? 40 : 500) && s.doc.length < 60 * 1024 && v.ranges.every(r => r.link.startsWith('https://') && r.colours.every(c => /^#[0-9a-f]{6}$/.test(c[3]))));
+    if (film) assert.ok(v.priceOnSite && v.ranges.every(r => r.colours.every(c => /^https:\/\/www\.amazon\.es\/dp\/[A-Z0-9]{10}$/.test(r.links[c[0]]))), s.id);
   }
   assert.equal((await call(h, 'PUT /api/shops/me', { body: { doc: { name: 'Casa Lino', products: [] } }, user: as('ana') })).status, 403);   // not a vendor yet
   await call(h, 'PUT /api/shops/me', { body: { doc: { name: 'Casa Lino', products: [] } }, user: as('ana', 'Ana', '[vendors]') });

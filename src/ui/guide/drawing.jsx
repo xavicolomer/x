@@ -181,9 +181,17 @@ function AsmPartDialog({ kit0, first, close }) {
     const side = /-l$/.test(x.keys[0]) ? 'Left' : /-r$/.test(x.keys[0]) ? 'Right' : x.keys[0] === 'plinth-f' ? 'Front' : x.keys[0] === 'plinth-b' ? 'Back' : '';
     return `${side ? `${side}, ` : ''}${uLen(x.frame.len, 'cut')} × ${uLen(x.frame.wid, 'cut')}${x.count > 1 ? ` (× ${x.count})` : ''}${x.holes.some(o => o.kind === 'mine') ? ', with your holes' : ''}`;
   };
+  // the part's timeline in the guide's 3D, from the sheet it's cut from (assembly.jsx, asmTimelineOpen): the dialog makes way for it
+  const timed = !!asmNow && asmNow.kit === kit && !!kit.work && !!kit.stock && kit.stock.kind === 'sheets';
+  const seeMade = () => { close(); asmTimelineOpen(at); };
   return (
     <KoboDialog title={`${d.label}${d.count > 1 ? ` × ${d.count}` : ''}`} onClose={close} full area="part-drawing" cancel={null}
-      actions={edit && <Button variant="outlined" startIcon={<PlusIcon size={18} />} onClick={add} disabled={full} data-ga="part-hole-add">Add a hole</Button>}
+      actions={(edit || timed) && (
+        <>
+          {timed && <Button variant="outlined" startIcon={<HistoryIcon size={18} />} onClick={seeMade} data-ga="part-see-made">See it made</Button>}
+          {edit && <Button variant="outlined" startIcon={<PlusIcon size={18} />} onClick={add} disabled={full} data-ga="part-hole-add">Add a hole</Button>}
+        </>
+      )}
       top={alike.length > 1 && (
         <TextField select size="small" label="Which part" value={d.keys[0]} onChange={(e) => { setAt(e.target.value); setSel(null); }} sx={{ minWidth: 240 }}
           slotProps={{ htmlInput: { 'data-ga': 'part-which' } }}>

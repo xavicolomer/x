@@ -21,19 +21,28 @@ const ctx = vm.createContext({ THREE, S: { shops: new Map(), units: 'metric' }, 
 const data = ['SHOP_SEEDS', 'HARDWARE', 'RAL'].map(n => n === 'SHOP_SEEDS'
   ? `const SHOP_SEEDS = { ${['ikea-es', 'servei-estacio', 'kobo-paint', 'bruguer', 'titanlux', 'proa'].map(id => `'${id}': ${src(`data/${id}.json`)}`).join(', ')} };`
   : `const ${n} = ${src(`data/${n === 'HARDWARE' ? 'hardware' : 'ral'}.json`)};`).join('\n');
-vm.runInContext(`${data}\n${src('engine.js').replace('/*@@FINISH@@*/', src('finish.js'))}\n${['app-data.js', 'hardware.js', 'design.js', 'catalog.js', 'kits.js'].map(src).join('\n')}
-this.__k = { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose, shopLines,
+vm.runInContext(`${data}\n${src('engine.js').replace('/*@@FINISH@@*/', src('finish.js'))}\n${['app-data.js', 'hardware.js', 'design.js', 'catalog.js', 'plans.js', 'kits.js', 'processes.js'].map(src).join('\n')}
+this.__k = { productView, coverFromProduct, FABRIC_SURFACES, FILM_SURFACES, cleanCover, kitStacks, finishStack, stackState, STACK_STATS, STACK_MEMO, mergeStacks, cleanStacks, workLines, stackFor, kitWork,
+  cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose, shopLines,
   cleanFinishLayers, finishPreset, finishPresetOf, finishColor, cleanMake, tinsFor, cleanRange, rangeProducts, TYPES, SHOP_SEEDS, finishLines,
   screwSpots, screwZ, partDrawings, cleanPartHoles, dragShelf, dragRow, designIds, cleanLayout, solveRows, rowMin, boardFrame, toPart, fromPart, holeMeets,
   kitLoads, kallaxKit, pieceKit, designChecks, designCtx, lidStays, hwLid, lidWell,
   productKit, modelKit, viewKit, cleanCatalogProduct, cleanStructures, cleanVendor, allProducts, catalogueChanged, S,
-  doorLeaves, hangFits, railSpace, layCells, RAIL_DROP, cotLayout, cleanCot, cleanProduct, COT_DEPTH };`, ctx);
+  doorLeaves, hangFits, railSpace, layCells, RAIL_DROP, cotLayout, cleanCot, cleanProduct, COT_DEPTH,
+  SURFACES, SURFACE_KEYS, REFLECT_LINE, withVariant, pickVariant, styleValues, shopping, cleanHome,
+  productWork, productBuys, productSlots, filmPlan, canWork, workSplits, workLook, sheetPlan, sheetCuts, keepGrain,
+  stackStages, partTimeline, productTimeline, layFlat, partTakesWork };`, ctx);
 const { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose, shopLines } = ctx.__k;
 const { cleanFinishLayers, finishPreset, finishPresetOf, finishColor, cleanMake, tinsFor, cleanRange, rangeProducts, TYPES, SHOP_SEEDS, finishLines } = ctx.__k;
 const { screwSpots, screwZ, partDrawings, cleanPartHoles, dragShelf, dragRow, designIds, cleanLayout, solveRows, rowMin, boardFrame, toPart, fromPart, holeMeets } = ctx.__k;
 const { kitLoads, pieceKit, designChecks, designCtx, lidStays, hwLid, lidWell } = ctx.__k;
 const { productKit, modelKit, viewKit, cleanCatalogProduct, cleanStructures, cleanVendor, allProducts, catalogueChanged } = ctx.__k;
 const { doorLeaves, hangFits, railSpace, layCells, RAIL_DROP, cotLayout, cleanCot, cleanProduct, COT_DEPTH } = ctx.__k;
+const { SURFACES, SURFACE_KEYS, REFLECT_LINE, withVariant, pickVariant, styleValues, shopping, cleanHome } = ctx.__k;
+const { productView, coverFromProduct, FABRIC_SURFACES, FILM_SURFACES, cleanCover } = ctx.__k;
+const { kitStacks, finishStack, stackState, STACK_STATS, STACK_MEMO, mergeStacks, cleanStacks, workLines, stackFor, kitWork } = ctx.__k;
+const { productWork, productBuys, productSlots, filmPlan, canWork, workSplits, workLook, sheetPlan, sheetCuts, keepGrain } = ctx.__k;
+const { stackStages, partTimeline, productTimeline, layFlat, partTakesWork } = ctx.__k;
 const plain = (x) => JSON.parse(JSON.stringify(x));             // the vm's arrays and objects are another realm's
 const basic = (id, extra = {}) => ({ ...BASICS.find(b => b.id === id), ...extra });
 const NL = (p) => hwRunner(pieceDesign(p), 0.018, 0.003).len;          // Kobo's basic boards: 18 mm pine, 3 mm hardboard
@@ -1221,4 +1230,542 @@ test('a cot is drawn from those measures: its frame from its size less its bed, 
   assert.deepEqual([M.rail0, M.drawer.y0, M.drawer.y1].map(r6), [0.32, 0.07, 0.32]);
   const k = cotLayout(basic('cot'));                                                            // Kobo's own: the bed in its name, no mattress known
   assert.deepEqual([k.inL, k.inW, k.mattress, r6(k.baseTop)], [1.2, 0.6, null, 0.3]);
+});
+
+// ---------- Variants: one product in other covers or colours (catalog.js), and the surfaces they draw in (finish.js) ----------
+const sofaShop = (variants, extra = {}) => cleanVendor({ variantUrl: 'https://shop.example/p/-{code}/', products: [{ id: 'ikea-s1', kind: 'sofa',
+  name: 'KIVIK sofá, Tibbleby beis', w: 2.28, d: 0.95, h: 0.83, color: '#d8cbb5', price: 429, url: 'https://shop.example/p/kivik-s1/', styles: ['cover'], variants, ...extra }] }, 'test').products[0];
+const kivik = [{ id: 'ikea-s1', pick: ['Tibbleby beis'], price: 429, color: '#d8cbb5', surface: 'weave' },
+  { id: 'ikea-s2', pick: ['Tallmyra verde'], price: 579, color: '#8a9a7a', surface: 'velvet', trim: { color: '#3a3a3a', surface: 'metal' } }];
+
+test('surfaces: finish.js draws every surface the cleaners keep, and only those', () => {
+  assert.deepEqual([...Object.keys(SURFACES)].sort(), [...SURFACE_KEYS].sort());
+});
+
+test('surfaces: the line a gloss raises (reflective) is still in the three.js the app is built with', () => {
+  // a three.js that words it otherwise would leave the gloss matt with no error: this says so instead
+  const chunk = readFileSync(new URL('../../node_modules/three/src/renderers/shaders/ShaderChunk/envmap_physical_pars_fragment.glsl.js', import.meta.url), 'utf8');
+  assert.equal(chunk.split(REFLECT_LINE).length - 1, 1);
+});
+
+test('variants: a product keeps its covers, each a real article with its own price and link; what isn\'t one is dropped', () => {
+  const p = sofaShop([...kivik, { id: 'bad id!', pick: ['X'], price: 1, color: '#000000' }, { id: 'ikea-s4', pick: [], price: 1, color: '#000000' },
+    { id: 'ikea-s5', pick: ['Odd'], price: 'x', color: 'red', surface: 'plush', trim: { color: '#123456', surface: 'nope' } }, { ...kivik[1] }],
+    { styles: ['cover', 'cover', 'seats'] });
+  assert.deepEqual(plain(p.styles), ['cover']);
+  assert.deepEqual(plain(p.variants.map(v => v.id)), ['ikea-s1', 'ikea-s2', 'ikea-s5']);          // bad id, no pick and a repeat dropped
+  assert.equal(p.variants[1].url, 'https://shop.example/p/-s2/');                                 // its link from the shop's pattern, by its code
+  assert.deepEqual(plain(p.variants[2]), { id: 'ikea-s5', pick: ['Odd'], price: null, url: 'https://shop.example/p/-s5/', color: '#d4dad5', trim: { color: '#123456' } });
+  assert.equal(p.surface, undefined);
+  assert.equal(sofaShop([kivik[0]]).variants, undefined);                                       // one way only is no choice
+  assert.equal(sofaShop(Array.from({ length: 70 }, (_, i) => ({ id: 'ikea-s' + i, pick: ['C' + i], price: 1, color: '#000000' }))).variants.length, 60);
+  const paint = cleanCatalogProduct({ type: 'paint', styles: ['colour'], variants: kivik, surface: 'gloss' });
+  assert.equal(paint.variants, undefined); assert.equal(paint.surface, undefined);              // furniture only
+});
+
+test('variants: choosing one gives its name, price, link, colour, surface and trim, and choosing back gives the product again', () => {
+  const p = sofaShop(kivik), v = withVariant(p, 'ikea-s2');
+  assert.equal(v.name, 'KIVIK sofá, Tallmyra verde');
+  assert.deepEqual(plain([v.price, v.url, v.color, v.surface, v.trim, v.variant]), [579, 'https://shop.example/p/-s2/', '#8a9a7a', 'velvet', { color: '#3a3a3a', surface: 'metal' }, 'ikea-s2']);
+  const back = withVariant(v, 'ikea-s1');
+  assert.deepEqual(plain([back.name, back.price, back.surface, back.trim, back.variant]), ['KIVIK sofá, Tibbleby beis', 429, 'weave', null, 'ikea-s1']);
+  assert.equal(withVariant(p, 'ikea-s9'), null);
+  // a piece placed as a variant keeps which one it is, its surface and its trim, and nothing that isn't one
+  assert.deepEqual(plain(cleanProduct({ ...v, ref: 'shop:ikea-es:ikea-s1' })).variant, 'ikea-s2');
+  const odd = plain(cleanProduct({ kind: 'sofa', variant: '<x>', surface: 'plush', trim: { color: 'red' } }));
+  assert.deepEqual([odd.variant, odd.surface, odd.trim], [undefined, undefined, undefined]);
+});
+
+test('variants: with two choices, changing one keeps the other where IKEA sells it so', () => {
+  const v = (id, cover, frame) => ({ id, pick: [cover, frame], price: 1, color: '#000000', trim: { color: frame === 'Abedul' ? '#dcc29b' : '#6e4a33' } });
+  const p = { styles: ['cover', 'frame'], variants: [v('a', 'Knisa', 'Abedul'), v('b', 'Vissle', 'Abedul'), v('c', 'Knisa', 'Nogal'), v('d', 'Vissle', 'Nogal'), v('e', 'Kelinge', 'Abedul')] };
+  assert.equal(pickVariant(p, 0, 'Knisa', 'd').id, 'c');                       // Vissle on walnut -> Knisa, still walnut
+  assert.equal(pickVariant(p, 0, 'Kelinge', 'd').id, 'e');                     // only sold on birch: the first there is
+  assert.equal(pickVariant(p, 1, 'Abedul', 'd').id, 'b');
+  assert.deepEqual(plain(styleValues(p, 1, 'd')), [{ value: 'Abedul', color: '#dcc29b', id: 'b' }, { value: 'Nogal', color: '#6e4a33', id: 'd' }]);
+});
+
+test('Shopping: two covers of one sofa are two articles; two of the same cover, and the product itself, one', () => {
+  const p = sofaShop(kivik), ref = 'shop:ikea-es:ikea-s1', place = (q) => ({ x: 0, z: 0, rot: 0, p: { ...q, ref } });
+  const home = cleanHome({ rooms: [{ id: 'r1', w: 4, l: 4, h: 2.5, items: [place(p), place(withVariant(p, 'ikea-s1')), place(withVariant(p, 'ikea-s2')), place(withVariant(p, 'ikea-s2'))] }] });
+  const lines = shopping(home).groups.map(g => [g.p.name, g.n, g.p.price]);
+  assert.deepEqual(plain(lines), [['KIVIK sofá, Tibbleby beis', 2, 429], ['KIVIK sofá, Tallmyra verde', 2, 579]]);
+});
+
+/* ---------- Work stacks (src/processes.js): what's done to a piece, step by step, on the parts its owner chooses ---------- */
+const OAK = { ref: 'dcfix-oak', name: 'Oak film', shop: 'd-c-fix', url: 'https://www.amazon.es/dp/B000TEST01', price: 12, color: '#b08850', surface: 'print', rollW: 0.45, rollL: 2 };
+const KIT = { kit: true, soft: false, material: 'pine' };
+const kinds = (steps) => steps.map(s => s.kind + (s.grit ? s.grit : ''));
+
+test('stacks: the fold gives where a stack ends: its look, what is on it, and whether it is cut, drilled and put together', () => {
+  const steps = [{ kind: 'cut' }, { kind: 'drill' }, { kind: 'assemble' }, { kind: 'sand', grit: 120 }, { kind: 'oil', coats: 2 }];
+  const oiled = plain(stackState(KIT, steps));
+  assert.deepEqual([oiled.cut, oiled.drilled, oiled.built, oiled.look.kind], [true, true, true, 'oil']);
+  assert.deepEqual(kinds(oiled.under), ['sand120', 'oil']);
+  assert.equal(plain(stackState(KIT, [...steps, { kind: 'varnish', coats: 2 }])).look.kind, 'varnish', 'a varnish over the oil');
+  const painted = plain(stackState(KIT, [...steps.slice(0, 4), { kind: 'primer', coats: 1 }, { kind: 'paint', coats: 2, color: '#123456', paint: null }]));
+  assert.deepEqual(painted.look, { kind: 'paint', color: '#123456' });
+  const filmed = plain(stackState(KIT, [{ kind: 'cut' }, { kind: 'drill' }, { kind: 'film', film: OAK }, { kind: 'assemble' }]));
+  assert.deepEqual(filmed.look, { kind: 'film', color: '#b08850', surface: 'print' });
+  assert.deepEqual(plain(stackState(KIT, [])), { cut: false, drilled: false, built: false, look: null, under: [], checks: [] }, 'nothing done: parts on a sheet');
+  assert.deepEqual(plain(stackState({ kit: false, soft: true }, [])).built, true, 'a product comes made');
+});
+
+test('stacks: each prefix is folded once; a step changed, added, taken out or moved folds again only from there', () => {
+  STACK_MEMO.clear();
+  const base = { kit: true, soft: false, material: 'mdf' };
+  const a = [{ kind: 'cut' }, { kind: 'drill' }, { kind: 'assemble' }, { kind: 'sand', grit: 180 }, { kind: 'primer', coats: 1 }];
+  const f0 = STACK_STATS.folded;
+  stackState(base, a);
+  assert.equal(STACK_STATS.folded - f0, 5, 'five steps folded');
+  const f1 = STACK_STATS.folded, r1 = STACK_STATS.reused;
+  stackState(base, a);
+  assert.deepEqual([STACK_STATS.folded - f1, STACK_STATS.reused - r1], [0, 1], 'the same stack: found folded');
+  const f2 = STACK_STATS.folded, added = [...a, { kind: 'paint', coats: 2, color: '#ffffff', paint: null }];
+  const got = plain(stackState(base, added));
+  assert.equal(STACK_STATS.folded - f2, 1, 'a step added: only it is folded');
+  const f3 = STACK_STATS.folded, moved = [a[0], a[1], a[3], a[2], a[4]];
+  stackState(base, moved);
+  assert.equal(STACK_STATS.folded - f3, 3, 'the sanding moved above the assembly: folded again from there');
+  const f4 = STACK_STATS.folded;
+  stackState(base, a.slice(0, 4));
+  assert.equal(STACK_STATS.folded - f4, 0, 'a step taken out: the shorter stack was folded on the way');
+  STACK_MEMO.clear();
+  assert.deepEqual(plain(stackState(base, added)), got, 'the same as a fold from scratch');
+  for (let i = 0; i < 600; i++) stackState(base, [{ kind: 'sand', grit: 120 }, { kind: 'paint', coats: 1, color: `#${String(i).padStart(6, '0')}`, paint: null }]);
+  assert.ok(STACK_MEMO.size <= 500, 'the cache keeps at most 500');
+});
+
+test('stacks: the checks say what is wrong with an order; stops for what cannot work at all', () => {
+  const codes = (base, steps) => plain(stackState(base, steps).checks).map(c => `${c.level}:${c.code}@${c.at}`);
+  assert.deepEqual(codes(KIT, [{ kind: 'cut' }, { kind: 'drill' }, { kind: 'assemble' }, { kind: 'cut' }]), ['stop:cut-built@3']);
+  assert.deepEqual(codes(KIT, [{ kind: 'assemble' }]), ['stop:assemble-uncut@0']);
+  assert.deepEqual(codes(KIT, [{ kind: 'cut' }, { kind: 'assemble' }, { kind: 'drill' }]), ['warn:drill-built@2']);
+  assert.deepEqual(codes(KIT, [{ kind: 'cut' }, { kind: 'paint', coats: 2, color: '#fff000', paint: null }, { kind: 'drill' }]), ['warn:drill-over@2']);
+  assert.deepEqual(codes(KIT, [{ kind: 'film', film: OAK }, { kind: 'cut' }]), ['warn:film-sheet@0']);
+  assert.deepEqual(codes(KIT, [{ kind: 'fabric', fabric: { ...OAK, surface: 'velvet', width: 1.4 } }]), ['stop:soft@0'], 'fabric on wood');
+  assert.deepEqual(codes({ kit: false, soft: true }, [{ kind: 'paint', coats: 2, color: '#fff000', paint: null }]), ['stop:hard@0'], 'paint on a sofa’s cover');
+  assert.deepEqual(codes({ kit: false, soft: false }, [{ kind: 'cut' }]), ['stop:bought@0'], 'a bought piece isn’t cut');
+  // what goes over what (overOk, the owner's to write): today's advice, and a film's plainest
+  assert.deepEqual(codes(KIT, [{ kind: 'oil', coats: 1 }, { kind: 'paint', coats: 2, color: '#fff000', paint: null }]), ['warn:over@1']);
+  assert.deepEqual(codes(KIT, [{ kind: 'cut' }, { kind: 'film', film: OAK }, { kind: 'sand', grit: 120 }]), ['warn:over@2']);
+});
+
+test('stacks: one guide from several: the shared steps once, each stack’s own where its order puts them; a cycle stops', () => {
+  const carcass = { id: 's1', on: ['carcass'], steps: [{ kind: 'cut' }, { kind: 'drill' }, { kind: 'assemble' }, { kind: 'sand', grit: 120 }, { kind: 'paint', coats: 2, color: '#ffffff', paint: null }] };
+  const fronts = { id: 's2', on: ['front'], steps: [{ kind: 'cut' }, { kind: 'drill' }, { kind: 'film', film: OAK }, { kind: 'assemble' }] };
+  const m = plain(mergeStacks([carcass, fronts]));
+  assert.equal(m.stop, null);
+  assert.deepEqual(m.order.map(e => e.kind || `${e.stack}:${e.at}:${kinds(e.steps).join('+')}`), ['cut', 'drill', '1:flat:film', 'assemble', '0:built:sand120+paint']);
+  const sheet = plain(mergeStacks([{ id: 's1', on: ['all'], steps: [{ kind: 'film', film: OAK }, { kind: 'cut' }, { kind: 'drill' }, { kind: 'assemble' }] }]));
+  assert.deepEqual(sheet.order.map(e => e.kind || e.at), ['sheet', 'cut', 'drill', 'assemble'], 'film on the boards before they’re cut');
+  const cyc = plain(mergeStacks([{ id: 's1', on: ['all'], steps: [{ kind: 'cut' }, { kind: 'drill' }, { kind: 'assemble' }] },
+    { id: 's2', on: ['door'], steps: [{ kind: 'drill' }, { kind: 'cut' }, { kind: 'assemble' }] }]));
+  assert.ok(cyc.stop, 'drilled before cut in one, after in another');
+  assert.deepEqual(cyc.order.map(e => e.kind), ['cut', 'drill', 'assemble']);
+  // a part goes to the stack that names it, else its role's, else the one on all of it
+  const st = [{ id: 's1', on: ['all'], steps: [] }, { id: 's2', on: ['door'], steps: [] }, { id: 's3', on: ['door:r2:0'], steps: [] }];
+  assert.deepEqual([stackFor(st, { key: 'door:r2:0', role: 'door' }), stackFor(st, { key: 'door:r2:1', role: 'door' }), stackFor(st, { key: 'side-l', role: 'carcass' })], [2, 1, 0]);
+  assert.equal(stackFor(st.slice(1), { key: 'side-l', role: 'carcass' }), -1, 'in none: left as it comes');
+});
+
+test('stacks: kept clean: kinds, coats, grits, who does it, a film’s roll; at most 8 of 20; the finish read only when there are none', () => {
+  const got = plain(cleanStacks([
+    { id: 's1', on: ['carcass', 'BAD TARGET!', 'carcass'], steps: [{ kind: 'cut', by: { who: 'shop' } }, { kind: 'cut' }, { kind: 'sand', grit: 100 }, { kind: 'sand', grit: 180 },
+      { kind: 'paint', coats: 9, color: '#abcdef' }, { kind: 'oil', by: { who: 'maker', maker: 'mk-1' } }, { kind: 'varnish', by: { who: 'shop' } }, { kind: 'film', film: { ...OAK, rollW: 99 } }, { kind: 'nonsense' }] },
+    { id: 's1', on: ['all'], steps: [] }, { id: 'x', on: ['all'], steps: [] }, { id: 's3', on: [], steps: [] }, { id: 's4', on: ['all'], steps: [{ kind: 'fabric', fabric: { ref: 'v1', width: 1.4 }, metres: 3.14 }] }]));
+  assert.equal(got.length, 2, 'a repeated id, a bad id and a stack on nothing dropped');
+  assert.deepEqual(kinds(got[0].steps), ['cut', 'sand180', 'paint', 'oil', 'varnish', 'film'], 'one cut; a grit Kobo doesn’t sell and an unknown kind dropped');
+  assert.deepEqual(got[0].on, ['carcass']);
+  assert.deepEqual(got[0].steps[0].by, { who: 'shop' }, 'the shop cuts');
+  assert.equal(got[0].steps[2].coats, 4, 'paint’s coats kept in range (1 to 4)'); assert.equal(got[0].steps[2].color, '#abcdef');
+  assert.deepEqual(got[0].steps[3].by, { who: 'maker', maker: 'mk-1' });
+  assert.ok(!('by' in got[0].steps[4]), 'only the cutting is the shop’s');
+  assert.equal(got[0].steps[5].film.rollW, 0.45, 'a roll width out of range falls back');
+  assert.deepEqual([got[1].steps[0].metres, got[1].steps[0].fabric.surface, got[1].steps[0].fabric.width], [3.1, 'weave', 1.4]);
+  assert.equal(cleanStacks(Array.from({ length: 12 }, (_, i) => ({ id: `s${i}`, on: ['all'], steps: [] }))).length, 8);
+  const layers = preset('oiled');
+  assert.ok(plain(cleanMake({ finish: { layers } })).finish, 'no stacks: the finish kept as it was');
+  const both = plain(cleanMake({ finish: { layers }, stacks: [{ id: 's1', on: ['all'], steps: [{ kind: 'oil' }] }] }));
+  assert.ok(!both.finish && both.stacks.length === 1, 'stacks: the finish set aside');
+});
+
+test('stacks: an old finish is one stack on all of it, and a kit from that stack is the kit from the finish, word for word', () => {
+  for (const when of ['after', 'before']) {
+    const layers = preset('painted', '#123456'), fin = { layers, ...(when === 'before' ? { when } : {}) };
+    const st = plain(finishStack(cleanFinishLayers(fin)));
+    assert.deepEqual(kinds(st.steps), when === 'before' ? ['cut', 'drill', 'sand120', 'sand180', 'primer', 'paint', 'assemble'] : ['cut', 'drill', 'assemble', 'sand120', 'sand180', 'primer', 'paint'].filter(k => kinds(layers).includes(k) || ['cut', 'drill', 'assemble'].includes(k)));
+    for (const id of ['night', 'bookcase']) {
+      const old = cabinetKit(basic(id, { make: { finish: fin } })), now = cabinetKit(basic(id, { make: { stacks: [st] } }));
+      assert.deepEqual(plain(now.steps), plain(old.steps), `${id}, ${when}: the same steps`);
+      assert.deepEqual(plain(now.supplies), plain(old.supplies), `${id}, ${when}: the same Shopping`);
+      assert.deepEqual(plain(now.pieces.map(p => p.step)), plain(old.pieces.map(p => p.step)), `${id}, ${when}: each piece on the same step`);
+    }
+  }
+  // none chosen: the steps every kit takes and the one step it always had
+  const W = plain(kitWork({}));
+  assert.deepEqual([W.legacy, W.generic, W.pre, W.post], [true, true, 2, 1]);
+});
+
+test('stacks: fronts wrapped in film, the box painted: the film on the parts before it goes together, the paint after; rolls and tins', () => {
+  const night = basic('night');
+  const stacks = [{ id: 's1', on: ['carcass'], steps: [{ kind: 'cut' }, { kind: 'drill' }, { kind: 'assemble' }, { kind: 'sand', grit: 120 }, { kind: 'primer', coats: 1 }, { kind: 'paint', coats: 2, color: '#e8e4da' }] },
+    { id: 's2', on: ['front'], steps: [{ kind: 'cut' }, { kind: 'drill' }, { kind: 'film', film: OAK }, { kind: 'assemble' }] }];
+  const k = cabinetKit({ ...night, make: { stacks } }), texts = plain(k.steps).map(s => s.text);
+  const film = texts.findIndex(t => /^Cover the drawer fronts with d-c-fix Oak film/.test(t)), glue = texts.findIndex(t => /^Glue the bottom C/.test(t));
+  const paint = texts.findIndex(t => /^Paint the box and its shelves/.test(t));
+  assert.ok(film === 2 && glue === 3 && paint > glue, `film ${film}, glue ${glue}, paint ${paint}`);
+  assert.ok(plain(k.steps[film]).boards, 'the film goes on the parts, apart');
+  assert.ok(!texts.some(t => /^Fill the screws’ heads/.test(t)), 'no touch-up: nothing coated before it went together');
+  const maxStep = Math.max(...plain(k.pieces).map(p => p.step));
+  assert.ok(maxStep <= k.steps.length, `every piece on a step there is (${maxStep} of ${k.steps.length})`);
+  const sup = plain(k.supplies).map(l => `${l[0][0]} · ${l[1]}`);
+  assert.ok(sup.some(l => /^Adhesive film: d-c-fix Oak film · \d+ rolls? of 45 cm × 2 m · /.test(l)), sup.join('\n'));
+  assert.ok(sup.some(l => /^Furniture paint \(an enamel\), in your colour · /.test(l)));
+  assert.ok(plain(k.tools).some(t => /squeegee/.test(t[0])), 'the film’s tools');
+  assert.deepEqual(plain(k.work.ends).map(e => e.look.kind), ['paint', 'film']);
+  // a maker wraps the fronts: their step in place of yours, and no squeegee to buy
+  const made = cabinetKit({ ...night, make: { stacks: [stacks[0], { ...stacks[1], steps: stacks[1].steps.map(s => s.kind === 'film' ? { ...s, by: { who: 'maker', maker: null } } : s) }] } });
+  assert.ok(plain(made.steps).some(s => /^Have the drawer fronts covered in Oak film by a maker/.test(s.text)));
+  assert.ok(!plain(made.tools).some(t => /squeegee/.test(t[0])));
+  assert.ok(plain(made.supplies).some(l => /^Adhesive film/.test(l[0][0])), 'the film is still bought: the maker puts it on');
+});
+
+test('stacks: two stacks in the same paint are one purchase for both areas; one stack is finishLines’ own', () => {
+  const paint = { kind: 'paint', coats: 2, color: '#e8e4da', paint: null }, one = plain(workLines([{ layers: [paint], area: 1 }]));
+  assert.deepEqual(one, plain(finishLines({ layers: [paint] }, 1)));
+  const two = plain(workLines([{ layers: [paint], area: 1 }, { layers: [{ kind: 'sand', grit: 120 }, paint], area: 2 }]));
+  assert.equal(two.filter(l => /paint/i.test(l[0][0])).length, 1);
+  assert.match(two.find(l => /paint/i.test(l[0][0]))[1], /for 3 m², 2 coats/);
+  assert.match(two.find(l => /^Sandpaper/.test(l[0][0]))[0][0], /120 and 240 grit/);
+  assert.deepEqual(plain(workLines([{ layers: [], area: 2 }])), []);
+});
+
+test('fabric and film: charts by type, each colour a product with its roll or width, its surface and its own link', () => {
+  const fabric = { type: 'fabric', id: 'velours', line: 'Velours', width: 140, surface: 'velvet', price: 24.5, composition: '100% polyester', rubs: 50000,
+    link: 'https://example.com/velours/{code}', colours: [['moss', 'Moss', 'V-12', '#4a5a3a'], ['rust', 'Rust', 'V-14', '#9a4a2a']],
+    images: { moss: { src: 'a'.repeat(32), aspect: 0.8 }, rust: { src: '/_blob/x', aspect: 1 } }, imageW: 30 };
+  const film = { type: 'film', id: 'woods', line: 'Wood effects', rollW: 45, rollL: 2, surface: 'print', price: 11.9,
+    links: { oak: 'https://www.amazon.es/dp/B000TEST01' }, colours: [['oak', 'Golden oak', '200-1', '#b08850'], ['black', 'Black gloss', '200-9', '#111111', 'gloss'], ['bad', 'x', 'y', '#zzzzzz']] };
+  const f = plain(cleanRange(fabric)), m = plain(cleanRange(film));
+  assert.deepEqual([f.type, f.width, f.surface, f.price, f.rubs, Object.keys(f.images)], ['fabric', 140, 'velvet', 24.5, 50000, ['moss']], 'only an uploaded photo');
+  assert.deepEqual([m.type, m.rollW, m.rollL, m.surface, m.colours.length, m.colours[1][4]], ['film', 45, 2, 'print', 2, 'gloss']);
+  assert.ok(!('type' in plain(cleanRange(SHOP_SEEDS.bruguer.ranges[0]))), 'a paint chart reads as it always did');
+  const v = plain(cleanVendor({ name: 'Telas', offers: [], products: [], ranges: [fabric, film] }, 'telas'));
+  const views = v.products.map(p => plain(productView(v, p, v.offers.find(o => o.productId === p.id))));
+  const moss = views.find(x => x.id === 'velours-moss'), oak = views.find(x => x.id === 'woods-oak'), black = views.find(x => x.id === 'woods-black');
+  assert.deepEqual([moss.kind, moss.price, moss.fabric.width, moss.fabric.surface, moss.fabric.repeat, moss.fabric.tile, moss.url], ['fabric', 24.5, 1.4, 'velvet', 0.3, 'a'.repeat(32), 'https://example.com/velours/V-12']);
+  assert.equal(moss.photo, null, 'a material: its photo is its tile');
+  assert.deepEqual([oak.kind, oak.price, oak.film.rollW, oak.film.rollL, oak.film.surface, oak.url], ['film', 11.9, 0.45, 2, 'print', 'https://www.amazon.es/dp/B000TEST01']);
+  assert.equal(black.film.surface, 'gloss', 'a colour’s own surface wins over its line’s');
+  // picked for a work stack: what the step keeps
+  const step = plain(coverFromProduct(moss, 'fabric'));
+  assert.deepEqual([step.src, step.aspect, step.repeat, step.width, step.surface], ['/_blob/' + 'a'.repeat(32), 0.8, 0.3, 1.4, 'velvet']);
+  assert.deepEqual(plain(coverFromProduct(oak, 'film')).rollW, 0.45);
+  assert.equal(plain(cleanCover({ ref: 'x', surface: 'velvet' }, 'film')).surface, 'foil', 'a film is never velvet');
+  // every surface a fabric or a film can have, the 3D can draw
+  for (const s of [...Object.keys(FABRIC_SURFACES), ...Object.keys(FILM_SURFACES)]) assert.ok(SURFACE_KEYS.includes(s), s);
+});
+
+test('stacks: a stack on all of it says what falls to it once another takes some parts; the screw holes are filled once', () => {
+  const steps = (layers) => [{ kind: 'cut' }, { kind: 'drill' }, { kind: 'assemble' }, ...layers];
+  const k = cabinetKit(basic('bookcase', { make: { stacks: [{ id: 's1', on: ['all'], steps: steps(preset('painted', '#123456')) }, { id: 's2', on: ['carcass'], steps: steps(preset('oiled')) }] } }));
+  const texts = plain(k.steps).map(s => s.text);
+  assert.ok(texts.some(t => /^Prime the back:/.test(t)), 'the rest is the back');
+  assert.ok(texts.some(t => /^Oil the box and its shelves:/.test(t)));
+  assert.equal(texts.filter(t => /Fill the screw holes/.test(t)).length, 1, 'filled once');
+  assert.match(texts.find(t => /Fill the screw holes/.test(t)), /Sand the box and its shelves/, 'by the box’s stack, where the screws’ heads are');
+  assert.ok(!texts.some(t => /^ /.test(t)), 'no step starts with a space');
+  assert.deepEqual(plain(k.work.roles).sort(), ['back', 'carcass']);
+});
+
+/* ---------- Bought furniture's work, and film on the walls ---------- */
+const VELVET = { ref: 'velvet-green', name: 'Velvet, bottle green', shop: 'A fabric shop', url: 'https://example.com/velvet', price: 20, color: '#2f5d46', surface: 'velvet', width: 1.4 };
+const bought = (kind, extra = {}) => ({ ref: 'shop:x:' + kind, name: kind === 'sofa' ? 'Sofa' : 'Piece', kind, w: 0.8, d: 0.4, h: 0.8, color: '#cccccc', price: 100, ...extra });
+
+test('work in the room: a bought piece has two parts, the main one soft when it is a fabric; only some kinds can be worked', () => {
+  assert.deepEqual(plain(productSlots(bought('sofa')).map(s => [s.id, s.name, s.soft])), [['main', 'The cover', true], ['trim', 'The legs', false]]);
+  assert.equal(productSlots(bought('wardrobe')).find(s => s.id === 'main').soft, false);
+  assert.equal(productSlots(bought('chair', { surface: 'velvet' })).find(s => s.id === 'main').soft, true, 'a chair whose seat is velvet');
+  assert.equal(productSlots(bought('bed', { surface: 'wood' })).find(s => s.id === 'main').soft, false, 'a wooden bed');
+  assert.ok(canWork(bought('table')) && !canWork(bought('cot')) && !canWork(bought('rug')) && !canWork(basic('night')));
+  // fabric on a hard part, paint on a cover: each stops
+  const sofa = bought('sofa', { make: { stacks: [{ id: 's1', on: ['main'], steps: [{ kind: 'paint', coats: 2, color: '#123456' }] }] } });
+  assert.equal(plain(productWork(sofa).ends[0].checks)[0].code, 'hard');
+  const desk = bought('table', { make: { stacks: [{ id: 's1', on: ['main'], steps: [{ kind: 'fabric', fabric: VELVET }] }] } });
+  assert.equal(plain(productWork(desk).ends[0].checks)[0].code, 'soft');
+});
+
+test('work in the room: a sofa re-covered in velvet looks velvet, and Shopping buys the metres typed at the price a metre', () => {
+  const steps = [{ kind: 'fabric', fabric: VELVET, metres: 6, by: { who: 'maker', maker: null } }];
+  const p = cleanProduct(bought('sofa', { make: { stacks: [{ id: 's1', on: ['main'], steps }] } }));
+  assert.deepEqual(plain(workLook(p, { role: 'main' })), { kind: 'fabric', color: '#2f5d46', surface: 'velvet' });
+  assert.equal(workLook(p, { role: 'trim' }), null, 'the legs are as they come');
+  const rows = plain(productBuys(p, 2));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].cost, 240);
+  assert.match(rows[0].sub, /^For 2 × Sofa: the cover · 12 m$/);
+  const none = plain(productBuys(cleanProduct(bought('sofa', { make: { stacks: [{ id: 's1', on: ['main'], steps: [{ kind: 'fabric', fabric: VELVET }] }] } }))));
+  assert.match(none[0].sub, /ask your upholsterer/);
+  assert.equal(none[0].cost, null);
+  // in the room's Shopping, with the sofa's own price
+  const home = cleanHome({ rooms: [{ id: 'r1', w: 4, l: 4, h: 2.5, items: [{ x: 0, z: 0, rot: 0, p }] }] });
+  const s = shopping(home);
+  assert.equal(s.workRows.length, 1);
+  assert.equal(s.total, 100 + 120);
+});
+
+test('work in the room: a film on a chest of drawers is rolls for its front, sides and top; a part its size cannot give says to ask', () => {
+  const OAK2 = { ref: 'dcfix-oak', name: 'Oak film', shop: 'd-c-fix', url: 'https://www.amazon.es/dp/B000TEST01', price: 12, color: '#b08850', surface: 'print', rollW: 0.45, rollL: 2 };
+  const chest = cleanProduct(bought('dresser', { make: { stacks: [{ id: 's1', on: ['main'], steps: [{ kind: 'film', film: OAK2 }] }] } }));
+  const W = productWork(chest);
+  assert.ok(Math.abs(W.areas[0] - (0.8 * 0.8 + 2 * 0.4 * 0.8 + 0.8 * 0.4)) < 1e-9, 'front, two sides and the top');
+  const [row] = plain(productBuys(chest));
+  assert.match(row.sub, /roll/);
+  assert.equal(row.cost % 12, 0);
+  assert.ok(row.cost >= 12 * 2);
+  const chair = cleanProduct(bought('chair', { make: { stacks: [{ id: 's1', on: ['trim'], steps: [{ kind: 'sand', grit: 120 }, { kind: 'paint', coats: 2, color: '#123456' }] }] } }));
+  const ask = plain(productBuys(chair));
+  assert.equal(ask.length, 1);
+  assert.match(ask[0].sub, /^For Piece: the frame and legs · Kobo can’t measure this part/);
+  assert.equal(ask[0].color, '#123456');
+  // a table's top, oiled: the oil's tins for its area
+  const table = cleanProduct(bought('table', { w: 1.6, d: 0.8, make: { stacks: [{ id: 's1', on: ['main'], steps: [{ kind: 'sand', grit: 120 }, { kind: 'oil', coats: 2 }] }] } }));
+  const oil = plain(productBuys(table));
+  assert.ok(oil.some(r => /Oil/.test(r.sub) && /1\.3 m²|1,3 m²|1\.28/.test(r.sub)), 'the top’s 1.28 m²');
+  assert.ok(!oil.some(r => /filler/i.test(r.sub + r.name)), 'no screws’ holes to fill on a bought table');
+});
+
+test('work in the room: a Kobo cabinet is drawn board by board only when its fronts or doors are worked unlike its box', () => {
+  const steps = [{ kind: 'cut' }, { kind: 'drill' }, { kind: 'assemble' }, { kind: 'paint', coats: 2, color: '#123456' }];
+  assert.equal(workSplits(basic('night', { make: { stacks: [{ id: 's1', on: ['all'], steps }] } })), false);
+  assert.equal(workSplits(basic('night', { make: { stacks: [{ id: 's1', on: ['all'], steps }, { id: 's2', on: ['front'], steps }] } })), true);
+  assert.equal(workSplits(bought('dresser')), false);
+});
+
+test('walls: an adhesive film is a wall finish, counted in rolls like a paper, a strip longer than a roll joined from two', () => {
+  const OAK2 = { ref: 'dcfix-oak', name: 'Oak film', shop: 'd-c-fix', url: 'https://www.amazon.es/dp/B000TEST01', price: 12, color: '#b08850', surface: 'print', rollW: 0.45, rollL: 2 };
+  const room = { id: 'r1', w: 4, l: 4, h: 2.5, items: [], walls: { back: { layout: 'whole', lo: { f: { type: 'film', film: OAK2 } }, hi: { f: { type: 'paint' } } } } };
+  const home = cleanHome({ rooms: [room] });
+  const f = home.rooms[0].walls.back.lo.f;
+  assert.equal(f.type, 'film');
+  assert.equal(f.film.rollL, 2);
+  assert.equal(cleanHome({ rooms: [{ ...room, walls: { back: { layout: 'whole', lo: { f: { type: 'film' } }, hi: { f: {} } } } }] }).rooms[0].walls.back.lo.f.type, 'paint', 'no film: paint');
+  // 4 m of wall in 45 cm strips: 9 strips of 2.6 m (2.5 m and 10 cm to trim); each a whole 2 m roll and 60 cm, three of those to a roll
+  const plan = plain(filmPlan(home.rooms, f.film));
+  assert.deepEqual(plan.uses, ['back']);
+  assert.equal(plan.rolls, 12);
+  assert.equal(plan.cost, 144);
+  const s = shopping(home);
+  assert.equal(s.filmRows.length, 1);
+  assert.equal(s.total, 144);
+});
+
+/* ---------- The cut plan (kits.js, sheetPlan, sheetCuts): which cut is which part, and the order a panel saw cuts them ---------- */
+const sheetsOf = (k) => [...k.stock.list.map(s => [s, k.stock.main]), ...k.stock.thin.map(s => [s, k.stock.back])];
+
+test('cut plan: each board is one cut, found by its key, at its size; Kobo\'s basics take the sheets they always took', () => {
+  for (const [id, n] of [['dresser', 2], ['night', 1], ['bookcase', 1]]) {
+    const k = cabinetKit(basic(id)), cuts = plain(sheetsOf(k).flatMap(([s]) => s.cuts));
+    assert.equal(k.stock.list.length, n, `${id}: ${n} sheets`);
+    assert.equal(k.stock.thin.length, 1, `${id}: one sheet of back board`);
+    for (const pc of k.pieces.filter(p => p.frame)) {
+      const mine = cuts.filter(c => c.key === pc.key);
+      assert.equal(mine.length, 1, `${id} ${pc.key}: one cut`);
+      const size = [...pc.frame.s].sort((x, y) => y - x).slice(0, 2), got = [mine[0].w, mine[0].h].sort((x, y) => y - x);
+      assert.ok(size.every((v, i) => Math.abs(v - got[i]) < 1e-6), `${id} ${pc.key}: ${size} cut as ${got}`);
+    }
+    assert.equal(cuts.length, k.pieces.filter(p => p.frame).length, `${id}: no cut without its board`);
+  }
+});
+
+/* A panel saw on the sheet: each cut must run right across one piece that is left (edge to edge), and split it in two, the kerf lost
+   between them; at the end, every part is a piece of its own, at its place and size. */
+function sawSheet(sheet, SW, SH, kerf = 0.004) {
+  const e = 1e-6;
+  let pieces = [{ x0: 0, y0: 0, x1: SW, y1: SH }];
+  for (const c of sheetCuts(sheet, SW, SH, kerf)) {
+    const vertical = Math.abs(c.x1 - c.x0) < e, at = vertical ? c.x0 : c.y0;
+    const lo = vertical ? Math.min(c.y0, c.y1) : Math.min(c.x0, c.x1), hi = vertical ? Math.max(c.y0, c.y1) : Math.max(c.x0, c.x1);
+    const i = pieces.findIndex(p => (vertical ? p.x0 < at - e && at + e < p.x1 && Math.abs(p.y0 - lo) < e && Math.abs(p.y1 - hi) < e
+      : p.y0 < at - e && at + e < p.y1 && Math.abs(p.x0 - lo) < e && Math.abs(p.x1 - hi) < e));
+    assert.ok(i >= 0, `${c.stage} at ${at.toFixed(4)} from ${lo.toFixed(3)} to ${hi.toFixed(3)} runs across no piece left`);
+    const p = pieces[i], half = kerf / 2;
+    const parts = vertical ? [{ ...p, x1: at - half }, { ...p, x0: Math.min(p.x1, at + half) }] : [{ ...p, y1: at - half }, { ...p, y0: Math.min(p.y1, at + half) }];
+    pieces.splice(i, 1, ...parts.filter(q => q.x1 - q.x0 > e && q.y1 - q.y0 > e));
+  }
+  for (const c of sheet.cuts) assert.ok(pieces.some(p => Math.abs(p.x0 - c.x) < 1e-6 && Math.abs(p.y0 - c.y) < 1e-6 && Math.abs(p.x1 - (c.x + c.w)) < 1e-6
+    && Math.abs(p.y1 - (c.y + c.h)) < 1e-6), `${c.key || c.letter} isn't a piece of its own at the end`);
+  return sheetCuts(sheet, SW, SH, kerf);
+}
+
+test('cut plan: the saw\'s order cuts the strips first, then each strip\'s parts and trims, leaving every part on its own', () => {
+  for (const id of ['dresser', 'night', 'bookcase']) {
+    const k = cabinetKit(basic(id));
+    for (const [s, B] of sheetsOf(k)) {
+      const saw = plain(sawSheet(s, B.len, B.wid));
+      const firstCross = saw.findIndex(c => c.stage !== 'rip');
+      assert.ok(firstCross < 0 || saw.slice(firstCross).every(c => c.stage !== 'rip'), `${id}: every strip is cut off before its parts`);
+      assert.ok(saw.every(c => c.way === (s.dir === 'along' ? (c.stage === 'cross' ? 'across' : 'along') : (c.stage === 'cross' ? 'along' : 'across'))), `${id}: ${s.dir}`);
+    }
+  }
+  // a plan across the sheet (a back and three drawer bottoms fit one sheet across it, not along it): its strips run across
+  const rects = [{ a: 1.18, b: 0.9, key: 'back' }, ...[1, 2, 3].map(i => ({ a: 1.0, b: 0.4, key: 'bottom' + i }))];
+  const across = sheetPlan(rects, 2.44, 1.22);
+  assert.equal(across.length, 1);
+  assert.equal(across[0].dir, 'across');
+  const saw = plain(sawSheet(across[0], 2.44, 1.22));
+  assert.equal(saw[0].stage, 'rip');
+  assert.equal(saw[0].way, 'across');
+});
+
+test('cut plan: keeping the grain gives only plans along the sheet; not keeping it, the plans Kobo always made', () => {
+  const rects = [{ a: 1.18, b: 0.9, key: 'back' }, ...[1, 2, 3].map(i => ({ a: 1.0, b: 0.4, key: 'bottom' + i }))];
+  const free = plain(sheetPlan(rects, 2.44, 1.22)), kept = plain(sheetPlan(rects, 2.44, 1.22, 0.004, true));
+  assert.equal(free[0].dir, 'across');
+  assert.ok(kept.every(s => s.dir === 'along') && kept.length >= free.length);
+  assert.ok(kept.flatMap(s => s.cuts).every(c => c.w >= c.h - 1e-9), 'every part laid with its length along the sheet');
+  assert.equal(keepGrain({ material: 'mdf', len: 2.44, wid: 1.22 }), false, 'the default: never, as before');
+});
+
+test('cut plan: a stack filmed before the cut gets sheets of its own, and the film counts them, both faces where its parts need both', () => {
+  const night = basic('night');
+  const fronts = { id: 's2', on: ['front'], steps: [{ kind: 'film', film: OAK }, { kind: 'cut' }, { kind: 'drill' }, { kind: 'assemble' }] };
+  const box = { id: 's1', on: ['all'], steps: [{ kind: 'cut' }, { kind: 'drill' }, { kind: 'assemble' }] };
+  const plainK = cabinetKit(night), k = cabinetKit({ ...night, make: { stacks: [box, fronts] } });
+  const own = plain(k.stock.list.filter(s => s.stack === 1)), rest = plain(k.stock.list.filter(s => s.stack === undefined));
+  assert.ok(own.length >= 1, 'the fronts have a sheet of their own');
+  const roles = Object.fromEntries(k.pieces.filter(p => p.key).map(p => [p.key, p.role]));
+  assert.ok(own.every(s => s.cuts.every(c => roles[c.key] === 'front')), 'only the fronts on it');
+  assert.ok(rest.every(s => s.cuts.every(c => roles[c.key] !== 'front')), 'no front on the others');
+  assert.equal(k.stock.list.length, plainK.stock.list.length + own.length - (plainK.stock.list.length - rest.length));
+  const film = plain(k.supplies).find(l => /^Adhesive film/.test(l[0][0]));
+  // a front is covered on both faces (filmFaces): two sheet-sized pieces of film for each of its sheets, 2.44 × 1.22 m each
+  const area = own.length * 2 * 2.44 * 1.22;
+  assert.match(film[1], new RegExp(`· ${String(Math.round(area * 10) / 10).replace('.', '\\.')}`), film[1]);
+  // filmed after the cut: the same plan as with no stacks, and the rolls from the parts' faces as before
+  const after = cabinetKit({ ...night, make: { stacks: [box, { ...fronts, steps: [{ kind: 'cut' }, { kind: 'drill' }, { kind: 'film', film: OAK }, { kind: 'assemble' }] }] } });
+  assert.deepEqual(plain(after.stock.list), plain(plainK.stock.list));
+});
+
+/* ---------- A part's timeline (processes.js): from the board as bought to where its stack leaves it ---------- */
+const stageKinds = (t) => plain(t.stages).map(x => `${x.kind}@${x.pose}`);
+
+test('timeline: a stack\'s stages are n + 1 states read from the cache, the last the stack\'s own end', () => {
+  const steps = [{ kind: 'cut' }, { kind: 'drill' }, { kind: 'assemble' }, { kind: 'sand', grit: 120 }, { kind: 'paint', coats: 2, color: '#123456' }];
+  const end = stackState(KIT, steps), folded = STACK_STATS.folded, all = stackStages(KIT, steps);
+  assert.equal(all.length, steps.length + 1);
+  assert.equal(all[all.length - 1], end, 'the same object the fold kept');
+  assert.equal(STACK_STATS.folded, folded, 'nothing folded again');
+  assert.deepEqual(plain(all.map(x => [x.cut, x.built, x.look && x.look.kind])), [[false, false, null], [true, false, null], [true, false, null], [true, true, null], [true, true, 'bare'], [true, true, 'paint']]);
+});
+
+test('timeline: the bedside table\'s side with no work chosen: bought, cut, drilled, put together, in the piece\'s colour', () => {
+  const k = cabinetKit(basic('night')), t = partTimeline(k, 'side-l');
+  assert.deepEqual(stageKinds(t), ['bought@sheet', 'cut@flat', 'drill@flat', 'assemble@built', 'colour@built']);
+  assert.equal(t.sheet.cuts.filter(c => c.me).length, 1);
+  assert.equal(t.sheet.cuts.length, k.stock.list[t.sheet.index].cuts.length, 'every part on its sheet');
+  assert.ok(t.sheet.saw.length >= t.sheet.cuts.length);
+  assert.deepEqual(plain(t.stages.map(x => x.step)), [null, 1, 2, 3, null]);
+  const r = partTimeline(k, 'side-r');
+  assert.notDeepEqual(plain(r.part.cut), plain(t.part.cut), 'the two sides are two cuts');
+  // the back: from the thin sheet, nothing drilled flat, the board as it comes (it takes no coat unless its stack names it)
+  const back = partTimeline(k, 'back');
+  assert.ok(back.part.thin && back.sheet.board === k.boards.back.name);
+  assert.deepEqual(stageKinds(back), ['bought@sheet', 'cut@flat', 'assemble@built']);
+  assert.equal(partTimeline(k, 'nothing'), null);
+  const kx = pieceKit({ ref: 'shop:ikea-es:ikea-20275814', name: 'KALLAX', w: 0.77, d: 0.39, h: 0.77, price: 30 });
+  assert.ok(kx && kx.pieces.length > 4);
+  assert.ok(kx.pieces.every(pc => partTimeline(kx, pc.key) === null), "a KALLAX's panels aren't cut from a sheet");
+});
+
+test('timeline: painted, the coats after it\'s put together, a primer white; a film before the assembly on the parts, before the cut on the sheet', () => {
+  const night = basic('night');
+  const paint = { id: 's1', on: ['carcass'], steps: [{ kind: 'cut' }, { kind: 'drill' }, { kind: 'assemble' }, { kind: 'sand', grit: 120 }, { kind: 'primer', coats: 1 }, { kind: 'paint', coats: 2, color: '#e8e4da' }] };
+  const film = { id: 's2', on: ['front'], steps: [{ kind: 'cut' }, { kind: 'drill' }, { kind: 'film', film: OAK }, { kind: 'assemble' }] };
+  const k = cabinetKit({ ...night, make: { stacks: [paint, film] } });
+  const side = partTimeline(k, 'side-l');
+  assert.deepEqual(stageKinds(side), ['bought@sheet', 'cut@flat', 'drill@flat', 'assemble@built', 'sand@built', 'primer@built', 'paint@built']);
+  assert.deepEqual(plain(side.stages.map(x => x.look && x.look.kind)), [null, null, null, null, 'bare', 'primer', 'paint']);
+  const si = 0;
+  assert.deepEqual(plain(side.stages[side.stages.length - 1].look), plain(k.work.ends[si].look), 'it ends as the guide draws it');
+  const steps = plain(k.steps);
+  assert.match(steps[side.stages[3].step - 1].text, /^Glue the bottom C/, 'its step in the guide');
+  const face = partTimeline(k, 'drawer:r1:face');
+  assert.deepEqual(stageKinds(face), ['bought@sheet', 'cut@flat', 'drill@flat', 'film@flat', 'assemble@built']);
+  assert.match(steps[face.stages[3].step - 1].text, /^Cover the drawer fronts/);
+  // the drawers' boxes: their stack (all of it) has no coat on them, so no coats; a part only drilled as it goes together, no drill stage
+  const bottom = partTimeline(k, 'drawer:r1:bottom');
+  assert.ok(!stageKinds(bottom).some(x => /^(drill|sand|primer|paint)@/.test(x)), stageKinds(bottom).join());
+  // the film before the cut: on the sheet, and the fronts' sheet is their own
+  const first = cabinetKit({ ...night, make: { stacks: [paint, { ...film, steps: [{ kind: 'film', film: OAK }, { kind: 'cut' }, { kind: 'drill' }, { kind: 'assemble' }] }] } });
+  const ff = partTimeline(first, 'drawer:r1:face');
+  assert.deepEqual(stageKinds(ff).slice(0, 3), ['bought@sheet', 'film@sheet', 'cut@flat']);
+  assert.ok(ff.sheet.cuts.every(c => /:face$/.test(c.key)), 'only fronts on its sheet');
+});
+
+test('timeline: a board laid flat turns about its own axes only, its thickness up and its cut\'s w along the sheet', () => {
+  for (const id of ['night', 'dresser', 'bookcase']) {
+    const k = cabinetKit(basic(id));
+    for (const pc of k.pieces.filter(p => p.frame)) {
+      const t = partTimeline(k, pc.key), { m } = plain(layFlat(pc.frame, t.part.cut, pc.holes));
+      const det = m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6]);
+      assert.equal(det, 1, `${id} ${pc.key}`);
+      const s = pc.frame.s, size = [0, 1, 2].map(r => Math.abs(m[r * 3] * s[0] + m[r * 3 + 1] * s[1] + m[r * 3 + 2] * s[2]));
+      assert.ok(Math.abs(size[0] - t.part.cut.w) < 1e-6 && Math.abs(size[1] - pc.frame.t) < 1e-6 && Math.abs(size[2] - t.part.cut.h) < 1e-6,
+        `${id} ${pc.key}: ${size} for ${t.part.cut.w} × ${pc.frame.t} × ${t.part.cut.h}`);
+    }
+  }
+});
+
+test('timeline: a bought sofa re-covered in velvet: as bought, then the fabric; its legs as bought only', () => {
+  const VELVET = { ref: 'v1', name: 'Velvet moss', shop: 'Telas', code: 'V-12', url: 'https://example.com/v', price: 22, color: '#4a5a3a', surface: 'velvet', width: 1.4 };
+  const sofa = { kind: 'sofa', name: 'Sofa', shop: 'IKEA', w: 2.2, d: 0.9, h: 0.8, color: '#c8c2b4', surface: 'weave', trim: { color: '#222222' },
+    make: { stacks: [{ id: 's1', on: ['main'], steps: [{ kind: 'fabric', fabric: VELVET, metres: 6.5, by: { who: 'maker', maker: null } }] }] } };
+  const t = productTimeline(sofa, 'main');
+  assert.deepEqual(stageKinds(t), ['bought@built', 'fabric@built']);
+  assert.deepEqual(plain(t.stages[0].look), { kind: 'bought', color: '#c8c2b4', surface: 'weave' });
+  assert.deepEqual(plain(t.stages[1].look), { kind: 'fabric', color: '#4a5a3a', surface: 'velvet' });
+  assert.equal(t.stages[1].by, 'maker');
+  assert.match(t.stages[1].say, /6\.5 m/);
+  assert.deepEqual(stageKinds(productTimeline(sofa, 'trim')), ['bought@built']);
+  assert.deepEqual(plain(productTimeline(sofa, 'trim').stages[0].look), { kind: 'bought', color: '#222222', surface: null });
+  assert.equal(productTimeline(sofa, 'nothing'), null);
+});
+
+test('a bought piece\'s parts in its 3D view: the legs and plinth its trim, the hardware neither, the rest its body, each as its work leaves it', () => {
+  const p = { ref: 'shop:v:chest', kind: 'dresser', name: 'Chest', w: 0.8, d: 0.45, h: 0.9, color: '#ffffff', trim: { color: '#333333' }, make: { spec: STRUCT } };
+  const kit = productKit(p), slotOf = (role) => [...new Set(kit.pieces.filter(pc => pc.role === role).map(pc => pc.slot))];
+  assert.deepEqual(slotOf('leg'), ['trim']);
+  assert.deepEqual(slotOf('runner'), [null]);
+  assert.deepEqual(slotOf('hinge'), [null]);
+  for (const role of ['carcass', 'front', 'door']) assert.deepEqual(slotOf(role), ['main'], role);
+  const plinth = productKit({ ...p, make: { spec: { ...STRUCT, base: { type: 'plinth', h: 0.08 } } } });
+  const plinths = plinth.pieces.filter(pc => /^plinth-/.test(pc.key || ''));
+  assert.ok(plinths.length >= 2 && plinths.every(pc => pc.slot === 'trim'));
+  // as the shop sells it: the trim in its own colour, else the body's
+  assert.deepEqual(plain(kit.slots), { main: { look: null, color: '#ffffff', surface: null }, trim: { look: null, color: '#333333', surface: null } });
+  assert.equal(productKit({ ...p, trim: undefined }).slots.trim.color, '#ffffff');
+  // painted: the body's look is its paint; an oil changes nothing it draws, so the legs stay as bought
+  const PAINT = { ref: 'pt', name: 'Sage', shop: 'Kobo Paint', color: '#8a9a7b', litres: 0.75, cover: 10 };
+  const worked = productKit({ ...p, make: { spec: STRUCT, stacks: [
+    { id: 's1', on: ['main'], steps: [{ kind: 'sand', grit: 120 }, { kind: 'paint', paint: PAINT, coats: 2 }] },
+    { id: 's2', on: ['trim'], steps: [{ kind: 'oil', coats: 1 }] }] } });
+  assert.equal(worked.slots.main.look.kind, 'paint');
+  assert.equal(worked.slots.main.look.color, '#8a9a7b');
+  assert.equal(worked.slots.trim.look, null);
+});
+
+test('a piece with no structure keeps its parts apart in 3D: one piece per colour and part, the part from the room\'s materials', async () => {
+  const P = { count: 3, getX: () => 0, getY: () => 0, getZ: () => 0 };
+  const geo = () => { const g = { index: null, attributes: { position: P, normal: P }, clone: () => g, applyMatrix4: () => g, dispose() {} }; return g; };
+  const mesh = (hex, slot) => ({ isMesh: true, geometry: geo(), material: { color: { getHexString: () => hex }, side: 0, userData: slot ? { slot } : {} }, matrixWorld: { clone: () => ({}) } });
+  // the same colour on the cover and the legs stays two pieces; a shop's model (no part) is one
+  const meshes = [mesh('aaaaaa', 'main'), mesh('aaaaaa', 'main'), mesh('aaaaaa', 'trim'), mesh('bbbbbb')], was = ctx.previewObject;
+  ctx.previewObject = async () => ({ updateMatrixWorld() {}, traverse: (f) => meshes.forEach(f) });
+  try {
+    const p = { kind: 'table', name: 'Table', w: 1.2, d: 0.8, h: 0.75, color: '#aaaaaa' }, kit = await modelKit(p);
+    assert.deepEqual(plain(kit.pieces.map(pc => [pc.tint, pc.slot || null])), [['#aaaaaa', 'main'], ['#aaaaaa', 'trim'], ['#bbbbbb', null]]);
+    assert.equal(kit.product, p);
+  } finally { ctx.previewObject = was; }
 });

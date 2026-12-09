@@ -82,7 +82,9 @@ const uArea = (m2, d = 1) => `${uAreaNum(m2, d)} ${uAreaUnit()}`;
 const uOrder = (m2, d = 1) => (imperial() ? `${uArea(m2, d)} (${unum(m2, d)} m²)` : uArea(m2, d));    // what to ask a shop that sells by the m² for
 const uAreaPrice = (p) => (p === null || p === undefined || !imperial() ? p : p * SQFT);            // a price per m², per sq ft
 const uRun = (m, d = 1) => (imperial() ? `${unum(m / FOOT, d)} ft` : `${unum(m, d)} m`);            // a length in all, or a strip's
-const uVol = (l, d = 2) => (imperial() ? `${unum(l / GALLON, d)} gal` : `${unum(l, d)} L`);
+// an amount that would round to nothing shows a decimal or two more: "0.04 gal", never "0 gal"
+const volNum = (v, d) => { let k = d; while (v > 0 && k < d + 2 && v < 0.5 * 10 ** -k) k++; return unum(v, k); };
+const uVol = (l, d = 2) => (imperial() ? `${volNum(l / GALLON, d)} gal` : `${volNum(l, d)} L`);
 const uCover = (c) => (imperial() ? `${unum(c * GALLON / SQFT, 0)} sq ft/gal` : `${unum(c, 1)} m²/L`);
 /* What a length field shows, and what was typed in one back in metres (NaN when it isn't a length). Metric fields are numbers of
    cm. Imperial ones are text that takes inches, or feet and inches: 141, 141.5, 141 1/2, 141½, 11' 9", 11′ 9½″, 11 ft 9 in, 11'. */
@@ -99,7 +101,7 @@ function readLen(v) {
 
 const PRESETS = [['White', '#f6f5f1'], ['Marfil', '#eee2d3'], ['Sand', '#e2d1b9'], ['Rosa arcilla', '#d9a195'], ['Terracota', '#c8705d'],
   ['Azul grisáceo', '#9aaeb6'], ['Topo rosado', '#b5968d'], ['Sage', '#bac7b1'], ['Butter', '#f2e3b3'], ['Charcoal', '#4a4d4b']];
-const FIN_TYPES = [['paint', 'Paint'], ['pattern', 'Pattern'], ['panel', 'Panelling'], ['image', 'Wallpaper']];
+const FIN_TYPES = [['paint', 'Paint'], ['pattern', 'Pattern'], ['panel', 'Panelling'], ['image', 'Wallpaper'], ['film', 'Adhesive film']];
 const PATTERNS = { stars: 'Stars', dots: 'Dots', stripes: 'Stripes', gingham: 'Gingham', waves: 'Waves' };
 const RAIL_STYLES = [['straight', 'Straight'], ['scallop', 'Scallops'], ['scallop-down', 'Scallop border'], ['wave', 'Wave']];
 const FRAME_STYLES = [['mould', 'Frames'], ['arch', 'Arches'], ['soft', 'Padded'], ['tops', 'Painted']];
@@ -107,7 +109,7 @@ const FRAME_NAMES = { mould: 'Frame', arch: 'Arch', soft: 'Padded panel', tops: 
 
 /* ---------- Wall finishes ---------- */
 function defaultFinish(over) {
-  return { type: 'paint', color: '#f6f5f1', color2: '#d9a195', pattern: 'stars', tile: 30, board: 12, imgW: 60, img: null, paint: null, base: null, ...over };
+  return { type: 'paint', color: '#f6f5f1', color2: '#d9a195', pattern: 'stars', tile: 30, board: 12, imgW: 60, img: null, paint: null, base: null, film: null, ...over };
 }
 /* A shop's paint chosen for a wall: enough to work out litres and tins. */
 function cleanPaint(m) {
@@ -143,6 +145,8 @@ function cleanFinish(src, def) {
   f.paint = f.type === 'paint' || f.type === 'panel' ? cleanPaint(src.paint) : null;
   f.base = f.type === 'image' ? cleanPaint(src.base) : null;          // paint put on the wall before the paper
   if (f.type === 'image' && !f.img) f.type = 'paint';
+  f.film = f.type === 'film' ? cleanCover(src.film, 'film') : null;        // an adhesive film (catalog.js's film products), stuck on like a paper
+  if (f.type === 'film' && !f.film) f.type = 'paint';
   return f;
 }
 const cleanPanels = (ps) => (Array.isArray(ps) ? ps.filter(q => q && typeof q.u === 'number' && typeof q.w === 'number' && q.w > 0.05 && q.u >= 0).slice(0, 24).map(q => ({ u: q.u, w: q.w })) : null);
@@ -211,7 +215,7 @@ function cleanWall(w) {
 
 /* ---------- Products ---------- */
 /* What goes on walls and floors rather than in the room, sold by the roll, the tin, the strip or the pack. */
-const MATERIALS = { wallpaper: 'Wallpaper', paint: 'Paint', moulding: 'Moulding', flooring: 'Flooring', board: 'Boards' };
+const MATERIALS = { wallpaper: 'Wallpaper', paint: 'Paint', moulding: 'Moulding', flooring: 'Flooring', board: 'Boards', fabric: 'Fabric', film: 'Adhesive film' };
 const MOULD_SHAPES = { flat: 'Flat strip', half: 'Half round', profiled: 'Profiled', corner: 'Corner' };
 const BOARD_MATERIALS = { pine: 'Pine', plywood: 'Birch plywood', mdf: 'MDF', melamine: 'Melamine-faced board', osb: 'OSB', hardboard: 'Hardboard' };
 const FLOOR_SURFACES = { wood: 'Wood or laminate', tile: 'Tiles or stone', vinyl: 'Vinyl, linoleum or cork', cement: 'Microcement, concrete or resin', carpet: 'Carpet' };
@@ -291,6 +295,80 @@ function finishPresetOf(f) {
   const on = f.layers.filter(l => l.kind !== 'sand').map(l => l.kind).join(',');
   return on === 'paint' || on === 'primer,paint' ? 'painted' : on === 'oil' ? 'oiled' : on === 'varnish' ? 'varnished' : on === '' ? 'bare' : null;
 }
+/* ---------- Work stacks (processes.js): what's done to a piece, step by step, on the parts its owner chooses ----------
+   A piece's work is a few stacks, each on some of its parts (by role, by a part's key, or all of it; a product without parts by its
+   slots, main and trim) and each a list of steps in the order they're done. The steps a kit always takes (cut, drill, put together)
+   are in every one of its stacks, once, and shared: one step each in the guide. The rest (sanding at a grit, a primer, paint, oil or
+   varnish with their coats, an adhesive film, a fabric) belong to their stack. Each step says who does it: you, a maker (Makers, by
+   the service its kind names; maker: their id, null for any) or, for the cutting, the shop that sells the boards. */
+const WORK_KINDS = {
+  cut: { name: 'Cutting', icon: 'slice', on: 'kit', shared: true, service: ['cut', 'cnc'] },
+  drill: { name: 'Drilling', icon: 'drill', on: 'kit', shared: true, service: ['cnc'] },
+  assemble: { name: 'Putting it together', icon: 'hammer', on: 'kit', shared: true, service: ['build'] },
+  sand: { ...FINISH_KINDS.sand, on: 'hard', service: ['finish'] },
+  primer: { ...FINISH_KINDS.primer, on: 'hard', service: ['finish'] },
+  paint: { ...FINISH_KINDS.paint, on: 'hard', service: ['finish'] },
+  oil: { ...FINISH_KINDS.oil, on: 'hard', service: ['finish'] },
+  varnish: { ...FINISH_KINDS.varnish, on: 'hard', service: ['finish'] },
+  film: { name: 'Adhesive film', icon: 'sticky-note', on: 'hard', service: ['film'] },
+  fabric: { name: 'Fabric', icon: 'scissors', on: 'soft', service: ['upholstery'] },
+};
+const WORK_SHARED = ['cut', 'drill', 'assemble'];
+const WORK_STACKS = 8, WORK_STEPS = 20;
+const WORK_TARGET = /^[a-z][\w:-]{0,40}$/, STACK_ID = /^s\d{1,3}$/;
+const STEP_MAKER = /^[\w-]{1,60}$/;          // a maker's id, as Makers keeps it (MAKER_ID, pages/makers.jsx)
+/* A film or a fabric as a step keeps it, like a paint (cleanPaint): enough to draw it, count it and link to it. A film's roll (its
+   width and length, metres) and price a roll; a fabric's width (metres) and price a metre; either one's surface (SURFACES, finish.js)
+   and its own photo, when its shop gave one (src, its aspect, and repeat: the metres of it the photo shows). */
+function cleanCover(m, kind) {
+  if (!m || typeof m !== 'object' || typeof m.ref !== 'string' || !m.ref) return null;
+  const out = { ref: str(m.ref, 140), name: str(m.name, 80, kind === 'film' ? 'Film' : 'Fabric'), shop: str(m.shop, 60), url: safeUrl(m.url), price: num(m.price, 0, 100000, null),
+    color: HEX.test(m.color || '') ? m.color : '#c8b49a', code: str(m.code, 40),
+    surface: hasKey(kind === 'film' ? FILM_SURFACES : FABRIC_SURFACES, m.surface) ? m.surface : kind === 'film' ? 'foil' : 'weave' };
+  if (BLOB.test(m.src || '')) Object.assign(out, { src: m.src, aspect: num(m.aspect, 0.05, 20, 1), repeat: num(m.repeat, 0.02, 5, 0.5) });
+  if (kind === 'film') Object.assign(out, { rollW: num(m.rollW, 0.1, 3, 0.45), rollL: num(m.rollL, 0.5, 100, 2) });
+  else out.width = num(m.width, 0.3, 4, 1.4);
+  return out;
+}
+/* A fabric or a film picked from the catalogue (productView's shape: its view's fabric or film block) as a step keeps it. */
+function coverFromProduct(p, kind) {
+  const v = p && p[kind];
+  if (!v) return null;
+  return cleanCover({ ref: p.ref, name: p.name, shop: shopName(p), url: p.url, price: p.price, color: p.color, code: v.code, surface: v.surface,
+    ...(v.tile ? { src: '/_blob/' + v.tile, aspect: v.aspect, repeat: v.repeat } : {}), ...(kind === 'film' ? { rollW: v.rollW, rollL: v.rollL } : { width: v.width }) }, kind);
+}
+const WHO = { you: 'You', maker: 'A maker', shop: 'The shop' };
+function cleanWorkStep(s) {
+  if (!s || typeof s !== 'object' || !hasKey(WORK_KINDS, s.kind)) return null;
+  const K = WORK_KINDS[s.kind], out = { kind: s.kind };
+  if (s.kind === 'sand') { if (!FINISH_GRITS.includes(s.grit)) return null; out.grit = s.grit; }
+  if (K.coats) { const [lo, hi, d] = K.coats; out.coats = typeof s.coats === 'number' && isFinite(s.coats) ? clamp(Math.round(s.coats), lo, hi) : d; }
+  if (s.kind === 'paint') { out.paint = cleanPaint(s.paint); out.color = (out.paint && out.paint.color) || (HEX.test(s.color || '') ? s.color : '#f6f5f1'); }
+  if (s.kind === 'film' || s.kind === 'fabric') { const c = cleanCover(s[s.kind], s.kind); if (!c) return null; out[s.kind] = c; }
+  if (s.kind === 'fabric') { const m = num(s.metres, 0.1, 100, null); if (m) out.metres = Math.round(m * 10) / 10; }
+  const b = s.by && typeof s.by === 'object' ? s.by : null;
+  if (b && (b.who === 'maker' || (b.who === 'shop' && s.kind === 'cut'))) out.by = b.who === 'maker' ? { who: 'maker', maker: STEP_MAKER.test(b.maker || '') ? b.maker : null } : { who: 'shop' };
+  return out;
+}
+/* A piece's stacks: at most WORK_STACKS of WORK_STEPS steps, each with an id, the parts it goes on and its steps; a shared step is kept
+   once in a stack. Null when there are none (a piece no one has worked on; a Kobo cabinet then reads its old finish, processes.js). */
+function cleanStacks(list) {
+  if (!Array.isArray(list)) return null;
+  const out = [], ids = new Set();
+  for (const x of list.slice(0, WORK_STACKS)) {
+    if (!x || typeof x !== 'object' || !STACK_ID.test(x.id || '') || ids.has(x.id)) continue;
+    const on = [...new Set((Array.isArray(x.on) ? x.on : []).filter(t => typeof t === 'string' && WORK_TARGET.test(t)))].slice(0, 40);
+    const steps = [];
+    for (const s of (Array.isArray(x.steps) ? x.steps : []).slice(0, WORK_STEPS)) {
+      const c = cleanWorkStep(s);
+      if (c && !(WORK_SHARED.includes(c.kind) && steps.some(y => y.kind === c.kind))) steps.push(c);
+    }
+    if (!on.length) continue;
+    ids.add(x.id);
+    out.push({ id: x.id, on, steps });
+  }
+  return out.length ? out : null;
+}
 const runnerOf = (p) => { const k = p && p.make && p.make.runners; return Object.prototype.hasOwnProperty.call(RUNNERS, k) ? RUNNERS[k] : RUNNERS.soft; };
 const hingeOf = (p) => { const k = p && p.make && p.make.hinges; return Object.prototype.hasOwnProperty.call(HINGES, k) ? HINGES[k] : HINGES.soft; };
 /* A shop's flooring laid in a room: its picture and the width it shows, how much a pack covers, the price (per pack, or per m² when
@@ -314,12 +392,15 @@ function cleanMoulding(m) {
 function cleanMake(m) {
   if (!m || typeof m !== 'object') return null;
   const out = { runners: Object.prototype.hasOwnProperty.call(RUNNERS, m.runners) ? m.runners : null, main: str(m.main, 140) || null, back: str(m.back, 140) || null,
-    hinges: Object.prototype.hasOwnProperty.call(HINGES, m.hinges) ? m.hinges : null, spec: cleanLayout(m.spec), finish: cleanFinishLayers(m.finish), parts: cleanPartHoles(m.parts) };
+    hinges: Object.prototype.hasOwnProperty.call(HINGES, m.hinges) ? m.hinges : null, spec: cleanLayout(m.spec), finish: cleanFinishLayers(m.finish), parts: cleanPartHoles(m.parts),
+    stacks: cleanStacks(m.stacks) };
   if (!out.spec) delete out.spec;
   if (!out.hinges) delete out.hinges;
-  if (!out.finish) delete out.finish;
+  // its work (cleanStacks) takes the place of the finish kept before there were stacks: the finish is read only when there are none
+  if (!out.finish || out.stacks) delete out.finish;
   if (!out.parts) delete out.parts;
-  return out.runners || out.main || out.back || out.hinges || out.spec || out.finish || out.parts ? out : null;
+  if (!out.stacks) delete out.stacks;
+  return out.runners || out.main || out.back || out.hinges || out.spec || out.finish || out.parts || out.stacks ? out : null;
 }
 /* The holes a maker added to the parts of a Kobo cabinet in How it's made (its parts' drawings), by each part's name in the kit
    (kits.js: side-l, top, shelf:r2, door:r3:0…): each its id, the face it's drilled from, where it is from the two edges the part's
@@ -365,6 +446,16 @@ function cleanCot(c) {
     drawer: pair(c.drawer, 0.1, 2.5) };
   return Object.values(out).some(v => v !== null) ? out : null;
 }
+/* How a product's cover or boards draw (finish.js, SURFACES, which must have each of these keys), its trim (a frame's or the legs'
+   colour and surface) and, on a placed copy, the variant it is (catalog.js, withVariant: the cover or colour chosen, by its id). */
+const SURFACE_KEYS = ['weave', 'linen', 'textured', 'velvet', 'leather', 'wood', 'veneer', 'print', 'foil', 'matte', 'gloss', 'metal'];
+const cleanSurface = (s) => (SURFACE_KEYS.includes(s) ? s : null);
+/* The surfaces a fabric and an adhesive film can have (catalog.js, TYPES; a work stack's cleanCover): a fabric's are SURFACES' soft
+   ones, a film's the hard ones a vinyl comes in (a wood or stone printed on it, plain satin, matt, gloss, metallic). */
+const FABRIC_SURFACES = { weave: 'Woven', linen: 'Linen', textured: 'Bouclé and textured', velvet: 'Velvet', leather: 'Leather and faux leather' };
+const FILM_SURFACES = { print: 'Printed: wood, stone, a pattern', foil: 'Plain, satin', matte: 'Matt', gloss: 'Gloss', metal: 'Metallic' };
+const cleanTrim = (t) => (t && typeof t === 'object' && HEX.test(t.color || '') ? { color: t.color, ...(cleanSurface(t.surface) ? { surface: t.surface } : {}) } : null);
+const VARIANT_ID = /^[\w-]{1,40}$/;
 function cleanProduct(p) {
   p = p && typeof p === 'object' ? p : {};
   const kind = KINDS[p.kind] || MATERIALS[p.kind] || p.kind === SPACE_KIND ? p.kind : 'box', make = cleanMake(p.make);      // a space to fill: spaces.js
@@ -372,8 +463,12 @@ function cleanProduct(p) {
   return { kind, name: str(p.name, 80, 'Item'), w: num(p.w, 0.05, 8, 0.6), d: num(p.d, 0.05, 8, 0.6), h: num(p.h, 0.004, 4, 0.6),
     color: HEX.test(p.color || '') ? p.color : '#d4dad5', photo: ASSET.test(p.photo || '') ? p.photo : null, model: ASSET.test(p.model || '') ? p.model : null,
     price: num(p.price, 0, 1000000, null), url: safeUrl(p.url), shop: str(p.shop, 60), shopId: str(p.shopId, 80), ref: str(p.ref, 140),
-    editable: !!p.editable, ...(make ? { make } : {}), ...(cot ? { cot } : {}) };
+    editable: !!p.editable, ...(make ? { make } : {}), ...(cot ? { cot } : {}), ...surfaceFields(p) };
 }
+const surfaceFields = (p) => {
+  const surface = cleanSurface(p.surface), trim = cleanTrim(p.trim);
+  return { ...(surface ? { surface } : {}), ...(trim ? { trim } : {}), ...(VARIANT_ID.test(p.variant || '') ? { variant: p.variant } : {}) };
+};
 /* Shops, their products and offers: catalog.js. */
 
 /* Starter furniture anyone can place: generic pieces, sizes editable. */

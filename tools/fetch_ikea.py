@@ -14,6 +14,15 @@
       Adds these products as that Kobo kind, sized from their own pages, each after the last product of its kind.
       Give a combination's number without its s (29517045 for s29517045): IKEA's search finds it that way.
 
+  python3 tools/fetch_ikea.py src/data/ikea-es.json --fabrics [--dry-run]
+      Lays FABRICS (IKEA's fabrics by name, each a surface) on the covers already in the catalogue, reading no page.
+
+  python3 tools/fetch_ikea.py src/data/ikea-es.json --variants [--only ...] [--resume]
+      Reads each product's other covers, colours and frames from its page's style picker (STYLES), each from its own page: its
+      price, its colour and its surface (surface_of), kept as the product's styles and variants (catalog.js). A variant of another size
+      is never one. Slow (every variant is a page, a second each): it saves every ten products, and --resume skips those that
+      have variants already. A plain refresh updates the variants' prices from the product's own page.
+
   A cot also gets its official measures (cot_measures: its bed, the clear height under it, the gap between its bars, the
   mattress IKEA pairs it with), on every refresh and add; the room draws it from them (engine.js, cotLayout).
 
@@ -31,7 +40,7 @@ analytics block), else the search's.
 The KALLAX shelves draw as grids of cubes only when engine.js's KALLAX table knows their product: add a new size there too.
 Bunk beds (litera) and sets of chairs (juego) don't draw well; leave them out.
 """
-import argparse, json, re, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 HEAD = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Accept': 'text/html', 'Accept-Language': 'es-ES,es;q=0.9'}
@@ -204,9 +213,10 @@ def size(kind, rows):
 
 # ---- a colour for the model, from the colour IKEA names; a sofa shows its fabric (IKEA capitalises fabrics: Knisa, Gunnared) ----
 SHADES = [(r'tinte blanco|blanco tinte', '#ece8df'), (r'alto brillo blanco', '#f6f6f3'), (r'blanco', '#f3f2ed'), (r'hueso|sin blanquear', '#ece6da'),
-          (r'antracita', '#4a4a48'), (r'negro-marr[oó]n|marr[oó]n oscuro|nogal', '#6e4a33'), (r'negro', '#2f2f2f'), (r'gris oscuro', '#6a6c6c'),
-          (r'gris claro', '#bdbdb8'), (r'beige oscuro', '#b9a78c'), (r'beige gris[aá]ceo|gris beige', '#c9c0b0'), (r'gris', '#9a9a98'),
-          (r'beige|beis', '#d8cbb5'), (r'verde claro', '#a9b89a'), (r'verde', '#8a9a7a'), (r'azul', '#7f8fa0'), (r'naranja|rojizo|rojo', '#b8674a'),
+          (r'antracita', '#4a4a48'), (r'negro-marr[oó]n', '#3d312b'), (r'marr[oó]n oscuro|nogal', '#6e4a33'), (r'negro', '#2f2f2f'), (r'gris oscuro', '#6a6c6c'),
+          (r'gris claro', '#bdbdb8'), (r'beige oscuro', '#b9a78c'), (r'beige gris[aá]ceo|gris beige', '#c9c0b0'), (r'turquesa', '#6f9c9a'),
+          (r'rosa', '#d4aea6'), (r'amarillo|mostaza', '#d2b15e'), (r'burdeos|granate', '#7a3d3d'), (r'lila|violeta', '#9c90b2'), (r'gris', '#9a9a98'),
+          (r'beige|beis', '#d8cbb5'), (r'verde claro', '#a9b89a'), (r'verde oscuro', '#4d5e4a'), (r'verde', '#8a9a7a'), (r'azul oscuro', '#3e4a5c'), (r'azul', '#7f8fa0'), (r'naranja|rojizo|rojo', '#b8674a'),
           (r'efecto roble|roble', '#cfa77a'), (r'abedul', '#dcc29b'), (r'fresno', '#d6bf9a'), (r'acacia', '#a87a52'), (r'pino', '#d8b98c'),
           (r'bamb[uú]', '#cdb17f'), (r'[aá]lamo', '#ddd2b8'), (r'marr[oó]n', '#8a6a4e'), (r'natural', '#cdb995'), (r'lat[oó]n|dorado', '#b8975a'),
           (r'cromado|niquelado|aluminio', '#c9cacb'), (r'transparente', '#dfe3e3')]
@@ -225,13 +235,210 @@ def colour(kind, design):
 r3 = lambda v: round(v, 3)
 
 
+# ---- variants: the same product in IKEA's other covers, colours and frames (its page's style picker, "Elige funda") ----
+# IKEA's choice axes Kobo reads, by the picker's code, and what the app calls them (catalog.js, STYLE_NAMES). Any other (a size,
+# a number of seats) is another product to Kobo: its options are never followed, and the run lists the codes it skipped.
+STYLES = {'COVER': 'cover', 'COLOUR': 'colour', 'COLOR': 'colour', 'FRAME': 'frame', 'FINISH': 'finish'}
+VARIANTS_MAX = 60   # catalog.js keeps no more (VARIANTS_MAX there too)
+# a variant's link, from its article number: IKEA sends this short form on to the product's page (301, checked 9 December 2026)
+VARIANT_URL = 'https://www.ikea.com/es/es/p/-{code}/'   # {code}: the id's last part, IKEA's number (catalog.js)
+
+
+def picker(page):
+    """The page's choices, from IKEA's own style picker: [{code, chosen, options: [{id, title, url, alt, diff}]}], diff being the
+    option's price against this page's (None when the page doesn't say). Empty when the product comes one way only."""
+    i = page.find('"productStylePickerProps":')
+    if i < 0: return []
+    try: o, _ = json.JSONDecoder().raw_decode(page, page.find('{', i))
+    except ValueError: return []
+    out = []
+    for st in o.get('variationStyles') or []:
+        opts = []
+        for x in st.get('allOptions') or []:
+            d = x.get('priceDifferenceProps') or {}
+            pp = d.get('priceProps') or {}
+            diff = None
+            if re.fullmatch(r'\d+', str(pp.get('integerValue') or '')):
+                dec = str(pp.get('decimalValue') or pp.get('decimals') or '0')
+                diff = float(f"{pp['integerValue']}.{dec if dec.isdigit() else 0}") * (-1 if d.get('sign') == '-' else 1)
+            alt = ' '.join(str((x.get(k) or {}).get('alt') or '') for k in ('valueImage', 'image'))
+            if x.get('linkId'): opts.append({'id': x['linkId'], 'title': x.get('title') or '', 'url': x.get('url'), 'alt': alt, 'diff': diff})
+        out.append({'code': st.get('code') or '', 'chosen': st.get('selectedOption') or '', 'options': opts})
+    return out
+
+
+def materials(page):
+    """What the page says it's made of: [(part, material)], e.g. ('Tela:', '100 % poliéster'), ('Frente de cajón:', 'Lámina de papel')."""
+    i = page.find('"productDetailsProps":')
+    if i < 0: return []
+    try: o, _ = json.JSONDecoder().raw_decode(page, page.find('{', i))
+    except ValueError: return []
+    care = (((o.get('accordionObject') or {}).get('materialsAndCare') or {}).get('contentProps') or {})
+    return [(m.get('part') or '', m.get('material') or '') for g in care.get('materials') or [] for m in g.get('materials') or []]
+
+
+def design(page):
+    """The design part of the page's own name: 'Tallmyra verde oscuro' from 'KIVIK sofá de 3 plazas, Tallmyra verde oscuro - IKEA'."""
+    m = re.search(r'<title>([^<]+)</title>', page)
+    name = re.sub(r'\s+-\s+IKEA\s*$', '', m.group(1)).strip() if m else ''
+    # without the size some titles end with ("antracita, 140x200 cm"): every variant is the product's size
+    return SIZE_TAIL.sub('', name.split(', ', 1)[1]) if ', ' in name else ''
+
+
+SIZE_TAIL = re.compile(r'[,\s]+[\d.,/]+\s*x\s*[\d.,/]+(\s*x\s*[\d.,/]+)?\s*cm(\s*,\s*altura:\s*[\d.,]+\s*cm)?\s*$', re.I)   # '77x39 cm, Altura: 147 cm', '140/196x85 cm'
+
+
+FABRIC_PART = re.compile(r'tela|funda|tapiz|revestim|piel|cuero|superficie', re.I)
+
+# IKEA's fabrics by their name (the capitalised word in a cover's design: "Tallmyra verde oscuro", "Kelinge gris turquesa"), each one
+# of Kobo's soft surfaces: 'weave', 'linen', 'textured' (bouclé, chenille), 'velvet' or 'leather'. Looked at before surface_of's words.
+# TODO(owner): which IKEA fabric reads as which. IKEA's pages name the fabric but rarely what it is: on 9 December 2026 every IKEA
+# sofa but one HYLTARP came out a plain weave, so no velvet or bouclé shows until this says which they are (from IKEA's own
+# description of each fabric, never a guess). Keys in lower case, e.g. 'tallmyra': 'textured'.
+FABRICS = {}
+FABRIC_NAME = re.compile(r'\b[A-ZÅÄÖ][a-zåäöé]{2,}')
+
+
+def is_soft(kind, rows):
+    """Whether the product's main surface is a cover: a sofa's always is, a bed's when its page lists a fabric (SLATTUM's, not
+    MALM's foil frame), anything else never."""
+    return kind == 'sofa' or (kind == 'bed' and any(FABRIC_PART.search(part) for part, _ in rows))
+
+
+def surface_of(soft, words, rows):
+    """Which of Kobo's surfaces (finish.js, SURFACES) a variant draws in, from IKEA's own words: None keeps what it always drew.
+    soft: True for a cover (is_soft), False for boards, a frame or legs.
+    words: the variant's design ('chapa abedul', 'alto brillo blanco') and its photo's description ('Sofá KIVIK de terciopelo...').
+    rows: its materials, [(part, material)], from the page.
+    TODO(owner): how a material should read is the owner's rule to write. IKEA never names a weave outright, so a velvet only
+    shows as one when its photo's description says so; and whether a wood-effect foil ("efecto roble") shows a printed grain
+    (print) or reads as a plain foil (foil) is a call about taste.
+    Until then, the first word that matches decides, in this order."""
+    if soft:
+        named = next((FABRICS[w.lower()] for w in FABRIC_NAME.findall(words) if w.lower() in FABRICS), None)
+        if named: return named
+        text = (words + ' ' + ' '.join(m for part, m in rows if FABRIC_PART.search(part))).lower()
+        for pattern, look in ((r'\bpiel|cuero', 'leather'), (r'terciopelo', 'velvet'), (r'boucl|chenill|\bpana\b', 'textured'),
+                              (r'\blino\b', 'linen')):
+            if re.search(pattern, text): return look
+        return 'weave'
+    text = (words + ' ' + ' '.join(m for _, m in rows)).lower()
+    for pattern, look in ((r'alto brillo|brillante', 'gloss'), (r'\bchapa\b', 'veneer'), (r'efecto', 'print'), (r'l[aá]mina|melamina', 'foil'),
+                          (r'madera maciza|\btinte\b', 'wood'), (r'pintura|pintad|lacad', 'matte'), (r'acero|cromad|alumin|metal', 'metal')):
+        if re.search(pattern, text): return look
+    return None
+
+
+def priced(page, pid):
+    """The page's price for pid, when the page gives it."""
+    m = re.search(r'"price":\["([\d.]+)"\][^{}]{0,400}?"product_ids":\["' + re.escape(re.sub(r'^s', '', pid, flags=re.I)) + r'"\]', page, re.I)
+    return float(m.group(1)) if m else None
+
+
+def sweep(p):
+    """p's variants, each read from its own page: (styles, variants, notes). The product itself is the first; a variant counts only
+    when its page is its own (read_page's checks) and its measurements are the product's within a centimetre, so another size is
+    never a variant. Pages are walked from the product's picker, then each variant's, until no new ones are left or VARIANTS_MAX."""
+    pid = p['id'].removeprefix('ikea-')
+    notes, queue, seen, found, alts = [], [(pid, p['url'])], {pid}, [], {}
+    codes = None
+    while queue and len(found) < VARIANTS_MAX:
+        vid, url = queue.pop(0)
+        got, why = fetch(url, vid)
+        time.sleep(1)
+        if not got: notes.append(f'unread {vid}: {why}'); continue
+        page, choices = got['page'], picker(got['page'])
+        if codes is None:   # the product's own page says which axes there are
+            codes = [c['code'] for c in choices if c['code'] in STYLES]
+            skipped = [c['code'] for c in choices if c['code'] not in STYLES]
+            if skipped: notes.append(f'choices not read: {", ".join(skipped)}')
+            if not codes:   # one way only: no variants, but its own surface (the product is its only variant)
+                surface = surface_of(is_soft(p['kind'], materials(page)), f'{design(page)} {next((o["alt"] for c in choices for o in c["options"] if o["id"] == vid), "")}', materials(page))
+                return [], ([{'id': p['id'], **({'surface': surface} if surface else {})}] if surface else []), notes
+        for c in choices:
+            if c['code'] not in codes: continue
+            for o in c['options']:
+                alts.setdefault(o['id'], o['alt'])
+                if o['id'] not in seen and o['url']: seen.add(o['id']); queue.append((o['id'], o['url']))
+        pick = [next((c['chosen'] for c in choices if c['code'] == code), '') for code in codes]
+        if not all(pick): notes.append(f'{vid}: its page doesn\'t say its {codes}'); continue
+        w, d, h = size(p['kind'], got['rows'])
+        # within a centimetre: 0.87 - 0.86 is 0.010000000000000009 in floating point, hence the hair over it
+        if not (w and d and h) or max(abs(w - p['w']), abs(d - p['d']), abs(h - p['h'])) > 0.01 + 1e-9:
+            notes.append(f'{vid} {" / ".join(pick)}: another size ({w} x {d} x {h})'); continue
+        price = got['price'] or priced(page, vid)
+        if not price: notes.append(f'{vid}: no price on its page'); continue
+        des, rows, alt = design(page), materials(page), alts.get(vid, '')
+        soft = is_soft(p['kind'], rows)
+        # the design only when the picks don't already say it (the app names a variant from them), and no link: the catalogue's
+        # variantUrl makes it from the id, which IKEA sends on to the page (catalog.js; a link per variant would double the file)
+        v = {'id': 'ikea-' + vid, 'pick': pick, **({} if des.lower() == '/'.join(pick).lower() else {'design': des}),
+             'price': price, 'color': colour(p['kind'], des)}
+        surface = surface_of(soft, f'{des} {alt}', rows)
+        if surface: v['surface'] = surface
+        if 'FRAME' in codes and len(codes) > 1:   # a second surface: the frame's own colour and look
+            fr = pick[codes.index('FRAME')]
+            ts = surface_of(False, fr, [])
+            v['trim'] = {'color': colour('frame', fr), **({'surface': ts} if ts else {})}
+        found.append(v)
+    if queue: notes.append(f'stopped at {VARIANTS_MAX} variants')
+    return [STYLES[c] for c in codes or []], found, notes
+
+
+def variants(cat, only, path, resume):
+    """--variants: every product's (or only's) variants, written every ten products so a long run keeps what it has read."""
+    done, retry, left = 0, [], []
+    cat['variantUrl'] = VARIANT_URL
+    for n, p in enumerate(cat['products']):
+        pid = p['id'].removeprefix('ikea-')
+        if (only and pid not in only) or (resume and p.get('variants')): continue
+        styles, found, notes = sweep(p)
+        for k in ('styles', 'variants', 'surface', 'trim'): p.pop(k, None)
+        if found and found[0]['id'] != p['id']: notes.append('its own page was not read; kept without variants'); found = []
+        if len(found) > 1:
+            p['styles'], p['variants'] = styles, found
+            if found[0].get('surface'): p['surface'] = found[0]['surface']
+            if found[0].get('trim'): p['trim'] = found[0]['trim']
+        elif found and found[0].get('surface'): p['surface'] = found[0]['surface']
+        if any(x.startswith('unread') for x in notes): retry.append(pid)
+        left += [f"{p['id']} {p['name'][:40]}: {x}" for x in notes]
+        print('VARS ', p['id'], p['name'][:44], f"{len(found)} ({' x '.join(styles or []) or 'one way only'})", p.get('surface') or '')
+        done += 1
+        if done % 10 == 0 and path: save(path, cat); print('     saved')
+    size_kb = len(json.dumps(cat, ensure_ascii=False).encode('utf-8')) / 1024
+    print(f"\n{done} products read; {sum(len(p.get('variants') or []) for p in cat['products'])} variants in all; the file is {size_kb:.0f} KB.")
+    if left: print('\nLeft out, or to check by hand:\n  ' + '\n  '.join(left))
+    if retry: print(f'\nTry these again: python3 tools/fetch_ikea.py {path or "src/data/ikea-es.json"} --variants --only {",".join(retry)}')
+    return done
+
+
+SOFT = {'weave', 'linen', 'textured', 'velvet', 'leather'}
+
+
+def fabrics(cat):
+    """--fabrics: FABRICS laid on the covers already in the catalogue, from their names, without reading a page (FABRICS is looked
+    at first by surface_of, so a --variants run gives the same). Returns how many changed."""
+    n = 0
+    for p in cat['products']:
+        covers = [(v, v.get('design') or '/'.join(v['pick'])) for v in p.get('variants') or [] if v.get('surface') in SOFT]
+        if not p.get('variants') and p.get('surface') in SOFT: covers = [(p, p['name'].split(', ', 1)[-1])]
+        for v, words in covers:
+            named = next((FABRICS[w.lower()] for w in FABRIC_NAME.findall(words) if w.lower() in FABRICS), None)
+            if named and named != v['surface']: v['surface'] = named; n += 1
+        own = next((v for v in p.get('variants') or [] if v['id'] == p['id']), None)
+        if own and own.get('surface') and own['surface'] != p.get('surface'): p['surface'] = own['surface']
+    print(f'{n} covers given their fabric\'s surface ({len(FABRICS)} fabrics in FABRICS).')
+    return n
+
+
 def load(path):
     with open(path, encoding='utf-8') as f: return json.load(f)
 
 
 def save(path, cat):
     cat['updatedAt'] = int(time.time() * 1000)
-    with open(path, 'w', encoding='utf-8', newline='') as f: f.write(json.dumps(cat, ensure_ascii=False))  # one line, as it has always been
+    with open(path + '.part', 'w', encoding='utf-8', newline='') as f: f.write(json.dumps(cat, ensure_ascii=False))  # one line, as it has always been
+    os.replace(path + '.part', path)   # whole or not at all: a long run saves while the app's tests read it
 
 
 def refresh(cat, only, sizes, path):
@@ -251,6 +458,12 @@ def refresh(cat, only, sizes, path):
             line = f"{p['id']}  {p['name']}  {p['w']}x{p['d']}x{p['h']} -> {r3(w)}x{r3(d)}x{r3(h)}"
             if sizes: p['w'], p['d'], p['h'] = r3(w), r3(d), r3(h); changed += 1
             moved.append(line)
+        if p.get('variants'):   # the variants its page lists, priced against it (two-axis products: only those one choice away)
+            base = got['price'] or p['price']
+            diffs = {'ikea-' + o['id']: o['diff'] for c in picker(got['page']) for o in c['options'] if o['diff'] is not None}
+            for v in p['variants']:
+                new = base if v['id'] == p['id'] else round(base + diffs[v['id']], 2) if v['id'] in diffs else v['price']
+                if new != v['price']: v['price'] = new; changed += 1
         if p['kind'] == 'cot':
             c = cot_measures(got['rows'], got['page'])
             if c != p.get('cot'): note = (note + '; ' if note else '') + f"cot {p.get('cot')} -> {c}"; p['cot'] = c; changed += 1
@@ -310,6 +523,9 @@ def main():
     ap.add_argument('--sizes', action='store_true')
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--about')
+    ap.add_argument('--variants', action='store_true')
+    ap.add_argument('--resume', action='store_true')
+    ap.add_argument('--fabrics', action='store_true')
     a = ap.parse_args()
     cat = load(a.catalogue)
     have = {p['id'].removeprefix('ikea-') for p in cat['products']}
@@ -331,7 +547,12 @@ def main():
                 time.sleep(0.6)
         print('\nAdd with: --add KIND ID ... (a combination without its s). -- marks what the room can\'t draw as one piece.')
         return
-    if a.add:
+    if a.fabrics:
+        if fabrics(cat) and not a.dry_run: save(a.catalogue, cat)
+        return
+    if a.variants:
+        changed = variants(cat, {x.strip().removeprefix('ikea-') for x in a.only.split(',') if x.strip()}, None if a.dry_run else a.catalogue, a.resume)
+    elif a.add:
         if len(a.add) < 2 or a.add[0] not in KINDS: ap.error(f'--add KIND ID ...; KIND is one of {", ".join(KINDS)}')
         changed = add(cat, a.add[0], a.add[1:])
     else:

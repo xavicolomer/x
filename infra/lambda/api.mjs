@@ -52,6 +52,8 @@ import koboPaint from '../../src/data/kobo-paint.json' with { type: 'json' };
 import bruguer from '../../src/data/bruguer.json' with { type: 'json' };
 import titanlux from '../../src/data/titanlux.json' with { type: 'json' };
 import proa from '../../src/data/proa.json' with { type: 'json' };
+import dcFix from '../../src/data/dc-fix.json' with { type: 'json' };
+import venilia from '../../src/data/venilia.json' with { type: 'json' };
 import { designPrompt, readDesign, readFit, chatLlm } from './design.mjs';
 import { MAX_PIECE_PICTURES, PICTURE_DAY, PICTURE_BYTES, pictureVerdict, readCheck, refusalFor } from './pictures.mjs';
 
@@ -80,9 +82,10 @@ export const DESIGN_PICTURES = 3, MAX_PICTURE = 700 * 1024;
 const PICTURE_URL = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
 
 /* Catalogues that ship with the app (read-only, so they cost nothing to store). Kobo Paint is provisional: a stand-in
-   brand for wall paint, linking to Amazon. Bruguer and Titanlux are the brands' colour charts, and PROA its enamels in RAL
-   colours, kept compact as ranges of colours (docs/CATALOG.md); the app turns each colour into a product. */
-export const BUILTIN_SHOPS = [['ikea-es', ikea], ['servei-estacio', serveiEstacio], ['kobo-paint', koboPaint], ['bruguer', bruguer], ['titanlux', titanlux], ['proa', proa]]
+   brand for wall paint, linking to Amazon. Bruguer and Titanlux are the brands' colour charts, PROA its enamels in RAL
+   colours, and d-c-fix and Vénilia their adhesive films, kept compact as ranges of colours (docs/CATALOG.md); the app turns each
+   colour into a product. */
+export const BUILTIN_SHOPS = [['ikea-es', ikea], ['servei-estacio', serveiEstacio], ['kobo-paint', koboPaint], ['bruguer', bruguer], ['titanlux', titanlux], ['proa', proa], ['dc-fix', dcFix], ['venilia', venilia]]
   .map(([id, doc]) => ({ id, doc: JSON.stringify(doc) }));
 /* Kobo's own settings, one document each, which everyone reads and only admins write. affiliates: the affiliate programmes
    whose tracking the app adds to links to each shop's website (Settings, in the app). structures: how the products of catalogues
@@ -109,6 +112,8 @@ export const DEFAULT_SERVICES = [
   { id: 'laser', group: 'make', name: 'Laser cutting', about: 'Wood and acrylic' },
   { id: 'print3d', group: 'make', name: '3D printing', about: 'Parts, handles and fittings' },
   { id: 'finish', group: 'make', name: 'Painting and finishing furniture', about: 'Paint, lacquer and oil' },
+  { id: 'film', group: 'make', name: 'Adhesive film and wrapping', about: 'Wraps furniture, doors and walls in a vinyl film' },
+  { id: 'upholstery', group: 'make', name: 'Upholstery and covers', about: 'Re-covers sofas, chairs and cushions in a fabric you choose' },
   { id: 'build', group: 'make', name: 'Build to order', about: 'Builds a whole piece from a Kobo project' },
   { id: 'assemble', group: 'make', name: 'Assemble flat-pack', about: 'IKEA and others, fixing to the wall included' },
   { id: 'paint-walls', group: 'rooms', name: 'Painting walls', about: 'Walls and ceilings' },

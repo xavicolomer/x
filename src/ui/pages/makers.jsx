@@ -9,6 +9,7 @@
 const makersOn = () => !!(S.cloud && S.cloud.makers);
 let makerList = null, makerListAt = 0, makerServices = null, makerRev = 0;
 let makerFilter = { service: 'all', city: '' };
+let makerRouteSeen = null;                               // the #makers=<service> address last applied to the filter, so the chips still change it
 const MAKER_ID = /^[\w-]{1,60}$/, MAKER_PHOTO = /^[0-9a-f]{32}$/, MAKER_SERVICE_RE = /^[a-z0-9][a-z0-9-]{0,29}$/;
 const MAKER_GROUP_NAMES = { make: 'Making furniture', rooms: 'Decorating rooms' };
 /* Why a service isn't listed (the API's MAKER_REASONS, as the admin picks them and the maker reads them). */
@@ -74,6 +75,8 @@ function MakersPage({ route }) {
       </PageBody>
     );
   }
+  if (route && route.service && makerRouteSeen !== route.hash) { makerRouteSeen = route.hash; makerFilter = { ...makerFilter, service: route.service }; }
+  else if (!(route && route.service)) makerRouteSeen = null;
   return route && route.maker ? <MakerPage id={route.maker} /> : <MakerListPage />;
 }
 

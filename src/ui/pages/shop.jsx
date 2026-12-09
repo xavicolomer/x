@@ -4,7 +4,7 @@
    and spec rows (the type's own, TYPES[type].specs, then any the vendor adds). Product forms stay metric: products are entered as
    their shop lists them. Signed out, or not a vendor on the web, the page explains how to get listed.
    ===================================================================== */
-const SHOP_TYPE_GROUPS = [['furniture', 'In rooms'], ['floor', 'On floors'], ['wall', 'On walls'], ['wood', 'To build with']];
+const SHOP_TYPE_GROUPS = [['furniture', 'In rooms'], ['floor', 'On floors'], ['wall', 'On walls'], ['covers', 'To cover things with'], ['wood', 'To build with']];
 const SHOP_GRID = { xs: 'minmax(0,1fr) minmax(0,1fr)', sm: 'minmax(0,1.3fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,.8fr) 40px' };
 
 const shopSlug = (s, max) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, max);
@@ -107,13 +107,9 @@ function ShopPage({ route }) {
             <Typography variant="h2" component="h2">Products</Typography>
             <Button variant="outlined" startIcon={<PlusIcon size={18} />} disabled={!can} onClick={addProduct} data-ga="add-product">Add a product</Button>
           </Stack>
-          {v && v.ranges && v.ranges.length > 0 && (
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 4 }}>
-              Colour charts: {v.ranges.map(r => `${r.line || r.id} (${r.colours.length.toLocaleString()})`).join(' · ')}. Each colour is a paint in the catalogue, listed here by chart.
-            </Typography>
-          )}
           {list.length ? <ShopProductTable v={v} list={list} can={can} armed={armed} onEdit={(p) => productDialog(p.id, vendorId)} onRemove={removeProduct} />
             : !(v && v.ranges && v.ranges.length) && <EmptyState title="No products yet">Add a product with its specs, a photo, its price and the link where people buy it.</EmptyState>}
+          <ShopCharts v={v} vendorId={vendorId} can={can} />
         </Paper>
       </Box>
     </PageBody>
@@ -313,6 +309,14 @@ function ShopProductDialog({ close, pid, vendorId }) {
   const [busy, setBusy] = useState(false);
   // how it opens (structure.jsx): a box of furniture's drawers and doors, inside the size its spec rows give, in metres
   const [make, setMake] = useState(() => init.p.make || null);
+  // how it looks up close (finish.js, SURFACES) and the options it comes in (catalog.js, variants): one choice for a vendor, the
+  // product itself the first option, each other one its own article with its colour, surface, price and link
+  const [surface, setSurface] = useState(init.p.surface || '');
+  const [style, setStyle] = useState(init.p.styles ? init.p.styles[0] : '');
+  const [ownName, setOwnName] = useState(() => { const v = (init.p.variants || []).find(x => x.id === init.p.id); return v ? v.pick[0] : ''; });
+  const [opts, setOpts] = useState(() => (init.p.variants || []).filter(v => v.id !== init.p.id)
+    .map(v => ({ rid: v.id, name: v.pick[0], color: v.color, surface: v.surface || '', price: v.price ?? '', url: v.url || '' })));
+  const setOpt = (rid, field, value) => setOpts(list => list.map(x => (x.rid === rid ? { ...x, [field]: value } : x)));
   const T = TYPES[type], opens = SPEC_KINDS.has(type);
   const size = useMemo(() => {
     const sp = shopReadSpecRows(rows), m = (k) => { const r = sp.find(x => x.key === k); const v = r && typeof r.value === 'number' && r.value > 0 ? convert(r.value, r.unit || 'cm', 'm') : null; return v > 0 ? v : null; };
@@ -362,6 +366,20 @@ function ShopProductDialog({ close, pid, vendorId }) {
     if (type === 'flooring' && unitNow === 'pack' && !specs.find(r => r.key === 'pack' && typeof r.value === 'number' && r.value > 0)) { setStatus('Fill in how much one pack covers, or sell it by the m².'); return; }
     if (opens && make && size && strBlocked(strPiece(size, type, color, make))) { setStatus('Its rows don’t fit in it: make one shorter, or take one out.'); return; }
     if (opens && make) next.make = make; else delete next.make;
+    delete next.styles; delete next.variants; delete next.surface;
+    if (furniture && surface) next.surface = surface;
+    if (furniture && style) {
+      const named = [ownName, ...opts.map(x => x.name)].map(x => x.trim());
+      if (named.some(x => !x)) { setStatus('Give every option a name, this one’s too.'); return; }
+      if (new Set(named.map(x => x.toLowerCase())).size !== named.length) { setStatus('Two options have the same name.'); return; }
+      const bad = opts.find(x => x.url.trim() && !safeUrl(x.url.trim()));
+      if (bad) { setStatus(`The link for ${bad.name.trim()} needs to start with https://`); return; }
+      const own = oprice !== '' ? Math.max(0, +oprice) : next.price;
+      next.styles = [style];
+      next.variants = [{ id: p.id, pick: [named[0]], price: own, url: safeUrl(url.trim()), color, ...(surface ? { surface } : {}) },
+        ...opts.map((x, i) => ({ id: x.rid, pick: [named[i + 1]], price: x.price === '' ? null : Math.max(0, +x.price), url: safeUrl(x.url.trim()), color: x.color,
+          ...(x.surface ? { surface: x.surface } : {}) }))];
+    }
     next.specs = specs.filter(r => r.value !== '' && r.key).map(({ key, label, value, unit: u, price: pr }) => ({ key, label, value, unit: u, price: pr, currency }));
     if (T.group !== 'furniture') next.model = null;
     const offer = { ...o, url: safeUrl(url.trim()), sku: sku.trim().slice(0, 40), price: oprice === '' ? null : Math.max(0, +oprice) };
@@ -454,11 +472,59 @@ function ShopProductDialog({ close, pid, vendorId }) {
           <TextField label="Your price" type="number" value={oprice} onChange={(e) => setOprice(e.target.value)} placeholder="The product’s" slotProps={{ htmlInput: { min: 0, step: 0.01, inputMode: 'decimal' } }} />
           <TextField label="Reference" value={sku} onChange={(e) => setSku(e.target.value)} placeholder="Ref. 10131" slotProps={{ htmlInput: { maxLength: 40 } }} />
         </Box>
+        {furniture && (
+          <Stack spacing={3}>
+            <Typography variant="subtitle2" component="h3">Options</Typography>
+            <Typography variant="body2" color="text.secondary">Other colours, covers or finishes it comes in, each with its own link and price. People choose one in its 3D view and in their room, and their shopping list links to that one.</Typography>
+            <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: 'minmax(0,1fr)', sm: 'repeat(2, minmax(0,1fr))' } }}>
+              <TextField select label="Surface" value={surface} onChange={(e) => setSurface(e.target.value)} data-ga="pf-surface"
+                helperText="How it looks up close in 3D" slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
+                <MenuItem value="">As Kobo draws it</MenuItem>
+                {SURFACE_KEYS.map(k => <MenuItem key={k} value={k}>{SURFACE_LABELS[k]}</MenuItem>)}
+              </TextField>
+              <TextField select label="People choose its" value={style} onChange={(e) => setStyle(e.target.value)} data-ga="pf-style" slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
+                <MenuItem value="">Nothing: it comes one way</MenuItem>
+                {/* a frame is a second surface only beside another choice (IKEA's POÄNG); a vendor gives one choice */}
+                {Object.entries(STYLE_NAMES).filter(([k]) => k !== 'frame' || style === 'frame').map(([k, n]) => <MenuItem key={k} value={k}>{n.toLowerCase()}</MenuItem>)}
+              </TextField>
+            </Box>
+            {style && (
+              <Stack spacing={3}>
+                <TextField label={`This one’s ${STYLE_NAMES[style].toLowerCase()}`} value={ownName} onChange={(e) => setOwnName(e.target.value)} placeholder="Natural oak"
+                  helperText="Its colour, surface, link and price are the ones above" slotProps={{ htmlInput: { maxLength: 60 } }} />
+                {opts.map(x => (
+                  <Box key={x.rid} role="group" aria-label={x.name || 'Another option'} sx={{ display: 'grid', gap: 2, p: 3, border: 1, borderColor: 'divider', borderRadius: 2.5,
+                    gridTemplateColumns: { xs: 'minmax(0,1fr)', sm: 'minmax(0,2fr) 64px minmax(0,2fr) minmax(0,1fr) auto' }, alignItems: 'center' }}>
+                    <TextField size="small" label="Name" value={x.name} onChange={(e) => setOpt(x.rid, 'name', e.target.value)} slotProps={{ htmlInput: { maxLength: 60 } }} />
+                    <TextField size="small" label="Colour" type="color" value={x.color} onChange={(e) => setOpt(x.rid, 'color', e.target.value)}
+                      slotProps={{ htmlInput: { style: { height: 22, padding: 0, cursor: 'pointer' } }, inputLabel: { shrink: true } }} />
+                    <TextField size="small" select label="Surface" value={x.surface} onChange={(e) => setOpt(x.rid, 'surface', e.target.value)} slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
+                      <MenuItem value="">As Kobo draws it</MenuItem>
+                      {SURFACE_KEYS.map(k => <MenuItem key={k} value={k}>{SURFACE_LABELS[k]}</MenuItem>)}
+                    </TextField>
+                    <TextField size="small" label="Price" type="number" value={x.price} onChange={(e) => setOpt(x.rid, 'price', e.target.value)} slotProps={{ htmlInput: { min: 0, step: 0.01, inputMode: 'decimal' } }} />
+                    <IconButton aria-label={`Remove ${x.name || 'this option'}`} size="small" onClick={() => setOpts(list => list.filter(y => y.rid !== x.rid))} data-ga="pf-opt-rm" sx={{ justifySelf: 'end' }}><XIcon size={16} /></IconButton>
+                    <TextField size="small" label="Link to buy it" type="url" value={x.url} onChange={(e) => setOpt(x.rid, 'url', e.target.value)} placeholder="https://"
+                      sx={{ gridColumn: { sm: '1 / -1' } }} slotProps={{ htmlInput: { maxLength: 300 } }} />
+                  </Box>
+                ))}
+                {opts.length < VARIANTS_MAX_VENDOR && (
+                  <Box><Button size="small" variant="outlined" startIcon={<PlusIcon size={16} />} data-ga="pf-opt-add"
+                    onClick={() => setOpts(list => [...list, { rid: 'v' + Math.random().toString(36).slice(2, 10), name: '', color, surface, price: '', url: '' }])}>Add an option</Button></Box>
+                )}
+              </Stack>
+            )}
+          </Stack>
+        )}
         <Typography variant="body2" color="text.secondary" aria-live="polite" sx={{ minHeight: 21 }}>{status}</Typography>
       </Box>
     </KoboDialog>
   );
 }
+/* What a surface is called in For shops (finish.js, SURFACES), and how many options a vendor lists beside the product itself. */
+const SURFACE_LABELS = { weave: 'Woven fabric', linen: 'Linen', textured: 'Bouclé or chenille', velvet: 'Velvet', leather: 'Leather', wood: 'Solid wood',
+  veneer: 'Wood veneer', print: 'Wood-effect foil', foil: 'Plain foil or melamine', matte: 'Painted, matt', gloss: 'High gloss', metal: 'Metal' };
+const VARIANTS_MAX_VENDOR = 19;
 
 /* A spec row: the type's own (its label fixed, its unit among those that convert) or the vendor's (everything typed). */
 function ShopSpecRow({ r, T, onChange, onRemove }) {
@@ -483,5 +549,207 @@ function ShopSpecRow({ r, T, onChange, onRemove }) {
       <TextField size="small" type="number" value={r.price} onChange={(e) => onChange('price', e.target.value)} placeholder="—" slotProps={{ htmlInput: { ...label('Price').htmlInput, min: 0, step: 0.01, inputMode: 'decimal' } }} />
       {pre && pre.need ? <span /> : <IconButton aria-label="Remove this spec" onClick={onRemove} size="small" sx={{ justifySelf: 'end' }}><XIcon size={16} /></IconButton>}
     </Box>
+  );
+}
+
+/* ---------- Colour charts ----------
+   A shop's line of paints, fabrics or adhesive films as one chart (catalog.js cleanRange): the line's own numbers (a paint's tin,
+   coverage and coats; a fabric's width; a film's roll), and its colours, each its own product in the catalogue with its name, code,
+   colour, its own link and, for a fabric or a film, a photo. Colours are typed or pasted from a spreadsheet (name, code, colour,
+   link a row). Saved with the shop (saveVendor), at most CHART_MAX charts. */
+const CHART_TYPES = [['paint', 'Paint'], ['fabric', 'Fabric'], ['film', 'Adhesive film']];
+const CHART_MAX = 30, CHART_SHOWN = 100;
+const chartKey = () => 'c' + Math.random().toString(36).slice(2, 9);
+/* A colour typed or pasted: #rrggbb, with or without its #. */
+const chartHex = (s) => { const t = String(s || '').trim().replace(/^#?/, '#').toLowerCase(); return HEX.test(t) ? t : null; };
+/* Rows pasted from a spreadsheet: tabs between cells (as a spreadsheet copies them), else semicolons, else commas; name, code,
+   colour and link. A row with no colour is skipped and counted. */
+function chartPasted(text) {
+  const rows = [], lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  let skipped = 0;
+  for (const l of lines) {
+    const cells = (l.includes('\t') ? l.split('\t') : l.includes(';') ? l.split(';') : l.split(',')).map(c => c.trim());
+    const at = cells.findIndex(c => chartHex(c)), hex = at >= 0 ? chartHex(cells[at]) : null;
+    if (!hex) { skipped++; continue; }
+    const rest = cells.filter((_, i) => i !== at), link = rest.find(c => /^https:\/\//.test(c)) || '', words = rest.filter(c => c !== link);
+    rows.push({ k: chartKey(), id: '', name: (words[0] || '').slice(0, 60), code: (words[1] || '').slice(0, 40), hex, extra: null, link, img: null });
+  }
+  return { rows, skipped };
+}
+function ShopCharts({ v, vendorId, can }) {
+  const [armed, setArmed] = useState(null);
+  useEffect(() => { if (!armed) return undefined; const t = setTimeout(() => setArmed(null), 4000); return () => clearTimeout(t); }, [armed]);
+  const ranges = (v && v.ranges) || [];
+  const remove = async (r) => {
+    if (armed !== r.id) { setArmed(r.id); return; }
+    setArmed(null);
+    const next = shopDraft(vendorId); next.id = vendorId || S.uid; next.ranges = ranges.filter(x => x.id !== r.id);
+    try { await saveVendor(next); toast('Chart removed from the catalogue.'); } catch (er) { toast('Couldn’t remove it. Try again.'); }
+  };
+  return (
+    <Box sx={{ mt: 6, pt: 5, borderTop: 1, borderColor: 'divider' }}>
+      <Stack direction="row" spacing={3} sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 3, flexWrap: 'wrap', rowGap: 3 }}>
+        <Typography variant="subtitle1" component="h3">Colour charts</Typography>
+        <Button variant="outlined" size="small" startIcon={<PlusIcon size={16} />} disabled={!can || !v || ranges.length >= CHART_MAX}
+          onClick={() => chartDialog(vendorId, null)} data-ga="chart-add">Add a colour chart</Button>
+      </Stack>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+        A line of paints, fabrics or adhesive films, each colour its own product in the catalogue. Paste it from a spreadsheet: a row a colour, with its name, code, colour and link.
+      </Typography>
+      {ranges.length > 0 && (
+        <Stack divider={<Divider flexItem />} sx={{ border: 1, borderColor: 'divider', borderRadius: 2 }}>
+          {ranges.map(r => (
+            <Stack key={r.id} direction="row" spacing={3} sx={{ alignItems: 'center', px: 3, py: 2.5 }} data-chart={r.id}>
+              <Box aria-hidden="true" sx={{ display: 'flex', flex: 'none' }}>
+                {r.colours.slice(0, 4).map(c => <Box key={c[0]} sx={{ width: 14, height: 28, bgcolor: c[3], '&:first-of-type': { borderRadius: '6px 0 0 6px' }, '&:last-of-type': { borderRadius: '0 6px 6px 0' } }} />)}
+              </Box>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{r.line || r.id}</Typography>
+                <Typography variant="body2" color="text.secondary">{`${(CHART_TYPES.find(([t]) => t === (r.type || 'paint')) || CHART_TYPES[0])[1]} · ${plural(r.colours.length, 'colour')}`}</Typography>
+              </Box>
+              {can && <Button size="small" onClick={() => chartDialog(vendorId, r.id)} data-ga="chart-edit">Edit</Button>}
+              {can && (
+                <Tooltip title={armed === r.id ? 'Click again to remove' : 'Remove'}>
+                  <IconButton aria-label={armed === r.id ? `Click again to remove ${r.line || r.id}` : `Remove ${r.line || r.id}`} color={armed === r.id ? 'error' : 'default'} onClick={() => remove(r)} data-ga="chart-del"><TrashIcon size={18} /></IconButton>
+                </Tooltip>
+              )}
+            </Stack>
+          ))}
+        </Stack>
+      )}
+    </Box>
+  );
+}
+function chartDialog(vendorId, rid) { showDialog(({ close }) => <ShopChartDialog close={close} vendorId={vendorId} rid={rid} />); }
+function ShopChartDialog({ close, vendorId, rid }) {
+  const v0 = shopVendor(vendorId), cur = rid ? ((v0 && v0.ranges) || []).find(x => x.id === rid) || null : null;
+  const [r, setR] = useState(() => ({ type: 'paint', line: '', about: '', link: '', tin: 4, coverage: 10, coats: 2, finish: '', wood: false, width: 140, surface: '', price: '',
+    composition: '', rubs: '', rollW: 45, rollL: 2, imageW: 50, ...(cur ? JSON.parse(JSON.stringify(cur)) : {}), ...(cur && cur.link ? {} : { link: '' }) }));
+  const [rows, setRows] = useState(() => (cur ? cur.colours : []).map(c => ({ k: chartKey(), id: c[0], name: c[1], code: c[2], hex: c[3], extra: c[4] ?? null,
+    link: ownLink(cur.links, c[0]) || '', img: ownLink(cur.images, c[0]) || null })));
+  const [paste, setPaste] = useState(''), [status, setStatus] = useState(''), [busy, setBusy] = useState(false);
+  const type = r.type || 'paint', set = (k) => (e) => setR(x => ({ ...x, [k]: e.target.value })), setRow = (k, change) => setRows(rs => rs.map(x => (x.k === k ? { ...x, ...change } : x)));
+  const surfaces = type === 'fabric' ? FABRIC_SURFACES : type === 'film' ? FILM_SURFACES : null, photos = type !== 'paint';
+  const addPasted = (replace) => {
+    const got = chartPasted(paste);
+    if (!got.rows.length) { setStatus(got.skipped ? `None of the ${plural(got.skipped, 'row')} has a colour like #c49a64.` : 'Paste rows from a spreadsheet first.'); return; }
+    setRows(rs => (replace ? got.rows : [...rs, ...got.rows]).slice(0, MAX_CHARTED)); setPaste('');
+    setStatus(`${replace ? 'Replaced the colours with' : 'Added'} ${plural(got.rows.length, 'colour')}${got.skipped ? `; ${plural(got.skipped, 'row')} with no colour skipped` : ''}.`);
+  };
+  const upload = async (k, e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { const up = await uploadFile(f), aspect = await imageAspect(f); setRow(k, { img: { src: up.id, aspect } }); setStatus('Photo uploaded. Save to keep it.'); }
+    catch (er) { setStatus(uploadError(er)); }
+  };
+  const save = async () => {
+    if (!r.line.trim()) { setStatus('Give the chart its line’s name.'); return; }
+    if (!rows.length) { setStatus('Add its colours: type them, or paste them from a spreadsheet.'); return; }
+    const others = ((v0 && v0.ranges) || []).filter(x => !cur || x.id !== cur.id);
+    // the chart's id, and each colour's, from their names: short, plain, and not one already in use
+    const unique = (base, taken, max) => { let id = base.slice(0, max) || 'x', n = 2; while (taken.has(id)) id = `${base.slice(0, max - String(n).length - 1)}-${n++}`; taken.add(id); return id; };
+    const id = cur ? cur.id : unique(/^[a-z]/.test(slugOf(r.line)) ? slugOf(r.line) : 'c-' + slugOf(r.line), new Set(others.map(x => x.id)), 16);
+    const ids = new Set(), colours = [], links = {}, images = {};
+    for (const x of rows) {
+      const hex = chartHex(x.hex); if (!hex) continue;
+      const cid = x.id && COLOUR_ID.test(x.id) && !ids.has(x.id) ? (ids.add(x.id), x.id) : unique(slugOf(x.name || x.code || 'colour') || 'colour', ids, 30);
+      colours.push([cid, x.name.trim(), x.code.trim(), hex, ...(x.extra !== null && x.extra !== undefined && x.extra !== '' ? [x.extra] : [])]);
+      if (x.link.trim()) links[cid] = x.link.trim();
+      if (photos && x.img) images[cid] = x.img;
+    }
+    const bad = rows.find(x => x.link.trim() && !/^https:\/\//.test(x.link.trim()));
+    if (bad) { setStatus(`The link for ${bad.name || bad.code || 'a colour'} needs to start with https://`); return; }
+    const num = (s) => (s === '' || s === null || s === undefined ? null : Number(s));
+    const range = cleanRange({ type, id, line: r.line.trim(), about: (r.about || '').trim(), link: (r.link || '').trim() || null, links, colours,
+      ...(Object.keys(images).length ? { images, imageW: num(r.imageW) } : {}),
+      ...(type === 'paint' ? { tin: num(r.tin), coverage: num(r.coverage), coats: num(r.coats), finish: r.finish, wood: !!r.wood, recoat: r.recoat, solvent: r.solvent } : {}),
+      ...(type === 'fabric' ? { width: num(r.width), surface: r.surface, price: num(r.price), composition: r.composition, rubs: num(r.rubs) } : {}),
+      ...(type === 'film' ? { rollW: num(r.rollW), rollL: num(r.rollL), surface: r.surface, price: num(r.price) } : {}) });
+    if (!range) { setStatus('Kobo couldn’t read this chart. Check its colours.'); return; }
+    if (r.link && r.link.trim() && !range.link) { setStatus('The link pattern needs to start with https://'); return; }
+    const next = shopDraft(vendorId); next.id = vendorId || S.uid;
+    next.ranges = cur ? ((v0 && v0.ranges) || []).map(x => (x.id === cur.id ? range : x)) : [...others, range];
+    setBusy(true);
+    try { await saveVendor(next); toast(cur ? 'Chart saved.' : 'Chart added to the catalogue.'); close(); }
+    catch (er) { setBusy(false); setStatus(er && er.code === 'too_large' ? 'That’s more than a shop can keep: split the chart, or leave some colours out.' : 'Couldn’t save. Check your access and try again.'); }
+  };
+  return (
+    <KoboDialog title={cur ? `Edit ${cur.line || cur.id}` : 'New colour chart'} onClose={close} width={800} area="chart"
+      actions={<Typography variant="body2" color="text.secondary" aria-live="polite" sx={{ alignSelf: 'center' }}>{status}</Typography>}
+      primary={<Button variant="contained" onClick={save} disabled={busy} data-ga="chart-save">{cur ? 'Save' : 'Add the chart'}</Button>}>
+      <Stack spacing={4}>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3}>
+          <TextField select label="What it is" value={type} disabled={!!cur} onChange={(e) => setR(x => ({ ...x, type: e.target.value, surface: '' }))} sx={{ minWidth: 180 }} slotProps={{ htmlInput: { 'data-ga': 'chart-type' } }}>
+            {CHART_TYPES.map(([t, n]) => <MenuItem key={t} value={t}>{n}</MenuItem>)}
+          </TextField>
+          <TextField label="The line’s name" value={r.line} onChange={set('line')} required sx={{ flex: 1 }} placeholder={type === 'film' ? 'Wood effects' : type === 'fabric' ? 'Velvet' : 'Furniture enamel, satin'} slotProps={{ htmlInput: { maxLength: 60 } }} />
+        </Stack>
+        <TextField label="About" value={r.about} onChange={set('about')} multiline minRows={2} placeholder="What it’s for, how it’s sold" slotProps={{ htmlInput: { maxLength: 600 } }} />
+        {type === 'paint' && (
+          <Stack direction="row" sx={{ gap: 3, flexWrap: 'wrap' }}>
+            <TextField label="Tin (L)" type="number" value={r.tin} onChange={set('tin')} sx={{ width: 120 }} slotProps={{ htmlInput: { min: 0.1, max: 30, step: 0.05 } }} />
+            <TextField label="Covers (m² a litre)" type="number" value={r.coverage} onChange={set('coverage')} sx={{ width: 170 }} slotProps={{ htmlInput: { min: 2, max: 25, step: 0.5 } }} />
+            <TextField label="Coats" type="number" value={r.coats} onChange={set('coats')} sx={{ width: 100 }} slotProps={{ htmlInput: { min: 1, max: 4, step: 1 } }} />
+            <TextField label="Finish" value={r.finish} onChange={set('finish')} sx={{ width: 160 }} placeholder="Satin" slotProps={{ htmlInput: { maxLength: 30 } }} />
+            <FormControlLabel label="For wood (an enamel)" control={<Switch checked={!!r.wood} onChange={(e) => setR(x => ({ ...x, wood: e.target.checked }))} />} />
+          </Stack>
+        )}
+        {type !== 'paint' && (
+          <Stack direction="row" sx={{ gap: 3, flexWrap: 'wrap' }}>
+            {type === 'fabric' && <TextField label="Width (cm)" type="number" value={r.width} onChange={set('width')} required sx={{ width: 130 }} slotProps={{ htmlInput: { min: 30, max: 400 } }} />}
+            {type === 'film' && <TextField label="Roll width (cm)" type="number" value={r.rollW} onChange={set('rollW')} required sx={{ width: 150 }} slotProps={{ htmlInput: { min: 10, max: 300 } }} />}
+            {type === 'film' && <TextField label="Roll length (m)" type="number" value={r.rollL} onChange={set('rollL')} required sx={{ width: 150 }} slotProps={{ htmlInput: { min: 0.5, max: 100, step: 0.5 } }} />}
+            <TextField select label="Surface" value={r.surface || Object.keys(surfaces)[0]} onChange={set('surface')} sx={{ width: 220 }}>
+              {Object.entries(surfaces).map(([k, n]) => <MenuItem key={k} value={k}>{n}</MenuItem>)}
+            </TextField>
+            <TextField label={type === 'fabric' ? 'Price a metre (€)' : 'Price a roll (€)'} type="number" value={r.price ?? ''} onChange={set('price')} sx={{ width: 160 }} slotProps={{ htmlInput: { min: 0, step: 0.01 } }} />
+            {type === 'fabric' && <TextField label="Composition" value={r.composition || ''} onChange={set('composition')} sx={{ width: 220 }} placeholder="100% polyester" slotProps={{ htmlInput: { maxLength: 60 } }} />}
+            {type === 'fabric' && <TextField label="Martindale rubs" type="number" value={r.rubs ?? ''} onChange={set('rubs')} sx={{ width: 160 }} slotProps={{ htmlInput: { min: 1000, max: 500000, step: 1000 } }} />}
+          </Stack>
+        )}
+        <TextField label="Link for every colour (optional)" value={r.link || ''} onChange={set('link')} placeholder="https://shop.example/colour/{code}"
+          helperText="Kobo puts each colour’s {id}, {code} or {slug} in it. A colour with its own link below uses that one." slotProps={{ htmlInput: { maxLength: 300 } }} />
+        <Typography variant="subtitle2" component="h3">{`Colours (${rows.length.toLocaleString()})`}</Typography>
+        <Stack spacing={2}>
+          <TextField label="Paste from a spreadsheet" value={paste} onChange={(e) => setPaste(e.target.value)} multiline minRows={3} placeholder={'Light oak\tF-12\t#c49a64\thttps://…\nGloss red\tF-30\t#b3261e'}
+            helperText="A row a colour: its name, code, colour (#rrggbb) and, if it has one, its own link." slotProps={{ htmlInput: { 'data-ga': 'chart-paste' } }} />
+          <Stack direction="row" sx={{ gap: 2, flexWrap: 'wrap' }}>
+            <Button size="small" variant="outlined" onClick={() => addPasted(false)} disabled={!paste.trim()} data-ga="chart-paste-add">Add these</Button>
+            <Button size="small" variant="outlined" onClick={() => addPasted(true)} disabled={!paste.trim() || !rows.length} data-ga="chart-paste-replace">Replace the colours with these</Button>
+          </Stack>
+        </Stack>
+        <Stack spacing={2}>
+          {rows.slice(0, CHART_SHOWN).map(x => (
+            <Stack key={x.k} direction="row" sx={{ gap: 2, alignItems: 'center', flexWrap: { xs: 'wrap', sm: 'nowrap' } }} data-colour={x.id || ''}>
+              <Box component="input" type="color" aria-label={`Colour of ${x.name || 'this colour'}`} value={chartHex(x.hex) || '#cccccc'} onChange={(e) => setRow(x.k, { hex: e.target.value })}
+                sx={{ width: 40, height: 40, p: 0.5, flex: 'none', border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper', cursor: 'pointer' }} />
+              <TextField size="small" label="Name" value={x.name} onChange={(e) => setRow(x.k, { name: e.target.value })} sx={{ flex: 2, minWidth: 120 }} slotProps={{ htmlInput: { maxLength: 60 } }} />
+              <TextField size="small" label="Code" value={x.code} onChange={(e) => setRow(x.k, { code: e.target.value })} sx={{ flex: 1, minWidth: 80 }} slotProps={{ htmlInput: { maxLength: 40 } }} />
+              <TextField size="small" label="Its own link" value={x.link} onChange={(e) => setRow(x.k, { link: e.target.value })} sx={{ flex: 3, minWidth: 140 }} placeholder="https://" slotProps={{ htmlInput: { maxLength: 300 } }} />
+              {type === 'film' && (
+                <TextField select size="small" label="Surface" value={x.extra || ''} onChange={(e) => setRow(x.k, { extra: e.target.value || null })} sx={{ width: 140, flex: 'none' }}>
+                  <MenuItem value="">The line’s</MenuItem>
+                  {Object.entries(FILM_SURFACES).map(([k, n]) => <MenuItem key={k} value={k}>{n}</MenuItem>)}
+                </TextField>
+              )}
+              {photos && (
+                <Tooltip title={x.img ? 'Change its photo' : 'Add a photo of it'}>
+                  <IconButton component="label" aria-label={x.img ? `Change the photo of ${x.name || 'this colour'}` : `Add a photo of ${x.name || 'this colour'}`} data-ga="chart-photo"
+                    sx={{ flex: 'none', ...(x.img ? { backgroundImage: `url("${assetSrc(x.img.src)}")`, backgroundSize: 'cover', color: 'transparent' } : {}) }}>
+                    <UploadIcon size={18} /><input hidden type="file" accept="image/*" onChange={(e) => upload(x.k, e)} />
+                  </IconButton>
+                </Tooltip>
+              )}
+              <IconButton aria-label={`Take out ${x.name || 'this colour'}`} onClick={() => setRows(rs => rs.filter(y => y.k !== x.k))} data-ga="chart-row-del" sx={{ flex: 'none' }}><TrashIcon size={18} /></IconButton>
+            </Stack>
+          ))}
+          {rows.length > CHART_SHOWN && <Typography variant="body2" color="text.secondary">{`And ${plural(rows.length - CHART_SHOWN, 'more colour')}, kept as they are. To change them, paste the whole chart and replace the colours.`}</Typography>}
+          <Box><Button size="small" variant="outlined" startIcon={<PlusIcon size={16} />} onClick={() => setRows(rs => [...rs, { k: chartKey(), id: '', name: '', code: '', hex: '#cccccc', extra: null, link: '', img: null }])} data-ga="chart-row-add">Add a colour</Button></Box>
+        </Stack>
+        {photos && rows.some(x => x.img) && (
+          <TextField label="How wide a photo shows it (cm)" type="number" value={r.imageW ?? 50} onChange={set('imageW')} sx={{ width: 260 }}
+            helperText="So the room tiles it at its real size: the width of fabric or film one photo covers." slotProps={{ htmlInput: { min: 2, max: 500 } }} />
+        )}
+      </Stack>
+    </KoboDialog>
   );
 }

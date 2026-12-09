@@ -8,7 +8,8 @@ import { readFileSync } from 'node:fs';
 const src = (f) => readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8');
 const appData = src('app-data.js'), catalog = src('catalog.js');
 const helpers = appData.slice(appData.indexOf('const HEX = '), appData.indexOf('const safeUrl')) + appData.match(/const safeUrl = .*\r?\n/)[0];
-const ranges = catalog.match(/const LINK = .*\r?\n/)[0] +catalog.slice(catalog.indexOf('const RANGE_ID'), catalog.indexOf('/* A product as old shops saved it'));
+const ranges = catalog.match(/const LINK = .*\r?\n/)[0] + ['FABRIC_SURFACES', 'FILM_SURFACES'].map(k => appData.match(new RegExp(`const ${k} = .*\\r?\\n`))[0]).join('')
+  + src('engine.js').match(/const hasKey = .*\r?\n/)[0] + catalog.slice(catalog.indexOf('const RANGE_ID'), catalog.indexOf('/* A product as old shops saved it'));
 const { cleanRange, rangeLink, rangeProducts } = new Function(`${helpers}\n${ranges}\nreturn { cleanRange, rangeLink, rangeProducts };`)();
 const vendor = (id) => JSON.parse(src(`data/${id}.json`));
 const LISTING = /^https:\/\/www\.amazon\.es\/dp\/[A-Z0-9]{10}$/;
@@ -50,10 +51,31 @@ test('Bruguer: every ready-made colour links to its own Amazon listing or to Bru
 });
 
 test('the brands\' charts link no Amazon search', () => {
-  for (const id of ['bruguer', 'titanlux', 'proa']) {
+  for (const id of ['bruguer', 'titanlux', 'proa', 'dc-fix', 'venilia']) {
     const text = src(`data/${id}.json`);
     assert.ok(!/amazon\.[a-z.]+\/s\?|[?&]k=|\{q\}/.test(text), `${id} has a search link`);
   }
+});
+
+test('films: d-c-fix\'s and Vénilia\'s rolls, each colour its own Amazon listing, kept whole by cleanRange', () => {
+  let n = 0;
+  for (const id of ['dc-fix', 'venilia']) {
+    const v = vendor(id), rs = v.ranges.map(cleanRange);
+    assert.ok(v.priceOnSite && rs.every(Boolean), id);
+    for (const [i, r] of rs.entries()) {
+      assert.equal(r.type, 'film');
+      assert.equal(r.colours.length, v.ranges[i].colours.length, `${id} ${r.id} keeps every colour`);
+      assert.ok(r.colours.every(c => LISTING.test(r.links[c[0]])), `${id} ${r.id}: a colour without its own listing`);
+      assert.ok(r.link.startsWith('https://') && !/amazon/.test(r.link), `${id} ${r.id}: the fallback is the brand's page`);
+      assert.deepEqual([r.rollW, r.rollL, r.surface], [v.ranges[i].rollW, v.ranges[i].rollL, v.ranges[i].surface]);
+      n += r.colours.length;
+    }
+    const { products, offers } = rangeProducts(rs);
+    assert.ok(products.every(p => p.type === 'film' && p.unit === 'roll') && offers.every(o => LISTING.test(o.url)));
+  }
+  assert.equal(n, 35);
+  const all = ['dc-fix', 'venilia'].flatMap(id => vendor(id).ranges.flatMap(r => Object.values(r.links)));
+  assert.equal(new Set(all).size, all.length, 'two colours share a listing');
 });
 
 // RAL (catalog.js, "RAL"): every paint's nearest RAL, and for a paint Amazon doesn't sell, the nearest RAL colour Amazon does.

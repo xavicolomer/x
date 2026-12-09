@@ -337,18 +337,37 @@ const wood = (c) => own(oakLike(c));
 const paintM = (c, r = 0.55) => own(std(c, r));
 const fabricM = (c) => own(cloth(c));
 const shade = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
-/* A Kobo piece's boards in the room: with a finish chosen in How it's made (kits.js, finishLook), flat paint when it's painted or its
-   board has no grain (MDF, melamine), else wood in the colour its finish gave it (finishColor); without one, as it always was (plain). */
-function pieceSurface(p, plain) {
-  const look = p.make && p.make.finish ? finishLook(cleanFinishLayers(p.make.finish)) : null;
-  if (!look) return plain(p.color);
+/* A product's own surface (catalog.js: `surface`, a variant's cover or boards; SURFACES in finish.js) when it has one, else what
+   its builder always drew (plain); and its trim (`trim`: a frame's or the legs' colour and surface), else Kobo's dark plinth. */
+/* A bought piece's part (its slot: main or trim) as the work done to it leaves it (processes.js workLook): its paint, flat, in its
+   colour; its film or fabric, with its photo when it has one. Null when nothing done to it changes how it looks (an oil, a varnish, a
+   sanding, or no work): it's drawn as the product is. dim: a shade of it, as a builder darkens a part. */
+function workedM(p, slot, plain, dim = 1) {
+  const look = p.make && p.make.stacks && !isCabinet(p) ? workLook(p, { role: slot }) : null;
+  if (!look || !look.color) return null;
+  const c = dim === 1 ? look.color : shade(look.color, dim);
+  return look.kind === 'paint' ? paintM(c, 0.5) : own(surfaceMat(look.surface, c, plain, look.tile));
+}
+/* Each tagged with its part (userData.slot, productSlots in processes.js: main, the cover or body; trim, the legs, plinth or frame), so the
+   3D view keeps them apart (modelKit) and a part's timeline knows which meshes are which. A trim with nothing given for it is drawn
+   as none: Kobo's dark plinth, or what the builder passes (the body's own material, for legs drawn like the top), as a copy of its own. */
+const slotted = (m, slot) => { m.userData.slot = slot; return m; };
+const surfaceM = (p, plain, dim = 1) => slotted(workedM(p, 'main', plain, dim) || own(surfaceMat(p.surface, dim === 1 ? p.color : shade(p.color, dim), plain)), 'main');
+const trimM = (p, none = M.plinth) => slotted(workedM(p, 'trim', wood) || (p.trim && p.trim.color ? own(surfaceMat(p.trim.surface, p.trim.color, wood)) : own(none.clone())), 'trim');
+/* A Kobo piece's boards in the room, by their role (the stack each is in, processes.js workLook): flat paint in its colour when it's
+   painted, its film or fabric (with its photo, when it has one) when it's covered, flat paint when its board has no grain (MDF,
+   melamine), else wood in the colour its finish gave it (finishColor); with no work on them, as they always were (plain). */
+function pieceSurface(p, plain, role = 'carcass') {
+  const look = p.make ? workLook(p, { role }) : null;
+  if (!look) return surfaceM(p, plain);
+  if (look.kind === 'film' || look.kind === 'fabric') return own(surfaceMat(look.surface, look.color, plain, look.tile));
   const b = boardOf('main', p.make.main), mat = b ? b.board.material : 'pine';
-  return look.kind === 'paint' || mat === 'mdf' || mat === 'melamine' ? paintM(p.color, 0.5) : wood(p.color);
+  return look.kind === 'paint' ? paintM(look.color, 0.5) : mat === 'mdf' || mat === 'melamine' ? paintM(p.color, 0.5) : wood(p.color);
 }
 function buildSofa(p) {
-  const { w, d, h } = p, g = new THREE.Group(), fab = fabricM(p.color), dark = fabricM(shade(p.color, 0.92));
+  const { w, d, h } = p, g = new THREE.Group(), fab = surfaceM(p, fabricM), dark = surfaceM(p, fabricM, 0.92);
   const leg = 0.07, armW = Math.min(0.17, w * 0.12), armH = Math.min(0.64, h * 0.76), seatTop = Math.min(0.46, h * 0.56), backD = Math.min(0.24, d * 0.26);
-  put(g, box(w - 0.1, leg, d - 0.1, M.plinth), 0, leg / 2, 0);
+  put(g, box(w - 0.1, leg, d - 0.1, trimM(p)), 0, leg / 2, 0);
   for (const s of [-1, 1]) put(g, rbox(armW, armH - leg, d, 0.06, fab), s * (w / 2 - armW / 2), leg + (armH - leg) / 2, 0);
   const iw = w - 2 * armW, baseH = seatTop - 0.14 - leg;
   put(g, rbox(iw, baseH, d - 0.01, 0.03, dark), 0, leg + baseH / 2, 0);
@@ -358,7 +377,7 @@ function buildSofa(p) {
   return g;
 }
 function buildBed(p) {
-  const { w, d, h } = p, g = new THREE.Group(), fab = fabricM(p.color), duvet = fabricM('#f3efe8');
+  const { w, d, h } = p, g = new THREE.Group(), fab = surfaceM(p, fabricM), duvet = fabricM('#f3efe8');
   const baseH = 0.32, mat = 0.2, head = Math.max(h, baseH + mat + 0.2);
   put(g, rbox(w, baseH, d, 0.03, fab), 0, baseH / 2, 0);
   put(g, rbox(w - 0.06, mat, d - 0.12, 0.06, M.mattress), 0, baseH + mat / 2, 0.03);
@@ -397,7 +416,7 @@ function cotLayout(p) {
   return { fx, fz, bed, inL, inW, rail, bar, baseT, baseTop, mattress, rail0, drawer, long: row(inL), short: row(inW) };
 }
 function buildCot(p) {
-  const L = cotLayout(p), { w, d, h } = p, g = new THREE.Group(), oak = wood(p.color);
+  const L = cotLayout(p), { w, d, h } = p, g = new THREE.Group(), oak = surfaceM(p, wood);
   const { fx, fz, inL, inW, rail, bar, rail0 } = L, barY0 = rail0 + rail, barH = h - rail - barY0;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(g, box(fx, h, fz, oak), sx * (w / 2 - fx / 2), h / 2, sz * (d / 2 - fz / 2));
   // the long sides and the ends: a top and a bottom rail between the posts, and the bars between the rails
@@ -416,9 +435,9 @@ function buildCot(p) {
   return g;
 }
 function buildWardrobe(p) {
-  const { w, d, h } = p, g = new THREE.Group(), m = paintM(p.color), line = paintM(shade(p.color, 0.7), 0.8);
+  const { w, d, h } = p, g = new THREE.Group(), m = surfaceM(p, paintM), line = paintM(shade(p.color, 0.7), 0.8);
   put(g, rbox(w, h - 0.06, d - 0.02, 0.01, m), 0, 0.06 + (h - 0.06) / 2, -0.01);
-  put(g, box(w - 0.04, 0.06, d - 0.06, M.plinth), 0, 0.03, -0.02);
+  put(g, box(w - 0.04, 0.06, d - 0.06, trimM(p)), 0, 0.03, -0.02);
   const n = Math.max(1, Math.round(w / 0.5)), dw = w / n;
   for (let i = 1; i < n; i++) put(g, box(0.004, h - 0.08, 0.004, line, false), -w / 2 + i * dw, 0.06 + (h - 0.06) / 2, d / 2 - 0.018);
   for (let i = 0; i < n; i++) {
@@ -436,6 +455,8 @@ function buildWardrobe(p) {
 function buildCabinet(p) {
   const s = pieceDesign(p), t = designCtx(s).t, lay = solveRows(s, t), { w, d, h } = p, b = lay.baseH, H = h - b;
   const g = new THREE.Group(), m = pieceSurface(p, wood), inside = paintM(shade(p.color, 0.78), 0.9), dark = paintM(shade(p.color, 0.45), 0.8);
+  // the drawer fronts and the doors, each from the stack of work it's in (processes.js workLook) when that isn't the box's
+  const split = workSplits(p), frontM = split ? pieceSurface(p, wood, 'front') : m, doorM = split ? pieceSurface(p, wood, 'door') : m;
   // the top; with a lid, its fixed strip at the back and the lid in front of it, a hairline between, the lid's knob or handle on top
   // by its front edge (cabinetKit's B and B2). Nothing opens in the room
   if (s.lid) {
@@ -464,7 +485,7 @@ function buildCabinet(p) {
       // up it; across a flap's top
       for (const lf of doorLeaves(s, r, t)) {
         const L = lf.side === 'left', flap = lf.opens === 'down';
-        put(g, box(lf.w, lf.h, t, m), (lf.x0 + lf.x1) / 2, (lf.y0 + lf.y1) / 2, d / 2 - t / 2);
+        put(g, box(lf.w, lf.h, t, doorM), (lf.x0 + lf.x1) / 2, (lf.y0 + lf.y1) / 2, d / 2 - t / 2);
         if (!doorPull || !lf.pull) continue;
         if (s.pull === 'handle') { const hp = hwPull('handle', flap ? lf.w : lf.h), geo = handleGeo(hp.centres, hp.proj);
           put(g, new THREE.Mesh(flap ? geo : geo.rotateZ(Math.PI / 2), metal), flap ? 0 : L ? lf.x1 - 0.035 : lf.x0 + 0.035, flap ? lf.y1 - HANDLE_DROP : lf.y1 - 0.04 - hp.centres / 2, d / 2); }
@@ -478,13 +499,14 @@ function buildCabinet(p) {
     if (r.fill === 'closed') { put(g, box(cw, r.h, t, m), x, (r.y0 + r.y1) / 2, d / 2 - t / 2); continue; }
     if (r.fill !== 'drawer') continue;
     const y = (r.y0 + r.y1) / 2;
-    put(g, box(cw - 0.004, r.h - 0.004, t, m), x, y, d / 2 - t / 2);
+    put(g, box(cw - 0.004, r.h - 0.004, t, frontM), x, y, d / 2 - t / 2);
     put(g, box(cw, r.h, 0.004, inside, false), x, y, d / 2 - t - 0.002);          // what the gaps round a front show
     if (pull && s.pull === 'handle') put(g, new THREE.Mesh(handleGeo(pull.centres, pull.proj), metal), x, r.y1 - HANDLE_DROP, d / 2);
     else if (pull) put(g, new THREE.Mesh(new THREE.CylinderGeometry(pull.dia / 2, pull.dia / 2, pull.proj, 16).rotateX(Math.PI / 2), dark), x, y, d / 2 + pull.proj / 2);
   }
+  const legM = s.base.type === 'legs' ? trimM(p, m) : null;
   if (s.base.type === 'legs') for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.015, b, 14), m);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.015, b, 14), legM);
     leg.castShadow = true; put(g, leg, sx * (w / 2 - 0.05), b / 2, sz * (d / 2 - 0.05));
   }
   if (s.base.type === 'castors') {
@@ -494,7 +516,7 @@ function buildCabinet(p) {
       put(g, new THREE.Mesh(fork.geo(), metal), sx * (w / 2 - 0.06), fork.y, sz * (d / 2 - 0.06));
     }
   }
-  if (s.base.type === 'plinth') put(g, box(w, b, d - 0.03, M.plinth), 0, b / 2, -0.015);
+  if (s.base.type === 'plinth') put(g, box(w, b, d - 0.03, trimM(p)), 0, b / 2, -0.015);
   const led = lay.rows.some(r => r.led) ? hwLed(s, t) : null;
   if (led && led.len > 0) {
     const pw = (led.profile && hwNum(led.profile.w)) || 0.018, ph = (led.profile && hwNum(led.profile.h)) || 0.011, glow = paintM('#eeede9', 0.4);
@@ -522,8 +544,9 @@ function buildDresser(p) {
   for (let i = 1; i < n; i++) put(g, box(w - 0.05, 0.006, 0.004, groove, false), 0, bot + i * fh, d / 2 + 0.001);
   if (!runnerOf(p).push)                                 // a handle on each drawer, unless its runners open it with a push
     for (let i = 0; i < n; i++) put(g, box(Math.min(0.12, w * 0.3), 0.012, 0.004, groove, false), 0, bot + (i + 1) * fh - 0.03, d / 2 + 0.001);
+  const legM = trimM(p, m);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.015, legH, 14), m);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.015, legH, 14), legM);
     leg.castShadow = true; put(g, leg, sx * (w / 2 - 0.05), legH / 2, sz * (d / 2 - 0.05));
   }
   return g;
@@ -571,7 +594,7 @@ function kallaxFrame(p, k) {
 }
 const hexFoot = (w, h) => new THREE.CylinderGeometry(w / 2, w / 2, h, 6);      // a foot: a hexagonal bolt head
 function buildKallax(p, k) {
-  const g = new THREE.Group(), m = paintM(p.color), steel = paintM(p.color, 0.35);
+  const g = new THREE.Group(), m = surfaceM(p, paintM), steel = paintM(p.color, 0.35);
   for (const [, x, y, z, sx, sy, sz] of kallaxPanels(p, k)) put(g, box(sx, sy, sz, m), x, y, z);
   if (k.legs > 0.02) for (const [kind, x, y, z, sx, sy, sz] of kallaxFrame(p, k)) {
     const part = kind === 'foot' ? new THREE.Mesh(hexFoot(sx, sy), M.plinth) : box(sx, sy, sz, steel);
@@ -602,16 +625,16 @@ function buildBookcase(p) {
   return g;
 }
 function buildTable(p) {
-  const { w, d, h } = p, g = new THREE.Group(), m = wood(p.color), t = 0.035;
+  const { w, d, h } = p, g = new THREE.Group(), m = surfaceM(p, wood), legs = trimM(p, m), t = 0.035;
   put(g, rbox(w, t, d, 0.01, m), 0, h - t / 2, 0);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(g, box(0.045, h - t, 0.045, m), sx * (w / 2 - 0.06), (h - t) / 2, sz * (d / 2 - 0.06));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(g, box(0.045, h - t, 0.045, legs), sx * (w / 2 - 0.06), (h - t) / 2, sz * (d / 2 - 0.06));
   return g;
 }
 function buildChair(p) {
-  const { w, d, h } = p, g = new THREE.Group(), m = wood(p.color), seat = Math.min(0.46, h * 0.55);
+  const { w, d, h } = p, g = new THREE.Group(), m = surfaceM(p, wood), frame = trimM(p, m), seat = Math.min(0.46, h * 0.55);
   put(g, rbox(w, 0.03, d, 0.01, m), 0, seat, 0);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(g, box(0.03, seat, 0.03, m), sx * (w / 2 - 0.03), seat / 2, sz * (d / 2 - 0.03));
-  for (const sx of [-1, 1]) put(g, box(0.03, h - seat, 0.03, m), sx * (w / 2 - 0.03), seat + (h - seat) / 2, -d / 2 + 0.03);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(g, box(0.03, seat, 0.03, frame), sx * (w / 2 - 0.03), seat / 2, sz * (d / 2 - 0.03));
+  for (const sx of [-1, 1]) put(g, box(0.03, h - seat, 0.03, frame), sx * (w / 2 - 0.03), seat + (h - seat) / 2, -d / 2 + 0.03);
   put(g, rbox(w - 0.02, Math.min(0.2, (h - seat) * 0.5), 0.025, 0.01, m), 0, h - Math.min(0.1, (h - seat) * 0.25), -d / 2 + 0.03);
   return g;
 }
@@ -660,7 +683,7 @@ function buildPlant(p) {
   }
   return g;
 }
-function buildBox(p) { const g = new THREE.Group(); put(g, rbox(p.w, p.h, p.d, 0.015, paintM(p.color)), 0, p.h / 2, 0); return g; }
+function buildBox(p) { const g = new THREE.Group(); put(g, rbox(p.w, p.h, p.d, 0.015, surfaceM(p, paintM)), 0, p.h / 2, 0); return g; }
 /* A space to fill (spaces.js): not furniture but a measured gap, a see-through box in the selection's green with its edges drawn.
    It casts no shadow; it's dragged and sized like a piece, and what's picked from "Find what fits" takes its place. Not in KINDS:
    shops can't list one. */
@@ -678,7 +701,8 @@ const BUILD = { sofa: buildSofa, bed: buildBed, cot: buildCot, wardrobe: buildWa
 const assetUrl = (id) => blobSrc('/_blob/' + id);
 /* What draws a piece: its structure when it has one (a Kobo cabinet, or a product you buy whose structure is set: design.js, SPEC_KINDS),
    else its kind's builder. A shop's 3D model still replaces it in the room (buildItem): the structure is what opens, in its 3D view. */
-const builderOf = (p) => (p.make && p.make.spec && SPEC_KINDS.has(p.kind) ? buildCabinet : BUILD[p.kind] || buildBox);
+// a Kobo cabinet whose fronts or doors are worked unlike its box is drawn as its boards (buildCabinet), so each shows its own work
+const builderOf = (p) => ((p.make && p.make.spec && SPEC_KINDS.has(p.kind)) || workSplits(p) ? buildCabinet : BUILD[p.kind] || buildBox);
 
 /* Shop 3D models (glTF), scaled to the product's measured size and stood on the floor. */
 const gltfCache = new Map();

@@ -81,6 +81,90 @@ const rattanTex = (() => {
 const cloth = (color, extra = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.95, sheen: 0.6, sheenRoughness: 0.7, sheenColor: 0xffffff,
   normalMap: weaveNormal, normalScale: new THREE.Vector2(0.55, 0.55), ...extra });
 const oakLike = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, map: woodGrain, bumpMap: woodGrain, bumpScale: 0.5, roughness: 0.62, ...extra });
+/* Surfaces: how a product's cover or boards draw, by the key a product keeps as `surface` (and its trim's, `trim.surface`):
+   SURFACE_KEYS in app-data.js, which the cleaners check them against; IKEA's from surface_of in tools/fetch_ikea.py. Fabrics are
+   cloth with a bump of their own (bouclé's loops, linen's slubs, leather's pebble) and a sheen (velvet's strongest); the hard ones
+   wood, veneer, a printed foil, a plain foil, paint, lacquer and metal. The room's environment (RoomEnvironment, above) is what a
+   gloss and a metal reflect. The bump textures are made the first time one is used and shared, like the weave's; uv is in metres
+   (boxUV), so a texture's repeat is its tiles per metre. Each returns a new material; the caller owns it (own()). */
+let surfaceTex = null;
+function surfaceTextures() {
+  if (surfaceTex) return surfaceTex;
+  const tiled = (t, n) => { t.repeat.set(n, n); return t; };
+  // linen: threads across, each its own thickness (a slub), over a faint weave
+  const N = 128, slub = new Float32Array(N * N), rnd = seeded(31), thick = Array.from({ length: 24 }, () => 0.5 + rnd() * 0.9);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const row = Math.floor(y / N * 24), v = (y / N * 24) % 1;
+    slub[y * N + x] = Math.sin(Math.PI * v) * thick[row] + 0.15 * Math.sin(Math.PI * ((x / N * 32) % 1));
+  }
+  const grain = document.createElement('canvas'); grain.width = grain.height = 512;
+  const g = grain.getContext('2d'), r2 = seeded(47);
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 260; i++) {           // a finer, quieter grain than the oak's: a veneer's, or one printed on foil
+    const y0 = r2() * 512;
+    g.strokeStyle = `rgba(110, 76, 44, ${0.02 + r2() * 0.05})`; g.lineWidth = 0.4 + r2() * 1.2;
+    g.beginPath();
+    for (let px = -10; px <= 522; px += 16) g.lineTo(px, y0 + Math.sin(px / 120 + i) * 2 + Math.sin(px / 31 + i * 2) * 0.8);
+    g.stroke();
+  }
+  const fine = new THREE.CanvasTexture(grain);
+  fine.wrapS = fine.wrapT = THREE.RepeatWrapping; fine.colorSpace = THREE.SRGBColorSpace; fine.repeat.set(2, 2);
+  surfaceTex = {
+    linen: tiled(normalTexture(N, slub, 1.4), 25),                                                  // 4 cm a tile
+    boucle: tiled(normalTexture(N, heightField(N, [[8, 1], [16, 0.8], [32, 0.45]], 9), 3.2), 14),     // loops about 7 mm across
+    velvet: tiled(normalTexture(64, heightField(64, [[32, 1]], 17), 0.6), 60),                        // a pile you barely see
+    pebble: tiled(normalTexture(N, heightField(N, [[24, 1], [48, 0.5]], 13), 1.1), 18),               // leather's grain
+    fine,
+  };
+  return surfaceTex;
+}
+/* A surface that reflects the room (a gloss, a metal). three r170 reflects scene.environment at the scene's strength for every
+   material (0.35, the room's and the 3D view's, kept low so boards stay soft; WebGLRenderer ignores a material's own envMapIntensity
+   then), so a lacquer read as matt. This raises only what it reflects (getIBLRadiance), k times, not the light it takes from the room
+   (getIBLIrradiance), so its colour stays its own; the evening still dims it with the scene. Its own cache key: three's default is
+   the hook's source, the same for every k. */
+const REFLECT_LINE = 'return envMapColor.rgb * envMapIntensity;';
+function reflective(m, k) {
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_physical_pars_fragment>',
+      THREE.ShaderChunk.envmap_physical_pars_fragment.replace(REFLECT_LINE, `return envMapColor.rgb * envMapIntensity * ${k.toFixed(2)};`));
+  };
+  m.customProgramCacheKey = () => 'reflect' + k;
+  return m;
+}
+const SURFACES = {
+  weave: (c) => cloth(c),
+  linen: (c) => cloth(c, { normalMap: surfaceTextures().linen, normalScale: new THREE.Vector2(0.7, 0.7), roughness: 1, sheen: 0.3 }),
+  textured: (c) => cloth(c, { normalMap: surfaceTextures().boucle, normalScale: new THREE.Vector2(1, 1), sheen: 0.8, sheenRoughness: 0.85 }),
+  velvet: (c) => cloth(c, { normalMap: surfaceTextures().velvet, normalScale: new THREE.Vector2(0.3, 0.3), roughness: 0.85, sheen: 1,
+    sheenRoughness: 0.32, sheenColor: new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.45) }),
+  leather: (c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.46, clearcoat: 0.25, clearcoatRoughness: 0.5,
+    normalMap: surfaceTextures().pebble, normalScale: new THREE.Vector2(0.35, 0.35) }),
+  wood: (c) => oakLike(c),
+  veneer: (c) => oakLike(c, { map: surfaceTextures().fine, bumpMap: surfaceTextures().fine, bumpScale: 0.25, roughness: 0.5 }),
+  print: (c) => new THREE.MeshStandardMaterial({ color: c, map: surfaceTextures().fine, roughness: 0.42 }),   // grain printed, no bump
+  foil: (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 }),                                  // a plain foil, satin
+  matte: (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.62 }),
+  gloss: (c) => reflective(new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 }), 2.5),   // k set by eye in the 3D view, 9 Dec 2026
+  metal: (c) => reflective(new THREE.MeshStandardMaterial({ color: c, metalness: 0.9, roughness: 0.3 }), 2),
+};
+/* A surface's material in a colour, marked with its key (modelKit keeps it), else what the caller always drew (plain). tile: a
+   fabric's or a film's own photo ({src, aspect, repeat}: the metres of it the photo shows across), drawn in place of the colour on
+   the surface's bump and sheen, tiled in metres (uv is in metres, boxUV) like a wall's wallpaper. */
+function surfaceMat(key, color, plain, tile) {
+  if (!SURFACES[key]) return plain(color);
+  const m = SURFACES[key](tile && tile.src ? 0xffffff : color); m.userData.surface = key;
+  if (tile && tile.src) { m.map = tileTexture(tile); m.needsUpdate = true; }
+  return m;
+}
+/* A photo tiled at its repeat: the photo's texture (imageTexture, loaded once) shared, its repeat its own. */
+function tileTexture(tile) {
+  const rw = tile.repeat || 0.5, rh = rw * (tile.aspect || 1), key = `img:${tile.src}:${rw.toFixed(3)}x${rh.toFixed(3)}`;
+  if (texCache.has(key)) return texCache.get(key);
+  const t = imageTexture(tile.src).clone();       // a clone shares its source, so the photo loads once and both see it
+  t.repeat.set(1 / rw, 1 / rh);
+  texCache.set(key, t); return t;
+}
 /* Boards as they come from the shop (BOARD_MATERIALS), for How it's made's Textured and Real looks: a colour, and a white canvas the
    colour tints, laid along each board's long side in metres (asmGrainUV, assembly.jsx; one repeat = 50 cm). Pine and plywood have
    grain (pine stronger, with a few knots), MDF and hardboard a fine fleck, OSB its flakes, melamine none. Made once, on first use,
@@ -216,6 +300,14 @@ function finishMaterial(f) {
     const im = f.img;
     if (im.mural) return { mat: own(std(0xffffff, 0.9, { map: imageTexture(im.src, true) })), mural: im.aspect || 1 };
     return { mat: own(std(0xffffff, 0.9, { map: imageTexture(im.src) })), tw: f.imgW / 100, th: f.imgW / 100 * (im.aspect || 1) };
+  }
+  if (f.type === 'film' && f.film) {
+    // an adhesive film: its surface's sheen (SURFACES: a gloss reflects, a print has its grain), its photo tiled at its repeat like a
+    // wallpaper's, else its colour; smooth, so none of the wall's plaster shows through
+    const fm = f.film, m = (SURFACES[fm.surface] || SURFACES.foil)(fm.src ? 0xffffff : fm.color);
+    m.userData.own = true;
+    if (fm.src) { m.map = imageTexture(fm.src); return { mat: m, tw: fm.repeat, th: fm.repeat * (fm.aspect || 1) }; }
+    return { mat: m, tw: 1, th: 1 };
   }
   return { mat: own(std(f.color, 0.92)), tw: 1, th: 1 };
 }

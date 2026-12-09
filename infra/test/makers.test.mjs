@@ -30,12 +30,12 @@ const review = (h, id, body) => call(h, 'PUT /api/admin/makers/{id}', { params: 
 test('services: Kobo’s list to start with; admins add and retire, never remove', async () => {
   const h = setup();
   assert.deepEqual((await call(h, 'GET /api/services')).body.services.map(s => s.id), DEFAULT_SERVICES.map(s => s.id));
-  const next = [...DEFAULT_SERVICES.map(s => (s.id === 'cnc' ? { ...s, retired: true } : s)), { id: 'upholstery', group: 'make', name: 'Upholstery' }];
+  const next = [...DEFAULT_SERVICES.map(s => (s.id === 'cnc' ? { ...s, retired: true } : s)), { id: 'glass', group: 'make', name: 'Glass and mirrors' }];
   assert.equal((await call(h, 'PUT /api/settings/{id}', { params: { id: 'services' }, body: { doc: { services: next } }, user: as('ana') })).status, 403);
   assert.equal((await call(h, 'PUT /api/settings/{id}', { params: { id: 'services' }, body: { doc: { services: next } }, user: admin })).status, 200);
   const now = (await call(h, 'GET /api/services')).body.services;
   assert.equal(now.find(s => s.id === 'cnc').retired, true);
-  assert.equal(now.at(-1).name, 'Upholstery');
+  assert.equal(now.at(-1).name, 'Glass and mirrors');
   const without = next.filter(s => s.id !== 'laser');
   const r = await call(h, 'PUT /api/settings/{id}', { params: { id: 'services' }, body: { doc: { services: without } }, user: admin });
   assert.equal(r.status, 400); assert.match(r.body.error, /Retire Laser cutting/);

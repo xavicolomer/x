@@ -44,7 +44,8 @@ function ListPane() {
   const h = studio.home, s = shopping(h), view = studio.mode === 'view';
   const lk = h.looks && (h.looks.find(l => l.id === h.look) || h.looks[0]);
   const rate = view && !studio.share && !studio.version && studio.owner;
-  const disclosure = catDisclosure([...s.groups.map(g => g.p), ...s.floorRows.map(x => x.fl), ...s.paperRows.map(x => x.img), ...s.paintRows.map(x => x.paint), ...s.mouldRows.map(x => x.m),
+  const disclosure = catDisclosure([...s.groups.map(g => g.p), ...s.floorRows.map(x => x.fl), ...s.paperRows.map(x => x.img), ...s.filmRows.map(x => x.film), ...s.paintRows.map(x => x.paint), ...s.mouldRows.map(x => x.m),
+    ...s.workRows.filter(x => x.url).map(x => ({ url: x.url, ref: x.ref })),
     ...s.paintRows.map(x => x.paint.ref && paintStandIn(x.paint.ref)).filter(Boolean)]);
   return (
     <>
@@ -74,6 +75,17 @@ function ListPane() {
         <ListSection title="Wallpaper">
           {s.paperRows.map(x => <ListRow key={x.img.ref} thumb={listPhoto(x.img.src)} name={listSub(x.img.name, x.img.shop)} sub={x.plan.text}
             cost={x.plan.cost} url={x.img.url} refId={x.img.ref} />)}
+        </ListSection>
+      )}
+      {s.filmRows.length > 0 && (
+        <ListSection title="Adhesive film">
+          {s.filmRows.map(x => <ListRow key={x.film.ref} thumb={x.film.src ? listPhoto(x.film.src) : { sx: catSwatch(x.film.surface, x.film.color) }} name={listSub(x.film.name, x.film.shop)} sub={x.plan.text}
+            cost={x.plan.cost} url={x.film.url} refId={x.film.ref} />)}
+        </ListSection>
+      )}
+      {s.workRows.length > 0 && (
+        <ListSection title="Work on the furniture">
+          {s.workRows.map(x => <ListRow key={x.key} thumb={listColour(x.color || '#e6e1d8')} name={x.name} sub={x.sub} cost={x.cost} url={x.url} refId={x.ref} />)}
         </ListSection>
       )}
       {s.paintRows.length > 0 && (

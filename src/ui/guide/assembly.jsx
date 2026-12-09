@@ -35,9 +35,30 @@ function asmGrainUV(geo) {
   }
   uv.needsUpdate = true;
 }
+/* The board a piece is cut from, as the guide draws it (BOARD_LOOK, boardTexture in finish.js): the main board, or the back's for what's
+   cut from the back board (thin); paints: whether the piece's colour goes on it as paint (MDF, melamine, a frame's moulding) or as a
+   stain into the grain. */
+function asmBoardOf(kit, thin) {
+  const main = kit.boards && kit.boards.main ? kit.boards.main.board.material : kit.wall ? 'pine' : 'melamine';
+  const kind = thin ? (kit.boards && kit.boards.back ? kit.boards.back.board.material : 'hardboard') : main;
+  return { kind, L: BOARD_LOOK[kind] || BOARD_LOOK.pine, tex: boardTexture(kind), paints: !!kit.wall || main === 'mdf' || main === 'melamine' };
+}
+/* A board in Real as its work leaves it (look: a stack's end, or a stage of a part's timeline, processes.js): painted flat in its colour,
+   a primer's white, covered in its film or fabric, the board oiled (a little darker, a soft sheen), varnished (a harder one) or bare;
+   null, the board as it comes; room, the piece's colour (painted, or stained into the grain: B.paints); bought, a product's own colour
+   and surface. B: asmBoardOf. Made new each time: its caller disposes it (the board's texture is shared and stays). */
+function asmWorkMat(look, B) {
+  if (!look) return new THREE.MeshStandardMaterial({ color: B.L.color, map: B.tex, roughness: B.L.rough });
+  if (look.kind === 'paint' || look.kind === 'primer') return std(look.color, look.kind === 'primer' ? 0.8 : 0.5);
+  if (look.kind === 'film' || look.kind === 'fabric' || look.kind === 'bought') return surfaceMat(look.surface, look.color, (c) => std(c, look.kind === 'bought' ? 0.6 : 0.5), look.tile);
+  if (look.kind === 'room') return B.paints ? std(look.color, 0.5) : oakLike(look.color);
+  return new THREE.MeshStandardMaterial({ color: look.kind === 'oil' ? new THREE.Color(B.L.color).multiplyScalar(0.88) : B.L.color, map: B.tex,
+    roughness: look.kind === 'varnish' ? 0.3 : look.kind === 'oil' ? 0.5 : B.L.rough });
+}
 /* A piece's materials in Textured and in Real (kits.js gives each piece its role, and thin for what's cut from the back board):
-   - the box, its shelves and the fronts: the board in Textured; in Real the finish chosen in the Parts tab (kit.finishing.look:
-     painted flat in its colour, or the board oiled, a little darker with a soft sheen, varnished, with a harder one, or bare), else
+   - the box, its shelves and the fronts: the board in Textured; in Real where its work leaves it (the end of the stack it's in, in the
+     Parts tab's Work: kit.work, processes.js: painted flat in its colour, covered in its film, or the board oiled, a little darker with
+     a soft sheen, varnished, with a harder one, or bare), else
      the colour (kit.finish), painted on boards that take paint (MDF, melamine, a frame's moulding), stained into the grain on the
      others, as the room draws furniture (oakLike);
    - the drawers' boxes and the back: the board as it comes, in both;
@@ -46,24 +67,31 @@ function asmGrainUV(geo) {
    Made for each kit (into mats, disposed with it); the board textures are shared (boardTexture, finish.js). */
 function asmLookMats(kit, pc, mats) {
   const mk = (m) => { mats.push(m); return m; }, fin = kit.finish || '#f3f2ed', role = pc.whole ? 'whole' : pc.role || 'carcass';
-  const main = kit.boards && kit.boards.main ? kit.boards.main.board.material : kit.wall ? 'pine' : 'melamine';
-  const kind = pc.thin ? (kit.boards && kit.boards.back ? kit.boards.back.board.material : 'hardboard') : main;
-  const L = BOARD_LOOK[kind] || BOARD_LOOK.pine, tex = boardTexture(kind);
-  const raw = () => ({ textured: mk(new THREE.MeshLambertMaterial({ color: L.color, map: tex })),
-    real: mk(new THREE.MeshStandardMaterial({ color: L.color, map: tex, roughness: L.rough })) });
-  const look = kit.finishing && kit.finishing.look;
-  const finished = () => (look && look.kind === 'paint' ? mk(std(look.color, 0.5))
-    : look ? mk(new THREE.MeshStandardMaterial({ color: look.kind === 'oil' ? new THREE.Color(L.color).multiplyScalar(0.88) : L.color, map: tex,
-      roughness: look.kind === 'varnish' ? 0.3 : look.kind === 'oil' ? 0.5 : L.rough }))
-    : kit.wall || main === 'mdf' || main === 'melamine' ? mk(std(fin, 0.5)) : mk(oakLike(fin)));
+  const B = asmBoardOf(kit, pc.thin), L = B.L, tex = B.tex;
+  const raw = () => ({ textured: mk(new THREE.MeshLambertMaterial({ color: L.color, map: tex })), real: mk(asmWorkMat(null, B)) });
+  const W = kit.work, si = W ? stackFor(W.stacks, { key: pc.key, role }) : -1;
+  const look = W ? (si >= 0 ? W.ends[si].look : null) : kit.finishing && kit.finishing.look;
+  const finished = () => mk(asmWorkMat(look || { kind: 'room', color: fin }, B));
   // a piece to look at (kits.js, productKit, modelKit): in its own colours, as the room draws it, not in Kobo's boards; a model's
   // pieces in their own colour each (tint), drawn from both sides where the room draws them so (double: a cot's curved end)
+  // a product's surface (finish.js, SURFACES: a velvet's sheen, a bouclé's bump, a gloss that reflects): Real draws it as the room
+  // does, Textured flat-lit with the same grain or bump
+  const surfaced = (key, color) => {
+    const real = surfaceMat(key, color, (c) => std(c, 0.6));
+    return { textured: mk(new THREE.MeshLambertMaterial({ color, map: real.map || null, normalMap: real.normalMap || null,
+      ...(real.normalScale ? { normalScale: real.normalScale.clone() } : {}) })), real: mk(real) };
+  };
   if (role === 'model') {
-    if (!pc.double) return { textured: mk(new THREE.MeshLambertMaterial({ color: pc.tint })), real: mk(std(pc.tint, 0.6)) };
+    if (!pc.double) return pc.surface ? surfaced(pc.surface, pc.tint) : { textured: mk(new THREE.MeshLambertMaterial({ color: pc.tint })), real: mk(std(pc.tint, 0.6)) };
     const two = (m) => { m.side = THREE.DoubleSide; return mk(m); };
     return { drawing: two(ASM_MAT.face.clone()), textured: two(new THREE.MeshLambertMaterial({ color: pc.tint })), real: two(std(pc.tint, 0.6)) };
   }
-  if (kit.lookOnly && !['runner', 'pull', 'hinge', 'latch', 'stay', 'castor', 'light', 'bar'].includes(role)) return { textured: mk(new THREE.MeshLambertMaterial({ color: fin })), real: mk(oakLike(fin)) };
+  // a bought piece with a structure (productKit): each part as the room draws it (kit.slots: its work's look, else the shop's colour and
+  // surface, the trim's when the shop gives one)
+  const sl = kit.lookOnly && pc.slot && kit.slots ? kit.slots[pc.slot] : null;
+  if (sl && sl.look) return { textured: mk(new THREE.MeshLambertMaterial({ color: sl.look.color })), real: mk(asmWorkMat(sl.look, B)) };
+  if (sl) return sl.surface ? surfaced(sl.surface, sl.color || fin) : { textured: mk(new THREE.MeshLambertMaterial({ color: sl.color || fin })), real: mk(oakLike(sl.color || fin)) };
+  if (kit.lookOnly && !['runner', 'pull', 'hinge', 'latch', 'stay', 'castor', 'light', 'bar'].includes(role)) return kit.surface ? surfaced(kit.surface, fin) : { textured: mk(new THREE.MeshLambertMaterial({ color: fin })), real: mk(oakLike(fin)) };
   switch (role) {
     case 'runner': case 'pull': case 'hinge': case 'latch': case 'stay': case 'screw': case 'bracket': case 'bar': return { textured: mk(new THREE.MeshLambertMaterial({ color: 0xa9a8a3 })),
       real: mk(new THREE.MeshStandardMaterial({ color: 0xb4b3ae, metalness: 0.75, roughness: 0.32 })) };
@@ -75,8 +103,8 @@ function asmLookMats(kit, pc, mats) {
     case 'leg': { const pine = boardTexture('pine');
       return { textured: mk(new THREE.MeshLambertMaterial({ color: BOARD_LOOK.pine.color, map: pine })),
         real: look && look.kind === 'paint' ? mk(std(look.color, 0.5)) : look ? mk(new THREE.MeshStandardMaterial({ color: BOARD_LOOK.pine.color, map: pine, roughness: 0.55 })) : mk(oakLike(fin)) }; }
-    // the back and the drawers' boxes are drawn finished only when the finish's own rule counts them (finishFaces, kits.js)
-    case 'box': case 'back': return look && finishFaces({ role, a: 1, b: 1, t: 0.018 }) > 0 ? { textured: raw().textured, real: finished() } : raw();
+    // the back and the drawers' boxes are drawn finished when a stack names them, or the finish's own rule counts them (finishFaces)
+    case 'box': case 'back': return look && partTakesWork(W ? W.stacks : [], si, role, pc.key) ? { textured: raw().textured, real: finished() } : raw();
     default: return { textured: raw().textured, real: finished() };
   }
 }
@@ -129,7 +157,8 @@ function asmBend(pc, L) {
 function asmApplyLook() {
   const A = asm, st = asmState; if (!A || !st) return;
   // Load, on a kit Kobo can't check (kitLoads null), draws as the Drawing does
-  const look = st.look = asmLook === 'load' && !st.loads ? 'drawing' : asmLook, real = look === 'real', L = look === 'load' ? st.loads : null;
+  // a part's timeline (asmTimelineOpen) shows it finished as it gets there: in Real, whatever look is chosen
+  const look = st.look = st.tl ? 'real' : asmLook === 'load' && !st.loads ? 'drawing' : asmLook, real = look === 'real', L = look === 'load' ? st.loads : null;
   A.r.toneMapping = real ? THREE.NeutralToneMapping : THREE.NoToneMapping;
   if (real && !A.env) A.env = new THREE.PMREMGenerator(A.r).fromScene(new RoomEnvironment(), 0.04).texture;
   A.s.environment = real ? A.env : null;
@@ -186,7 +215,6 @@ function asmKit() {
   const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100), ctl = new OrbitControls(cam, r.domElement);
   ctl.enableDamping = false;
   ctl.addEventListener('change', asmDraw);
-  r.domElement.addEventListener('dblclick', asmDouble);
   r.domElement.addEventListener('pointerdown', asmDown); r.domElement.addEventListener('pointerup', asmUp); r.domElement.addEventListener('pointermove', asmHover);
   r.domElement.addEventListener('pointercancel', asmCancel);
   const root = new THREE.Group(), dashes = new THREE.LineSegments(new THREE.BufferGeometry(), ASM_MAT.dash);
@@ -201,6 +229,7 @@ function asmResize() {
   const box = A.el.getBoundingClientRect(), ctl = A.ctrl.getBoundingClientRect();
   A.pad = Math.max(0, Math.min(h * 0.5, box.bottom - ctl.top + 8));
   A.r.setSize(w, h); A.cam.aspect = w / (h + A.pad); A.cam.setViewOffset(w, h + A.pad, 0, A.pad, w, h); A.cam.updateProjectionMatrix();
+  if (asmState && asmState.tl) asmTimelineFrame();
   asmDraw();
 }
 /* Which pieces show, and how: every piece apart on the slider ("All", and the step that cuts them); in a step, those fixed in an
@@ -225,7 +254,7 @@ function asmDraw() {
     const how = pc.how = asmHow(pc, st), e = how === 'apart' ? st.e : 0, mv = asmApartBy(pc, st);
     if (pc.dots) for (const m of pc.dots.children) if (m.userData.hole.kind === 'joint') m.visible = !prep;
     pc.obj.visible = how !== 'hidden' && !(pc.role === 'screw' && st.look === 'real');
-    pc.obj.position.copy(pc.base).addScaledVector(mv, e);
+    pc.obj.position.copy(pc.base).addScaledVector(mv, e); pc.obj.quaternion.copy(pc.quat);      // its own turn (a timeline lays it flat)
     pc.lines.material = how === 'fixed' ? ASM_MAT.faint : ASM_MAT.edge;
     pc.at.copy(pc.home).addScaledVector(mv, e);
     // a part that moves (its move, kit.moves), where it is as far as it's open (movePose, kits.js): a drawer's box, front and knob out
@@ -257,6 +286,7 @@ function asmDraw() {
   }
   for (const sp of st.spots) { sp.light.position.copy(sp.pc.obj.position); sp.light.position.y -= sp.drop; sp.light.target.position.copy(sp.light.position); sp.light.target.position.y -= 1; }
   asmLight();
+  if (st.tl) asmTimelineDraw(st);
   A.dashes.geometry.dispose();
   A.dashes.geometry = new THREE.BufferGeometry().setFromPoints(dash);
   A.dashes.computeLineDistances();
@@ -374,7 +404,8 @@ function asmBuild(kit, tags, setStep, setX) {
   const hardware = new Set(['runner', 'pull', 'castor', 'hinge', 'latch', 'light', 'stay', 'screw', 'bracket', 'bar']);
   const pieces = kit.pieces.map(pc => {
     const geo = pc.geo(), obj = new THREE.Group(), lines = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), ASM_MAT.edge);
-    if (!pc.whole && !hardware.has(pc.role) && pc.role !== 'model') asmGrainUV(geo);
+    // laid in metres for a grain or a cover's bump: a model's pieces only when they have a surface, or a part a timeline may cover
+    if (!pc.whole && !hardware.has(pc.role) && (pc.role !== 'model' || pc.surface || pc.slot)) asmGrainUV(geo);
     const mesh = new THREE.Mesh(geo, pc.whole ? ASM_MAT.whole : ASM_MAT.face);
     obj.add(mesh, lines);
     const dots = pc.holes && pc.frame ? asmHoleDots(pc) : null;
@@ -401,12 +432,8 @@ function asmBuild(kit, tags, setStep, setX) {
   });
   // the Real look's sun and its shadow: aimed at the piece, wide enough for it all the way apart; on the floor, or on the wall for a frame
   A.root.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(A.root), c = box.getCenter(new THREE.Vector3()), R = Math.max(0.3, box.getSize(new THREE.Vector3()).length() / 2) + size;
-  A.sun.target.position.copy(c);
-  A.sun.position.copy(c).add(new THREE.Vector3(kit.wall ? 0.5 : 1, kit.wall ? 1.1 : 2.2, kit.wall ? 3 : 1.6).normalize().multiplyScalar(R * 3));
-  Object.assign(A.sun.shadow.camera, { left: -R * 1.6, right: R * 1.6, top: R * 1.6, bottom: -R * 1.6, near: R * 0.5, far: R * 6 });
-  A.sun.shadow.camera.updateProjectionMatrix();
-  A.ground.scale.set(R * 8, R * 8, 1); A.ground.position.set(c.x, 0, c.z);
+  const sunFor = { box: new THREE.Box3().setFromObject(A.root), size, wall: !!kit.wall };
+  asmSunFor(sunFor);
   const wallReal = wall ? std(0xeceae4, 0.95) : null;
   if (wallReal) mats.push(wallReal);
   const n = (kit.moves || []).length;
@@ -419,8 +446,18 @@ function asmBuild(kit, tags, setStep, setX) {
     return { pc, light, len: m.len || 0.5, drop: 0.008 };
   });
   // loads: what it can carry with what goes in it (kitLoads), set by the view (AsmBody) for the Load look
-  return { kit, step: 0, e: 0, pieces, tags, setStep, setX, mats, wall, wallReal, look: asmLook, cols, spots, loads: null,
+  return { kit, step: 0, e: 0, pieces, tags, setStep, setX, mats, wall, wallReal, look: asmLook, cols, spots, loads: null, sunFor, tl: null, setTl: null,
     open: Array(n).fill(0), openTo: Array(n).fill(0), go: Array(n).fill(null), setMoving: null };
+}
+/* The Real look's sun aimed at what's in box, its shadow wide enough for it and size more (how far it comes apart), and the floor that
+   catches it; on a wall, the sun from the front. */
+function asmSunFor({ box, size, wall }) {
+  const A = asm, c = box.getCenter(new THREE.Vector3()), R = Math.max(0.3, box.getSize(new THREE.Vector3()).length() / 2) + size;
+  A.sun.target.position.copy(c);
+  A.sun.position.copy(c).add(new THREE.Vector3(wall ? 0.5 : 1, wall ? 1.1 : 2.2, wall ? 3 : 1.6).normalize().multiplyScalar(R * 3));
+  Object.assign(A.sun.shadow.camera, { left: -R * 1.6, right: R * 1.6, top: R * 1.6, bottom: -R * 1.6, near: R * 0.5, far: R * 6 });
+  A.sun.shadow.camera.updateProjectionMatrix();
+  A.ground.scale.set(R * 8, R * 8, 1); A.ground.position.set(c.x, 0, c.z);
 }
 /* Open or shut a kit's moving parts (which: their moves' indices, kit.moves; to: 1 open, 0 shut), each the way its hardware moves it
    (moveAt, kits.js), on its own frame while the slider's glide goes on (not asmAnim). One sent back halfway turns round from where it
@@ -463,9 +500,13 @@ function asmHit(e) {
   return pc ? { pc, point: hit.point.clone() } : null;
 }
 const asmPick = (e) => { const h = asmHit(e); return h ? h.pc : null; };
-/* A tap (not a drag that turns the view) on a part that moves (a drawer) opens or shuts it; on a board of a Kobo cabinet that doesn't
-   move, it opens the board's drawing (drawing.jsx). The pointer shows which parts do something. */
-let asmPress = null;
+/* A tap (not a drag that turns the view) on a part that moves (a drawer) opens or shuts it at once; on a board of a Kobo cabinet that
+   doesn't move, it opens the board's drawing (drawing.jsx), once it's clear no second tap is coming (ASM_TWICE). Two taps in that time
+   near the same spot (a double click, or a double tap on a phone, where the canvas takes every touch for the view and the browser's
+   own dblclick isn't sure to come) open the part's timeline (asmTimelineOpen), or a whole piece's own guide (asmWhole). The pointer
+   shows which parts do something. */
+let asmPress = null, asmTap = null;
+const ASM_TWICE = 300, ASM_TWICE_PX = 20;
 const asmTappable = (st, pc) => !!pc && (pc.act !== undefined || (!!pc.key && !!st.kit.partList));
 /* Dragging in the 3D, in someone's own piece with its parts together: a shelf up or down (dragShelf in design.js; the shelves behind
    the doors too, with the doors open), a drawer's front or a door to another row (dragRow; with everything shut). What's fixed to it
@@ -476,7 +517,7 @@ const asmTappable = (st, pc) => !!pc && (pc.act !== undefined || (!!pc.key && !!
 const ASM_DRAG = 4;
 function asmDragOf(st, pc) {
   const kit = st.kit;
-  if (!pc || !pc.key || !kit.choose || !kit.design || !asmNow || asmNow.kit !== kit || st.e > 0.02) return null;
+  if (!pc || !pc.key || !kit.choose || !kit.design || !asmNow || asmNow.kit !== kit || st.e > 0.02 || st.tl) return null;
   if (/^(shelf:r\d+|inner:r\d+:\d)$/.test(pc.key)) return dragShelf(kit.design, pc.key, pc.frame.c[1], kit.t) ? { kind: 'shelf', key: pc.key } : null;
   const m = /^(?:drawer:(r\d+):face|door:(r\d+):\d|front:(r\d+))$/.exec(pc.key);
   return m && st.open.every(o => Math.abs(o) < 0.01) ? { kind: 'row', id: m[1] || m[2] || m[3] } : null;
@@ -550,17 +591,36 @@ function asmUp(e) {
   if (A) A.ctl.enabled = true;
   if (p && p.grab && p.grab.on) { asmDragEnd(p.grab); return; }
   if (!st || !p || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5) return;
-  const pc = asmPick(e);
+  const pc = asmPick(e), now = performance.now(), was = asmTap;
+  if (was) clearTimeout(was.wait);
+  asmTap = { x: e.clientX, y: e.clientY, t: now, wait: 0 };
+  if (was && now - was.t < ASM_TWICE && Math.hypot(e.clientX - was.x, e.clientY - was.y) < ASM_TWICE_PX) { asmTap = null; asmTwice(pc); return; }
+  if (st.tl) return;                                 // while a timeline shows, one tap does nothing: two open another part's
   if (pc && pc.act !== undefined) asmPlay([pc.act], st.openTo[pc.act] === 1 ? 0 : 1);
-  else if (pc && pc.key && st.kit.partList) partDialog(st.kit, pc.key);
+  else if (pc && pc.key && st.kit.partList) {
+    const kit = st.kit, key = pc.key;
+    asmTap.wait = setTimeout(() => { asmTap = null; if (asmState === st && !st.tl && asmNow && asmNow.kit === kit) partDialog(kit, key); }, ASM_TWICE);
+  }
 }
+/* Two taps on a part: its timeline, from the sheet it's cut from (a board of a Kobo cabinet), or what's done to it (a bought piece's
+   cover or legs, in its 3D view); a whole piece's own guide. */
+function asmTwice(pc) {
+  const st = asmState; if (!pc || !st) return;
+  if (pc.whole) asmWhole(pc.whole);
+  else if (st.kit.lookOnly) { if (pc.slot && st.kit.product) asmTimelineSlot(pc.slot); }
+  else if (pc.key) asmTimelineOpen(pc.key);
+}
+const asmTimed = (st, pc) => !!pc && (st.kit.lookOnly ? !!pc.slot && !!st.kit.product
+  : !!pc.key && !!pc.frame && !!st.kit.work && !!st.kit.stock && st.kit.stock.kind === 'sheets');
 function asmHover(e) {
   const A = asm, st = asmState; if (!A || !st) return;
   const p = asmPress;
   if (p && p.grab && (e.buttons & 1)) { asmDragMove(e, p, p.grab); return; }
   if (e.buttons || e.pointerType === 'touch') return;
   const pc = asmPick(e);
-  A.r.domElement.style.cursor = asmDragOf(st, pc) ? 'grab' : asmTappable(st, pc) ? 'pointer' : '';
+  A.r.domElement.style.cursor = asmDragOf(st, pc) ? 'grab' : asmTappable(st, pc) && !st.tl ? 'pointer' : '';
+  A.r.domElement.title = !asmTimed(st, pc) || (st.tl && st.tl.key === (st.kit.lookOnly ? 'slot:' + pc.slot : pc.key)) ? ''
+    : st.kit.lookOnly ? 'Double-click to see what’s done to it' : 'Double-click to see it made';
 }
 /* The materials the last kit's looks were made of (asmLookMats), and its boards bent in the Load look (asmBend: each put back flat
    first, so the flat ones go with disposeTree, the scene's own). */
@@ -570,15 +630,6 @@ function asmDisposeLooks() {
   st.mats = [];
   for (const pc of st.pieces) if (pc.flat) asmBend(pc, null);
 }
-/* Double-click a whole piece (a KALLAX in a project made from one): its own guide. */
-function asmDouble(e) {
-  const A = asm, st = asmState; if (!A || !st) return;
-  const b = A.r.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
-  ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1), A.cam);
-  const objs = st.pieces.filter(pc => pc.whole && pc.obj.visible).map(pc => pc.obj), hit = ray.intersectObjects(objs, true)[0];
-  const pc = hit && st.pieces.find(x => x.whole && x.obj === hit.object.parent);
-  if (pc) asmWhole(pc.whole);
-}
 /* A whole piece's guide: at its own address when this guide has one (Back comes back), otherwise opened over this one (from a room's
    piece), which closing it brings back. */
 function asmWhole(w) {
@@ -587,6 +638,242 @@ function asmWhole(w) {
   const p = allProducts().find(x => x.ref === w.ref), kit = p && canTakeApart(p) ? pieceKit(JSON.parse(JSON.stringify(p))) : null;
   if (!kit) { toast('Kobo can’t show how that one is made.'); return; }
   kit.back = st ? st.kit : null; openAssembly(kit);
+}
+
+/* ---------- A part's timeline: from the board as bought to its place in the piece ----------
+   Two taps on a board of a Kobo cabinet (asmTwice) show it being made, in the guide's own 3D (partTimeline, processes.js): the sheet
+   it's cut from with every part pencilled on it and this one picked out; the saw's cuts drawn in, in the order a saw makes them
+   (sheetCuts, kits.js), the part lifting out as the rest of the sheet sinks away; the part laid flat (layFlat), drilled, its coats
+   and films on it as its stack puts them (each stage's look, from the stack's cache); then into its place as the rest of the piece
+   fades in, and what's done to it put together. The card under it (AsmTimeline) scrolls through the stages and the scroll drives the
+   3D between them (asmTimelineAt), so scrolling back undoes it. It shows everything put together and shut, in Real; closing it puts
+   back the step, how far apart, what was open, the camera and the look. */
+const asmStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const asmEase = (k) => k * k * (3 - 2 * k);
+const asmClamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ASM_TL_FILL = 0.35;                  // how strongly the part shows on its sheet, before it's cut out
+function asmTimelineOpen(key) {
+  const A = asm, st = asmState; if (!A || !st) return false;
+  const data = partTimeline(st.kit, key), pc = data && data.stages.length > 1 && st.pieces.find(p => p.key === key && p.frame);
+  if (!pc) return false;
+  if (st.tl) asmTimelineClose(true);
+  cancelAnimationFrame(asmAnim); cancelAnimationFrame(asmMoveAnim); asmTipHide();
+  const kit = st.kit, saved = { step: st.step, e: st.target ?? st.e, open: [...st.openTo], cam: A.cam.position.clone(), target: A.ctl.target.clone(), near: A.cam.near, far: A.cam.far };
+  // everything put together and shut, in All: where it's measured from
+  st.drag = null; st.step = 0; st.setStep(0); st.e = st.target = 0; st.setX(0);
+  st.open = st.open.map(() => 0); st.openTo = st.open.slice(); st.go = st.go.map(() => null);
+  if (st.setMoving) st.setMoving(st.openTo.slice());
+  asmDraw();
+  A.root.updateMatrixWorld(true);
+  const whole = new THREE.Box3().setFromObject(A.root), c = whole.getCenter(new THREE.Vector3()), V = THREE.Vector3;
+  // the sheet, flat on the floor under the piece: its length along x, the cuts measured from its corner (sheet coordinates: x along
+  // its length, y across it)
+  const S = data.sheet, cut = data.part.cut, t = S.t, ox = c.x - S.len / 2, oz = c.z - S.wid / 2, own = [];
+  const made = (o) => { own.push(o); return o; };
+  const sheetGeo = made(new THREE.BoxGeometry(S.len, t, S.wid)); asmGrainUV(sheetGeo);
+  const sheet = new THREE.Mesh(sheetGeo); sheet.position.set(c.x, t / 2, c.z); sheet.receiveShadow = true;
+  const P = (x, y, up = 0) => new V(ox + x, t + 0.0008 + up, oz + y);
+  const rect = (r) => [P(r.x, r.y), P(r.x + r.w, r.y), P(r.x + r.w, r.y), P(r.x + r.w, r.y + r.h), P(r.x + r.w, r.y + r.h), P(r.x, r.y + r.h), P(r.x, r.y + r.h), P(r.x, r.y)];
+  const lines = (pts, color) => new THREE.LineSegments(made(new THREE.BufferGeometry().setFromPoints(pts)), made(new THREE.LineBasicMaterial({ color, transparent: true })));
+  const pencil = lines(S.cuts.filter(x => !x.me).flatMap(rect), 0x8d8b85), mine = lines(rect(cut), K.accent);
+  const saw = lines(S.saw.flatMap(x => [P(x.x0, x.y0, 0.0003), P(x.x1, x.y1, 0.0003)]), K.fg), sawAt = saw.geometry.attributes.position.array.slice();
+  const fill = new THREE.Mesh(made(new THREE.PlaneGeometry(cut.w, cut.h).rotateX(-Math.PI / 2)), made(new THREE.MeshBasicMaterial({ color: K.accent, transparent: true, opacity: ASM_TL_FILL, depthWrite: false })));
+  fill.position.set(ox + cut.x + cut.w / 2, t + 0.0005, oz + cut.y + cut.h / 2);
+  fill.renderOrder = 1;          // after the sheet: both are see-through, and sorted by distance the sheet could paint over it
+  const g = new THREE.Group(); g.add(sheet, fill, pencil, mine, saw); A.s.add(g);
+  // the part: flat where it was cut (its thickness up, the face with its holes up), or in its place in the piece
+  const m = layFlat(pc.frame, cut, pc.holes).m, qFlat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().set(m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, 0, 0, 0, 1));
+  const spot = new V(ox + cut.x + cut.w / 2, t / 2, oz + cut.y + cut.h / 2);
+  const flat = { pos: spot.clone().sub(pc.home.clone().sub(pc.base).applyQuaternion(qFlat)), quat: qFlat.clone().multiply(pc.quat) };
+  const built = { pos: pc.base.clone(), quat: pc.quat.clone() }, R = Math.max(0.2, whole.getSize(new V()).length() / 2);
+  // what the camera frames at each pose: the sheet, the part, the piece
+  const frames = { sheet: { c: new V(c.x, t / 2, c.z), r: Math.hypot(S.len, S.wid) / 2 }, flat: { c: spot, r: Math.max(0.15, Math.hypot(cut.w, cut.h) / 2) }, built: { c, r: R } };
+  // the parts in its stack that take what it takes (the rest of the box, when it's the box's side): drawn as it is, once together
+  const W = kit.work, roleOf = (p) => p.role || 'carcass', si = stackFor(W.stacks, { key, role: roleOf(pc) }), takes = partTakesWork(W.stacks, si, roleOf(pc), key);
+  const mates = new Set(st.pieces.filter(p => p !== pc && p.frame && p.key && stackFor(W.stacks, { key: p.key, role: roleOf(p) }) === si && partTakesWork(W.stacks, si, roleOf(p), p.key) === takes));
+  // a board with holes cut through it (a light's cable) is a plain board until they're drilled
+  const geo = pc.mesh.geometry; let plain = null;
+  if (pc.holes.some(h => h.cut)) {
+    geo.computeBoundingBox();
+    const sz = geo.boundingBox.getSize(new V()), cc = geo.boundingBox.getCenter(new V());
+    plain = new THREE.BoxGeometry(sz.x, sz.y, sz.z).translate(cc.x, cc.y, cc.z); asmGrainUV(plain);
+  }
+  // looking down on the sheet a little more than a guide usually does (35° at least), from the same side
+  const away = A.cam.position.distanceTo(A.ctl.target), dir = A.cam.position.clone().sub(A.ctl.target).normalize(), lift = Math.sin(35 * Math.PI / 180);
+  if (dir.y < lift) { const hz = Math.hypot(dir.x, dir.z) || 1, k = Math.cos(Math.asin(lift)); dir.set(dir.x / hz * k, lift, dir.z / hz * k); }
+  A.cam.position.copy(A.ctl.target).addScaledVector(dir, away);
+  const at = (kind) => data.stages.findIndex(x => (kind === 'built' ? x.pose === 'built' : x.kind === kind));
+  st.tl = { key, data, pc, at: 0, saved, g, sheet, fill, lines: [pencil, mine, saw], saw, sawAt, own, flat, built, frames, mates, geo, plain,
+    ci: Math.max(1, at('cut')), ai: at('built'), di: at('drill'), arc: R * 0.35, mats: new Map(), touched: new Map(), board: asmBoardOf(kit, pc.thin),
+    fin: kit.finish || '#f3f2ed', zoom: 1, lastDist: 0 };
+  // the sun and its floor wide enough for the sheet
+  g.updateMatrixWorld(true);
+  asmSunFor({ box: whole.clone().union(new THREE.Box3().setFromObject(g)), size: 0.2, wall: false });
+  asmApplyLook();
+  asmTimelineFrame();
+  asmDraw();
+  if (st.setTl) st.setTl({ key, data });
+  return true;
+}
+/* A bought piece's part (slot: its cover or body, its legs or frame; productTimeline) from as the shop sells it through what's done to
+   it, in its 3D view: only its looks change, nothing moves or hides. The camera keeps its angle and backs off to fit the whole piece
+   above the card (put back on closing). A part with nothing done to it says so instead. */
+function asmTimelineSlot(slot) {
+  const A = asm, st = asmState; if (!A || !st) return false;
+  const p = st.kit.product, data = p ? productTimeline(p, slot) : null, pcs = data ? st.pieces.filter(x => x.slot === slot) : [];
+  if (!pcs.length) return false;
+  if (data.stages.length < 2) { toast(`${data.part.name} is as ${p.shop || 'its shop'} sells it. Paint it, wrap it or re-cover it from its panel in a room.`); return false; }
+  if (st.tl) asmTimelineClose(true);
+  asmTipHide();
+  A.root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(A.root), c = box.getCenter(new THREE.Vector3()), r = Math.max(0.05, box.getSize(new THREE.Vector3()).length() / 2);
+  const saved = { cam: A.cam.position.clone(), target: A.ctl.target.clone(), near: A.cam.near, far: A.cam.far };
+  st.tl = { key: 'slot:' + slot, slot, data, pcs, at: 0, mats: new Map(), board: asmBoardOf(st.kit, false), saved,
+    frames: { built: { c, r } }, zoom: 1, lastDist: 0 };
+  asmApplyLook();
+  if (st.setTl) st.setTl({ key: st.tl.key, data });
+  return true;
+}
+/* A stage's look on one of the part's pieces: as its work or its shop gives it (asmWorkMat), else (a trim the shop gives no colour)
+   as the view drew it. Each keeps its colour to blend from. */
+function asmTlSlotMat(T, look, pc) {
+  let byPc = T.mats.get(look);
+  if (!byPc) T.mats.set(look, byPc = new Map());
+  let m = byPc.get(pc);
+  // the last stage is how the view drew it (its work's look, in the room's own shades): closing changes nothing
+  const last = look === T.data.stages[T.data.stages.length - 1].look;
+  if (!m) { m = look && look.color && !last ? asmWorkMat(look, T.board) : pc.looks.real.clone(); m.userData.from = m.color.clone(); byPc.set(pc, m); }
+  return m;
+}
+/* A stage's look as a material (asmWorkMat), made once for each look: for the part, the parts it's drawn with (mates: faded in on
+   their own) and the sheet (fading, and pushed back a hair so the part lying in it wins). Each keeps its colour to blend from. */
+function asmTlMat(T, look, which) {
+  let e = T.mats.get(look);
+  if (!e) {
+    const part = asmWorkMat(look && look.kind === 'room' ? { ...look, color: look.color || T.fin } : look, T.board);
+    part.userData.from = part.color.clone();
+    T.mats.set(look, e = { part });
+  }
+  if (!e[which]) {
+    const m = e[which] = e.part.clone(); m.userData.from = e.part.userData.from;
+    if (which === 'sheet') Object.assign(m, { transparent: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  }
+  return e[which];
+}
+/* Between two stages' looks at f: the first's material until halfway and the second's after, its colour blending all the way. */
+function asmTlBlend(T, L0, L1, f, which) {
+  const m = asmTlMat(T, f < 0.5 ? L0 : L1, which);
+  m.color.copy(asmTlMat(T, L0, 'part').userData.from).lerp(asmTlMat(T, L1, 'part').userData.from, f);
+  return m;
+}
+/* A material faded to o (0 gone, 1 as it was), kept as it was to put back on closing. */
+function asmTlFade(T, m, o) {
+  if (!T.touched.has(m)) T.touched.set(m, { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite });
+  const was = T.touched.get(m), see = o < 1 || was.transparent;
+  if (m.transparent !== see) { m.transparent = see; m.needsUpdate = true; }
+  m.opacity = was.opacity * o; m.depthWrite = o < 1 ? false : was.depthWrite;
+}
+/* Where the timeline is (T.at, stages from 0, between them while it's scrolled), drawn over asmDraw's pass. */
+function asmTimelineDraw(st) {
+  const T = st.tl, { pc, data } = T, stages = data.stages, n = stages.length;
+  const a = asmClamp(T.at, 0, n - 1), i = Math.min(n - 2, Math.floor(a)), f0 = a - i, f = asmStill() ? Math.round(f0) : f0, x = i + f;
+  const S0 = stages[i], S1 = stages[i + 1];
+  if (T.slot) {                                      // a bought piece's part: its looks, blended between two stages
+    for (const p of T.pcs) {
+      const m = asmTlSlotMat(T, f < 0.5 ? S0.look : S1.look, p);
+      m.color.copy(asmTlSlotMat(T, S0.look, p).userData.from).lerp(asmTlSlotMat(T, S1.look, p).userData.from, f);
+      p.mesh.material = m;
+    }
+    return;
+  }
+  // how far into stage k it is, between the fractions lo and hi of the way there from the one before
+  const into = (k, lo = 0, hi = 1) => (k < 0 ? 1 : asmClamp((x - (k - 1) - lo) / (hi - lo), 0, 1));
+  const sawn = into(T.ci, 0, 0.6), gone = into(T.ci, 0.6, 1), together = asmEase(into(T.ai)), drilled = T.di >= 0 ? asmEase(into(T.di)) : 1, joined = asmEase(into(T.ai, 0.4, 1));
+  // the sheet: its look while it's still whole (a film put on before the cut), the saw's lines drawn in, then sinking away
+  T.g.visible = gone < 1;
+  if (T.g.visible) {
+    const k = Math.min(i, T.ci - 1), mat = i < T.ci - 1 ? asmTlBlend(T, S0.look, S1.look, f, 'sheet') : asmTlBlend(T, stages[k].look, stages[k].look, 0, 'sheet');
+    T.sheet.material = mat; mat.opacity = 1 - gone; T.sheet.position.y = T.data.sheet.t * (0.5 - 1.5 * gone); T.sheet.castShadow = gone < 0.5;
+    for (const l of T.lines) l.material.opacity = 1 - gone;
+    T.fill.material.opacity = ASM_TL_FILL * (1 - gone);
+    const pos = T.saw.geometry.attributes.position, arr = pos.array, ns = arr.length / 6, k2 = sawn * ns, full = Math.floor(k2), fr = k2 - full;
+    arr.set(T.sawAt);
+    if (full < ns && fr > 0) for (let j = 0; j < 3; j++) arr[full * 6 + 3 + j] = T.sawAt[full * 6 + j] + (T.sawAt[full * 6 + 3 + j] - T.sawAt[full * 6 + j]) * fr;
+    pos.needsUpdate = true; T.saw.geometry.setDrawRange(0, (full + (fr > 0 ? 1 : 0)) * 2);
+  }
+  // the part: in the sheet until it's cut free, flat, then into its place along an arc
+  pc.obj.visible = x >= T.ci - 1 + 0.6;
+  pc.mesh.material = asmTlBlend(T, S0.look, S1.look, f, 'part');
+  pc.mesh.geometry = T.plain && (T.di < 0 || x < T.di - 0.5) ? T.plain : T.geo;
+  pc.mesh.castShadow = pc.mesh.receiveShadow = true;
+  const P0 = S0.pose === 'built' ? T.built : T.flat, P1 = S1.pose === 'built' ? T.built : T.flat, e = asmEase(f);
+  pc.obj.position.copy(P0.pos).lerp(P1.pos, e); pc.obj.quaternion.copy(P0.quat).slerp(P1.quat, e);
+  if (P0 !== P1) pc.obj.position.y += Math.sin(Math.PI * e) * T.arc;
+  // its holes: drilled at the drill, the ones drilled as it's clamped once it's together
+  if (pc.dots) {
+    pc.dots.visible = true;
+    for (const d of pc.dots.children) { const k = d.userData.hole.kind === 'joint' ? joined : drilled; d.scale.setScalar(Math.max(1e-3, k)); d.visible = k > 0.01; }
+  }
+  // the rest of the piece, fading in as it goes together; its stack's parts as this one is
+  for (const p of st.pieces) {
+    if (p === pc || !p.obj.visible) continue;
+    if (together <= 0.001) { p.obj.visible = false; continue; }
+    if (T.mates.has(p)) p.mesh.material = asmTlBlend(T, S0.look, S1.look, f, 'mates');
+    asmTlFade(T, p.mesh.material, together);
+    p.mesh.castShadow = together > 0.5; p.mesh.receiveShadow = true;
+  }
+}
+/* The camera on where the timeline is: the sheet, the part, the piece, each framed in the space above the card, from where the person
+   looks from (the way they turned it), as near as they zoomed it (T.zoom: their distance over the last one set). */
+function asmTimelineFrame() {
+  const A = asm, st = asmState, T = st && st.tl; if (!T || !A.el) return;
+  const stages = T.data.stages, n = stages.length, a = asmClamp(T.at, 0, n - 1), i = Math.min(n - 2, Math.floor(a)), f = a - i;
+  const F0 = T.frames[stages[i].pose], F1 = T.frames[stages[i + 1].pose];
+  const k = i === T.ci - 1 ? asmClamp((f - 0.6) / 0.4, 0, 1) : f, e = asmStill() ? Math.round(k) : asmEase(k);
+  const c = F0.c.clone().lerp(F1.c, e), r = F0.r * Math.pow(F1.r / F0.r, e);
+  const was = A.cam.position.distanceTo(A.ctl.target);
+  if (T.lastDist && Math.abs(was - T.lastDist) > 1e-4) T.zoom = asmClamp(T.zoom * was / T.lastDist, 0.3, 3);
+  const h = A.el.clientHeight || 1, pad = A.pad || 0, tv = Math.tan(THREE.MathUtils.degToRad(A.cam.fov) / 2);
+  const half = Math.min(Math.atan(tv * Math.max(0.2, (h - pad) / (h + pad))), Math.atan(tv * A.cam.aspect));
+  const dist = r / Math.sin(half) * 1.06 * T.zoom, dir = A.cam.position.clone().sub(A.ctl.target);
+  if (dir.lengthSq() < 1e-12) dir.set(0, 1, 1);
+  dir.normalize();
+  A.ctl.target.copy(c); A.cam.position.copy(c).addScaledVector(dir, dist); A.cam.lookAt(c);
+  A.cam.near = dist / 100; A.cam.far = dist * 20; A.cam.updateProjectionMatrix();
+  T.lastDist = dist;
+}
+/* Scrolled to at (stages from 0; between two while it's moving). */
+function asmTimelineAt(at) {
+  const st = asmState, T = st && st.tl; if (!T) return;
+  T.at = at; asmTimelineFrame(); asmDraw();
+}
+/* Close the timeline: what it made disposed, what it changed put back. quiet: the scene is being built again or taken down, so
+   nothing is drawn. */
+function asmTimelineClose(quiet = false) {
+  const A = asm, st = asmState, T = st && st.tl; if (!A || !T) return;
+  st.tl = null;
+  if (T.slot) {
+    for (const byPc of T.mats.values()) for (const m of byPc.values()) m.dispose();
+    A.cam.position.copy(T.saved.cam); A.ctl.target.copy(T.saved.target); A.cam.near = T.saved.near; A.cam.far = T.saved.far;
+    A.cam.updateProjectionMatrix(); A.ctl.update();
+    if (st.setTl) st.setTl(null);
+    if (!quiet) asmApplyLook();
+    return;
+  }
+  A.s.remove(T.g);
+  for (const o of T.own) o.dispose();
+  for (const e of T.mats.values()) for (const m of Object.values(e)) m.dispose();
+  for (const [m, was] of T.touched) { Object.assign(m, was); m.needsUpdate = true; }
+  T.pc.mesh.geometry = T.geo; if (T.plain) T.plain.dispose();
+  if (T.pc.dots) for (const d of T.pc.dots.children) { d.scale.setScalar(1); d.visible = true; }
+  const s = T.saved;
+  st.step = s.step; st.setStep(s.step); st.e = st.target = s.e; st.setX(Math.round(s.e * 100));
+  st.open = s.open.slice(); st.openTo = s.open.slice();
+  if (st.setMoving) st.setMoving(s.open.slice());
+  A.cam.position.copy(s.cam); A.ctl.target.copy(s.target); A.cam.near = s.near; A.cam.far = s.far; A.cam.lookAt(s.target); A.cam.updateProjectionMatrix();
+  asmSunFor(st.sunFor);
+  if (st.setTl) st.setTl(null);
+  if (!quiet) asmApplyLook();
 }
 
 /* ---------- Opening and closing ---------- */
@@ -636,8 +923,47 @@ async function guideLoadMake(g) {
   if (!kit) { guideLeave(p ? 'Kobo can’t show that one in 3D.' : 'That product isn’t in the catalogue any more.'); return null; }
   const made = piecesOn() ? (S.pieces || []).filter(x => x.uses.some(u => u.ref === ref)) : [];
   kit.route = route;
-  kit.piece = { pc: { p, name: p.name }, url: `${location.origin}${location.pathname}#${route}`, made };
+  kit.piece = { pc: { p, name: p.name }, base: p, url: `${location.origin}${location.pathname}#${route}`, made };
   return kit;
+}
+/* The product open in the 3D view as another of its variants (catalog.js, withVariant: a cover, a colour): built again in that
+   variant's colour and surface, keeping the camera and what's open; its price, shop link and Place in a room follow it. */
+async function asmChooseVariant(kit, id) {
+  const P = kit.piece, p = P && P.base ? withVariant(P.base, id) : null;
+  if (!p || id === P.pc.p.variant) return;
+  let next = null;
+  try { next = await viewKit(JSON.parse(JSON.stringify(p))); } catch (e) { next = null; }
+  if (!next || !asmNow || asmNow.kit !== kit) return;
+  next.route = kit.route; next.piece = { ...P, pc: { p, name: p.name } };
+  openAssembly(next, true);
+}
+/* A product's choices (its styles: Cover, Colour, Frame), a row of chips each, every chip its colour and its name; the one it is now
+   pressed. With two choices, changing one keeps the other where the shop sells it so (pickVariant). */
+function AsmVariants({ kit }) {
+  const P = kit.piece, base = P.base, now = P.pc.p.variant || (base.variants.find(v => v.id === base.id) || base.variants[0]).id;
+  const cur = base.variants.find(v => v.id === now) || base.variants[0];
+  return (
+    <Stack spacing={2}>
+      {base.styles.map((st, i) => (
+        <Box key={st} role="group" aria-label={STYLE_NAMES[st]}>
+          <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, mb: 1 }}>
+            <Box component="span" sx={{ fontWeight: 700 }}>{STYLE_NAMES[st]}</Box> {cur.pick[i]}
+          </Typography>
+          <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1 }}>
+            {styleValues(base, i, now).map(x => {
+              const on = x.value === cur.pick[i];
+              return (
+                <Chip key={x.value} size="small" label={x.value} variant={on ? 'filled' : 'outlined'} color={on ? 'primary' : 'default'} aria-pressed={on} data-ga="pc:variant"
+                  onClick={() => { if (!on && x.id) asmChooseVariant(kit, x.id); }}
+                  avatar={<Box component="span" aria-hidden="true" sx={{ bgcolor: x.color, borderRadius: '50%',
+                    boxShadow: on ? '0 0 0 1.5px #fff' : 'inset 0 0 0 1px rgba(17,17,17,.18)' }} />} />
+              );
+            })}
+          </Stack>
+        </Box>
+      ))}
+    </Stack>
+  );
 }
 /* A product's 3D view at its address built again, once how it opens has been set (structureDialog), if it's still the one open. */
 async function asmReloadMake(kit) {
@@ -811,6 +1137,7 @@ function AsmSummary({ kit }) {
         </Stack>
       )}
       {facts && <Typography variant="body2" color="text.secondary" sx={{ m: 0 }}>{facts}</Typography>}
+      {P && !P.inRoom && !P.owner && P.base && P.base.variants && <AsmVariants kit={kit} />}
       {P && !P.inRoom && (
         <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>
           <Button variant="contained" data-pc="place" onClick={() => { closeAssembly(); placeDialog(P.pc.p); }}>Place in a room</Button>
@@ -1047,122 +1374,9 @@ function AsmKindChips({ kit, which, title, kinds }) {
     </>
   );
 }
-/* A cabinet's finish (kit.finishing, kits.js): its presets as chips (UI_CONTROLS: an input), each layer as a row (its picture, what
-   it is and how much it takes, its coats as a select, and a button to take it off), the paint as a field like the boards' (the
-   library's paints for wood, or any furniture paint in a colour), a button to add a layer, and advice on what goes together. Each
-   change goes through kit.choose like the runners, and rebuilds the guide: the steps, Shopping and the Real look follow, and the
-   studio gives the piece the finish's colour in the room. Someone else's piece shows its finish as it is, with nothing to change. */
-function asmFinishSet(kit, layers, when = kit.finishing.when) {
-  if (!kit.choose || !asmNow || asmNow.kit !== kit) return;
-  kit.choose({ finish: layers ? cleanFinishLayers({ layers, when }) : null });
-  openAssembly(kit.source(), true);
-}
-// the line goes in the paint's name ("Dux enamel, gloss, Rojo Inglés", as the steps say it), so the shop is the maker's name alone
+/* A paint picked for a piece's work (stacks.jsx): the line goes in the paint's name ("Dux enamel, gloss, Rojo Inglés", as the steps say
+   it), so the shop is the maker's name alone. */
 const asmFinishPaint = (p) => (p ? { ...shopPaint(p), shop: p.shop || '', name: [p.line, p.name].filter(Boolean).join(', ').slice(0, 80) } : null);
-function asmPickFinishPaint(kit, layers, l) {
-  pickMaterial({ kind: 'paint', title: 'Paint for the piece', list: readyPaints().filter(p => p.paint.wood), cur: l.paint ? l.paint.ref : null,
-    none: ['Any furniture paint', 'An enamel for wood in the colour you choose: Kobo counts the tins, any brand'],
-    onPick: (p) => { const paint = asmFinishPaint(p); asmFinishSet(kit, layers.map(x => (x.kind === 'paint' ? { ...x, paint, color: (paint && paint.color) || x.color } : x))); } });
-}
-function AsmFinishPaint({ kit, layers, l }) {
-  const can = !!kit.choose, timer = useRef(0);
-  const body = (
-    <>
-      <Box sx={{ ...ASM_THUMB, width: 40, height: 40, bgcolor: l.color }} aria-hidden="true" />
-      <Box sx={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-        <Typography variant="body2" sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{l.paint ? l.paint.name : 'Any furniture paint'}</Typography>
-        <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, overflowWrap: 'anywhere' }}>{l.paint ? [l.paint.shop, l.paint.code].filter(Boolean).join(' · ') : 'An enamel for wood, in your colour'}</Typography>
-      </Box>
-    </>
-  );
-  // the colour of any furniture paint, kept once the picker settles (each change rebuilds the guide)
-  const colour = (c) => { clearTimeout(timer.current); timer.current = setTimeout(() => asmFinishSet(kit, layers.map(x => (x.kind === 'paint' ? { ...x, color: c } : x))), 300); };
-  return (
-    <Box>
-      <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, mb: 1, fontWeight: 700 }}>Paint</Typography>
-      <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-        {can
-          ? <ButtonBase onClick={() => asmPickFinishPaint(kit, layers, l)} data-ga="finish-paint" aria-haspopup="dialog" sx={{ flex: 1, minWidth: 0, display: 'flex', gap: 3, alignItems: 'center', p: 2, border: 1, borderColor: 'divider', borderRadius: 2.5, '&:hover': { bgcolor: 'grey.100' } }}>
-            {body}<ChevronRightIcon size={18} aria-hidden="true" />
-          </ButtonBase>
-          : <Box sx={{ flex: 1, minWidth: 0, display: 'flex', gap: 3, alignItems: 'center', p: 2, border: 1, borderColor: 'divider', borderRadius: 2.5 }}>{body}</Box>}
-        {can && !l.paint && (
-          <Box component="input" type="color" aria-label="The paint’s colour" defaultValue={l.color} onChange={(e) => colour(e.target.value)} data-ga="finish-colour"
-            sx={{ width: 44, height: 44, p: 0.5, flex: 'none', border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper', cursor: 'pointer' }} />
-        )}
-      </Stack>
-    </Box>
-  );
-}
-function AsmFinish({ kit }) {
-  const F = kit.finishing, can = !!kit.choose, layers = F.layers ? F.layers.layers : [], [addAt, setAddAt] = useState(null);
-  if (!can && !layers.length) return null;
-  const paint = layers.find(l => l.kind === 'paint');
-  // what can still go on: a grit not yet there, and a coat of each kind not yet there
-  const more = [...FINISH_GRITS.filter(g => !layers.some(l => l.kind === 'sand' && l.grit === g)).map(grit => ({ kind: 'sand', grit, label: `Sanding, ${grit} grit` })),
-    ...FINISH_ORDER.filter(k => k !== 'sand' && !layers.some(l => l.kind === k)).map(kind => ({ kind, label: FINISH_KINDS[kind].name }))];
-  const add = (x) => { setAddAt(null); asmFinishSet(kit, [...layers, x.kind === 'paint' ? { kind: 'paint', paint: null, color: kit.finish || '#f6f5f1' } : { kind: x.kind, grit: x.grit }]); };
-  return (
-    <>
-      <AsmH id="asm-finish-h">Finish</AsmH>
-      <Stack direction="row" role="group" aria-labelledby="asm-finish-h" sx={{ flexWrap: 'wrap', gap: 2 }}>
-        {Object.entries(FINISH_PRESETS).map(([key, P]) => (
-          <Chip key={key} label={P.chip} clickable={can} aria-pressed={key === F.preset} data-finish={key} data-ga="finish-preset"
-            color={key === F.preset ? 'primary' : 'default'} variant={key === F.preset ? 'filled' : 'outlined'}
-            onClick={() => { if (can && key !== F.preset) asmFinishSet(kit, finishPreset(key, F.layers, kit.finish || '#f6f5f1').layers); }} />
-        ))}
-      </Stack>
-      <AsmNote>{F.preset ? FINISH_PRESETS[F.preset].about : layers.length ? 'Layers of your own, in the order they go on.' : 'Choose how it’s finished: the steps say how, and Shopping counts the tins from the parts’ faces.'}</AsmNote>
-      {layers.length > 0 && (
-        <AsmList>
-          {layers.map((l, i) => {
-            const row = F.rows[i], K = FINISH_KINDS[l.kind], name = row.title;
-            return (
-              <AsmRow key={l.kind + (l.grit || '')} title={name} small={row.small}
-                lead={<AsmThumb pic={l.kind === 'paint' ? { swatch: l.color } : { icon: K.icon }} />}
-                end={<>
-                  {K.coats && (can
-                    ? <TextField select size="small" value={l.coats} onChange={(e) => asmFinishSet(kit, layers.map(x => (x === l ? { ...x, coats: Number(e.target.value) } : x)))}
-                      slotProps={{ htmlInput: { 'aria-label': `Coats of ${K.name.toLowerCase()}`, 'data-ga': 'finish-coats' } }} sx={{ width: 108, flex: 'none' }}>
-                      {Array.from({ length: K.coats[1] - K.coats[0] + 1 }, (_, j) => K.coats[0] + j).map(c => <MenuItem key={c} value={c}>{plural(c, 'coat')}</MenuItem>)}
-                    </TextField>
-                    : <Num sx={{ flex: 'none' }}>{plural(l.coats, 'coat')}</Num>)}
-                  {can && (
-                    <Tooltip title="Take it off">
-                      <IconButton aria-label={`Take off: ${name}`} onClick={() => asmFinishSet(kit, layers.filter(x => x !== l))} data-ga="finish-remove" sx={{ width: 44, height: 44, flex: 'none' }}>
-                        <TrashIcon size={18} />
-                      </IconButton>
-                    </Tooltip>
-                  )}
-                </>} />
-            );
-          })}
-        </AsmList>
-      )}
-      {paint && <AsmFinishPaint kit={kit} layers={layers} l={paint} />}
-      {layers.length > 0 && (can
-        ? <FormControlLabel sx={{ mx: 0, gap: 3, alignItems: 'flex-start' }} label={<Box sx={{ pt: 1 }}>
-            <Typography variant="body2" sx={{ fontWeight: 700 }}>Finish the parts flat, before putting it together</Typography>
-            <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0 }}>Easier to do well, and nothing to take apart after: the steps keep the glued edges bare and end with a touch-up.</Typography>
-          </Box>}
-          control={<Switch checked={F.when === 'before'} onChange={(e) => asmFinishSet(kit, layers, e.target.checked ? 'before' : 'after')} slotProps={{ input: { 'data-ga': 'finish-when' } }} />} />
-        : F.when === 'before' && <AsmNote>The parts are finished flat, before it’s put together.</AsmNote>)}
-      {can && more.length > 0 && (
-        <Box>
-          <Button variant="outlined" size="small" startIcon={<PlusIcon size={16} />} aria-haspopup="menu" aria-expanded={addAt ? 'true' : 'false'} onClick={(e) => setAddAt(e.currentTarget)} data-ga="finish-add">Add a layer</Button>
-          <Menu anchorEl={addAt} open={!!addAt} onClose={() => setAddAt(null)}>
-            {more.map(x => (
-              <MenuItem key={x.label} onClick={() => add(x)} sx={{ gap: 3, minHeight: 44 }}>
-                <AsmIcon name={FINISH_KINDS[x.kind].icon} />{x.label}
-              </MenuItem>
-            ))}
-          </Menu>
-        </Box>
-      )}
-      {F.notes.map((t, i) => <AsmNote key={i}>{t}</AsmNote>)}
-    </>
-  );
-}
 function AsmParts({ kit }) {
   const st = kit.stock, boxed = st.kind === 'box', many = boxed && st.boxes.length > 1, strips = st.kind === 'strips';
   const wholeBy = (letter) => { const pc = asmState && asmState.pieces.find(x => x.whole && x.letter === letter); if (pc) asmWhole(pc.whole); };
@@ -1192,7 +1406,7 @@ function AsmParts({ kit }) {
       )}
       {kit.runners && <AsmKindChips kit={kit} which="runners" title="Runners" kinds={RUNNERS} />}
       {kit.hinges && <AsmKindChips kit={kit} which="hinges" title="Hinges" kinds={HINGES} />}
-      {kit.finishing && <AsmFinish kit={kit} />}
+      {kit.work && <WorkStacks kit={kit} />}
       <AsmH>{strips ? 'Cut from strips' : boxed ? (many ? 'In the boxes' : 'In the box') : 'Cut from boards'}</AsmH>
       {strips && (
         <>
@@ -1404,6 +1618,73 @@ function AsmLoadCard({ loads, onUse, phone }) {
     </Paper>
   );
 }
+/* A part's timeline card (asmTimelineOpen), over the 3D in the step's place, as tall whatever it shows so the 3D keeps its space: the
+   part and where it is, and its stages as a list that scrolls a row at a time; the row in the middle is the one shown, and the scroll
+   moves the 3D between them (asmTimelineAt). A row's tap or the arrow keys bring it to the middle; a stage done in a step of the guide
+   links to it. */
+const TL_ROW = 64;
+const TL_WHO = { you: 'You', maker: 'A maker', shop: 'The shop' };
+const tlWho = (s) => (s.kind === 'bought' ? (s.by ? `From ${s.by}` : '') : TL_WHO[s.by] || '');
+const tlPic = (s) => (s.look && s.look.color && ['paint', 'primer', 'film', 'fabric', 'room', 'bought'].includes(s.look.kind) ? { swatch: s.look.color }
+  : { icon: s.kind === 'bought' ? 'package' : s.kind === 'colour' ? 'paintbrush' : (WORK_KINDS[s.kind] || {}).icon });
+function AsmTimeline({ tl, phone }) {
+  const list = useRef(null), frame = useRef(0), [at, setAt] = useState(0), stages = tl.data.stages, n = stages.length, part = tl.data.part;
+  const H = TL_ROW * (phone ? 2 : 3), pad = (H - TL_ROW) / 2;
+  useLayoutEffect(() => {
+    const el = list.current; if (!el) return undefined;
+    el.scrollTop = 0; setAt(0); el.focus({ preventScroll: true });
+    asmResize(); asmTimelineAt(0);
+    return () => {
+      cancelAnimationFrame(frame.current);
+      // the list goes with the card: the guide keeps the keys (Escape)
+      if (el.contains(document.activeElement)) { const g = el.closest('[data-area="guide"]'); if (g) g.focus({ preventScroll: true }); }
+    };
+  }, [tl]);
+  const onScroll = () => {
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      const el = list.current; if (!el) return;
+      const a = asmClamp(el.scrollTop / TL_ROW, 0, n - 1);
+      setAt(Math.round(a)); asmTimelineAt(a);
+    });
+  };
+  const go = (i) => { const el = list.current; if (el) el.scrollTo({ top: asmClamp(i, 0, n - 1) * TL_ROW, behavior: asmStill() ? 'auto' : 'smooth' }); };
+  const keys = (e) => {
+    const to = e.key === 'ArrowDown' ? at + 1 : e.key === 'ArrowUp' ? at - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : null;
+    if (to !== null) { e.preventDefault(); go(to); }
+  };
+  const toStep = (k) => { asmTimelineClose(); asmGoStep(k); };
+  return (
+    <Paper variant="outlined" sx={{ flexBasis: '100%', maxWidth: 560, pl: 3, pr: 1, pt: 1, pb: 1.5, display: 'flex', flexDirection: 'column' }}>
+      <Stack direction="row" sx={{ alignItems: 'center', gap: 2, minHeight: 36 }}>
+        <Typography component="b" variant="caption" aria-live="polite" sx={{ flex: 1, minWidth: 0, fontWeight: 700, color: 'primary.main' }} noWrap>
+          {part.letter ? partLabel(part) : part.name} · {at + 1} of {n}: {stages[at].title}
+        </Typography>
+        <IconButton size="small" onClick={() => asmTimelineClose()} aria-label="Close how it’s made" data-ga="tl-close" sx={{ width: 36, height: 36 }}><XIcon size={18} /></IconButton>
+      </Stack>
+      <Box ref={list} role="list" tabIndex={0} aria-label={part.letter ? 'From the board as bought to its place in the piece: scroll through it' : 'From as it’s bought to what’s done to it: scroll through it'} onScroll={onScroll} onKeyDown={keys} data-ga="tl-list"
+        sx={{ height: H, overflowY: 'auto', scrollSnapType: 'y mandatory', py: `${pad}px`, pr: 2, outline: 'none', scrollbarWidth: 'thin', overscrollBehavior: 'contain',
+          maskImage: 'linear-gradient(transparent, #000 30%, #000 70%, transparent)', '&:focus-visible': { boxShadow: (th) => `inset 0 0 0 2px ${th.palette.primary.main}`, borderRadius: 2 } }}>
+        {stages.map((s, i) => (
+          <Box key={i} role="listitem" aria-current={i === at ? 'step' : undefined} onClick={() => go(i)}
+            sx={{ height: TL_ROW, scrollSnapAlign: 'center', display: 'flex', alignItems: 'center', gap: 2.5, px: 2, borderRadius: 2, cursor: 'pointer',
+              bgcolor: i === at ? 'action.selected' : 'transparent', transition: 'background-color .15s' }}>
+            <AsmThumb pic={tlPic(s)} />
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography component="b" variant="body2" noWrap sx={{ display: 'block', fontWeight: 700 }}>{s.title}</Typography>
+              <Typography component="small" variant="caption" color="text.secondary"
+                sx={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', lineHeight: 1.35 }}>
+                {[tlWho(s), s.say].filter(Boolean).join(' · ')}
+              </Typography>
+            </Box>
+            {s.step && <Button size="small" variant="text" onClick={(e) => { e.stopPropagation(); toStep(s.step); }} title={`Step ${s.step} in the guide`}
+              aria-label={`Step ${s.step} in the guide`} data-ga="tl-step" sx={{ flex: 'none', minWidth: 0, minHeight: 36 }}>Step {s.step}</Button>}
+          </Box>
+        ))}
+      </Box>
+    </Paper>
+  );
+}
 /* How far down the app's header reaches (shell.jsx: sticky at the top of the window), so a guide can start under it. */
 function useHeaderBottom(on) {
   const [y, setY] = useState(0);
@@ -1420,7 +1701,8 @@ function useHeaderBottom(on) {
    the studio. The modal draws its content a moment after it mounts, so everything that needs the stage is in AsmBody, which mounts with it. */
 function AsmView({ now }) {
   const phone = useMediaQuery('(max-width:760px)'), page = !!now.kit.route, top = useHeaderBottom(page);
-  const stopKeys = (e) => { if (e.key === 'Escape') { e.preventDefault(); closeAssembly(); } e.stopPropagation(); };    // while it's open the keys are its own: the studio's wait
+  // while it's open the keys are its own: the studio's wait; Escape closes a part's timeline first, then the guide
+  const stopKeys = (e) => { if (e.key === 'Escape') { e.preventDefault(); if (asmState && asmState.tl) asmTimelineClose(); else closeAssembly(); } e.stopPropagation(); };
   const view = (
     <Box role={page ? 'region' : 'dialog'} aria-modal={page ? undefined : 'true'} aria-labelledby="asm-title" tabIndex={-1} data-area="guide" onKeyDown={stopKeys}
       sx={{ position: 'fixed', inset: 0, ...(page && { top, zIndex: 1050 }), bgcolor: 'background.default', outline: 'none', display: 'grid', gridTemplateColumns: phone ? '1fr' : 'minmax(0, 1fr) 380px',
@@ -1435,6 +1717,8 @@ function AsmBody({ now, phone, page }) {
   const kit = now.kit;
   const stage = useRef(null), ctrl = useRef(null), labels = useRef(null), info = useRef(null), closeBtn = useRef(null), tabsRef = useRef(null);
   const [step, setStep] = useState(0), [x, setX] = useState(0), [tab, setTab] = useState('parts'), [look, setLook] = useState(asmLook);
+  // a part's timeline, while one shows (asmTimelineOpen): its card takes the step's place
+  const [tl, setTl] = useState(null);
   // what each of the kit's moving parts is heading to (kit.moves; asmPlay): 1 open, 0 shut
   const moves = kit.moves || [], [moving, setMoving] = useState([]), opens = moves.map((m, i) => (m.kind === 'light' ? -1 : i)).filter(i => i >= 0);
   // Photos: the maker's pictures in the stage, in place of the 3D (a published piece's, when it has some)
@@ -1462,17 +1746,19 @@ function AsmBody({ now, phone, page }) {
     closeBtn.current && closeBtn.current.focus();
     return () => {
       ro.disconnect(); cancelAnimationFrame(asmAnim); cancelAnimationFrame(asmMoveAnim);
-      asmDisposeLooks(); disposeTree(A.root); A.root.clear(); asmState = null; A.el = A.ctrl = null;
+      if (asmTap) { clearTimeout(asmTap.wait); asmTap = null; }
+      asmTimelineClose(true); asmDisposeLooks(); disposeTree(A.root); A.root.clear(); asmState = null; A.el = A.ctrl = null;
       pauseRoom(false); gaScreenNow = was;
     };
   }, []);
   // the scene for this kit (made again when the same thing is made with another board or runner: the step, slider and scroll stay)
   useLayoutEffect(() => {
+    asmTimelineClose(true);                          // made again: a timeline open puts back what it changed first
     const was = now.keep && asmState ? { step: asmState.step, e: asmState.target ?? asmState.e, scroll: info.current.scrollTop, to: asmState.openTo } : null;
     cancelAnimationFrame(asmAnim);
     cancelAnimationFrame(asmMoveAnim);
     asmState = asmBuild(kit, [...labels.current.children], setStep, setX);
-    asmState.setMoving = setMoving; asmState.loads = loads;
+    asmState.setMoving = setMoving; asmState.loads = loads; asmState.setTl = setTl; setTl(null);
     // Load on a kit Kobo can't check: the look kept on the device
     if (asmLook === 'load' && !loads) { asmLook = asmKeptLook(); setLook(asmLook); }
     // the same piece with another board or runner keeps what was open, if it still has as many moving parts
@@ -1486,7 +1772,7 @@ function AsmBody({ now, phone, page }) {
   // another thing in it: the colours and the bends again
   useLayoutEffect(() => { if (asmState && asmState.kit === kit && asmState.loads !== loads) { asmState.loads = loads; asmApplyLook(); } }, [loads]);
   // the Load look shows it put together, in All: its steps and slider wait
-  const pickLook = (v) => { asmPickLook(v); setLook(v); if (v === 'load') asmGoStep(0, 0); };
+  const pickLook = (v) => { asmTimelineClose(); asmPickLook(v); setLook(v); if (v === 'load') asmGoStep(0, 0); };
   return (
     <>
       <Box sx={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: '44px minmax(0, 1fr) 44px', alignItems: 'center', gap: 2, px: 3, py: 2, minHeight: 56, borderBottom: 1, borderColor: 'divider' }}>
@@ -1510,8 +1796,8 @@ function AsmBody({ now, phone, page }) {
         {showPhotos && <AsmPhotos pics={pics} at={photoAt} setAt={setPhotoAt} name={kit.title} phone={phone} />}
         {/* how it's shown (UI_CONTROLS: display options, the stage's top right, as the projector's Guide · Result): three ways of
             drawing it, and the maker's pictures when there are some */}
-        <ToggleButtonGroup exclusive size="small" value={showPhotos ? 'photos' : look} aria-label="Look"
-          onChange={(e, v) => { if (!v) return; if (v === 'photos') { setPhotos(true); return; } setPhotos(false); pickLook(v); }}
+        <ToggleButtonGroup exclusive size="small" value={showPhotos ? 'photos' : tl ? 'real' : look} aria-label="Look"
+          onChange={(e, v) => { if (!v) return; if (v === 'photos') { asmTimelineClose(); setPhotos(true); return; } setPhotos(false); pickLook(v); }}
           sx={{ position: 'absolute', top: 12, right: 12, zIndex: 2, bgcolor: 'background.paper', borderRadius: 999 }}>
           {looks.map(([k, label]) => <ToggleButton key={k} value={k} data-ga={`asm-look:${k}`} sx={{ minHeight: 36, px: phone ? 2 : 3 }}>{label}</ToggleButton>)}
         </ToggleButtonGroup>
@@ -1519,18 +1805,19 @@ function AsmBody({ now, phone, page }) {
         <Stack ref={ctrl} direction="row" aria-hidden={showPhotos || undefined} sx={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', flexWrap: 'wrap', gap: 2, justifyContent: 'center', alignItems: 'center', pointerEvents: 'none', visibility: showPhotos ? 'hidden' : 'visible', '& > *': { pointerEvents: 'auto' } }}>
           {/* what the step says, over the 3D it describes (on a phone only in a step: All needs no words there); in the Load look,
               what it can carry in its place */}
-          {loadOn ? <AsmLoadCard loads={loads} onUse={pickUse} phone={phone} /> : only ? null : (
+          {tl ? <AsmTimeline key={tl.key} tl={tl} phone={phone} /> : loadOn ? <AsmLoadCard loads={loads} onUse={pickUse} phone={phone} /> : only ? null : (
             <Paper variant="outlined" aria-live="polite" hidden={!step && phone} sx={{ flexBasis: '100%', maxWidth: 560, px: 3, py: 2, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
               <Typography component="b" variant="caption" sx={{ fontWeight: 700, color: 'primary.main' }}>{step ? `Step ${step} of ${kit.steps.length}` : 'All the parts'}</Typography>
-              <Typography variant="body2" sx={{ m: 0, overflowWrap: 'anywhere' }}>{step ? kit.steps[step - 1].text : 'Take it apart with the slider, or go through it step by step.'}</Typography>
+              <Typography variant="body2" sx={{ m: 0, overflowWrap: 'anywhere' }}>{step ? kit.steps[step - 1].text
+                : `Take it apart with the slider, or go through it step by step.${kit.stock && kit.stock.kind === 'sheets' && kit.work ? ' Double-click a board to see it made.' : ''}`}</Typography>
             </Paper>
           )}
           {/* ten steps or more are wider than a phone: the row keeps to its width and scrolls, so All is never cut off */}
-          <ToggleButtonGroup exclusive size="small" value={step} aria-label="Step" hidden={loadOn || only} onChange={(e, v) => { if (v !== null) asmGoStep(v); }} sx={{ bgcolor: 'background.paper', maxWidth: '100%', minWidth: 0, overflowX: 'auto', '&[hidden]': { display: 'none' } }}>
+          <ToggleButtonGroup exclusive size="small" value={step} aria-label="Step" hidden={loadOn || only || !!tl} onChange={(e, v) => { if (v !== null) asmGoStep(v); }} sx={{ bgcolor: 'background.paper', maxWidth: '100%', minWidth: 0, overflowX: 'auto', '&[hidden]': { display: 'none' } }}>
             <ToggleButton value={0} data-step="0" sx={{ minWidth: 36, minHeight: 36 }}>All</ToggleButton>
             {kit.steps.map((_, i) => <ToggleButton key={i} value={i + 1} data-step={i + 1} aria-label={`Step ${i + 1}`} sx={{ minWidth: 36, minHeight: 36 }}>{i + 1}</ToggleButton>)}
           </ToggleButtonGroup>
-          <Stack direction="row" spacing={3} hidden={loadOn || only} sx={{ alignItems: 'center', px: 4, minHeight: 44, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 999, fontSize: 12, fontWeight: 700, color: 'text.secondary', '&[hidden]': { display: 'none' } }}>
+          <Stack direction="row" spacing={3} hidden={loadOn || only || !!tl} sx={{ alignItems: 'center', px: 4, minHeight: 44, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 999, fontSize: 12, fontWeight: 700, color: 'text.secondary', '&[hidden]': { display: 'none' } }}>
             <span>Together</span>
             <Slider size="small" value={x} min={0} max={100} aria-label="How far apart" data-ga="asm-x" sx={{ width: phone ? 110 : 150 }}
               onChange={(e, v) => { if (!asmState) return; cancelAnimationFrame(asmAnim); asmState.e = asmState.target = v / 100; setX(v); asmDraw(); }} />
@@ -1538,7 +1825,7 @@ function AsmBody({ now, phone, page }) {
           </Stack>
           {/* the parts that move, each on its own (UI_CONTROLS rule 3: an icon toggle each, its icon showing its state, its name in the
               tooltip), in the order they are from the top; a switch for all of them at once; and a tap on a part on the model */}
-          {moves.length > 0 && (
+          {moves.length > 0 && !tl && (
             <Stack direction="row" role="group" aria-label="Open and shut" sx={{ alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', pl: opens.length ? 2 : 1, pr: 1,
               minHeight: 44, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 999 }}>
               {opens.length > 1 && (

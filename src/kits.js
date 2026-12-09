@@ -184,11 +184,23 @@ const pieceKit = (p, choose = null) => (isCabinet(p) ? cabinetKit(p, choose) : i
    the wall's brackets, every hole and mark (a shop's product isn't drilled where Kobo would drill it), and the loads (Kobo never tested
    a shop's). Its boards take the product's colour. */
 const LOOK_DROP = new Set(['screw', 'bracket']);
+/* Which of a bought piece's parts (productSlots) a piece of its kit is: the legs, castors and plinth are its trim, the rest its body.
+   The hardware (runners, hinges, pulls, castors…) is neither: no work goes on it, and the room draws it as it is. */
+const SLOT_TRIM = /^plinth-/, SLOT_NONE = new Set(['runner', 'pull', 'hinge', 'latch', 'stay', 'light', 'bar', 'castor']);
+const kitSlot = (pc) => (SLOT_NONE.has(pc.role) ? null : pc.role === 'leg' || SLOT_TRIM.test(pc.key || '') ? 'trim' : 'main');
+/* How a bought piece's two parts look in the view: as the room draws them (workedM in engine.js), each as its work leaves it when that
+   changes how it looks (a paint, a film, a fabric: a look with a colour), else as the shop sells it (the trim in the body's colour when
+   the shop gives none). */
+function productSlotLooks(p) {
+  const worked = (slot) => { const look = p.make && p.make.stacks ? workLook(p, { role: slot }) : null; return look && look.color ? look : null; };
+  return { main: { look: worked('main'), color: p.color || null, surface: p.surface || null },
+    trim: { look: worked('trim'), color: (p.trim && p.trim.color) || p.color || null, surface: p.trim ? p.trim.surface || null : p.surface || null } };
+}
 function productKit(p) {
   const kit = cabinetKit(p);
-  return { title: p.name, sub: uDims(p.w, p.d, p.h), dims: uDims(p.w, p.d, p.h), lookOnly: true, source: () => productKit(p), choose: null,
-    runners: kit.runners, hinges: kit.hinges, ledTone: kit.ledTone, finish: p.color || null, moves: kit.moves, design: kit.design, t: kit.t, view: kit.view,
-    pieces: kit.pieces.filter(pc => !LOOK_DROP.has(pc.role)).map(pc => ({ ...pc, holes: [], marks: [] })),
+  return { title: p.name, sub: uDims(p.w, p.d, p.h), dims: uDims(p.w, p.d, p.h), lookOnly: true, source: () => productKit(p), choose: null, product: p, slots: productSlotLooks(p),
+    runners: kit.runners, hinges: kit.hinges, ledTone: kit.ledTone, finish: p.color || null, surface: p.surface || null, moves: kit.moves, design: kit.design, t: kit.t, view: kit.view,
+    pieces: kit.pieces.filter(pc => !LOOK_DROP.has(pc.role)).map(pc => ({ ...pc, holes: [], marks: [], slot: kitSlot(pc) })),
     partList: null, partHoles: {}, partChecks: [], finishing: null, boards: null, parts: [], steps: [], stock: null, supplies: [], tools: [], cost: [], unpriced: [] };
 }
 /* A piece with no structure (a sofa, a lamp, a product nobody has said how it opens): shown in 3D only, as the room draws it (its shop's
@@ -202,16 +214,20 @@ async function modelKit(p) {
   obj.traverse((m) => {
     if (!m.isMesh || !m.geometry || !m.geometry.attributes || !m.geometry.attributes.position) return;
     const mat = Array.isArray(m.material) ? m.material[0] : m.material, tint = mat && mat.color ? '#' + mat.color.getHexString() : '#d4dad5';
-    const double = !!mat && mat.side === THREE.DoubleSide, key = tint + (double ? '|2' : '');
-    if (!byTint.has(key)) byTint.set(key, { tint, double, list: [] });
+    // a product's surface (finish.js, SURFACES: a velvet, a gloss) stays with its colour, so the view draws it as the room does
+    const surface = (mat && mat.userData && mat.userData.surface) || null;
+    // and its part (the room's builders tag their materials: surfaceM, trimM), so a part's timeline can find it; a shop's 3D model has none
+    const slot = (mat && mat.userData && mat.userData.slot) || null;
+    const double = !!mat && mat.side === THREE.DoubleSide, key = tint + '|' + surface + '|' + slot + (double ? '|2' : '');
+    if (!byTint.has(key)) byTint.set(key, { tint, surface, slot, double, list: [] });
     byTint.get(key).list.push({ geo: m.geometry, m: m.matrixWorld.clone() });
   });
-  const pieces = [...byTint.values()].map(({ tint, double, list }) => {
+  const pieces = [...byTint.values()].map(({ tint, surface, slot, double, list }) => {
     const geo = mergedMeshes(list);
-    return { role: 'model', tint, double, name: p.name, letter: '', step: 0, geo: () => geo.clone(), mat: new THREE.Matrix4(), move: new THREE.Vector3() };
+    return { role: 'model', tint, ...(surface ? { surface } : {}), ...(slot ? { slot } : {}), double, name: p.name, letter: '', step: 0, geo: () => geo.clone(), mat: new THREE.Matrix4(), move: new THREE.Vector3() };
   });
   disposeTree(obj);
-  return { title: p.name, sub: uDims(p.w, p.d, p.h), dims: uDims(p.w, p.d, p.h), lookOnly: true, model: true, source: null, choose: null, finish: p.color || null,
+  return { title: p.name, sub: uDims(p.w, p.d, p.h), dims: uDims(p.w, p.d, p.h), lookOnly: true, model: true, source: null, choose: null, finish: p.color || null, product: p,
     moves: [], view: new THREE.Vector3(1.1, 0.75, 1.6), pieces, partList: null, partHoles: {}, partChecks: [], finishing: null, boards: null, parts: [], steps: [],
     stock: null, supplies: [], tools: [], cost: [], unpriced: [] };
 }
@@ -232,6 +248,7 @@ function mergedMeshes(list) {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n / 3 * 2), 2));   // laid in metres by the view (asmGrainUV) for a surface's bump
   return geo;
 }
 /* The 3D view of any piece of furniture: How it's made for one Kobo takes apart, else one to look at (productKit or modelKit). */
@@ -395,9 +412,10 @@ function cabinetKit(p, choose = null) {
   const ledRows = lay.rows.filter(r => r.led), led = ledRows.length ? hwLed(s, t) : null, leds = !!led && led.len > 0;
   const baseH = lay.baseH, H = h - baseH, sideH = H - t, sd = d - tb, k = Math.max(w, h, d) * 0.45;
   const pieces = [], parts = new Map(), boards = [], thin = [], every = [], byKey = new Map();      // every: each board cut, for the finish's area
-  // its finish (make.finish, cleanFinishLayers): the steps it takes (finishSteps), and what it goes on, from its main board's material;
-  // before: on the parts, flat, before it's put together
-  const fin = cleanFinishLayers(make.finish), mat = main ? main.board.material : 'pine', finishN = fin ? finishStepCount(fin) : 1, before = !!fin && fin.when === 'before';
+  // its work (processes.js, kitWork): its stacks (its own, else its finish as one stack on all of it), the guide's order from them,
+  // and how many of the guide's steps come before it's put together (pre) and after (post); fin: the finish as it was kept, before
+  // there were stacks (the Parts tab's Finish reads it); mat: its main board's material, which the finish's steps and advice read
+  const W = kitWork(make), fin = W.fin, mat = main ? main.board.material : 'pine';
   // a tall one is fixed to the wall, unless it stands on castors (it's moved about)
   // a piece narrower than it's deep (one that opens from its end) tips across its width: its brackets go along a side, the side that
   // stands against the wall (wallSide), and the kits are counted along that side
@@ -421,8 +439,9 @@ function cabinetKit(p, choose = null) {
     pc.row = row(letter, name, `${cm1(a)} × ${cm1(b)}`, note);
     pieces.push(pc);
     if (key) byKey.set(key, pc);
-    (hard ? thin : boards).push({ letter, a, b });
-    every.push({ letter, a, b, t: c });
+    // on the cut plan: its key (which cut is which part, for its timeline) and its place in every (which stack it's in)
+    (hard ? thin : boards).push({ letter, a, b, key, i: every.length });
+    every.push({ letter, a, b, t: c, key });
     // the holes cut through it: a cable's for a light, or one of the design's (a hole saw)
     for (const x of cut) pc.holes.push({ ...toPart(pc.frame, x.at.x, x.at.y, x.at.z), dia: x.o.dia, depth: null, kind: x.cable ? 'cable' : 'hole', cut: true,
       label: x.cable ? 'For the light’s cable' : 'For cables' });
@@ -478,8 +497,8 @@ function cabinetKit(p, choose = null) {
   const closedRows = cells.filter(r => r.fill === 'closed'), fixedL = doors ? `Q${Math.max(1, doorSizes) + 1}` : 'Q';
   const vdivs = lay.rows.some(r => r.vdivs.length), rails = cells.filter(c => c.rail);
   const shelfL = drawers ? 'J' : 'E', shelfStep = lay.dividers.length > 0 || inner || closedRows.length > 0 || vdivs || rails.length > 0;
-  // the steps before it's put together: cut, drill, and the finish's when it goes on flat
-  let step = 2 + (before ? finishN : 0);
+  // the steps before it's put together: cut, drill, and the work that goes on the boards or the parts laid flat
+  let step = W.pre;
   const S1 = ++step, S2 = ++step, SS = shelfStep ? ++step : 0, SB = ++step, SL = s.base.type !== 'none' ? ++step : 0;
   // a lid's two steps, after the drawers' and the doors': hung on its piano hinge (SLD), then its stays (SLS)
   const SLD = lidOn ? step + (drawers ? 3 : 0) + (doors ? 2 : 0) + 1 : 0, SLS = lidOn ? SLD + 1 : 0;
@@ -842,7 +861,7 @@ function cabinetKit(p, choose = null) {
   // the steps call the leaves on hinges flaps when that's all they are
   const onlyFlaps = flapLeaves > 0 && flapLeaves === hingeLeaves, leafW = onlyFlaps ? 'flap' : 'door';
   // the steps from the finish on: the finish (or, when it went on flat, the screws' heads filled), the wall, the lights
-  const SE = lastStep(step, drawers, doors, before ? 1 : finishN, lidOn), SW = wallFix ? SE + 1 : 0, SU = leds ? (SW || SE) + 1 : 0;
+  const SE = lastStep(step, drawers, doors, W.post, lidOn), SW = wallFix ? SE + 1 : 0, SU = leds ? (SW || SE) + 1 : 0;
   // fixed to the wall: the anti-tip kit's brackets on the top at the back, about 5 cm in from each side (two a kit), their upright
   // legs against the wall; their screws into the top marked on it
   // on a piece turned to open from its end (wallSide), along its left side instead, turned a quarter, 5 cm in from its front and back
@@ -958,12 +977,21 @@ function cabinetKit(p, choose = null) {
   // what goes in with the shelves: the shelves (between rows and behind doors), and the closed fronts with their screws a side
   const shelvesIn = [lay.dividers.length && shelfL, inner && `S (behind the doors, ${uMm(t + 0.005)} back from the front edge so the doors close over them)`].filter(Boolean).join(' and ');
   const fixedSpots = [...new Set(closedRows.map(r => screwSpots(r.y1 - r.y0).length))];
-  const steps = [
-    { text: `Cut the parts to the sizes in the Parts list, or have them cut where you buy the boards: ${plural(boards.length, 'part')} from the ${mm(t)} mm board and ${plural(thin.length, 'part')} from the ${mm(tb)} mm back board. Mark each with its letter in pencil, on a face that won’t show.`, all: true, boards: true },
-    { text: [drillBits.length ? `Drill the parts, each as its drawing shows (Parts: tap a part), every hole measured from the two edges the drawing names, with the part on a scrap board so the bit comes out clean: ${drillBits.length > 1 ? `${drillBits.slice(0, -1).join('; ')}; and ${drillBits[drillBits.length - 1]}` : drillBits[0]}.` : '', cupText, foldText, jointText].filter(Boolean).join(' ')
-      || 'Nothing to drill before it goes together.', all: true, boards: true },
-    ...(before ? finishSteps(fin, { mat, flat: true }).map(x => ({ ...x, all: true, boards: true })) : []),
-    { text: `Glue the bottom C between the sides A, flush at the front, and clamp them. Each time a screw goes through one part into the edge of another, drill through its clearance hole ${edgeJoints.length ? jointHow(edgeJoints) : 'as deep as the screw goes'} into that edge first (the hole that part’s drawing gives), so it doesn’t split. Screw through each side into the bottom: ${spotsText(sideSpots, 'a side')}.` },
+  // the guide: its work's order (W.order, mergeStacks) with the cutting, the drilling and putting it together (togetherSteps) where
+  // that order puts them, each stack's own steps in its runs (runSteps), then the wall's brackets and the lights
+  // each board's role (the work's stacks go on roles, and the guide's looks draw by them), read from its letter
+  const ROLE = { A: 'carcass', B: 'carcass', C: 'carcass', J: 'carcass', P: 'carcass', S: 'carcass', D: 'back', E: drawers ? 'front' : 'carcass',
+    F: 'box', G: 'box', H: 'box', M: 'runner', K: 'pull', L: 'leg', N: 'castor', Q: 'door', R: 'hinge', T: 'latch', U: 'light', V: 'hinge', X: 'stay', W: 'screw', Z: 'screw', Y: 'bracket' };
+  const roleOf = (b) => ROLE[b.letter[0]] || 'carcass', roles = [...new Set(every.map(roleOf))];
+  // who cuts, drills and puts it together (the first stack's say, sharedBy): you, the board's shop or a maker; theirs says so
+  const byCut = sharedBy(W.stacks, 'cut'), byDrill = sharedBy(W.stacks, 'drill'), byBuild = sharedBy(W.stacks, 'assemble');
+  const cutLead = byCut ? `Have ${byCut.who === 'shop' ? 'the shop that sells the boards' : 'a maker'} cut the parts to the sizes in the Parts list (Makers lists who cuts boards near you): `
+    : 'Cut the parts to the sizes in the Parts list, or have them cut where you buy the boards: ';
+  const cutStep = { text: `${cutLead}${plural(boards.length, 'part')} from the ${mm(t)} mm board and ${plural(thin.length, 'part')} from the ${mm(tb)} mm back board. Mark each with its letter in pencil, on a face that won’t show.`, all: true, boards: true };
+  const drillStep = { text: [byDrill ? 'Have a maker drill the parts, from their drawings (Makers lists who has a CNC): take them the PDF of the list and parts.' : '', drillBits.length ? `Drill the parts, each as its drawing shows (Parts: tap a part), every hole measured from the two edges the drawing names, with the part on a scrap board so the bit comes out clean: ${drillBits.length > 1 ? `${drillBits.slice(0, -1).join('; ')}; and ${drillBits[drillBits.length - 1]}` : drillBits[0]}.` : '', cupText, foldText, jointText].filter(Boolean).join(' ')
+      || 'Nothing to drill before it goes together.', all: true, boards: true };
+  const togetherSteps = [
+    { text: `${byBuild ? 'Have a maker put it together: these steps are theirs. ' : ''}Glue the bottom C between the sides A, flush at the front, and clamp them. Each time a screw goes through one part into the edge of another, drill through its clearance hole ${edgeJoints.length ? jointHow(edgeJoints) : 'as deep as the screw goes'} into that edge first (the hole that part’s drawing gives), so it doesn’t split. Screw through each side into the bottom: ${spotsText(sideSpots, 'a side')}.` },
     { text: `Glue the top ${lidOn ? 'strip ' : ''}B onto the sides, flush at the back and at the sides, and screw down through it into each side: ${spotsText(topSpots, 'a side')}.${lidOn ? ' The lid goes on once the box is together.' : ''}` },
     ...(shelfStep ? [{ text: `${shelvesIn ? 'Mark the shelves’ heights on both sides with a square, then glue' : 'Glue'} ${[shelvesIn && `the shelves ${shelvesIn}`,
       closedRows.length && `the closed front${closedRows.length > 1 ? 's' : ''} ${fixedL} (flush with the sides’ front edges, ${closedRows.length > 1 ? 'each standing on the board under its row' : 'standing on the board under it'})`].filter(Boolean).join(' and ')} in and screw through each side into each: ${[lay.dividers.length && `${shelfSpots.length} screws W a side into ${shelfL}`, inner && `${innerSpots.length} into S`,
@@ -1006,23 +1034,55 @@ function cabinetKit(p, choose = null) {
       { text: `Hang the lid B2: lay it on the sides with its back edge against the strip B, and the piano hinge ${pianoL} on top across the joint, its knuckle over it. Cut the hinge to ${uLen(lidHinge.len, 'cut')} with metal shears, cutting between two holes so it ends ${uLen(lidHinge.end, 'cut')} past the last hole at each end (${lidHinge.n} holes along each leaf), then screw it on: ${2 * lidHinge.n} screws ${ZP} (${SCREW_PIANO.name}), one in each hole, on the pilot holes the strip’s and the lid’s drawings give.${s.pull === 'handle' ? ' Screw the handle K on from under the lid, through its holes.' : s.pull !== 'none' ? ` Fit the knob K on top of the lid, in the middle, ${cm1(0.04)} from its front edge.` : ''}` },
       { text: `Screw the stay${lidStayN > 1 ? 's' : ''} ${lidStayL} in, ${lidStayN > 1 ? 'one inside each side' : 'inside the right side'}: ${lidStayN > 1 ? 'each' : 'its'} side bracket on the marks the side’s drawing gives, ${uMm(lidHw.sideDown)} below its top, and ${lidStayN > 1 ? 'each' : 'its'} lid bracket on the marks under the lid, with the screws that come with ${lidStayN > 1 ? 'them' : 'it'}. Lift the lid upright and turn the screw in the stay’s round middle, towards + to stiffen it and − to free it, until the lid stays where you leave it.` },
     ] : []),
-    ...(before ? [{ text: `Fill the screws’ heads with wood filler, sand it flush when it’s dry, and touch it up with a little of the ${(fin.layers.find(l => l.kind === 'paint') && 'paint') || (fin.layers.some(l => l.kind === 'varnish') && 'varnish') || (fin.layers.some(l => l.kind === 'oil') && 'oil') || 'finish'}.` }]
-      : fin ? finishSteps(fin, { mat, drawers: n, leaves: hingeLeaves, leafW, knobs: (pulls && drawers && !handle) || (dpulls && !dhandle), handles: (handle && drawers) || dhandle })
-      : [{ text: 'Fill the screw holes, sand, and paint or oil it.' }]),
+  ];
+  // a coat put on the parts laid flat: once it's together, the screws' heads filled and touched up with the last of it that shows
+  const flatCoats = W.touch.flatMap(r => r.steps);
+  const touchUp = W.touch.length ? [{ text: `Fill the screws’ heads with wood filler, sand it flush when it’s dry, and touch it up with a little of the ${(flatCoats.find(l => l.kind === 'paint') && 'paint') || (flatCoats.some(l => l.kind === 'varnish') && 'varnish') || (flatCoats.some(l => l.kind === 'oil') && 'oil') || 'finish'}.` }] : [];
+  const workO = { mat, drawers: n, leaves: hingeLeaves, leafW, knobs: (pulls && drawers && !handle) || (dpulls && !dhandle), handles: (handle && drawers) || dhandle };
+  // the screws' holes are filled once, by a run on the piece put together that sands or coats it: the box's stack's (the screws' heads
+  // are in its sides and top), else the first
+  const coatRuns = W.order.filter(e => !e.kind && e.at === 'built' && e.steps.some(x => COATED.includes(x.kind)));
+  const boxStack = stackFor(W.stacks, { role: 'carcass' }), fillRun = coatRuns.find(e => e.stack === boxStack) || coatRuns[0];
+  // orderAt: the guide's step (from 1) each entry of the order starts at, null for one that made none (a part's timeline links to it)
+  const orderAt = [];
+  let orderN = 0;
+  const steps = [
+    ...W.order.flatMap(e => {
+      const out = e.kind === 'cut' ? [cutStep] : e.kind === 'drill' ? [drillStep] : e.kind === 'assemble' ? [...togetherSteps, ...touchUp]
+        : runSteps(e, { ...workO, it: stackSaid(W.stacks, e.stack, roles, byKey), fill: e === fillRun });
+      orderAt.push(out.length ? orderN + 1 : null); orderN += out.length;
+      return out;
+    }),
+    ...(W.generic ? [{ text: 'Fill the screw holes, sand, and paint or oil it.' }] : []),
     ...(wallFix ? [{ text: `Fix it to the wall, so it can’t tip over: screw the ${brackets === 2 ? 'two' : 'four'} anti-tip brackets Y onto the top B ${wallSide ? 'along its left side (it opens from its end, so it tips sideways: stand that side against the wall)' : 'at the back'}, ${brackets === 2 ? `${uLen(0.05, 'in')} in from ${wallSide ? 'its front and back' : 'each side'}` : `one ${uLen(0.05, 'in')} in from ${wallSide ? 'its front and its back' : 'each side'} and the others evenly between`}, each with two of the kit’s short screws (4 × 16 mm), its upright leg against the wall. Stand it where it goes and check it’s level. Mark the wall through each bracket’s slot, drill there with an ${mm(0.008)} mm masonry bit, ${uLen(0.07, 'cut')} deep, tap in the kit’s plugs, and screw the brackets to the wall with the kit’s long screws and their washers. On plasterboard, use fixings made for it instead of the kit’s plugs.` }] : []),
     ...(leds ? [{ text: `Fit the light${ledRows.length > 1 ? 's' : ''}: cut ${ledRows.length > 1 ? 'each strip' : 'the strip'} to ${uLen(led.len, 'cut')} at its cut marks and ${ledRows.length > 1 ? 'each' : 'its'} profile U to the same length, drill ${ledSpots.length} holes${ledDrill ? ` of ${mm(ledDrill)} mm` : ''} through ${ledRows.length > 1 ? 'each' : 'its'} profile’s base, ${uLen(ledSpots[0], 'in')} from each end${ledSpots.length > 2 ? ' and evenly between' : ''}, and screw it under the board above ${ledRows.length > 1 ? 'its' : 'the'} row, ${uLen(0.02, 'in')} back from the front edge${ledRows.some(r => r.fill === 'door') ? ' (behind the doors there)' : ''}: ${ledSpots.length} screws ${ZK} a profile, on the holes the board’s drawing gives. Press the strip into its profile. Run ${ledRows.length > 1 ? 'each strip’s' : 'its'} cable along the board and out through ${ledRows.length > 1 ? 'its' : 'the'} hole in the back D to the switch and the driver behind the piece, with the strip maker’s connectors. Plug the driver in last.` }] : []),
   ];
   const mb = main ? main.board : { len: 2.44, wid: 1.22 }, bb = back ? back.board : { len: 2.44, wid: 1.22 };
-  const sheets = sheetPlan(boards, mb.len, mb.wid), sheets3 = sheetPlan(thin, bb.len, bb.wid);
+  // which stack each board is in; a stack whose film goes on before the boards are cut covers whole sheets, so its boards are cut from
+  // sheets of their own (each marked with its stack), planned apart from the rest: the cut plan, the film's rolls and a part's
+  // timeline then agree. The grain kept along the parts when the board asks (keepGrain)
+  const inStack = every.map(b => stackFor(W.stacks, { key: b.key, role: roleOf(b) }));
+  const filmFirst = W.stacks.map(st => st.steps.some((x, i) => x.kind === 'film' && st.steps.slice(i + 1).some(y => y.kind === 'cut')));
+  const planOf = (list, B) => {
+    const by = new Map();
+    for (const r of list) { const g = filmFirst[inStack[r.i]] ? inStack[r.i] : -1; by.set(g, [...(by.get(g) || []), r]); }
+    return [...by.entries()].sort((x, y) => x[0] - y[0]).flatMap(([g, rs]) => sheetPlan(rs, B.len, B.wid, 0.004, keepGrain(B)).map(sh => (g >= 0 ? { ...sh, stack: g } : sh)));
+  };
+  const sheets = planOf(boards, mb), sheets3 = planOf(thin, bb);
   const area = boards.reduce((a, r) => a + r.a * r.b, 0);
   // the back's pins, and the drawers' bottoms when they're pinned on
   const pins = Math.ceil(2 * (w + H) / 0.15) + (run.under ? 0 : n * Math.ceil(2 * (bw + bd) / 0.15));
   // what each piece is, for the guide's looks (assembly.jsx): the box and shelves, the drawers' fronts, their boxes, the back, the hardware
-  const ROLE = { A: 'carcass', B: 'carcass', C: 'carcass', J: 'carcass', P: 'carcass', S: 'carcass', D: 'back', E: drawers ? 'front' : 'carcass',
-    F: 'box', G: 'box', H: 'box', M: 'runner', K: 'pull', L: 'leg', N: 'castor', Q: 'door', R: 'hinge', T: 'latch', U: 'light', V: 'hinge', X: 'stay', W: 'screw', Z: 'screw', Y: 'bracket' };
   for (const pc of pieces) pc.role = pc.bar ? 'bar' : ROLE[pc.letter[0]] || 'carcass';
-  // the area each coat of the finish covers, from the faces of each board that get it (finishFaces)
-  const farea = fin ? every.reduce((sum, b) => sum + finishFaces({ ...b, role: ROLE[b.letter[0]] || 'carcass' }), 0) : 0;
+  // the area each coat covers, from the faces of each board that get it (finishFaces), for each stack the boards it's on
+  const stackArea = W.stacks.map((_, i) => every.reduce((sum, b, j) => sum + (inStack[j] === i ? finishFaces({ ...b, role: roleOf(b) }) : 0), 0));
+  const farea = fin ? every.reduce((sum, b) => sum + finishFaces({ ...b, role: roleOf(b) }), 0) : stackArea.reduce((x, y) => x + y, 0);
+  // each film's pieces: the faces a coat covers, each cut FILM_WRAP bigger all round (filmFaces), or the whole boards when the film
+  // goes on before they're cut
+  const filmParts = W.stacks.map((_, i) => every.filter((b, j) => inStack[j] === i).flatMap(b => filmFaces({ ...b, role: roleOf(b) })));
+  // a film put on before the cut: the whole sheets its stack's boards come from, on as many faces as the parts on each need (at least one)
+  const filmSheets = (i) => [[sheets, mb], [sheets3, bb]].flatMap(([list, B]) => list.filter(sh => sh.stack === i)
+    .map(sh => ({ len: B.len, wid: B.wid, faces: Math.max(1, ...sh.cuts.map(c => filmFaces({ ...every[c.i], role: roleOf(every[c.i]) }).length)) })));
   // a part from the hardware library (hardware.js), named by its maker and reference, and bought where that exact part is sold: its own
   // listing on Amazon when there's one (Kobo's Amazon tag applies), else its maker's page, with how many come in what that link sells
   // when that's more than are needed (amazonPack on Amazon; pack at the maker's, as Hettich sells to the trade, by the ten or the
@@ -1074,9 +1134,13 @@ function cabinetKit(p, choose = null) {
     ...(leg ? [leg.part ? partLine(leg.part, '', 'package', `4, ${cm1(baseH)} high`, 4) : [SUPPLIES.legs, `4, ${cm1(baseH)} high`]] : []),
     ...castorLines,
     ...(wallFix ? [[SUPPLIES.antitip, wallKits === 1 ? '1 kit, 2 brackets' : '2 kits, 4 brackets']] : []),
-    ...(fin ? finishLines(fin, farea) : [[SUPPLIES.filler, 'a small tub'], [SUPPLIES.sand, 'a sheet or two'], [SUPPLIES.finish, `enough for about ${uArea(area * 2)}`]]),
+    ...(W.generic ? [[SUPPLIES.filler, 'a small tub'], [SUPPLIES.sand, 'a sheet or two'], [SUPPLIES.finish, `enough for about ${uArea(area * 2)}`]]
+      : workLines(W.stacks.map((st, i) => ({ layers: stackCoats(st.steps).filter(x => x.kind !== 'film' && x.kind !== 'fabric'), area: stackArea[i] })))),
+    ...filmLines(W.stacks.map((st, i) => ({ steps: st.steps, parts: filmParts[i], sheets: filmSheets(i) }))),
   ];
-  const roller = !!fin && fin.layers.some(l => l.kind === 'primer' || l.kind === 'paint' || l.kind === 'varnish');
+  // the roller for a primer, a paint or a varnish, the squeegee and knife for a film: only for the steps you do yourself
+  const yours = W.stacks.flatMap(st => st.steps).filter(x => !(x.by && x.by.who === 'maker'));
+  const roller = yours.some(l => l.kind === 'primer' || l.kind === 'paint' || l.kind === 'varnish'), filmTools = yours.some(l => l.kind === 'film');
   // each board as its drawing shows it (partDrawings): its key, letter, name, row, frame and holes, the holes numbered by where they are
   const partList = pieces.filter(pc => pc.key).map(pc => ({ key: pc.key, letter: pc.letter, name: pc.name, row: pc.row, thin: !!pc.thin,
     frame: { len: pc.frame.len, wid: pc.frame.wid, t: pc.frame.t, faces: pc.frame.faces, edges: pc.frame.edges },
@@ -1092,7 +1156,11 @@ function cabinetKit(p, choose = null) {
     // its finish as chosen (null: none chosen, the one step and line it always had), the area a coat covers, its layers as the Parts
     // tab lists them, advice on them, how the guide's Real look draws it (finishLook), and when it goes on (before: flat)
     finishing: { layers: fin, area: farea, rows: fin ? fin.layers.map(l => finishRow(l, farea, mat)) : [], notes: finishNotes(fin, mat), material: mat,
-      look: finishLook(fin), preset: finishPresetOf(fin), when: before ? 'before' : 'after' },
+      look: finishLook(fin), preset: finishPresetOf(fin), when: fin && fin.when === 'before' ? 'before' : 'after' },
+    // its work as stacks (processes.js): each stack, where it ends (stackState: its look and checks), the area it covers, and the
+    // guide's order with stop when the stacks disagree on it
+    work: { stacks: W.stacks, legacy: W.legacy, order: W.order, orderAt, stop: W.stop, areas: stackArea, material: mat, targets: ['all', ...roles], roles,
+      ends: W.stacks.map(st => stackState({ kit: true, soft: false, material: mat }, st.steps)) },
     boards: { main, back, labels: { main: doors ? (drawers ? 'Box, drawers and doors' : 'Box, shelves and doors') : drawers ? 'Box and drawers' : 'Box and shelves',
       back: !drawers || run.under ? 'Back' : 'Back and drawer bottoms' } },
     view: new THREE.Vector3(1.1, 0.75, 1.6),           // a three-quarter view from the front right, above it
@@ -1100,7 +1168,7 @@ function cabinetKit(p, choose = null) {
     stock: { kind: 'sheets', main: mb, back: bb, list: sheets, thin: sheets3,
       text: `${plural(sheets.length, 'sheet')} of ${main ? main.name : 'board'} and ${plural(sheets3.length, 'sheet')} of ${back ? back.name : 'back board'}${(main && main.board.cut) || (back && back.board.cut) ? '; the shop cuts them to size' : ', or have the parts cut to size where you buy them'} · 4 mm lost a cut` },
     supplies, tools: CABINET_TOOLS.filter(key => (key !== 'bits' || bitSizes.length) && (!BIT_DIA[key] || bitsUsed.has(key)) && (key !== 'holesaw' || s.holes.length)
-      && (key !== 'roller' || roller) && (key !== 'masonry' || wallFix)).map(key => (key === 'bits' ? bitsTool : TOOLS[key])),
+      && (key !== 'roller' || roller) && (key !== 'masonry' || wallFix) && (key !== 'saw' || !byCut)).map(key => (key === 'bits' ? bitsTool : TOOLS[key])).concat(filmTools ? [FILM_TOOLS] : []),
     cost: [[main, sheets.length], [back, sheets3.length]].filter(([b, c]) => b && c && b.price !== null).map(([b, c]) => ({ text: `${plural(c, 'sheet')} of ${b.name}`, amount: c * b.price, url: b.url, ref: b.ref })),
     unpriced: [...[main, back].filter(b => b && b.price === null).map(b => `${b.name} (${b.shop}, no price)`),
       ...supplies.filter(x => x[2] && !x[2].amazon && x[2].url).map(([x, , buy]) => `${x[0]} (${buy.maker}’s shop, no price)`), 'the fixings, hardware and finish (Amazon shows their prices)'],
@@ -1255,14 +1323,16 @@ const finishGrits = (fin) => [...new Set([...fin.layers.filter(l => l.kind === '
    (leafW), and whether there are knobs or handles. */
 function finishSteps(fin, o) {
   const grain = o.mat === 'pine' || o.mat === 'plywood' || o.mat === 'osb', grits = fin.layers.filter(l => l.kind === 'sand').map(l => l.grit);
-  // flat: on the parts before it's put together (make.finish.when 'before'): nothing to take off, and the edges that are glued kept bare
-  const flat = !!o.flat, it = flat ? 'the parts' : 'it';
-  const off = flat ? [] : [o.drawers && `take the drawer${o.drawers > 1 ? 's' : ''} out`, o.leaves && `unclip the ${o.leaves > 1 ? `${o.leafW}s` : o.leafW} from ${o.leaves > 1 ? 'their' : 'its'} plates`,
+  // flat: on the parts before it's put together (make.finish.when 'before'): nothing to take off, and the edges that are glued kept bare.
+  // A work stack's run (processes.js, runSteps) also says what it's on (it: "the doors"), and whether it starts the work on them (lead:
+  // what comes off, the filler, the battens and the tape) and ends it (end: what goes back on); a finish alone does both.
+  const flat = !!o.flat, it = o.it || (flat ? 'the parts' : 'it'), lead = o.lead !== false, end = o.end !== false, fill = o.fill !== false;
+  const off = flat || !lead ? [] : [o.drawers && `take the drawer${o.drawers > 1 ? 's' : ''} out`, o.leaves && `unclip the ${o.leaves > 1 ? `${o.leafW}s` : o.leafW} from ${o.leaves > 1 ? 'their' : 'its'} plates`,
     (o.knobs || o.handles) && `unscrew the ${o.knobs && o.handles ? 'knobs and handles' : o.knobs ? 'knobs' : 'handles'}`].filter(Boolean);
   // flat, the glued edges are taped after the sanding (sanding would go through tape put on first), and the coats go on a face at a time
-  const tape = flat ? ' Put masking tape along the edges and strips that get glued: glue doesn’t hold on paint, oil or varnish.' : '';
-  const first = flat ? 'Lay the parts flat on battens, the faces that show up.'
-    : `${off.length ? `${andList(off).replace(/^./, c => c.toUpperCase())}, so each is finished laid flat. ` : ''}Fill the screw holes with wood filler, a little proud of the surface, and let it dry.`;
+  const tape = flat && lead ? ' Put masking tape along the edges and strips that get glued: glue doesn’t hold on paint, oil or varnish.' : '';
+  const first = !lead ? '' : flat ? `Lay ${it} flat on battens, the faces that show up.`
+    : `${off.length ? `${andList(off).replace(/^./, c => c.toUpperCase())}, so each is finished laid flat.${fill ? ' ' : ''}` : ''}${fill ? 'Fill the screw holes with wood filler, a little proud of the surface, and let it dry.' : ''}`;
   const along = grain ? ', along the grain' : '';
   const wait = (h) => (!h ? 'as long as its tin says' : h === 168 ? 'a week' : h === 24 ? 'a day' : h > 24 && h % 24 === 0 ? `${h / 24} days` : h === 1 ? 'an hour' : `${h} hours`);
   const spaced = (h) => (h ? `${wait(h)} apart` : 'as far apart as its tin says');
@@ -1270,11 +1340,11 @@ function finishSteps(fin, o) {
   const paintL = fin.layers.find(l => l.kind === 'paint'), primed = (st) => (!paintL ? wait(st.recoat)
     : paintL.paint ? wait(paintL.paint.solvent ? st.solventWait : st.recoat) : `${wait(st.recoat)} (a week if the paint is a synthetic enamel)`);
   const steps = [];
-  if (grits.length) steps.push(`${first} Sand everything with the paper on the sanding block${along}: ${grits.length > 1 ? `${grits[0]} grit first, then ${andList(grits.slice(1).map(String))}` : `${grits[0]} grit`}, and round the sharp corners off a touch. Wipe the dust off with a damp cloth and let it dry.${tape}`);
-  let sides = flat;
+  if (grits.length) steps.push(`${first ? `${first} ` : ''}Sand ${o.it || 'everything'} with the paper on the sanding block${along}: ${grits.length > 1 ? `${grits[0]} grit first, then ${andList(grits.slice(1).map(String))}` : `${grits[0]} grit`}, and round the sharp corners off a touch. Wipe the dust off with a damp cloth and let it dry.${tape}`);
+  let sides = flat && lead;
   for (const l of fin.layers) {
     if (l.kind === 'sand') continue;
-    const st = finishStuff(l), n = COATS[l.coats], many = l.coats > 1, pre = steps.length ? '' : `${first}${tape} `;
+    const st = finishStuff(l), n = COATS[l.coats], many = l.coats > 1, pre = steps.length || !lead || !(first + tape) ? '' : `${first}${tape} `;
     const apart = many ? `, ${spaced(st.recoat)}` : '';
     // flat, said once, with the first coat and before any warning that ends the step
     const face = sides ? ' Do one face at a time: let it dry, then turn the parts over and do the other.' : '';
@@ -1284,7 +1354,7 @@ function finishSteps(fin, o) {
     if (l.kind === 'oil') steps.push(`${pre}Oil ${it}: wipe the oil on${along ? `${along},` : ''} with a lint-free cloth, leave it ${st.wipe ? `${st.wipe} minutes` : 'as long as its tin says'} to soak in, then wipe off what’s left on the surface${many ? `. ${n.replace(/^./, c => c.toUpperCase())} coats, ${spaced(st.recoat)}` : ''}.${face} Lay the oily cloths out flat outdoors to dry before throwing them away: screwed up, they can catch fire on their own.`);
     if (l.kind === 'varnish') steps.push(`${pre}Varnish ${it}: ${n} thin coat${many ? 's' : ''} of the varnish with the brush${along}${apart}${many ? ', sanding lightly with 240 grit between coats and wiping the dust off' : ''}.${face}`);
   }
-  const back = flat ? [] : [o.drawers && `put the drawer${o.drawers > 1 ? 's' : ''} back`, o.leaves && `clip the ${o.leaves > 1 ? `${o.leafW}s` : o.leafW} back on`,
+  const back = flat || !end ? [] : [o.drawers && `put the drawer${o.drawers > 1 ? 's' : ''} back`, o.leaves && `clip the ${o.leaves > 1 ? `${o.leafW}s` : o.leafW} back on`,
     (o.knobs || o.handles) && `screw the ${o.knobs && o.handles ? 'knobs and handles' : o.knobs ? 'knobs' : 'handles'} back on`].filter(Boolean);
   if (back.length) steps[steps.length - 1] += ` When it’s dry, ${andList(back)}.`;
   return steps.map(text => ({ text }));
@@ -1299,14 +1369,15 @@ function finishLines(fin, area) {
   for (const l of fin.layers) {
     if (l.kind === 'sand') continue;
     const amount = finishAmount(l, area);
-    if (l.kind === 'paint') out.push(l.paint
-      ? [['Furniture paint', null, 'paintbrush'], amount, { url: l.paint.url, amazon: onAmazon(l.paint.url), maker: l.paint.shop || 'its shop', ref: l.paint.ref, item: [l.paint.shop, l.paint.name].filter(Boolean).join(' '), swatch: l.color }]
-      : [['Furniture paint (an enamel), in your colour', null, 'paintbrush'], amount, { url: null, amazon: false, maker: null, swatch: l.color }]);
-    else out.push([SUPPLIES[l.kind], amount]);
+    out.push(l.kind === 'paint' ? paintLine(l, amount) : [SUPPLIES[l.kind], amount]);
     if (l.kind === 'oil') out.push([SUPPLIES.cloth, 'a pack']);
   }
   return out;
 }
+/* A paint coat's line in Shopping: a library paint by its own name and link, any furniture paint in its colour with none. */
+const paintLine = (l, amount) => (l.paint
+  ? [['Furniture paint', null, 'paintbrush'], amount, { url: l.paint.url, amazon: onAmazon(l.paint.url), maker: l.paint.shop || 'its shop', ref: l.paint.ref, item: [l.paint.shop, l.paint.name].filter(Boolean).join(' '), swatch: l.color }]
+  : [['Furniture paint (an enamel), in your colour', null, 'paintbrush'], amount, { url: null, amazon: false, maker: null, swatch: l.color }]);
 /* A layer as the Parts tab lists it: its name, and how much it takes or how it's done. */
 function finishRow(l, area, mat) {
   if (l.kind === 'sand') return { title: `Sanding, ${l.grit} grit`, small: `On the sanding block${mat === 'pine' || mat === 'plywood' || mat === 'osb' ? ', along the grain' : ''}` };
@@ -1337,9 +1408,9 @@ function finishLook(fin) {
 /* The colour a cabinet's finish gives it in the room: its paint's, else its board's own (an oil darkens it a little); null without a
    finish, when the piece keeps the colour it has. */
 function finishColor(p) {
-  const look = finishLook(cleanFinishLayers(p && p.make && p.make.finish));
+  const look = isCabinet(p) ? workLook(p, { role: 'carcass' }) : finishLook(cleanFinishLayers(p && p.make && p.make.finish));
   if (!look) return null;
-  if (look.kind === 'paint') return look.color;
+  if (look.kind === 'paint' || look.kind === 'film' || look.kind === 'fabric') return look.color;
   const b = boardOf('main', p.make.main), c = (BOARD_LOOK[b ? b.board.material : 'pine'] || BOARD_LOOK.pine).color, k = look.kind === 'oil' ? 0.88 : 1;
   return '#' + [16, 8, 0].map(s => Math.round(((c >> s) & 255) * k).toString(16).padStart(2, '0')).join('');
 }
@@ -1705,11 +1776,15 @@ function stripPlan(pieces, L, kerf = 0.005) {
   return strips;
 }
 /* Rectangles (a × b, a the longer) laid on sheets SW × SH, 4 mm lost a cut: in rows along the sheet's length, and in rows across
-   it, whichever takes fewer sheets (a back and three drawer bottoms fit one sheet across it, not along it). Each sheet lists its
-   cuts, x along the length and y across. */
-function sheetPlan(rects, SW, SH, kerf = 0.004) {
-  const along = shelfPlan(rects, SW, SH, kerf), across = shelfPlan(rects, SH, SW, kerf);
-  return across.length < along.length ? across.map(s => ({ cuts: s.cuts.map(c => ({ ...c, x: c.y, y: c.x, w: c.h, h: c.w })) })) : along;
+   it, whichever takes fewer sheets (a back and three drawer bottoms fit one sheet across it, not along it); only along it when the
+   board's grain must run along its parts (grain: keepGrain). Each sheet lists its cuts, x along the length and y across, each with
+   the rectangle's own fields (its letter, its key); its rows (strips) as they were laid, and which way they run (dir: along or
+   across the sheet), for the saw's order (sheetCuts). */
+function sheetPlan(rects, SW, SH, kerf = 0.004, grain = false) {
+  const along = shelfPlan(rects, SW, SH, kerf), across = grain ? null : shelfPlan(rects, SH, SW, kerf);
+  const out = (list, dir) => list.map(s => ({ dir, rows: s.rows.map(r => ({ y: r.y, h: r.h })),
+    cuts: dir === 'along' ? s.cuts : s.cuts.map(c => ({ ...c, x: c.y, y: c.x, w: c.h, h: c.w })) }));
+  return across && across.length < along.length ? out(across, 'across') : out(along, 'along');
 }
 /* Rows of rectangles on sheets W wide and H deep: each laid with its long side along the row when it fits (across it when it
    doesn't), the deepest first, each into the first row with room, else a new row, else a new sheet. */
@@ -1726,6 +1801,39 @@ function shelfPlan(rects, W, H, kerf) {
     if (!placed) sheets.push({ rows: [{ y: 0, h, x: w + kerf }], cuts: [{ ...r, x: 0, y: 0, w, h }], y: h + kerf });
   }
   return sheets;
+}
+/* The saw's order on a sheet of sheetPlan's, as a panel saw cuts it: first the cuts between its strips (each right across what's
+   left of the sheet), then in each strip the cuts between its parts, each followed by a trim where a part is narrower than its strip.
+   Each cut is a line on the sheet (x along its length, y across, from x0, y0 to x1, y1, down the middle of the saw's kerf), its stage
+   (rip, cross, trim) and which way it runs (way: along or across the sheet's length). Offcuts are cut off too, so each part ends up
+   on its own. */
+function sheetCuts(sheet, SW, SH, kerf = 0.004) {
+  const across = sheet.dir === 'across', W = across ? SH : SW, H = across ? SW : SH, e = 1e-6;
+  // in the plan's own frame (u along the strips, v across them), then back on the sheet
+  const plan = sheet.cuts.map(c => (across ? { c, u: c.y, v: c.x, w: c.h, h: c.w } : { c, u: c.x, v: c.y, w: c.w, h: c.h }));
+  const line = (u0, v0, u1, v1, stage, key) => {
+    const [x0, y0, x1, y1] = across ? [v0, u0, v1, u1] : [u0, v0, u1, v1];
+    return { x0, y0, x1, y1, stage, key, way: Math.abs(y1 - y0) < e ? 'along' : 'across' };
+  };
+  const out = [], rows = [...sheet.rows].sort((a, b) => a.y - b.y);
+  for (const r of rows) if (r.y + r.h < H - e) out.push(line(0, Math.min(H, r.y + r.h + kerf / 2), W, Math.min(H, r.y + r.h + kerf / 2), 'rip'));
+  for (const r of rows) {
+    const inRow = plan.filter(p => Math.abs(p.v - r.y) < e).sort((a, b) => a.u - b.u);
+    for (const p of inRow) {
+      if (p.u + p.w < W - e) out.push(line(Math.min(W, p.u + p.w + kerf / 2), r.y, Math.min(W, p.u + p.w + kerf / 2), r.y + r.h, 'cross', p.c.key));
+      if (p.h < r.h - e) out.push(line(p.u, Math.min(r.y + r.h, p.v + p.h + kerf / 2), p.u + p.w, Math.min(r.y + r.h, p.v + p.h + kerf / 2), 'trim', p.c.key));
+    }
+  }
+  return out;
+}
+/* TODO(owner): whether a board's parts must keep its grain along their length, so the cut plan never lays them across the sheet
+   (sheetPlan's `grain`). board: a board of the library (catalog.js, boardOf): its `material` ('pine', 'plywood', 'mdf', 'melamine',
+   'osb', 'hardboard'), `len` and `wid`, and its `surface` when it has a printed one. Pine and plywood have a grain that shows and
+   that a part's strength follows (a shelf bends less along it, BOARD_BEND); MDF and hardboard have none; a melamine printed with a
+   wood has one that only shows. Keeping it can cost a sheet: Kobo's chest of drawers fits 2 either way, but a piece with long
+   shelves across a narrow sheet may not. Until the owner writes it: never, which is the plan Kobo always made. */
+function keepGrain(board) {
+  return false;
 }
 /* The strips drawn to scale: each piece with its 45° ends (turned every other way, as they're cut), and what's left over. */
 function stripsSvg(stock) {

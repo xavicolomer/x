@@ -11,13 +11,13 @@ const catSel = { group: 'all', kind: 'all', fam: 'all', q: '', limit: 0, filt: n
 const catSet = (patch) => { Object.assign(catSel, { limit: 0 }, patch); render(); };
 
 /* The Lucide icons of the groups and of the tools, fixings and supplies (kits.js names them). */
-const CAT_GROUP_ICONS = { sofa: SofaIcon, 'lamp-floor': LampFloorIcon, 'flower-2': Flower2Icon, 'paint-roller': PaintRollerIcon, wallpaper: WallpaperIcon, 'grid-2x2': Grid2x2Icon, hammer: HammerIcon };
+const CAT_GROUP_ICONS = { sofa: SofaIcon, 'lamp-floor': LampFloorIcon, 'flower-2': Flower2Icon, 'paint-roller': PaintRollerIcon, wallpaper: WallpaperIcon, 'grid-2x2': Grid2x2Icon, scissors: ScissorsIcon, hammer: HammerIcon };
 const CAT_TOOL_ICONS = {
   'test-tube': TestTubeIcon, pin: PinIcon, cylinder: CylinderIcon, 'sticky-note': StickyNoteIcon, droplet: DropletIcon, bolt: BoltIcon, 'circle-dot': CircleDotIcon,
   package: PackageIcon, paintbrush: PaintbrushIcon, ruler: RulerIcon, pencil: PencilIcon, 'ruler-dimension-line': RulerDimensionLineIcon, slice: SliceIcon,
   syringe: SyringeIcon, hammer: HammerIcon, eraser: EraserIcon, 'triangle-right': TriangleRightIcon, drill: DrillIcon, toolbox: ToolboxIcon,
   'grip-horizontal': GripHorizontalIcon, lightbulb: LightbulbIcon, plug: PlugIcon, 'toggle-right': ToggleRightIcon,
-  'paint-roller': PaintRollerIcon, sparkles: SparklesIcon,
+  'paint-roller': PaintRollerIcon, sparkles: SparklesIcon, scissors: ScissorsIcon,
 };
 const catLenHint = 'Type it in inches, or in feet and inches: 141, 11′ 9″ or 11 ft 9 in.';
 const CAT_VIEW_NAMES = { photo: 'Photo', '3q': '3D', side: 'Side', top: 'Top', front: 'Front' };
@@ -78,6 +78,23 @@ function ProfileTech({ m }) {
 
 /* ---------- A product's picture, size line and price ---------- */
 const catFill = (sx) => ({ position: 'absolute', inset: 0, ...sx });
+/* A fabric's or a film's swatch with no photo: its colour, and over it a light drawing of its surface (SURFACES' look in a few CSS
+   gradients: a weave's threads, linen's slubs, bouclé's loops, velvet's sheen, leather's pebble, a printed grain, a gloss's and a
+   metal's shine). The stack editor's rows use it too. */
+const CAT_SURFACE_ART = {
+  weave: ['repeating-linear-gradient(0deg, rgba(0,0,0,.07) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(255,255,255,.08) 0 1px, transparent 1px 3px)'],
+  linen: ['repeating-linear-gradient(0deg, rgba(0,0,0,.09) 0 1px, transparent 1px 4px, rgba(255,255,255,.06) 4px 5px, transparent 5px 7px)'],
+  textured: ['radial-gradient(circle at 3px 3px, rgba(0,0,0,.14) 1.4px, transparent 2.2px), radial-gradient(circle at 6px 7px, rgba(255,255,255,.12) 1.2px, transparent 2px)', '8px 8px'],
+  velvet: ['linear-gradient(135deg, rgba(255,255,255,.24), transparent 45%, rgba(0,0,0,.2))'],
+  leather: ['radial-gradient(circle at 2px 2px, rgba(0,0,0,.09) 1px, transparent 1.6px), linear-gradient(160deg, rgba(255,255,255,.16), transparent 50%)', '5px 5px, 100% 100%'],
+  print: ['repeating-linear-gradient(2deg, rgba(90,60,30,.13) 0 1px, transparent 1px 7px, rgba(90,60,30,.07) 7px 9px, transparent 9px 13px)'],
+  foil: ['linear-gradient(160deg, rgba(255,255,255,.12), transparent 60%)'],
+  matte: [],
+  gloss: ['linear-gradient(160deg, rgba(255,255,255,.5), transparent 38%)'],
+  metal: ['linear-gradient(120deg, rgba(255,255,255,.55), rgba(0,0,0,.16) 50%, rgba(255,255,255,.38))'],
+};
+const catSwatch = (surface, color) => { const a = CAT_SURFACE_ART[surface] || []; return { backgroundColor: color, ...(a[0] ? { backgroundImage: a[0] } : {}), ...(a[1] ? { backgroundSize: a[1] } : {}) }; };
+const catCover = (p) => (p.kind === 'fabric' ? p.fabric : p.kind === 'film' ? p.film : null);
 const catPill = (label) => <Chip size="small" label={label} sx={{ position: 'absolute', left: 10, bottom: 10, bgcolor: 'rgba(255,255,255,.92)', maxWidth: 'calc(100% - 20px)' }} />;
 /* The picture a product has without the 3D: a shop's photo, its colour, its pattern, its icon, or a plan of its footprint. */
 function CatArt({ p }) {
@@ -89,6 +106,10 @@ function CatArt({ p }) {
   if (p.kind === 'paint') return <><Box sx={catFill({ background: p.color })} />{catPill((p.paint && p.paint.code) || p.color)}</>;
   if (p.kind === 'wallpaper' && p.wallpaper && p.wallpaper.tile) {
     return <Box sx={catFill({ backgroundImage: `url("${assetSrc(p.wallpaper.tile)}")`, backgroundSize: p.wallpaper.mural ? 'cover' : '33%', backgroundRepeat: 'repeat' })} />;
+  }
+  if (catCover(p)) {
+    const c = catCover(p);
+    return <><Box sx={catFill(c.tile ? { backgroundImage: `url("${assetSrc(c.tile)}")`, backgroundSize: '50%', backgroundRepeat: 'repeat' } : catSwatch(c.surface, p.color))} />{c.code ? catPill(c.code) : null}</>;
   }
   if (p.kind === 'flooring') {
     return <Box sx={catFill(flooringPic ? { backgroundImage: `url(${flooringPic})`, backgroundSize: 'cover', backgroundPosition: 'center' }
@@ -148,6 +169,8 @@ function catDims(p) {
   if (p.kind === 'wallpaper') return p.wallpaper ? (p.wallpaper.mural ? 'Mural, made to measure' : `Repeat ${uLen(p.wallpaper.width / 100, 'in')} · roll ${uLen(p.wallpaper.rollW / 100, 'in')} × ${uRun(p.wallpaper.rollL / 100, 2)}`) : '';
   if (p.kind === 'moulding') return p.moulding ? mouldText(p.moulding) : '';
   if (p.kind === 'board') return p.board ? boardText(p.board) : '';
+  if (p.kind === 'fabric') return p.fabric ? `${FABRIC_SURFACES[p.fabric.surface]} · ${uLen(p.fabric.width)} wide${p.fabric.rubs ? ` · ${p.fabric.rubs.toLocaleString('en-GB')} rubs` : ''}` : '';
+  if (p.kind === 'film') return p.film ? `${FILM_SURFACES[p.film.surface]} · roll ${uLen(p.film.rollW)} × ${uRun(p.film.rollL)}` : '';
   if (p.kind === 'flooring') return p.flooring ? `${FLOOR_SURFACES[p.flooring.surface]} · ${p.flooring.pack ? `${uArea(p.flooring.pack, 2)} a pack` : 'by the m²'}` : '';
   return uDims(p.w, p.d, p.h);
 }
@@ -155,7 +178,7 @@ function CatPrice({ p }) {
   if (p.price === null) return p.priceOnSite ? <Typography variant="caption" color="text.secondary">Price on the shop’s site</Typography> : null;
   const byArea = (p.kind === 'wallpaper' && p.wallpaper && p.wallpaper.unit === 'm2') || (p.kind === 'flooring' && !(p.flooring && p.flooring.unit === 'pack'));
   const per = p.kind === 'wallpaper' ? (byArea ? ' /' + uAreaUnit() : ' /roll') : p.kind === 'paint' ? ' /tin' : p.kind === 'moulding' ? ' /strip' : p.kind === 'board' ? ' /sheet'
-    : p.kind === 'flooring' ? (byArea ? ' /' + uAreaUnit() : ' /pack') : '';
+    : p.kind === 'flooring' ? (byArea ? ' /' + uAreaUnit() : ' /pack') : p.kind === 'fabric' ? ' /m' : p.kind === 'film' ? ' /roll' : '';
   return <Num sx={{ color: 'text.primary', fontWeight: 600 }}>{euro(byArea ? uAreaPrice(p.price) : p.price)}{per}</Num>;
 }
 /* A link to buy something, with Kobo's affiliate tracking for its website (buyLink, catalog.js); marked sponsored when it has some. */
@@ -222,6 +245,7 @@ function CatCard({ p }) {
           {open ? <Link component="button" type="button" onClick={open} underline="hover" color="text.primary" data-ga="cat-3d"
             sx={{ font: 'inherit', textAlign: 'left', border: 0, p: 0, bgcolor: 'transparent', cursor: 'pointer', overflowWrap: 'anywhere' }}>{p.name}</Link> : p.name}
         </Typography>
+        {p.variants && <CatSwatches p={p} />}
         <MetaRow>
           <span>{shopName(p)}</span>
           {p.curated && <Tooltip title="Copied from the shop’s website by Kobo, not listed by the shop itself"><Chip size="small" variant="outlined" label="Added by Kobo" /></Tooltip>}
@@ -239,6 +263,18 @@ function CatCard({ p }) {
         </Box>
       </CardContent>
     </Card>
+  );
+}
+
+/* A product's variants on its card: its first choice's colours, six at most, and how many more (display only: the card opens the 3D
+   view, where they're chosen). */
+function CatSwatches({ p }) {
+  const vals = styleValues(p, 0), more = vals.length - 6, word = STYLE_NAMES[p.styles[0]].toLowerCase();
+  return (
+    <Stack direction="row" role="img" aria-label={plural(vals.length, word, word === 'finish' ? 'finishes' : word + 's')} sx={{ alignItems: 'center', gap: 1, mt: -1 }}>
+      {vals.slice(0, 6).map(x => <Box key={x.value} component="span" title={x.value} sx={{ width: 14, height: 14, borderRadius: '50%', bgcolor: x.color, boxShadow: 'inset 0 0 0 1px rgba(17,17,17,.18)' }} />)}
+      {more > 0 && <Typography component="span" variant="caption" color="text.secondary">+{more}</Typography>}
+    </Stack>
   );
 }
 

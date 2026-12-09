@@ -18,9 +18,10 @@ const GROUPS = [
   ['paint', 'Paint', ['paint'], 'paint-roller'],
   ['wallpaper', 'Wallpaper', ['wallpaper'], 'wallpaper'],
   ['flooring', 'Flooring', ['flooring'], 'grid-2x2'],
+  ['covers', 'Fabrics and films', ['fabric', 'film'], 'scissors'],
   ['wood', 'Wood and tools', ['board', 'moulding', 'tool', 'fixing'], 'hammer'],
 ];
-const KIND_LABEL = { plant: 'Plants and planters', moulding: 'Mouldings', board: 'Boards', tool: 'Tools', fixing: 'Fixings and supplies' };
+const KIND_LABEL = { plant: 'Plants and planters', moulding: 'Mouldings', board: 'Boards', tool: 'Tools', fixing: 'Fixings and supplies', fabric: 'Fabrics', film: 'Adhesive films' };
 /* Not put in rooms: materials go on walls and floors; tools, fixings and supplies are only bought (each one product on Amazon, with an icon). */
 const BOUGHT = new Set(['tool', 'fixing']);
 const placeable = (p) => !MATERIALS[p.kind] && !BOUGHT.has(p.kind);

@@ -13,10 +13,12 @@ const PICK_FACETS = {
   wallpaper: (p) => (p.mine ? ['mine', 'Your images'] : p.wallpaper.mural ? ['mural', 'Murals'] : ['roll', 'By the roll']),
   moulding: (p) => [p.moulding.shape, MOULD_SHAPES[p.moulding.shape]],
   board: (p) => [p.board.material, BOARD_MATERIALS[p.board.material]],
+  fabric: (p) => [p.fabric.surface, FABRIC_SURFACES[p.fabric.surface]],
+  film: (p) => [p.film.surface, FILM_SURFACES[p.film.surface]],
 };
 /* The order a material's filter chips come in, where it matters. */
 const PICK_FACET_ORDER = { paint: [...PAINT_FAMILIES.map(([k]) => k), 'any'] };
-const PICK_PLURAL = { wallpaper: 'wallpapers', paint: 'paints', moulding: 'mouldings', flooring: 'floors', board: 'boards' };
+const PICK_PLURAL = { wallpaper: 'wallpapers', paint: 'paints', moulding: 'mouldings', flooring: 'floors', board: 'boards', fabric: 'fabrics', film: 'films' };
 
 /* ---------- Choices that aren't a shop's ---------- */
 /* The floors Kobo draws, and the wallpaper images you uploaded, sit in the same pickers as the shops' products. */
@@ -38,6 +40,7 @@ function pickUsedRefs(h, kind) {
   const out = [], finish = (f) => {
     if (kind === 'paint') out.push(f.type === 'image' ? f.base && f.base.ref : (f.type === 'paint' || f.type === 'panel') && f.paint && f.paint.ref);
     if (kind === 'wallpaper' && f.type === 'image' && f.img) out.push(f.img.ref || 'mine:' + f.img.src);
+    if (kind === 'film' && f.type === 'film' && f.film) out.push(f.film.ref);
   };
   for (const r of h.rooms) {
     if (kind === 'flooring') out.push(r.flooring ? r.flooring.ref : 'kobo:floor:' + r.floor);

@@ -32,13 +32,20 @@ function shopping(home) {
   const groups = new Map(), rooms = home.rooms;
   for (const it of rooms.flatMap(x => x.items)) {
     if (it.p.kind === SPACE_KIND) continue;                    // a space to fill isn't bought
-    // a piece made to its own design (design.js) is grouped with others only when they're the same in every way
-    const k = (it.p.ref || it.p.name) + (it.p.make && it.p.make.spec ? '|' + JSON.stringify([it.p.w, it.p.d, it.p.h, it.p.make]) : '');
+    // a piece made to its own design (design.js) is grouped with others only when they're the same in every way, and a product in
+    // one of its variants (a cover, a colour: catalog.js, withVariant) with that variant's others; its own variant is the product
+    const v = it.p.variant && !String(it.p.ref || '').endsWith(':' + it.p.variant) ? '|v:' + it.p.variant : '';
+    const k = (it.p.ref || it.p.name) + v + (it.p.make && (it.p.make.spec || it.p.make.stacks) ? '|' + JSON.stringify([it.p.w, it.p.d, it.p.h, it.p.make]) : '');
     const g = groups.get(k) || { p: it.p, n: 0 }; g.n++; groups.set(k, g);
   }
   const papers = new Map();
   for (const r of rooms) for (const f of roomFinishes(r)) if (f.type === 'image' && f.img && f.img.ref) papers.set(f.img.ref, f.img);
   const paperRows = [...papers.values()].map(img => ({ img, plan: paperPlan(rooms, img) })).filter(x => x.plan.uses.length);
+  const films = new Map();
+  for (const r of rooms) for (const f of roomFinishes(r)) if (f.type === 'film' && f.film) films.set(f.film.ref, f.film);
+  const filmRows = [...films.values()].map(film => ({ film, plan: filmPlan(rooms, film) })).filter(x => x.plan.uses.length);
+  // the work on bought furniture (processes.js productBuys): its paint, films and fabrics; a Kobo cabinet's are in its own guide
+  const workRows = [...groups.values()].filter(g => g.p.make && g.p.make.stacks && canWork(g.p)).flatMap(g => productBuys(g.p, g.n));
   const paints = new Map(), addPaint = (m) => { if (m && !paints.has(paintKey(m))) paints.set(paintKey(m), m); };     // the first wall names the line
   for (const r of rooms) {
     for (const f of roomFinishes(r)) { addPaint(f.paint); if (f.type === 'image') addPaint(f.base); }
@@ -56,10 +63,19 @@ function shopping(home) {
   let onSite = 0;
   for (const g of groups.values()) { if (g.p.price !== null) total += g.p.price * g.n; else if (priceOnSite(g.p.ref, g.p.url)) onSite++; else if (!g.p.ref.startsWith('basic:')) missing++; }
   for (const x of paperRows) if (x.plan.cost !== null) total += x.plan.cost;
+  for (const x of filmRows) if (x.plan.cost !== null) total += x.plan.cost;
+  for (const x of workRows) if (x.cost !== null) total += x.cost;
   for (const x of paintRows) if (x.plan.cost !== null) total += x.plan.cost;
   for (const x of mouldRows) if (x.plan.cost !== null) total += x.plan.cost;
   for (const x of floorRows) if (x.plan.cost !== null) total += x.plan.cost;
-  return { groups: [...groups.values()], floorRows, paperRows, paintRows, mouldRows, total, missing, onSite };
+  return { groups: [...groups.values()], floorRows, paperRows, filmRows, workRows, paintRows, mouldRows, total, missing, onSite };
+}
+
+/* An adhesive film on the walls (a zone's or a moulding's inside finish, type film): counted like a wallpaper (paperPlan), in strips
+   from its rolls, matched to its pattern's repeat when its photo has one (a plain film has none). */
+function filmPlan(rooms, film) {
+  const img = { rollW: film.rollW * 100, rollL: film.rollL * 100, width: film.src ? film.repeat * 100 : 0, aspect: film.aspect || 1, price: film.price, ref: film.ref };
+  return paperPlan(rooms, img, (f) => !!f && f.type === 'film' && !!f.film && f.film.ref === film.ref);
 }
 
 /* A wall's area between two heights: its length × the height, minus the windows and doors in it (radiators are painted behind). */
@@ -199,10 +215,10 @@ function floorPlan(rooms, fl) {
 }
 
 /* Strips of roll width; shorter where a window or door takes the whole strip; 10 cm to trim; rounded up to the repeat. */
-function paperPlan(rooms, img) {
+function paperPlan(rooms, img, same = (f) => f && f.type === 'image' && f.img && (img.ref ? f.img.ref === img.ref : f.img.src === img.src)) {
   const rw = img.rollW / 100, rl = img.rollL / 100, rep = img.mural ? 0 : img.width * img.aspect / 100, trim = 0.1;
   const cutLen = (h) => (rep > 0.01 ? Math.ceil((h + trim) / rep - 1e-6) * rep : h + trim);
-  const uses = [], pieces = [], slivers = [], same = (f) => f && f.type === 'image' && f.img && (img.ref ? f.img.ref === img.ref : f.img.src === img.src);
+  const uses = [], pieces = [], slivers = [];
   let area = 0, order = 0;
   for (const r of rooms) for (const wid of WALL_IDS) {
     const cfg = r.walls[wid], len = wid === 'back' || wid === 'front' ? r.w : r.l;
@@ -236,7 +252,11 @@ function paperPlan(rooms, img) {
   for (const st of shared) pieces.push(st.len);
   pieces.sort((a, b) => b - a);
   const rolls = [];
-  for (const pc of pieces) { const i = rolls.findIndex(left => left >= pc - 1e-6); if (i >= 0) rolls[i] -= pc; else rolls.push(rl - Math.min(pc, rl)); }
+  // a strip longer than a roll (a film's 2 m on a taller wall) takes whole rolls, joined end to end, and the rest from another
+  for (let pc of pieces) {
+    while (pc > rl + 1e-6) { rolls.push(0); pc -= rl; }
+    const i = rolls.findIndex(left => left >= pc - 1e-6); if (i >= 0) rolls[i] -= pc; else rolls.push(rl - pc);
+  }
   const fmt = (v) => v.toLocaleString(undefined, { maximumFractionDigits: 1 });
   if (img.mural || img.unit === 'm2') {
     return { uses, area, cost: img.price !== null ? order * img.price : null, text: `Order ${uOrder(order)} (made to measure, ${uLen(0.05, 'in')} extra on every side)` };

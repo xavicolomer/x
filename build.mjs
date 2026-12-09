@@ -19,10 +19,10 @@ mkdirSync(DIST, { recursive: true });
 // The app is one shared scope, as it always was: the logic first (the 3D engine with the finish engine inside it, the runtimes,
 // the data layer, the catalogue, the plans and kits, analytics), then the screens, React components in src/ui, which use the
 // logic's names directly. The data layer calls render() and toast(), which the screens define (src/ui/store.jsx).
-const LOGIC = ['runtime-local.js', 'runtime-aws.js', 'app-data.js', 'hardware.js', 'design.js', 'catalog.js', 'plans.js', 'kits.js', 'fits.js', 'social.js', 'analytics.js'];
+const LOGIC = ['runtime-local.js', 'runtime-aws.js', 'app-data.js', 'hardware.js', 'design.js', 'catalog.js', 'plans.js', 'kits.js', 'processes.js', 'fits.js', 'social.js', 'analytics.js'];
 // The screens, in order: a file may use the names of the ones before it at load, and any of them at run time.
 const UI = ['store.jsx', 'theme.jsx', 'router.jsx', 'parts.jsx', 'dialogs.jsx', 'cards.jsx', 'account.jsx', 'pages/explore.jsx', 'pages/homes.jsx',
-  'pages/saved.jsx', 'pages/catalogue.jsx', 'pages/shop.jsx', 'pages/makers.jsx', 'pages/admin.jsx', 'studio/studio.jsx', 'studio/room.jsx', 'studio/walls.jsx', 'studio/pickers.jsx', 'studio/list.jsx', 'studio/design.jsx', 'studio/spaces.jsx', 'studio/props.jsx', 'studio/structure.jsx', 'studio/dialogs.jsx', 'guide/assembly.jsx', 'guide/drawing.jsx', 'guide/projector.jsx',
+  'pages/saved.jsx', 'pages/catalogue.jsx', 'pages/shop.jsx', 'pages/makers.jsx', 'pages/admin.jsx', 'studio/studio.jsx', 'studio/room.jsx', 'studio/walls.jsx', 'studio/pickers.jsx', 'studio/list.jsx', 'studio/design.jsx', 'studio/spaces.jsx', 'studio/props.jsx', 'studio/structure.jsx', 'studio/stacks.jsx', 'studio/dialogs.jsx', 'guide/assembly.jsx', 'guide/drawing.jsx', 'guide/projector.jsx',
   'shell.jsx', 'boot.jsx'];
 const imports = `import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -32,7 +32,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 ${read('ui/imports.js')}
 `;
 // The catalogues that ship with the app (src/data, docs/CATALOG.md); the API serves the same files (BUILTIN_SHOPS in infra/lambda/api.mjs).
-const SHOPS = ['ikea-es', 'servei-estacio', 'kobo-paint', 'bruguer', 'titanlux', 'proa'];
+const SHOPS = ['ikea-es', 'servei-estacio', 'kobo-paint', 'bruguer', 'titanlux', 'proa', 'dc-fix', 'venilia'];
 const seed = `const SHOP_SEEDS = { ${SHOPS.map(id => `'${id}': ${read(`data/${id}.json`).trim()}`).join(', ')} };\n`
   // the hardware library (hardware.js, docs/CATALOG.md): the runners, legs, castors, handles and knobs Kobo's cabinets are made with
   + `const HARDWARE = ${read('data/hardware.json').trim()};\n`

@@ -104,12 +104,27 @@ function propsSetSize(it, room, k, v) {
   const c = clampItem(room, it); it.x = c.x; it.z = c.z;
   buildItem(it); syncLamps(); showSelection(); changed(false);
 }
+/* A placed product as another of its variants (catalog.js, withVariant): its name, price, link, colour and surface change, so the room
+   draws it so and Shopping buys that article; where it stands and how it's turned stay, and so does its size (every variant is it). */
+function propsSetVariant(it, room, product, id) {
+  if (it.locked) return;
+  const next = withVariant(product, id);
+  if (!next) return;
+  it.p = cleanProduct({ ...next, ref: it.p.ref, w: it.p.w, d: it.p.d, h: it.p.h, ...(it.p.make ? { make: it.p.make } : {}) });
+  ctx(room); buildItem(it); syncLamps(); showSelection(); changed(false);
+}
 function propsSetColor(it, color) {
   if (it.locked) return;
   it.p.color = color;
   // a cabinet painted in How it's made: a colour picked here makes its paint any furniture paint in that colour
   const f = it.p.make && it.p.make.finish;
   if (f && f.layers.some(l => l.kind === 'paint')) it.p.make = cleanMake({ ...it.p.make, finish: { layers: f.layers.map(l => (l.kind === 'paint' ? { ...l, paint: null, color } : l)) } });
+  // its work's paint, on the box and its shelves (the stack the room's colour is): any furniture paint in the colour chosen
+  const W = it.p.make && it.p.make.stacks;
+  if (W && isCabinet(it.p)) {
+    const i = stackFor(W, { role: 'carcass' });
+    if (i >= 0 && W[i].steps.some(s => s.kind === 'paint')) it.p.make = cleanMake({ ...it.p.make, stacks: W.map((st, j) => (j !== i ? st : { ...st, steps: st.steps.map(s => (s.kind === 'paint' ? { ...s, paint: null, color } : s)) })) });
+  }
   buildItem(it); syncLamps(); changed(false);
 }
 function propsSetLight(it, change) {
@@ -125,7 +140,7 @@ function propsHow(it) {
   openAssembly(pieceKit(piece, (change) => {
     const make = cleanMake({ ...piece.make, ...change });
     if (make) piece.make = make; else delete piece.make;
-    if ('finish' in change) { const c = finishColor(piece); if (c) piece.color = c; }
+    if ('finish' in change || 'stacks' in change) { const c = finishColor(piece); if (c) piece.color = c; }
     if (mine) { buildItem(it); changed(false); }
   }));
 }
@@ -142,7 +157,8 @@ async function propsView(it) {
 
 function PropsPiece({ it, room }) {
   const p = it.p, edit = studio.mode === 'edit', locked = !!it.locked, canSize = edit && p.editable && !locked;
-  const curated = useMemo(() => p.ref.startsWith('shop:') && !!(allProducts().find(x => x.ref === p.ref) || {}).curated, [p.ref]);
+  const product = useMemo(() => (p.ref.startsWith('shop:') ? allProducts().find(x => x.ref === p.ref) || null : null), [p.ref]);
+  const curated = !!(product && product.curated), variants = product && product.variants ? product : null;
   /* What it costs, under the name: to make it (How it's made's total, when its boards have prices), or the shop's price (a shop's
      flat-pack Kobo takes apart, like IKEA's KALLAX, too). */
   const kit = canTakeApart(p) ? pieceKit(p) : null, how = !!kit, made = kit && !kit.bought ? kit.cost.reduce((t, c) => t + c.amount, 0) : 0;
@@ -164,6 +180,26 @@ function PropsPiece({ it, room }) {
       <Stack spacing={4} sx={propsBody}>
         {p.photo && <Box component="img" alt="" src={assetSrc(p.photo)} onError={(e) => e.currentTarget.remove()} sx={{ borderRadius: 2.5, aspectRatio: '4 / 3', objectFit: 'cover', width: '100%', bgcolor: K.surface2 }} />}
         {curated && <Typography variant="body2" color="text.secondary">Copied from the shop’s website by Kobo. Check the link for today’s price.</Typography>}
+        {variants && (
+          <PropsSection title="Options">
+            <Stack spacing={2}>
+              {variants.styles.map((st, i) => {
+                const now = variants.variants.find(v => v.id === p.variant) || variants.variants.find(v => v.id === variants.id) || variants.variants[0];
+                return (
+                  <TextField key={st} select label={STYLE_NAMES[st]} value={now.pick[i]} disabled={!edit || locked} slotProps={{ htmlInput: { 'data-ga': 'pr:variant' } }}
+                    onChange={(e) => { const v = pickVariant(variants, i, e.target.value, now.id); if (v) propsSetVariant(it, room, variants, v.id); }}>
+                    {styleValues(variants, i, now.id).map(x => (
+                      <MenuItem key={x.value} value={x.value}>
+                        <Box component="span" aria-hidden="true" sx={{ display: 'inline-block', width: 14, height: 14, mr: 2, borderRadius: '50%', bgcolor: x.color, verticalAlign: '-2px', boxShadow: 'inset 0 0 0 1px rgba(17,17,17,.18)' }} />
+                        {x.value}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                );
+              })}
+            </Stack>
+          </PropsSection>
+        )}
         <Stack spacing={1.5}>
           <PropsRow label="Shop">{p.shop || '—'}</PropsRow>
           <PropsRow label="Size"><Num>{uDims(p.w, p.d, p.h)}</Num></PropsRow>
@@ -173,6 +209,12 @@ function PropsPiece({ it, room }) {
           <Box><Button variant="outlined" size="small" startIcon={<MessageSquareTextIcon size={16} />} onClick={() => describeDialog({ it, room })} data-ga="pr:describe">Change it by describing</Button></Box>
         )}
         {canPublish && <Box><Button variant="outlined" size="small" onClick={() => pieceDialog(it)} data-ga="pr:publish">{it.piece ? 'Update the project' : 'Publish as a project'}</Button></Box>}
+        {canWork(p) && (edit || (p.make && p.make.stacks)) && (
+          <PropsSection title="Work">
+            <Typography variant="body2" color="text.secondary">{productWorkSaid(p)}</Typography>
+            <Box><Button variant="outlined" size="small" startIcon={<LayersIcon size={16} />} onClick={() => workDialog(it)} data-ga="pr:work">{edit && !locked ? 'Paint, wrap or re-cover it' : 'See the work'}</Button></Box>
+          </PropsSection>
+        )}
         {canSize && (
           <PropsSection title="Size and colour">
             <Stack direction="row" spacing={2}>
