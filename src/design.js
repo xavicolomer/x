@@ -124,14 +124,16 @@ function designCell(c) {
 const RAIL_DROP = 0.05, RAIL_DIA = 0.025;
 // the space under a rail, from its centre to the floor of its row or column (c: as solveRows places it)
 const railSpace = (c) => c.y1 - RAIL_DROP - c.y0;
-/* What hangs on a rail with `space` metres under it (railSpace): 'long' (coats, dresses), 'short' (shirts, jackets, trousers folded
-   over a hanger) or null (too low to hang clothes). It sets the line under a rail in the editor and designChecks' rail-short.
-   TODO(owner): Kobo's rule. As it stands, Kobo's stand-in, from no source: nothing under 80 cm, short things under 1.4 m, long ones
-   from there. Does a child's wardrobe count (its clothes are half as long)? Should a rail too near the floor for long coats still
-   say "short" when its space is as tall as a long coat's hem would need? Is a coat measured from the bar or from the hanger's hook? */
+/* What hangs on a rail with `space` metres under it (railSpace): 'long' (coats, short dresses), 'short' (blouses, shirts, jackets)
+   or null (too low to hang clothes). It sets the line under a rail in the editor and designChecks' rail-short. From IKEA's PAX &
+   KOMPLEMENT buying guide ("Es bueno saber las medidas", p. 3; docs/CATALOG.md, "Hanging rails"), each measured from the rail
+   down: about 80 cm for blouses, 100 cm for coats, 120 cm for short dresses, up to 190 cm for very long clothes, 60 to 70 cm for
+   trousers on a hanger. So short from 80 cm, and long from 1.2 m, where coats and short dresses both hang. Trousers on a hanger
+   and floor-length clothes aren't told apart: the line says what most of a wardrobe holds. */
+const HANG_SHORT = 0.8, HANG_LONG = 1.2;
 function hangFits(space) {
-  if (space < 0.8) return null;
-  return space < 1.4 ? 'short' : 'long';
+  if (space < HANG_SHORT) return null;
+  return space < HANG_LONG ? 'short' : 'long';
 }
 /* A row's id: r1, r2… Rows have none until something needs them to stay put (designIds); a row with none is known by where it is. */
 const DESIGN_ROW_ID = /^r[1-9]\d{0,2}$/;

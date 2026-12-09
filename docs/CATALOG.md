@@ -67,9 +67,21 @@ A piece of furniture (a dresser, bookcase, wardrobe or box: `SPEC_KINDS` in `src
 
 A row can be split into columns side by side (`fill: 'cells'`, 2 to 4: a chest with two drawers a row, drawers over doors, a wardrobe's two door bays), and an open or door row or column can have a hanging rail. For now only products' structures have either: Kobo can't give a split row's or a rail's screws, holes and parts on its own cabinets yet (the check `split-cut`).
 
+### IKEA's structures
+
+`tools/ikea-structures.json` holds the first 25 (9 December 2026), in the setting's own shape (`{ products: { "shop:ikea-es:<id>": { spec } } }`, already through `cleanStructures`), ready to go into `settings/structures`. They are IKEA's 15 most popular chests of drawers (Cómodas) and its 10 most popular wardrobes with hinged doors (Armarios independientes, then PAX), in IKEA's own "Más popular" order (`fetch_ikea.py --popular dresser wardrobe`, 9 December 2026). Each was read by eye from IKEA's own pictures (the main photo for the fronts; an open-door photo where IKEA has one, for what's inside) and its product page (the rails and shelves it lists), by the rules any admin setting one by hand follows:
+
+- **Rows and columns** as the photo shows them: how many drawers or doors, side by side or across, and where the doors meet (the knobs say which doors make a bay).
+- **Heights** as shares (`"0.75fr"`), read off the photo against each other, never in metres: the photo isn't a drawing. A base is metres, read off the photo against the piece's listed height, to about a centimetre: legs, or the 5 cm plinth the flat-fronted ones stand on.
+- **Pulls**: knob, handle, or none where the fronts have a grip cut in them (STORKLINTA, LILLBERGET, ANKARUDDEN) or IKEA sells the handles apart (PAX/FORSAND).
+- **Inside**: a rail where the page says it has one, shelves beside it where the photo shows them (three at most, the structure's limit). A shelf over a rail behind the same doors can't be said yet (a rail takes its row's height), so it's left out; so are ANKARUDDEN's two inside drawers and PAX's baskets.
+- **Runners and hinges** are left at Kobo's default: IKEA doesn't say which most of them have.
+
+Left out until the structure can say them: the four wardrobes with sliding doors (KLEPPSTAD, RAKKESTAD, HAUGA, ANKARUDDEN), and VILHATTEN and VISTHUS, whose tall door stands beside a stack of drawers (rows go across the whole piece). Every one passes the editor's checks (`STR_CHECKS`) and opens as many drawers and doors as its photo shows.
+
 ### Hanging rails
 
-A rail is drawn as a round bar across its row or column, in the middle of its depth: its centre `RAIL_DROP` (5 cm) under the board above and `RAIL_DIA` (25 mm) across (`src/design.js`). Both are Kobo's own drawing, from no maker's sheet: no rail in the hardware library yet, so nothing is bought, linked or screwed for it. What hangs under one is `hangFits` (from the bar's centre to the floor of its row or column), the owner's rule to write; until then Kobo's stand-in, from no source: nothing under 80 cm, shirts and jackets under 1.4 m, coats and dresses from there.
+A rail is drawn as a round bar across its row or column, in the middle of its depth: its centre `RAIL_DROP` (5 cm) under the board above and `RAIL_DIA` (25 mm) across (`src/design.js`). Both are Kobo's own drawing, from no maker's sheet: no rail in the hardware library yet, so nothing is bought, linked or screwed for it. What hangs under one is `hangFits`, from the bar's centre to the floor of its row or column, by IKEA's PAX & KOMPLEMENT buying guide (IKEA Chile, "Guía de compra PAX & KOMPLEMENT", page 3, "Es bueno saber las medidas", each measured from the rail down: about 80 cm for blouses, 100 cm for coats, 120 cm for short dresses, up to 190 cm for very long clothes, 60 to 70 cm for trousers on a hanger; https://www.ikea.com/cl/es/files/pdf/1e/9a/1e9abca1/pax__komplement_ok.pdf, read 9 December 2026): too low under 80 cm (`HANG_SHORT`), shirts, blouses and jackets under 1.2 m (`HANG_LONG`), coats and dresses from there.
 
 ## Colour charts (ranges)
 

@@ -12,7 +12,7 @@ class V3 { constructor(x = 0, y = 0, z = 0) { Object.assign(this, { x, y, z }); 
 class M4 { constructor() { return loose(this); } makeTranslation(x, y, z) { this.t = [x, y, z]; return this; } }
 // anything else: every property, call and new gives itself back, and it reads as 0 (the page's canvas, renderer and the like)
 const any = new Proxy(function () {}, { construct: () => any, apply: () => any, get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'prototype' ? {} : k === Symbol.iterator ? function* () {} : any), set: () => true });
-const THREE = new Proxy({ Vector3: V3, Matrix4: M4 }, { get: (t, k) => t[k] || any });
+const THREE = new Proxy({ Vector3: V3, Matrix4: M4, DoubleSide: 2 }, { get: (t, k) => t[k] || any });
 const ctx = vm.createContext({ THREE, S: { shops: new Map(), units: 'metric' }, localStorage: { getItem: () => null, setItem() {} }, navigator: { language: 'en-GB' },
   window: any, document: any, requestAnimationFrame() {}, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }), devicePixelRatio: 1,
   innerWidth: 1280, innerHeight: 800, ResizeObserver: any, MutationObserver: any, IntersectionObserver: any, Image: any, fetch: any, location: any, history: any,
@@ -1079,13 +1079,14 @@ test('a product you buy opens from its structure: its moves, with none of Kobo\'
 test('a piece with no structure is shown in 3D only: as the room draws it, one piece per colour, nothing moving', async () => {
   const P = { count: 3, getX: () => 0, getY: () => 0, getZ: () => 0 };
   const geo = () => { const g = { index: null, attributes: { position: P, normal: P }, clone: () => g, applyMatrix4: () => g, dispose() {} }; return g; };
-  const mesh = (hex) => ({ isMesh: true, geometry: geo(), material: { color: { getHexString: () => hex } }, matrixWorld: { clone: () => ({}) } });
-  const meshes = [mesh('aaaaaa'), { isMesh: false }, mesh('aaaaaa'), mesh('bbbbbb')], was = ctx.previewObject;
+  const mesh = (hex, side = 0) => ({ isMesh: true, geometry: geo(), material: { color: { getHexString: () => hex }, side }, matrixWorld: { clone: () => ({}) } });
+  // a surface the room draws from both sides (THREE.DoubleSide, 2: a cot's curved end) is a piece of its own that keeps it
+  const meshes = [mesh('aaaaaa'), { isMesh: false }, mesh('aaaaaa'), mesh('bbbbbb'), mesh('aaaaaa', 2)], was = ctx.previewObject;
   ctx.previewObject = async () => ({ updateMatrixWorld() {}, traverse: (f) => meshes.forEach(f) });
   try {
     const kit = await modelKit({ kind: 'sofa', name: 'Sofa', w: 2, d: 0.9, h: 0.8, color: '#aaaaaa' });
     assert.ok(kit.lookOnly && kit.model);
-    assert.deepEqual(plain(kit.pieces.map(pc => [pc.role, pc.tint])), [['model', '#aaaaaa'], ['model', '#bbbbbb']]);
+    assert.deepEqual(plain(kit.pieces.map(pc => [pc.role, pc.tint, pc.double])), [['model', '#aaaaaa', false], ['model', '#bbbbbb', false], ['model', '#aaaaaa', true]]);
     assert.deepEqual([kit.moves.length, kit.steps.length], [0, 0]);
     const sofa = await viewKit({ kind: 'sofa', name: 'Sofa', w: 2, d: 0.9, h: 0.8, make: { spec: STRUCT } });      // a sofa's structure is ignored
     assert.ok(sofa.model);

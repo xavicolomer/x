@@ -193,19 +193,22 @@ function productKit(p) {
 }
 /* A piece with no structure (a sofa, a lamp, a product nobody has said how it opens): shown in 3D only, as the room draws it (its shop's
    3D model, else its kind's builder: previewObject), its meshes merged into one piece per colour (role 'model', tint: the colour) so
-   the guide's looks draw it as they draw a kit. Nothing moves. A model's textures show as their base colour. */
+   the guide's looks draw it as they draw a kit. Nothing moves. A model's textures show as their base colour. A surface drawn from
+   both sides in the room (a cot's curved end, a lamp's shade, a model's thin parts: a material's DoubleSide) keeps that (double),
+   or its far side would vanish from view. */
 async function modelKit(p) {
   const obj = await previewObject(p), byTint = new Map();
   obj.updateMatrixWorld(true);
   obj.traverse((m) => {
     if (!m.isMesh || !m.geometry || !m.geometry.attributes || !m.geometry.attributes.position) return;
     const mat = Array.isArray(m.material) ? m.material[0] : m.material, tint = mat && mat.color ? '#' + mat.color.getHexString() : '#d4dad5';
-    if (!byTint.has(tint)) byTint.set(tint, []);
-    byTint.get(tint).push({ geo: m.geometry, m: m.matrixWorld.clone() });
+    const double = !!mat && mat.side === THREE.DoubleSide, key = tint + (double ? '|2' : '');
+    if (!byTint.has(key)) byTint.set(key, { tint, double, list: [] });
+    byTint.get(key).list.push({ geo: m.geometry, m: m.matrixWorld.clone() });
   });
-  const pieces = [...byTint].map(([tint, list]) => {
+  const pieces = [...byTint.values()].map(({ tint, double, list }) => {
     const geo = mergedMeshes(list);
-    return { role: 'model', tint, name: p.name, letter: '', step: 0, geo: () => geo.clone(), mat: new THREE.Matrix4(), move: new THREE.Vector3() };
+    return { role: 'model', tint, double, name: p.name, letter: '', step: 0, geo: () => geo.clone(), mat: new THREE.Matrix4(), move: new THREE.Vector3() };
   });
   disposeTree(obj);
   return { title: p.name, sub: uDims(p.w, p.d, p.h), dims: uDims(p.w, p.d, p.h), lookOnly: true, model: true, source: null, choose: null, finish: p.color || null,

@@ -37,7 +37,6 @@ Each works today. The comment above each function sets out the options.
 | How deep a closed compartment under a lid may go | `lidWell`, `src/design.js` | Kobo's stand-in, from no source: twice the lid's opening at its narrowest (front to back, from the strip to the fixed front, or the inside width when less), at most 60 cm, about a grown-up's arm. Past it `lid-deep` warns and says how high row 1 may be, with a row under it; Describe it's prompt asks for a floor partway on a tall or thin piece, in words, with no number, so it doesn't go stale when the rule changes. A 45 cm blanket box passes; a 75 cm console 25 cm deep in one compartment (64 cm down through 18 cm) doesn't. The owner's rule to write (a chest you lean into against a slot only an arm fits in; a child at a toy chest; a piece behind a sofa you can't lean over) |
 | How deep the fittings' screws are pre-drilled | `fitPilot`, `src/kits.js` | As deep as the screw goes less the fitting's 2 mm, stopping at least 4 mm short of the far face: 14 mm in an 18 mm board, blind; the bit is `pilotBit`'s. No fitting's page Kobo links gives its thickness under the screw. The owner's rule to write (one depth for all? the screw's full length, as MDF wants?) |
 | The projector's spotlight | `pjSpotDraw`, `src/ui/guide/projector.jsx` | A round light, 60 cm across to start with (the wheel and the bar change it), its outer tenth fading to black. The owner's choice to make (the light's own shape, a rectangle, shows a frame or panel whole; a hard edge lines up better but looks less like a lamp) |
-| What hangs on a rail | `hangFits`, `src/design.js` | Kobo's stand-in, from no source: from the bar's centre to the floor of its row or column, nothing under 80 cm, shirts and jackets under 1.4 m, coats and dresses from there. Sets the editor's line under a rail and `rail-short`. The owner's rule to write (a child's wardrobe? measured from the bar or the hanger's hook?) |
 | Which pictures of a piece are refused | `pictureVerdict`, `infra/lambda/pictures.mjs` | Strict: any moderation label at 50% or more, any face Rekognition is 90% sure of covering over 1% of the picture. The owner's call (4 December 2026): ship it strict, then tune it from the `picture check` log lines and the Feedback about wrong refusals |
 
 ## 4. Built, not yet checked for real
@@ -198,9 +197,12 @@ Each works today. The comment above each function sets out the options.
 
 - Explore needs homes and projects from people other than Kobo. At the last count (late November) it had no published homes, and
   its furniture projects were all Kobo's own.
-- IKEA's structures: none is set, so every IKEA piece opens in 3D only. An admin sets them from each product's 3D view ("Set how
-  it opens"), from IKEA's photos and assembly booklets, best sellers first (`fetch_ikea.py --popular`'s list). Never from the
-  product's name or size.
+- IKEA's structures: 25 are ready in `tools/ikea-structures.json` (9 December 2026): IKEA's 15 most popular chests of drawers and
+  the 10 most popular wardrobes with hinged doors, read from IKEA's own photos and pages (docs/CATALOG.md, "IKEA's structures").
+  Not live yet: they go into `settings/structures` with the owner's yes (an admin's "Set how it opens" one by one, or the file
+  written as the setting). Left out: the four with sliding doors (KLEPPSTAD, RAKKESTAD, HAUGA, ANKARUDDEN), and VILHATTEN and
+  VISTHUS, whose tall door stands beside stacked drawers: rows across can't say either yet. The rest, best sellers first
+  (`fetch_ikea.py --popular`'s list), from IKEA's photos and booklets. Never from the product's name or size.
 
 ## 6. Product, not built (PRODUCT.md)
 

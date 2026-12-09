@@ -57,8 +57,12 @@ function asmLookMats(kit, pc, mats) {
       roughness: look.kind === 'varnish' ? 0.3 : look.kind === 'oil' ? 0.5 : L.rough }))
     : kit.wall || main === 'mdf' || main === 'melamine' ? mk(std(fin, 0.5)) : mk(oakLike(fin)));
   // a piece to look at (kits.js, productKit, modelKit): in its own colours, as the room draws it, not in Kobo's boards; a model's
-  // pieces in their own colour each (tint)
-  if (role === 'model') return { textured: mk(new THREE.MeshLambertMaterial({ color: pc.tint })), real: mk(std(pc.tint, 0.6)) };
+  // pieces in their own colour each (tint), drawn from both sides where the room draws them so (double: a cot's curved end)
+  if (role === 'model') {
+    if (!pc.double) return { textured: mk(new THREE.MeshLambertMaterial({ color: pc.tint })), real: mk(std(pc.tint, 0.6)) };
+    const two = (m) => { m.side = THREE.DoubleSide; return mk(m); };
+    return { drawing: two(ASM_MAT.face.clone()), textured: two(new THREE.MeshLambertMaterial({ color: pc.tint })), real: two(std(pc.tint, 0.6)) };
+  }
   if (kit.lookOnly && !['runner', 'pull', 'hinge', 'latch', 'stay', 'castor', 'light', 'bar'].includes(role)) return { textured: mk(new THREE.MeshLambertMaterial({ color: fin })), real: mk(oakLike(fin)) };
   switch (role) {
     case 'runner': case 'pull': case 'hinge': case 'latch': case 'stay': case 'screw': case 'bracket': case 'bar': return { textured: mk(new THREE.MeshLambertMaterial({ color: 0xa9a8a3 })),

@@ -16,7 +16,7 @@ const STR_STOPS = new Set(['rows-fit', 'cells-fit']);
 // a split row's columns, from the left (CELL_AT in kits.js names them in the 3D view)
 const STR_COLS = [[1, 'One across'], [2, 'Two'], [3, 'Three'], [4, 'Four']];
 // what hangs on a rail, from hangFits (design.js)
-const STR_HANG = { long: 'Long coats and dresses hang here.', short: 'Shirts and jackets hang here; long coats would reach the bottom.' };
+const STR_HANG = { long: 'Coats and dresses hang here.', short: 'Shirts, blouses and jackets hang here; coats would reach the bottom.' };
 const strHang = (c) => (c ? STR_HANG[hangFits(railSpace(c))] || 'Too low to hang clothes.' : '');
 /* A row split into n columns, or back into one: the columns it had keep what they are, new ones are what the last was; one column
    back is the row it was, with the first column's fill. */
