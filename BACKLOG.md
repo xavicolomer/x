@@ -201,11 +201,15 @@ Each works today. The comment above each function sets out the options.
 
 - Explore needs homes and projects from people other than Kobo. At the last count (late November) it had no published homes, and
   its furniture projects were all Kobo's own.
-- IKEA's structures: 25 are ready in `tools/ikea-structures.json` (9 December 2026): IKEA's 15 most popular chests of drawers and
-  the 10 most popular wardrobes with hinged doors, read from IKEA's own photos and pages (docs/CATALOG.md, "IKEA's structures").
-  Live since 9 December (c83b9a3): written as `settings/structures` on the owner's yes. Left out: the four with sliding doors (KLEPPSTAD, RAKKESTAD, HAUGA, ANKARUDDEN), and VILHATTEN and
-  VISTHUS, whose tall door stands beside stacked drawers: rows across can't say either yet. The rest, best sellers first
-  (`fetch_ikea.py --popular`'s list), from IKEA's photos and booklets. Never from the product's name or size.
+- IKEA's structures: 50 are ready in `tools/ikea-structures.json` (9 December 2026), read from IKEA's own photos and pages
+  (docs/CATALOG.md, "IKEA's structures"). The first 25 (the 15 most popular chests of drawers and 10 most popular wardrobes with
+  hinged doors) are live since 9 December (c83b9a3), written as `settings/structures` on the owner's yes. The other 25, added the same
+  evening (the PAX / FORSAND 170 on the owner's report, then "The rest of IKEA's"), are every other IKEA piece with a drawer or door
+  the structure can say. They pass the editor's checks; four were opened on `dist-check` (HEMNES glass-door cabinet, BYÅS, TROFAST,
+  EKET) and the PAX 170. They're not live until the setting is written again. Left out, until the structure can say them: the shoe
+  cabinets whose compartments tilt out (BISSA, STÄLL, BRUSALI), the four wardrobes with sliding doors (KLEPPSTAD, RAKKESTAD, HAUGA,
+  ANKARUDDEN), and VILHATTEN and VISTHUS, whose tall door stands beside stacked drawers. Beds (canapés, beds with drawers) can't have
+  a structure at all yet. Never from the product's name or size.
 
 ## 6. Product, not built (PRODUCT.md)
 

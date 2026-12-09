@@ -69,15 +69,28 @@ A row can be split into columns side by side (`fill: 'cells'`, 2 to 4: a chest w
 
 ### IKEA's structures
 
-`tools/ikea-structures.json` holds the first 25 (9 December 2026), in the setting's own shape (`{ products: { "shop:ikea-es:<id>": { spec } } }`, already through `cleanStructures`), ready to go into `settings/structures`. They are IKEA's 15 most popular chests of drawers (Cómodas) and its 10 most popular wardrobes with hinged doors (Armarios independientes, then PAX), in IKEA's own "Más popular" order (`fetch_ikea.py --popular dresser wardrobe`, 9 December 2026). Each was read by eye from IKEA's own pictures (the main photo for the fronts; an open-door photo where IKEA has one, for what's inside) and its product page (the rails and shelves it lists), by the rules any admin setting one by hand follows:
+`tools/ikea-structures.json` holds 50 (9 December 2026), in the setting's own shape (`{ products: { "shop:ikea-es:<id>": { spec } } }`, already through `cleanStructures`), ready to go into `settings/structures`. The first 25 are IKEA's 15 most popular chests of drawers (Cómodas) and its 10 most popular wardrobes with hinged doors (Armarios independientes, then PAX), in IKEA's own "Más popular" order (`fetch_ikea.py --popular dresser wardrobe`, 9 December 2026). Each was read by eye from IKEA's own pictures (the main photo for the fronts; an open-door photo where IKEA has one, for what's inside) and its product page (the rails and shelves it lists), by the rules any admin setting one by hand follows:
 
 - **Rows and columns** as the photo shows them: how many drawers or doors, side by side or across, and where the doors meet (the knobs say which doors make a bay).
-- **Heights** as shares (`"0.75fr"`), read off the photo against each other, never in metres: the photo isn't a drawing. A base is metres, read off the photo against the piece's listed height, to about a centimetre: legs, or the 5 cm plinth the flat-fronted ones stand on.
+- **Heights** as shares (`"0.75fr"`), read off the photo against each other: the photo isn't a drawing. Metres only where IKEA's page or drawing gives the measure (GULLABERG's bedside table's 23 cm between its shelves, BYÅS's 51 cm open middle). A base is metres, read off the photo against the piece's listed height, to about a centimetre: legs, or the 5 cm plinth the flat-fronted ones stand on; IKEA's own "Altura: espacio bajo el mueble" where the page gives it (SUNDVIK, GULLABERG, GRÅFJÄLLET, TONSTAD, IDANÄS).
 - **Pulls**: knob, handle, or none where the fronts have a grip cut in them (STORKLINTA, LILLBERGET, ANKARUDDEN) or IKEA sells the handles apart (PAX/FORSAND).
 - **Inside**: a rail where the page says it has one, shelves beside it where the photo shows them (three at most, the structure's limit). A shelf over a rail behind the same doors can't be said yet (a rail takes its row's height), so it's left out; so are ANKARUDDEN's two inside drawers and PAX's baskets.
-- **Runners and hinges** are left at Kobo's default: IKEA doesn't say which most of them have.
+- **Runners and hinges** are left at Kobo's default, since IKEA doesn't say which most of them have, except where the page says: soft-close drawers (STORKLINTA 3, TONSTAD, VIKHAMMER), soft-close hinges (the PAX / FORSAND 170's KOMPLEMENT hinges, HEMNES's glass-door cabinet) and push to open (EKET). The first 25 were all left at the default.
 
-Left out until the structure can say them: the four wardrobes with sliding doors (KLEPPSTAD, RAKKESTAD, HAUGA, ANKARUDDEN), and VILHATTEN and VISTHUS, whose tall door stands beside a stack of drawers (rows go across the whole piece). Every one passes the editor's checks (`STR_CHECKS`) and opens as many drawers and doors as its photo shows.
+The other 25 came the same evening. First the PAX / FORSAND 170 × 60 × 236 (s89606915), on the owner's report that its doors didn't open. Its bays come from IKEA's own list of what's in it, on its page: a 100 cm PAX frame behind two FORSAND doors with the 100 cm rail, a 50 cm frame behind one door with five shelves (three drawn, the structure's limit), and a 20 cm PAX end unit, so its columns are 10, 5 and 2 shares. The single door hangs on its left, as IKEA's open-door photos show. The end unit's shelves face the side and its front is a plain panel, so from the front it's a closed column; it's drawn in the piece's one colour, not its oak effect. The 100 cm bay's two shelves, drawer and two baskets are left out, as PAX's baskets are above.
+
+Then every other IKEA piece with a drawer or a door the structure can say (the owner: "The rest of IKEA's"): SUNDVIK's changing chest, STORKLINTA's dark 6-drawer chest (the white one's rows) and its 3-drawer one, the bedside tables FÅGELFJÄLLET, BRIMNES, GULLABERG, GRÅFJÄLLET, NORDKISA, TONSTAD, IDANÄS, VIKHAMMER and HAUGA, the TV units BRIMNES, HEMNES, BYÅS and FJÄLLBO, ALEX, LASTARE, EKET, IVAR, both TROFAST, HEMNES's glass-door cabinet with drawers and the BRIMNES bookcase. What the structure can't say, each is drawn without:
+
+- SUNDVIK's changing top. Its listed height includes the top folded up, so its rows are drawn taller than they are.
+- The open frames of the bedside tables on legs, and FJÄLLBO's metal frame: drawn with side panels.
+- HAUGA's raised-edge top: drawn as an open shelf with a top over it.
+- Glass and mesh doors and TROFAST's plastic boxes: drawn in the piece's own boards.
+- BYÅS's shelf in its open middle (an open column has none), and NORDKISA's drawer opening from both sides (Kobo opens it to the front).
+- VIKHAMMER's drawer row is 11 cm: IKEA's 7 cm inside, and the 4 cm Kobo's drawer check allows for a drawer's box and runners.
+
+Left out because nothing on them opens: the changing tables SNIGLAR and GULLIVER, KNARREVIK, the LACK and BESTÅ TV units (BESTÅ's doors are sold apart), and the open bookcases. Left out because their compartments tilt out part of the way, not down to level as a flap does: the shoe cabinets BISSA, STÄLL and BRUSALI.
+
+Left out until the structure can say them: the shoe cabinets above, the four wardrobes with sliding doors (KLEPPSTAD, RAKKESTAD, HAUGA, ANKARUDDEN), and VILHATTEN and VISTHUS, whose tall door stands beside a stack of drawers (rows go across the whole piece). Every one passes the editor's checks (`STR_CHECKS`) and opens as many drawers and doors as its photo shows.
 
 ### Hanging rails
 
