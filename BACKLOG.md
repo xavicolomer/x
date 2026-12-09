@@ -52,6 +52,9 @@ Each works today. The comment above each function sets out the options.
   admin's PUT for real (the first "Set how it opens" on the live site), a shop product with its own GLB model, opened in 3D.
   IKEA's first 25 structures went live 9 December (c83b9a3, written as the setting on the owner's yes): live, the HEMNES 8 opens
   8 drawers and the PAX 250 5 doors, with no console errors. Any other IKEA piece's 3D is still the room's old drawing.
+- **Cots from their official measures** (live 9 December as 9951f5e, built as fe78685): `npm test` 177 of 177; checked on `dist-check` and
+  live: SNIGLAR, MYLLRA (its drawer) and Kobo's own cot in 3D, no console errors. Not checked yet: a cot placed in a room, the cot's rows in
+  For shops' product form, and the IKEA cots' bar gap where IKEA doesn't give one (6.5 cm, NCT's and Which?'s figure for EN 716).
 - The guide's `asmReloadMake` rebuilds the view after a save; an item already placed keeps the copy of the product it was placed
   with, so a structure set later shows only in new placements. Say so if anyone asks why their room didn't change.
 

@@ -115,7 +115,8 @@ Live since 2026-12-09 (c83b9a3, built as ae6b657; the owner: "Yes, all of it"):
 
 - IKEA's 15 most popular chests of drawers and 10 most popular wardrobes with hinged doors open their drawers and doors, each read from IKEA's own photos and product page. Wardrobes with sliding doors, and the ones with a tall door beside a stack of drawers, are still 3D only.
 - What hangs under a rail comes from IKEA's PAX buying guide: shirts, blouses and jackets from 80 cm, coats and dresses from 1.2 m.
-- A piece shown in 3D only keeps the surfaces the room draws from both sides: a cot's curved ends and a paper lamp's shade no longer vanish from one side.
+- A piece shown in 3D only keeps the surfaces the room draws from both sides: a paper lamp's shade no longer vanishes from one side.
+- Every cot is drawn from its official measures only (9951f5e, built as fe78685; the owner: "Use the official dimensions only"): IKEA's six from their own pages (the bed they take, the clear height under them, the mattress IKEA pairs each with, and the gap between the bars where IKEA gives it), the depth from the mattress to the top of the sides from the EN 716 safety standard, and the rails, bars and base worked out from those. They're rectangular, with bars on all four sides; MYLLRA stands on its drawer. Kobo's own cot is 124 × 66 × 80 cm, the size IKEA's SNIGLAR and GULLIVER share, with no mattress, since none is published for it. A shop gives its own cots' measures in For shops.
 
 Not built on 2026-11-29, and never to be described as working:
 
