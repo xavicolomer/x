@@ -50,7 +50,7 @@ Each works today. The comment above each function sets out the options.
 - **Work stacks, fabric and film** (built 9 December 2026 on the owner's "each material should have like a stack of processes having
   the final state cached and recalculated when changed the order or added or removed steps", "Textile should be similar to paint, a
   gallery" and his answers: where, as a chart, metres typed, real films on amazon.es, choose where to apply, link to Makers, cut and
-  drill movable; not committed, built or deployed). `npm test` 200 of 200. Checked on a `dist-check` build on the dev server as the
+  drill movable; live 10 December 2026 as e6bf82a, build da4fddd, pushed and deployed). `npm test` 200 of 200. Checked on a `dist-check` build on the dev server as the
   dev admin, with two test charts in the dev data only (Test films, Test fabrics): a bookcase's two stacks and its guide's order;
   shared steps moving in every stack, their warnings and stops; the shop cutting and a maker oiling; Shopping; a chest of drawers
   with gloss-red film fronts and an off-white painted box (guide: cut, drill, film the fronts, put it together, prime and paint the
@@ -67,7 +67,7 @@ Each works today. The comment above each function sets out the options.
 - **A part's timeline** (built 9 and 10 December 2026 on the owner's "a user buys a piece of wood, cuts it to shape, sands it, adds
   holes for screws, and finally paints it… double click to see a scrollable transformation timeline", "from the same piece of wood
   many parts could be cut, and that's an algorithm" and his answers: in the guide's own 3D, scroll the steps and it morphs, from the
-  board as bought, bought pieces' parts too; not committed, built or deployed). `npm test` 212 of 212 (the cut plan's keys and
+  board as bought, bought pieces' parts too; live 10 December 2026 as e6bf82a, build da4fddd, pushed and deployed). `npm test` 212 of 212 (the cut plan's keys and
   saw order, film before the cut on sheets of its own, `keepGrain` off and on, `stackStages` from the cache, `partTimeline` on the
   bedside table plain, painted and filmed, `layFlat` on three pieces, a velvet sofa's `productTimeline`, bought pieces' parts in
   `productKit` and `modelKit`). Checked on a `dist-check` build on the dev server at 1280 and 375 px: the chest of drawers' side by
@@ -77,10 +77,11 @@ Each works today. The comment above each function sets out the options.
   cover in See it in 3D (as bought, then bottle-green velvet, the camera backing off to fit and coming back on closing). Not
   checked: a real phone's double tap (only the browser's mobile emulation), a film put on before the cut in the 3D (tested in
   `partTimeline` only), a bought piece drawn by its shop's 3D model (it has no parts to tag, so no timeline: by design), and a
-  trim the shop gives no colour for, whose "As bought" shows as the view draws it, work and all.
+  trim the shop gives no colour for, whose "As bought" shows as the view draws it, work and all. Checked live: the chest of
+  drawers' side from "See it made" on app.kobo.design, no console errors; the live API serves the 35 films.
 
 - **Variants and surfaces** (built 9 December 2026 on the owner's "we need a way to add some options, on each furniture, like the
-  finish or the cloth type… bump mapping… reflection mapping" and "Variants"; not committed, built or deployed). `npm test` 184 of
+  finish or the cloth type… bump mapping… reflection mapping" and "Variants"; live 10 December 2026 as e6bf82a, build da4fddd, pushed and deployed). `npm test` 184 of
   185 (six new: the surfaces match the cleaners' keys, variants cleaned and capped, choosing one and back, two choices, Shopping
   a line per variant, three.js still has the line a gloss raises). Checked on a `dist-check` build (the owner's "Yes") on the dev
   server as the dev admin, with the run half done: the Catalogue cards' dots (six, then "+1"); KALLAX 77 × 77's colour chips in
