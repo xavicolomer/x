@@ -83,6 +83,25 @@ Left out until the structure can say them: the four wardrobes with sliding doors
 
 A rail is drawn as a round bar across its row or column, in the middle of its depth: its centre `RAIL_DROP` (5 cm) under the board above and `RAIL_DIA` (25 mm) across (`src/design.js`). Both are Kobo's own drawing, from no maker's sheet: no rail in the hardware library yet, so nothing is bought, linked or screwed for it. What hangs under one is `hangFits`, from the bar's centre to the floor of its row or column, by IKEA's PAX & KOMPLEMENT buying guide (IKEA Chile, "Guía de compra PAX & KOMPLEMENT", page 3, "Es bueno saber las medidas", each measured from the rail down: about 80 cm for blouses, 100 cm for coats, 120 cm for short dresses, up to 190 cm for very long clothes, 60 to 70 cm for trousers on a hanger; https://www.ikea.com/cl/es/files/pdf/1e/9a/1e9abca1/pax__komplement_ok.pdf, read 9 December 2026): too low under 80 cm (`HANG_SHORT`), shirts, blouses and jackets under 1.2 m (`HANG_LONG`), coats and dresses from there.
 
+## Cots
+
+A cot is drawn from its official measures only (`cotLayout` in `src/engine.js`; the owner, 9 December 2026: "Use the official dimensions only"). A cot product carries them as `cot` (`cleanCot` in app-data.js, kept on a placed copy too), and as spec rows on the product (`COT_SPECS` in catalog.js: mattress width and length, the clear height under it, the gap between its bars, the mattress's thickness, a drawer's inside), so a vendor gives them in For shops.
+
+- **IKEA's six cots**: from each one's own page (www.ikea.com/es/es/p/…, the Medidas tab and "Complétalo con"; read 9 December 2026 by `tools/fetch_ikea.py`, `cot_measures`, on every refresh and add):
+
+  | Cot | Size (length × width × height) | Bed | Clear under it | Gap between bars | Mattress IKEA pairs it with |
+  |---|---|---|---|---|---|
+  | SNIGLAR 30248537 | 124 × 66 × 80 cm | 60 × 120 | 14 cm | not given | PLUTTIG, 5 cm |
+  | SUNDVIK 00248567 | 125 × 67 × 85 cm | 60 × 120 | 18 cm | not given | SKÖNAST, 8 cm |
+  | GULLIVER 10248519 | 124 × 66 × 80 cm | 60 × 120 | 13 cm | not given | PELLEPLUTT, 6 cm |
+  | ÄLSKVÄRD 50314809 | 126 × 65 × 93 cm | 60 × 120 | 16 cm | not given | SKÖNAST, 8 cm |
+  | MYLLRA 90483584 | 124 × 70 × 97 cm | 60 × 120 | 7 cm | 52 mm | SKÖNAST, 8 cm; drawer inside 95 × 51 cm |
+  | SMÅGÖRA 50461230 | 124 × 66 × 79 cm | 60 × 120 | 9 cm | 55 mm (the page says "55 cm"; read as mm, as MYLLRA's is) | PELLEPLUTT, 6 cm |
+
+- **EN 716-1:2017**, which every one of them says it meets, clause 4.4.8.2 as CATAS's note on the 2017 revision gives it ("Children cots. News from the standardisation world", catas.com/uploads/media/lettinieng.pdf): with the base in its lowest position, at least 500 mm from the mattress base to the top of the sides and ends, measured from the top of the thickest mattress the cot takes when the mattress is sold apart (`COT_DEPTH`); 200 mm with the base high. The standard's text is sold, not published, so its gap between bars isn't read here: NCT and Which? say it allows no more than 6.5 cm (`COT_GAP_MAX`), used only where a cot's own page gives no gap.
+- **Kobo's own cot** ("Cot 60 × 120") has the size SNIGLAR and GULLIVER share, 124 × 66 × 80 cm, and the bed in its name. Nothing else is known, so it's drawn with no mattress and with its bottom rail right under its base.
+- **Worked out from those, not published by anyone**: the frame round the bed is the size less the bed, halved, at the ends and the sides; the posts are that section, the rails as tall as the thicker side and the bars and the base as thick as the thinner (a 2 cm by 3 cm frame on SNIGLAR: 3 cm rails, 2 cm bars). The bars are the fewest whose gaps aren't wider than the cot's own, or 6.5 cm. The base is in its lowest position, with the mattress topping out exactly 500 mm under the top, the most EN 716 allows. A real cot's lowest position can be lower; IKEA doesn't say where it is. `COT_FRAME_MIN` (1 cm) is only a floor so a shop's wrong sizes still draw.
+
 ## Colour charts (ranges)
 
 A brand's whole colour chart would be thousands of products, too many to send as products: a vendor document keeps it as `ranges[]`, and the app turns each colour into a paint product and its offer when it reads the vendor (`cleanVendor`, `rangeProducts` in `src/catalog.js`). A range is colours that share everything but the colour:

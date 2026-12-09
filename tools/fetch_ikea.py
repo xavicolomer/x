@@ -14,6 +14,9 @@
       Adds these products as that Kobo kind, sized from their own pages, each after the last product of its kind.
       Give a combination's number without its s (29517045 for s29517045): IKEA's search finds it that way.
 
+  A cot also gets its official measures (cot_measures: its bed, the clear height under it, the gap between its bars, the
+  mattress IKEA pairs it with), on every refresh and add; the room draws it from them (engine.js, cotLayout).
+
   --only 20275814,s89442641   refresh just these        --sizes   on a refresh, also take the sizes the pages give now
   --dry-run                   print, write nothing      --about "..."   replace the catalogue's about line
 Then npm run build.
@@ -120,7 +123,26 @@ def read_page(page, pid):
         m = re.search(r'"productId":"([^"]+)"[^{}]{0,120}\}\s*,\s*"measurementsProps"', page[max(0, i - 400):i + 20])
         if not m or m.group(1) != pid or pid not in items: return None, f'productId {m and m.group(1)}, packages {items[:3]}'
     pm = re.search(r'"price":\["([\d.]+)"\][^{}]{0,400}?"product_ids":\["' + re.escape(bare) + r'"\]', page, re.I)
-    return {'rows': rows, 'price': float(pm.group(1)) if pm else None}, None
+    return {'rows': rows, 'price': float(pm.group(1)) if pm else None, 'page': page}, None
+
+
+def cot_measures(rows, page):
+    """A cot's official measures (engine.js, cotLayout): the bed it takes, the clear height under it, the gap between its bars and
+    the inside of a drawer under it (MYLLRA's), from its Medidas rows, and how thick the mattress IKEA pairs it with is ("Complétalo
+    con": 60x120x8 cm), in metres; None for what the page doesn't give. IKEA writes the bed as "ancho de cama" on some cots and "Ancho del colchón" on others. SMÅGÖRA's page gave
+    its gap as "55 cm" (9 December 2026): a gap between a cot's bars is millimetres (MYLLRA's page: 52 mm), so one over 10 cm is read
+    as millimetres."""
+    gap = row(rows, 'Distancia entre barrotes')
+    if gap and gap > 0.1: gap = gap / 10
+    c = {'bed': [row(rows, 'ancho de cama', 'Ancho del colchón'), row(rows, 'largo de cama', 'Largo del colchón')],
+         'under': row(rows, 'Altura libre bajo cuna'), 'gap': gap, 'mattress': None,
+         'drawer': [row(rows, 'Ancho de cajón (int)'), row(rows, 'Fondo de cajón (int)')]}
+    i = page.find('Complétalo con')
+    m = re.search(r'para cuna, (\d+)x(\d+)x(\d+) cm', page[i:i + 20000]) if i >= 0 else None
+    if m and [int(m.group(1)) / 100, int(m.group(2)) / 100] == c['bed']: c['mattress'] = int(m.group(3)) / 100
+    c['bed'] = [r3(v) for v in c['bed']] if all(c['bed']) else None
+    c['drawer'] = [r3(v) for v in c['drawer']] if all(c['drawer']) else None
+    return {k: (r3(v) if isinstance(v, float) else v) for k, v in c.items()}
 
 
 def fetch(url, pid):
@@ -229,6 +251,9 @@ def refresh(cat, only, sizes, path):
             line = f"{p['id']}  {p['name']}  {p['w']}x{p['d']}x{p['h']} -> {r3(w)}x{r3(d)}x{r3(h)}"
             if sizes: p['w'], p['d'], p['h'] = r3(w), r3(d), r3(h); changed += 1
             moved.append(line)
+        if p['kind'] == 'cot':
+            c = cot_measures(got['rows'], got['page'])
+            if c != p.get('cot'): note = (note + '; ' if note else '') + f"cot {p.get('cot')} -> {c}"; p['cot'] = c; changed += 1
         print('OK   ', p['id'], p['name'][:50], note or ('' if got['price'] else '(no price on the page)'))
     print(f'\n{changed} changes.')
     if moved: print(f"\nSizes the pages give differently ({'taken' if sizes else 'not taken; --sizes takes them'}):\n  " + '\n  '.join(moved))
@@ -265,6 +290,7 @@ def add(cat, kind, ids):
         p = {'id': 'ikea-' + s['id'], 'kind': kind, 'name': name, 'w': r3(w), 'd': r3(d), 'h': r3(h), 'color': colour(kind, s.get('validDesignText')),
              'price': float(price), 'url': s['pipUrl']}
         if s.get('itemMeasureReferenceText'): p['about'] = s['itemMeasureReferenceText']
+        if kind == 'cot': p['cot'] = cot_measures(got['rows'], got['page'])
         at = max((i for i, q in enumerate(cat['products']) if q['kind'] == kind), default=len(cat['products']) - 1)
         cat['products'].insert(at + 1, p); have.add(p['id']); added += 1
         print('ADD  ', p['id'], name[:50], f"{p['w']}x{p['d']}x{p['h']}", p['price'], p['color'])

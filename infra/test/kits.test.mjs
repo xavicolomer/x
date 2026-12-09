@@ -27,13 +27,13 @@ this.__k = { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePo
   screwSpots, screwZ, partDrawings, cleanPartHoles, dragShelf, dragRow, designIds, cleanLayout, solveRows, rowMin, boardFrame, toPart, fromPart, holeMeets,
   kitLoads, kallaxKit, pieceKit, designChecks, designCtx, lidStays, hwLid, lidWell,
   productKit, modelKit, viewKit, cleanCatalogProduct, cleanStructures, cleanVendor, allProducts, catalogueChanged, S,
-  doorLeaves, hangFits, railSpace, layCells, RAIL_DROP };`, ctx);
+  doorLeaves, hangFits, railSpace, layCells, RAIL_DROP, cotLayout, cleanCot, cleanProduct, COT_DEPTH };`, ctx);
 const { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose, shopLines } = ctx.__k;
 const { cleanFinishLayers, finishPreset, finishPresetOf, finishColor, cleanMake, tinsFor, cleanRange, rangeProducts, TYPES, SHOP_SEEDS, finishLines } = ctx.__k;
 const { screwSpots, screwZ, partDrawings, cleanPartHoles, dragShelf, dragRow, designIds, cleanLayout, solveRows, rowMin, boardFrame, toPart, fromPart, holeMeets } = ctx.__k;
 const { kitLoads, pieceKit, designChecks, designCtx, lidStays, hwLid, lidWell } = ctx.__k;
 const { productKit, modelKit, viewKit, cleanCatalogProduct, cleanStructures, cleanVendor, allProducts, catalogueChanged } = ctx.__k;
-const { doorLeaves, hangFits, railSpace, layCells, RAIL_DROP } = ctx.__k;
+const { doorLeaves, hangFits, railSpace, layCells, RAIL_DROP, cotLayout, cleanCot, cleanProduct, COT_DEPTH } = ctx.__k;
 const plain = (x) => JSON.parse(JSON.stringify(x));             // the vm's arrays and objects are another realm's
 const basic = (id, extra = {}) => ({ ...BASICS.find(b => b.id === id), ...extra });
 const NL = (p) => hwRunner(pieceDesign(p), 0.018, 0.003).len;          // Kobo's basic boards: 18 mm pine, 3 mm hardboard
@@ -1174,4 +1174,33 @@ test('design: columns that don\'t fit and a rail too low are said; Kobo won\'t c
   assert.ok(ctx2(splitP({ base: { type: 'none' }, rows: [{ h: '1fr', fill: 'cells', cells: [{ w: 0.9, fill: 'open' }, { w: '1fr', fill: 'open' }] }] })).includes('cells-fit'));
   assert.ok(ctx2(splitP({ base: { type: 'none' }, rows: [{ h: '1fr', fill: 'open', rail: true }, { h: '1fr', fill: 'open' }] })).includes('rail-short'));
   assert.ok(!ctx2(basic('dresser')).includes('split-cut'), 'Kobo’s own pieces, as they were');
+});
+
+/* Cots, drawn from their official measures only (engine.js, cotLayout): IKEA's pages give each one's size, the bed it takes, the clear
+   height under it, the mattress IKEA pairs it with, and for some the gap between the bars and a drawer's inside; EN 716-1:2017 gives
+   the least depth from the mattress's top to the top of the sides. */
+const r6 = (x) => Math.round(x * 1e6) / 1e6;
+const ikeaCot = (id) => {
+  const v = cleanVendor(SHOP_SEEDS['ikea-es'], 'ikea-es'), p = v.products.find(q => q.id === id);
+  return cleanProduct({ kind: 'cot', name: p.name, ...TYPES.cot.view(p, () => null) });       // through the catalogue, then placed in a room
+};
+test("IKEA's cots keep their official measures through the catalogue and into a room", () => {
+  const sniglar = ikeaCot('ikea-30248537'), myllra = ikeaCot('ikea-90483584'), smagora = ikeaCot('ikea-50461230');
+  assert.deepEqual(plain([sniglar.w, sniglar.d, sniglar.h, sniglar.cot]), [1.24, 0.66, 0.8, { bed: [0.6, 1.2], under: 0.14, gap: null, mattress: 0.05, drawer: null }]);
+  assert.deepEqual(plain(myllra.cot), { bed: [0.6, 1.2], under: 0.07, gap: 0.052, mattress: 0.08, drawer: [0.95, 0.51] });
+  assert.equal(smagora.cot.gap, 0.055);
+  assert.equal(cleanCot({ bed: [0.6], under: -1, gap: 2, mattress: 'thick' }), null);            // nothing it can trust
+  assert.equal(cleanProduct({ kind: 'bed', cot: { under: 0.1 } }).cot, undefined);              // only a cot has one
+});
+test('a cot is drawn from those measures: its frame from its size less its bed, its mattress 500 mm under the top', () => {
+  const L = cotLayout(ikeaCot('ikea-30248537'));                                                // SNIGLAR, 124 × 66 × 80, its bed 60 × 120
+  assert.deepEqual([L.fx, L.fz, L.inL, L.inW].map(r6), [0.02, 0.03, 1.2, 0.6]);
+  assert.deepEqual([L.mattress.top, L.mattress.t, L.baseTop, L.rail0].map(r6), [0.3, 0.05, 0.25, 0.14]);
+  assert.ok(0.8 - L.mattress.top >= COT_DEPTH - 1e-9);
+  for (const row of [L.long, L.short]) assert.ok(row.gap <= 0.065 && row.gap > 0.045, `gap ${row.gap}`);
+  assert.ok(cotLayout(ikeaCot('ikea-50461230')).long.gap <= 0.055);                            // SMÅGÖRA's own gap
+  const M = cotLayout(ikeaCot('ikea-90483584'));                                                // MYLLRA: a drawer under the base
+  assert.deepEqual([M.rail0, M.drawer.y0, M.drawer.y1].map(r6), [0.32, 0.07, 0.32]);
+  const k = cotLayout(basic('cot'));                                                            // Kobo's own: the bed in its name, no mattress known
+  assert.deepEqual([k.inL, k.inW, k.mattress, r6(k.baseTop)], [1.2, 0.6, null, 0.3]);
 });

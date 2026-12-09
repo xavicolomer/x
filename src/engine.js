@@ -368,24 +368,51 @@ function buildBed(p) {
   for (let i = 0; i < np; i++) put(g, rbox(pw - 0.06, 0.13, 0.4, 0.06, M.pillow), -w / 2 + 0.1 + pw / 2 + i * pw, baseH + mat + 0.06, -d / 2 + 0.33);
   return g;
 }
+/* A cot, from its official measures only (p.cot, cleanCot in app-data.js: its shop's page, tools/fetch_ikea.py; docs/CATALOG.md, "Cots").
+   Its size (w its length, d its width, h its height) and the bed it takes (cot.bed, [width, length]; else the size in its name or its
+   shop's line, "60 × 120"; else 60 × 120, the bed every cot in Kobo's catalogue takes) leave the frame: (size − bed) ÷ 2 at the ends
+   (fx) and the sides (fz), the posts' section and the rails' depth (COT_FRAME_MIN when a shop's sizes leave less). Nobody publishes a
+   rail's height, a bar's thickness or the base's, so they come from that frame: rails as tall as its thicker side, bars and the base
+   as thick as its thinner one. Rows of square bars run round all four sides between the rails, the fewest whose gaps aren't wider than
+   the cot's own (cot.gap), else COT_GAP_MAX. The base is in its lowest position, its mattress (cot.mattress, the one its shop pairs it
+   with: bed-sized) topping out COT_DEPTH under the top, the least EN 716-1:2017 allows (clause 4.4.8.2, from the top of the thickest
+   mattress the cot takes); with no mattress known, none is drawn and the base's top is there. The bottom rail's underside is at the
+   clear height under the cot (cot.under) when that's under the base, else just under the base; a cot with a drawer (cot.drawer) has
+   it just under the base, and the drawer's box fills the frame from the clear height up to it. Pure numbers, in metres, from the
+   cot's centre on the floor: the tests check them. The mattress takes the inside's size, which is the bed's unless a shop's sizes
+   leave less. */
+const COT_DEPTH = 0.5, COT_GAP_MAX = 0.065, COT_FRAME_MIN = 0.01, COT_BED = [0.6, 1.2];
+function cotLayout(p) {
+  const c = p.cot || {}, named = /(\d{2,3})\s*[x×]\s*(\d{2,3})/.exec(`${p.name || ''} ${p.about || ''}`);
+  const bed = c.bed || (named ? [named[1] / 100, named[2] / 100] : COT_BED);
+  const fx = Math.max(COT_FRAME_MIN, (p.w - bed[1]) / 2), fz = Math.max(COT_FRAME_MIN, (p.d - bed[0]) / 2);
+  const inL = p.w - 2 * fx, inW = p.d - 2 * fz, rail = Math.max(fx, fz), bar = Math.min(fx, fz), baseT = bar;
+  const mattress = c.mattress ? { t: c.mattress, top: p.h - COT_DEPTH } : null;
+  const baseTop = Math.max(baseT, mattress ? mattress.top - mattress.t : p.h - COT_DEPTH);
+  const snug = baseTop - baseT - rail, clear = typeof c.under === 'number' ? c.under : null;   // snug: the bottom rail right under the base
+  const rail0 = Math.max(0, clear !== null && !c.drawer ? Math.min(clear, snug) : snug);
+  const drawer = c.drawer && clear !== null && clear < rail0 ? { y0: clear, y1: rail0 } : null;
+  const most = c.gap || COT_GAP_MAX;
+  const row = (span) => { const n = Math.max(1, Math.ceil((span - most) / (bar + most))); return { n, gap: (span - n * bar) / (n + 1) }; };
+  return { fx, fz, bed, inL, inW, rail, bar, baseT, baseTop, mattress, rail0, drawer, long: row(inL), short: row(inW) };
+}
 function buildCot(p) {
-  const { w, d, h } = p, g = new THREE.Group(), oak = wood(p.color), curve = own(oakLike(p.color, { side: THREE.DoubleSide }));
-  const rx = Math.min(0.15, w * 0.12), px = w / 2 - rx, ps = 0.045, yb = 0.16;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(g, box(ps, h, ps, oak), sx * px, h / 2, sz * (d / 2 - ps / 2));
-  for (const sx of [-1, 1]) {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, h - yb, 28, 1, true, sx > 0 ? 0 : Math.PI, Math.PI), curve);
-    m.scale.set(rx, 1, d / 2); m.position.set(sx * px, yb + (h - yb) / 2, 0); m.castShadow = m.receiveShadow = true;
-    g.add(m);
+  const L = cotLayout(p), { w, d, h } = p, g = new THREE.Group(), oak = wood(p.color);
+  const { fx, fz, inL, inW, rail, bar, rail0 } = L, barY0 = rail0 + rail, barH = h - rail - barY0;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(g, box(fx, h, fz, oak), sx * (w / 2 - fx / 2), h / 2, sz * (d / 2 - fz / 2));
+  // the long sides and the ends: a top and a bottom rail between the posts, and the bars between the rails
+  const sides = [...[-1, 1].map(s => ({ along: 'x', span: inL, deep: fz, at: s * (d / 2 - fz / 2), row: L.long })),
+    ...[-1, 1].map(s => ({ along: 'z', span: inW, deep: fx, at: s * (w / 2 - fx / 2), row: L.short }))];
+  for (const s of sides) {
+    const at = (u, y, mesh) => (s.along === 'x' ? put(g, mesh, u, y, s.at) : put(g, mesh, s.at, y, u));
+    const piece = (len, ht, dp) => (s.along === 'x' ? box(len, ht, dp, oak) : box(dp, ht, len, oak));
+    at(0, h - rail / 2, piece(s.span, rail, s.deep));
+    at(0, rail0 + rail / 2, piece(s.span, rail, s.deep));
+    if (barH > 0) for (let i = 0; i < s.row.n; i++) at(-s.span / 2 + s.row.gap * (i + 1) + bar * (i + 0.5), barY0 + barH / 2, piece(bar, barH, bar));
+    if (L.drawer) at(0, (L.drawer.y0 + L.drawer.y1) / 2, piece(s.span, L.drawer.y1 - L.drawer.y0, s.deep));
   }
-  const span = 2 * px - ps;
-  for (const sz of [-1, 1]) {
-    const z = sz * (d / 2 - 0.015);
-    put(g, box(span, 0.06, 0.03, oak), 0, yb + 0.03, z);
-    put(g, box(span, 0.05, 0.03, oak), 0, h - 0.025, z);
-    const n = Math.max(2, Math.round(span / 0.08)), sh = h - 0.05 - (yb + 0.06);
-    for (let i = 1; i < n; i++) put(g, box(0.026, sh, 0.026, oak), -span / 2 + i * span / n, yb + 0.06 + sh / 2, z);
-  }
-  put(g, rbox(2 * px + rx * 0.8, 0.10, d - 0.08, 0.05, M.mattress), 0, yb + 0.13, 0);
+  put(g, box(inL, L.baseT, inW, oak), 0, L.baseTop - L.baseT / 2, 0);
+  if (L.mattress) put(g, rbox(inL, L.mattress.t, inW, L.mattress.t / 4, M.mattress), 0, L.mattress.top - L.mattress.t / 2, 0);
   return g;
 }
 function buildWardrobe(p) {

@@ -353,13 +353,26 @@ function cleanLight(l) {
   const level = l && hasKey(LAMP_LEVELS, l.level) && l.level !== 'normal' ? l.level : null;
   return tone || level ? { light: { ...(tone ? { tone } : {}), ...(level ? { level } : {}) } } : {};
 }
+/* A cot's official measures, as its shop gives them (IKEA's page: tools/fetch_ikea.py, cot_measures; a vendor's in For shops), in
+   metres, each null when the shop doesn't say: the bed (mattress) it takes, [width, length]; the clear height under it; the gap between
+   its bars; how thick the mattress its shop pairs it with is; the inside of a drawer under it, [width, depth]. engine.js draws the cot
+   from them (cotLayout). Each to a tenth of a millimetre (rows in cm or mm come back with a float's noise). Null when there's none. */
+function cleanCot(c) {
+  if (!c || typeof c !== 'object') return null;
+  const r4 = (v) => Math.round(v * 1e4) / 1e4, one = (v, lo, hi) => { const x = num(v, lo, hi, null); return x === null ? null : r4(x); };
+  const pair = (a, lo, hi) => (Array.isArray(a) && a.length === 2 && one(a[0], lo, hi) !== null && one(a[1], lo, hi) !== null ? [one(a[0], lo, hi), one(a[1], lo, hi)] : null);
+  const out = { bed: pair(c.bed, 0.3, 2.5), under: one(c.under, 0, 0.6), gap: one(c.gap, 0.01, 0.15), mattress: one(c.mattress, 0.01, 0.3),
+    drawer: pair(c.drawer, 0.1, 2.5) };
+  return Object.values(out).some(v => v !== null) ? out : null;
+}
 function cleanProduct(p) {
   p = p && typeof p === 'object' ? p : {};
   const kind = KINDS[p.kind] || MATERIALS[p.kind] || p.kind === SPACE_KIND ? p.kind : 'box', make = cleanMake(p.make);      // a space to fill: spaces.js
+  const cot = kind === 'cot' ? cleanCot(p.cot) : null;
   return { kind, name: str(p.name, 80, 'Item'), w: num(p.w, 0.05, 8, 0.6), d: num(p.d, 0.05, 8, 0.6), h: num(p.h, 0.004, 4, 0.6),
     color: HEX.test(p.color || '') ? p.color : '#d4dad5', photo: ASSET.test(p.photo || '') ? p.photo : null, model: ASSET.test(p.model || '') ? p.model : null,
     price: num(p.price, 0, 1000000, null), url: safeUrl(p.url), shop: str(p.shop, 60), shopId: str(p.shopId, 80), ref: str(p.ref, 140),
-    editable: !!p.editable, ...(make ? { make } : {}) };
+    editable: !!p.editable, ...(make ? { make } : {}), ...(cot ? { cot } : {}) };
 }
 /* Shops, their products and offers: catalog.js. */
 
@@ -367,7 +380,7 @@ function cleanProduct(p) {
 const BASICS = [
   ['sofa3', 'sofa', 'Three-seat sofa', 2.1, 0.95, 0.85, '#d9d0c2'], ['armchair', 'sofa', 'Armchair', 0.85, 0.85, 0.85, '#cfc6b8'],
   ['bed160', 'bed', 'Double bed 160 × 200', 1.68, 2.1, 0.95, '#e5ded3'], ['bed90', 'bed', 'Single bed 90 × 190', 0.98, 2.0, 0.9, '#e5ded3'],
-  ['cot', 'cot', 'Cot 60 × 120', 1.26, 0.74, 0.87, '#e6c398'], ['wardrobe', 'wardrobe', 'Wardrobe', 1.5, 0.6, 2.0, '#f3f2ed'],
+  ['cot', 'cot', 'Cot 60 × 120', 1.24, 0.66, 0.8, '#e6c398'],    // the size IKEA's SNIGLAR and GULLIVER 60 × 120 cots share (their pages) ['wardrobe', 'wardrobe', 'Wardrobe', 1.5, 0.6, 2.0, '#f3f2ed'],
   ['dresser', 'dresser', 'Chest of drawers', 0.96, 0.5, 0.9, '#c29a6f'], ['night', 'dresser', 'Bedside table', 0.45, 0.4, 0.5, '#c29a6f'],
   ['bookcase', 'bookcase', 'Bookcase', 0.8, 0.3, 1.8, '#f3f2ed'], ['desk', 'table', 'Desk', 1.2, 0.6, 0.75, '#c29a6f'],
   ['dining', 'table', 'Dining table', 1.6, 0.9, 0.75, '#c29a6f'], ['chair', 'chair', 'Chair', 0.45, 0.5, 0.85, '#c29a6f'],
@@ -424,7 +437,7 @@ const TEMPLATES = {
     openings: [{ kind: 'window', wall: 'back', off: 0.21, w: 1.14, h: 1.65, y: 0.93 }, { kind: 'radiator', wall: 'back', off: 0.43, w: 0.77, h: 0.6, y: 0.12 },
       { kind: 'door', wall: 'front', off: 0.85, w: 0.82, h: 2.03 }],
     walls: { right: { layout: 'split', split: 0.9, rail: true, trim: '#eee2d3', lo: { f: { color: '#eee2d3' }, frames: true }, hi: { f: { color: '#eee2d3' }, frames: true } } },
-    items: [item('wardrobe', w / 2 - 0.75, l / 2 - 0.3, 2), item('sofa3', -w / 2 + 0.52, -0.07, 1, { name: 'Sofa bed', w: 2.0, d: 0.95 }), item('cot', w / 2 - 0.37, 0, 3),
+    items: [item('wardrobe', w / 2 - 0.75, l / 2 - 0.3, 2), item('sofa3', -w / 2 + 0.52, -0.07, 1, { name: 'Sofa bed', w: 2.0, d: 0.95 }), item('cot', w / 2 - 0.33, 0, 3),
       item('dresser', w / 2 - 0.48, -l / 2 + 0.29, 0, { d: 0.58, h: 0.92 }), item('lamp', -w / 2 + 0.18, -l / 2 + 0.28), item('rug', 0.15, -0.25)] }) },
   flat: { name: 'Two-bedroom flat', note: 'Living room, kitchen, hall, bedroom and nursery, with doors between', flat: true },
   bedroom: { name: 'Bedroom', note: 'Double bed, bedside tables, wardrobe', size: [3.6, 4.2, 2.6], make: (w, l, h) => ({ w, l, h,

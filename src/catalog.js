@@ -32,12 +32,27 @@ function specOf(p, key, unit, fallback) {
 
 /* Spec rows each type starts with. need: the editor won't save without it. */
 const dimSpecs = (h = 'Height') => [{ key: 'width', label: 'Width', unit: 'cm', need: true }, { key: 'depth', label: 'Depth', unit: 'cm', need: true }, { key: 'height', label: h, unit: 'cm', need: true }];
+/* A cot's own rows: its official measures (cleanCot in app-data.js, drawn by engine.js's cotLayout), each as its shop gives it. */
+const COT_SPECS = [{ key: 'bedWidth', label: 'Mattress width', unit: 'cm' }, { key: 'bedLength', label: 'Mattress length', unit: 'cm' },
+  { key: 'under', label: 'Clear height under it', unit: 'cm' }, { key: 'barGap', label: 'Gap between bars', unit: 'mm' },
+  { key: 'mattress', label: 'Mattress thickness', unit: 'cm' }, { key: 'drawerWidth', label: 'Drawer width inside', unit: 'cm' },
+  { key: 'drawerDepth', label: 'Drawer depth inside', unit: 'cm' }];
+const cotValues = (c) => ({ bedWidth: c.bed && c.bed[0], bedLength: c.bed && c.bed[1], under: c.under, barGap: c.gap, mattress: c.mattress,
+  drawerWidth: c.drawer && c.drawer[0], drawerDepth: c.drawer && c.drawer[1] });
+/* A cot's measures (cleanCot) as spec rows in their units, and back. */
+const cotRows = (c) => { const v = cotValues(c); return COT_SPECS.map(r => ({ key: r.key, label: r.label, unit: r.unit, value: typeof v[r.key] === 'number' ? Math.round(v[r.key] / UNITS[r.unit].to * 1e4) / 1e4 : null })); };
+function cotView(p) {
+  const m = (key) => specOf(p, key, 'm', null);
+  const cot = cleanCot({ bed: [m('bedWidth'), m('bedLength')], under: m('under'), gap: m('barGap'), mattress: m('mattress'), drawer: [m('drawerWidth'), m('drawerDepth')] });
+  return cot ? { cot } : {};
+}
 const FURNITURE_VIEW = (p) => ({ w: num(specOf(p, 'width', 'm', 0.6), 0.05, 8, 0.6), d: num(specOf(p, 'depth', 'm', 0.6), 0.05, 8, 0.6), h: num(specOf(p, 'height', 'm', 0.6), 0.004, 4, 0.6) });
 
 /* Every type of product. group: furniture is placed in rooms, wall goes on walls, floor is laid in a room. sold: units it can be sold by (first is the default).
    view(p, perUnit): what the app needs from it; perUnit(u) gives the price for one u (or null). */
 const TYPES = {
   ...Object.fromEntries(Object.entries(KINDS).map(([k, label]) => [k, { label, group: 'furniture', sold: ['piece'], specs: dimSpecs(k === 'rug' ? 'Thickness' : 'Height'), view: (p, per) => ({ ...FURNITURE_VIEW(p), price: per('piece') }) }])),
+  cot: { label: KINDS.cot, group: 'furniture', sold: ['piece'], specs: [...dimSpecs(), ...COT_SPECS], view: (p, per) => ({ ...FURNITURE_VIEW(p), price: per('piece'), ...cotView(p) }) },
   wallpaper: { label: 'Wallpaper', group: 'wall', sold: ['roll', 'm2'],
     specs: [{ key: 'repeat', label: 'Pattern repeat (width)', unit: 'cm', need: true }, { key: 'rollWidth', label: 'Roll width', unit: 'cm' }, { key: 'rollLength', label: 'Roll length', unit: 'm' },
       { key: 'mural', label: 'Mural, made to measure', options: { no: 'No', yes: 'Yes' } }],
@@ -228,7 +243,8 @@ function legacyProduct(p) {
   if (type === 'paint') { const t = p.paint || {}; specs = [row('tin', 'Tin size', t.tinL, 'L'), row('coverage', 'Covers', t.coverage, 'm2/L'), row('coats', 'Coats', t.coats, ''), row('code', 'Colour code', t.code, ''), row('finish', 'Finish', t.finish, '')]; unit = 'tin'; }
   else if (type === 'wallpaper') { const t = p.wallpaper || {}; specs = [row('repeat', 'Pattern repeat (width)', t.width, 'cm'), row('rollWidth', 'Roll width', t.rollW, 'cm'), row('rollLength', 'Roll length', typeof t.rollL === 'number' ? t.rollL / 100 : t.rollL, 'm'), row('mural', 'Mural, made to measure', t.mural ? 'yes' : 'no', '')]; unit = t.unit === 'm2' ? 'm2' : 'roll'; image = t.tile; aspect = t.aspect; }
   else if (type === 'moulding') { const t = p.moulding || {}; specs = [row('width', 'Face width', typeof t.face === 'number' ? t.face * 1000 : t.face, 'mm'), row('thickness', 'Thickness', typeof t.depth === 'number' ? t.depth * 1000 : t.depth, 'mm'), row('length', 'Strip length', t.len, 'm'), row('shape', 'Shape', t.shape, '')]; unit = 'strip'; }
-  else specs = [row('width', 'Width', p.w * 100, 'cm'), row('depth', 'Depth', p.d * 100, 'cm'), row('height', type === 'rug' ? 'Thickness' : 'Height', p.h * 100, 'cm')];
+  else specs = [row('width', 'Width', p.w * 100, 'cm'), row('depth', 'Depth', p.d * 100, 'cm'), row('height', type === 'rug' ? 'Thickness' : 'Height', p.h * 100, 'cm'),
+    ...(type === 'cot' && cleanCot(p.cot) ? cotRows(cleanCot(p.cot)) : [])];
   const product = cleanCatalogProduct({ id: p.id, type, name: p.name, about: p.about, unit, price: p.price, color: p.color, image, imageAspect: aspect, model: p.model, make: p.make, specs: specs.filter(s => s.value !== undefined && s.value !== null && !(typeof s.value === 'number' && !isFinite(s.value))) });
   return { product, offer: cleanOffer({ id: 'o-' + product.id, productId: product.id, url: p.url }) };
 }
