@@ -475,7 +475,8 @@ const surfaceFields = (p) => {
 const BASICS = [
   ['sofa3', 'sofa', 'Three-seat sofa', 2.1, 0.95, 0.85, '#d9d0c2'], ['armchair', 'sofa', 'Armchair', 0.85, 0.85, 0.85, '#cfc6b8'],
   ['bed160', 'bed', 'Double bed 160 × 200', 1.68, 2.1, 0.95, '#e5ded3'], ['bed90', 'bed', 'Single bed 90 × 190', 0.98, 2.0, 0.9, '#e5ded3'],
-  ['cot', 'cot', 'Cot 60 × 120', 1.24, 0.66, 0.8, '#e6c398'],    // the size IKEA's SNIGLAR and GULLIVER 60 × 120 cots share (their pages) ['wardrobe', 'wardrobe', 'Wardrobe', 1.5, 0.6, 2.0, '#f3f2ed'],
+  ['cot', 'cot', 'Cot 60 × 120', 1.24, 0.66, 0.8, '#e6c398'],    // the size IKEA's SNIGLAR and GULLIVER 60 × 120 cots share (their pages)
+  ['wardrobe', 'wardrobe', 'Wardrobe', 1.5, 0.6, 2.0, '#f3f2ed'],
   ['dresser', 'dresser', 'Chest of drawers', 0.96, 0.5, 0.9, '#c29a6f'], ['night', 'dresser', 'Bedside table', 0.45, 0.4, 0.5, '#c29a6f'],
   ['bookcase', 'bookcase', 'Bookcase', 0.8, 0.3, 1.8, '#f3f2ed'], ['desk', 'table', 'Desk', 1.2, 0.6, 0.75, '#c29a6f'],
   ['dining', 'table', 'Dining table', 1.6, 0.9, 0.75, '#c29a6f'], ['chair', 'chair', 'Chair', 0.45, 0.5, 0.85, '#c29a6f'],
