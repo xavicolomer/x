@@ -630,10 +630,10 @@ test('finish: how it looks: its paint’s colour, else the board’s own, a litt
   assert.deepEqual(look(preset('oiled')), { kind: 'oil', color: null });
   assert.deepEqual(look(preset('varnished')), { kind: 'varnish', color: null });
   assert.deepEqual(look(preset('bare')), { kind: 'bare', color: null });
-  // the room's colour for it: the paint's; pine's own (0xe7c895), oiled a little darker; none without a finish
+  // the room's colour for it: the paint's; pine's own (0xdfc290, its photo's average), oiled a little darker; none without a finish
   assert.equal(finishColor(withFinish(night, preset('painted', '#123456'))), '#123456');
-  assert.equal(finishColor(withFinish(night, preset('bare'))), '#e7c895');
-  assert.equal(finishColor(withFinish(night, preset('oiled'))), '#cbb083');
+  assert.equal(finishColor(withFinish(night, preset('bare'))), '#dfc290');
+  assert.equal(finishColor(withFinish(night, preset('oiled'))), '#c4ab7f');
   assert.equal(finishColor(night), null);
 });
 

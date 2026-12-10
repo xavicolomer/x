@@ -1,7 +1,8 @@
 // Builds three pages from src/:
 //   dist/kobo.html         the offline app: one self-contained file (three.js, React, MUI, fonts and the catalogues inside, no network)
 //   dist/web/index.html    the same app, deployed to AWS by infra/ (with a config.json it uses the API and Cognito). What it uses only
-//                          now and then (the shop list's PDF maker) is split out into dist/web/assets/, fetched the first time it's used
+//                          now and then (the shop list's PDF maker, the board photos) is split out into dist/web/assets/, fetched the
+//                          first time it's used
 //   dist/kobo-claude.html  the same app for claude.ai artifacts (the page content only; fonts from Google Fonts)
 // Usage: npm run build
 import { build } from 'esbuild';
@@ -59,10 +60,11 @@ ${body}${bodyEnd}
 </html>
 `;
 
-// three.js, React and MUI inside, JSX compiled, React's production build. Fonts imported by code (the PDF's) come in as base64 text.
+// three.js, React and MUI inside, JSX compiled, React's production build. Fonts imported by code (the PDF's) come in as base64 text,
+// pictures (the board photos, src/textures) as data URLs.
 // jsPDF loads html2canvas, DOMPurify and canvg only for HTML and SVG pages, which Kobo never asks it for: they stay out.
 const options = { bundle: true, format: 'esm', minify: true, write: false, target: 'es2020', legalComments: 'eof', jsx: 'automatic',
-  define: { 'process.env.NODE_ENV': '"production"' }, loader: { '.ttf': 'base64' }, external: ['html2canvas', 'dompurify', 'canvg'], logLevel: 'warning' };
+  define: { 'process.env.NODE_ENV': '"production"' }, loader: { '.ttf': 'base64', '.jpg': 'dataurl' }, external: ['html2canvas', 'dompurify', 'canvg'], logLevel: 'warning' };
 // One file for the offline app and claude.ai: what the code imports only when it's needed (import()) is folded into it.
 const out = await build({ ...options, stdin: { contents: source, resolveDir: SRC, loader: 'jsx', sourcefile: 'kobo.jsx' } });
 const bundle = safe(out.outputFiles[0].text);

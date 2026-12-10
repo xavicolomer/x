@@ -165,19 +165,32 @@ function tileTexture(tile) {
   t.repeat.set(1 / rw, 1 / rh);
   texCache.set(key, t); return t;
 }
-/* Boards as they come from the shop (BOARD_MATERIALS), for How it's made's Textured and Real looks: a colour, and a white canvas the
-   colour tints, laid along each board's long side in metres (asmGrainUV, assembly.jsx; one repeat = 50 cm). Pine and plywood have
-   grain (pine stronger, with a few knots), MDF and hardboard a fine fleck, OSB its flakes, melamine none. Made once, on first use,
-   never disposed: they're shared by every guide. */
+/* Boards as they come from the shop (BOARD_MATERIALS), for How it's made's Textured and Real looks and the Catalogue's cards: a
+   photo of the board (a CC0 scan, src/textures, CREDITS.md there), laid along each board's long side in metres (asmGrainUV,
+   assembly.jsx), `photo` metres to a repeat (the scan's own size); its colour is the photo's average, which the room and finishColor
+   use. Until the photos come (boardPhotos: a module of their own, fetched on the web the first time a board is drawn) and where they
+   can't, a canvas drawn in the board's colour stands in: pine and plywood with grain (pine stronger, with a few knots), MDF and
+   hardboard a fine fleck, OSB its flakes. Melamine has neither. Made once, on first use, never disposed: shared by every guide. A
+   texture carries its board's colour, so what's drawn with one is white (boardTint). */
 const BOARD_LOOK = {
-  pine: { color: 0xe7c895, rough: 0.7, grain: [26, 0.07, 0.2, 'rgba(150, 96, 44, A)'], knots: 3 },
-  plywood: { color: 0xecdab8, rough: 0.66, grain: [31, 0.04, 0.12, 'rgba(140, 100, 60, A)'] },
-  mdf: { color: 0xbe9f7c, rough: 0.85, fleck: [7, 0.09] },
-  hardboard: { color: 0x8e6c4c, rough: 0.8, fleck: [9, 0.07] },
-  osb: { color: 0xcfa86d, rough: 0.9, flakes: 11 },
+  pine: { color: 0xdfc290, rough: 0.7, photo: 1, grain: [26, 0.07, 0.2, 'rgba(150, 96, 44, A)'], knots: 3 },
+  plywood: { color: 0xe7cea6, rough: 0.66, photo: 0.5, grain: [31, 0.04, 0.12, 'rgba(140, 100, 60, A)'] },
+  mdf: { color: 0xbd9f7b, rough: 0.85, photo: 0.5, fleck: [7, 0.09] },
+  hardboard: { color: 0x8e6b4b, rough: 0.8, photo: 0.5, fleck: [9, 0.07] },
+  osb: { color: 0xc7a26f, rough: 0.9, photo: 2.51, flakes: 11 },
   melamine: { color: 0xf1f0ec, rough: 0.35 },
 };
-const boardTexCache = new Map();
+const boardTexCache = new Map(), boardPhotoFns = new Set();
+let boardPhotoP = null;
+/* The photos, loaded once: { [kind]: a data URL }, or {} when the module can't be fetched (the canvases stay). */
+function boardPhotos() {
+  if (!boardPhotoP) boardPhotoP = import('./textures/boards.js').then(m => m.BOARD_PHOTOS || {}).catch(() => ({}));
+  return boardPhotoP;
+}
+/* What to call when a photo has replaced a canvas (the guide draws again); gives back what takes it off. */
+function onBoardPhotos(fn) { boardPhotoFns.add(fn); return () => boardPhotoFns.delete(fn); }
+/* The colour a board's material is drawn in over its texture: white, as the texture carries the colour; a board with none, its own. */
+const boardTint = (kind) => (boardTexture(kind) ? 0xffffff : (BOARD_LOOK[kind] || BOARD_LOOK.pine).color);
 function boardTexture(kind) {
   if (boardTexCache.has(kind)) return boardTexCache.get(kind);
   const L = BOARD_LOOK[kind] || BOARD_LOOK.pine, N = 512;
@@ -185,7 +198,7 @@ function boardTexture(kind) {
   if (L.grain || L.fleck || L.flakes) {
     const c = document.createElement('canvas'); c.width = c.height = N;
     const x = c.getContext('2d');
-    x.fillStyle = '#ffffff'; x.fillRect(0, 0, N, N);
+    x.fillStyle = '#' + L.color.toString(16).padStart(6, '0'); x.fillRect(0, 0, N, N);
     if (L.grain) {                                     // streaks along the board, drawn twice where they cross the seam so it tiles
       const [seed, a0, a1, ink] = L.grain, rnd = seeded(seed);
       for (let i = 0; i < 170; i++) {
@@ -220,6 +233,15 @@ function boardTexture(kind) {
     }
     t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(2, 2);
+    if (typeof renderer !== 'undefined' && renderer) t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    // the photo in the canvas's place: the GPU's copy is let go first (dispose), as a renderer gives a texture storage of its first
+    // size for good and the photo can be bigger (the pine's 1024 px); the next draw uploads it again, the same object to every material
+    if (L.photo) boardPhotos().then(P => {
+      if (!P[kind]) return;
+      const img = new Image();
+      img.onload = () => { t.dispose(); t.image = img; t.repeat.set(1 / L.photo, 1 / L.photo); t.needsUpdate = true; for (const fn of boardPhotoFns) fn(kind); };
+      img.src = P[kind];
+    });
   }
   boardTexCache.set(kind, t);
   return t;

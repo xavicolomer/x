@@ -57,7 +57,7 @@ Deployed on 2026-12-04 but switched off: there is no DeepSeek key for Kobo in Pa
 
 Live since 2026-12-04:
 
-- How it's made in three looks: Drawing (the booklet, as before), Textured (each part in the board it's cut from: pine, plywood, MDF, hardboard, OSB or melamine, the grain along its length, the runners and handles metal) and Real (the finished piece in its colour, under soft light with a shadow, like a product photo; no letters). Together and Apart work in all three. A piece with drawers has "Open the drawers", and a tap on one drawer opens or shuts just that one: each slides out as far as its runners reach, the runners' inner rails sliding with it.
+- How it's made in three looks: Drawing (the booklet, as before), Textured (each part in the board it's cut from, photographed: pine glued up in strips, birch plywood, MDF, hardboard, OSB or melamine, the grain along its length, the runners and handles metal) and Real (the finished piece in its colour, under soft light with a shadow, like a product photo; no letters). Together and Apart work in all three. A piece with drawers has "Open the drawers", and a tap on one drawer opens or shuts just that one: each slides out as far as its runners reach, the runners' inner rails sliding with it.
 - A published piece's maker adds up to six photos of it, shown under Photos on its page and in its About tab. Each is checked automatically (Amazon Rekognition) before anyone sees it, and refused with nudity, violence or other things Kobo won't show, or with a person in it. The check is strict for now, by the owner's choice, and a refused picture is deleted and its maker told, beside its thumbnail, what the check saw and how to take it again.
 
 Live since 2026-12-04 evening (d9b4801):
@@ -78,7 +78,7 @@ Live since 2026-12-04, night (84fa7a9):
 
 Live since 2026-12-04, late night:
 
-- How it's made's Shopping list reads like the Room tree: each line's tick box, then its picture (a board or a moulding drawn to its proportions, the shop's photo of a piece, else its icon), and a cart at the end. With one place to buy it the cart opens it; with several (a part on Amazon and on its maker's own page) it opens a menu of them, each saying how it's sold there.
+- How it's made's Shopping list reads like the Room tree: each line's tick box, then its picture (a board drawn to its proportions in a photo of its material, a moulding to its proportions, the shop's photo of a piece, else its icon), and a cart at the end. With one place to buy it the cart opens it; with several (a part on Amazon and on its maker's own page) it opens a menu of them, each saying how it's sold there.
 
 Live since 2026-12-04, late night (a617c1d):
 

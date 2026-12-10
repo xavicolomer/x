@@ -23,16 +23,29 @@ const catLenHint = 'Type it in inches, or in feet and inches: 141, 11′ 9″ or
 const CAT_VIEW_NAMES = { photo: 'Photo', '3q': '3D', side: 'Side', top: 'Top', front: 'Front' };
 
 /* ---------- Drawings of boards and mouldings ---------- */
-const CAT_BOARD_COLOURS = { pine: '#e8cf9e', plywood: '#ead8b4', mdf: '#c9a57a', melamine: '#efede7', osb: '#d3b27b', hardboard: '#a8805a' };
-/* A sheet seen from the front, to its proportions, its edge below it as thick as it is (drawn thicker, so a 3 mm one shows). */
+/* The board photos (boardPhotos, finish.js) once they've come: null until then, and for good where they can't be fetched ({}). */
+function useBoardPhotos() {
+  const [P, setP] = useState(null);
+  useEffect(() => { let on = true; boardPhotos().then(x => { if (on) setP(x); }); return () => { on = false; }; }, []);
+  return P;
+}
+/* A sheet seen from the front, to its proportions, its edge below it as thick as it is (drawn thicker, so a 3 mm one shows): its
+   board's photo at the photo's own size (BOARD_LOOK's photo, in metres), so a sheet of OSB shows one scan and one of pine two
+   and a half across, as the guide lays them; its colour, with a hint of grain, until the photo comes. Each drawing has its own pattern id, as
+   SVG ids are shared by the whole page. */
+let catBoardN = 0;
 function BoardSvg({ b }) {
+  const id = useRef('cat-board-' + (++catBoardN)).current, P = useBoardPhotos();
   const k = Math.min(96 / b.len, 52 / b.wid), w = b.len * k, h = b.wid * k, x = 60 - w / 2, y = 35 - h / 2, t = Math.max(2.5, Math.min(7, b.thick * 330));
-  const col = CAT_BOARD_COLOURS[b.material] || '#e8cf9e', grain = b.material === 'pine' || b.material === 'plywood' || b.material === 'osb';
+  const L = BOARD_LOOK[b.material] || BOARD_LOOK.pine, col = '#' + L.color.toString(16).padStart(6, '0');
+  const pic = P && L.photo && P[b.material], tile = (L.photo || 0.5) * k, fill = pic ? `url(#${id})` : col;
+  const grain = !pic && (b.material === 'pine' || b.material === 'plywood' || b.material === 'osb');
   return (
     <svg viewBox="0 0 120 75" width="80%" height="80%" aria-hidden="true">
-      <rect x={x} y={y + h} width={w} height={t} fill={col} stroke={K.line} />
+      {pic && <defs><pattern id={id} patternUnits="userSpaceOnUse" x={x} y={y} width={tile} height={tile}><image href={pic} width={tile} height={tile} preserveAspectRatio="none" /></pattern></defs>}
+      <rect x={x} y={y + h} width={w} height={t} fill={fill} stroke={K.line} />
       <rect x={x} y={y + h} width={w} height={t} fill="#000" opacity=".14" />
-      <rect x={x} y={y} width={w} height={h} fill={col} stroke={K.line} />
+      <rect x={x} y={y} width={w} height={h} fill={fill} stroke={K.line} />
       {grain && [0.28, 0.52, 0.76].map(f => <path key={f} d={`M${x + 4} ${y + h * f} q${w * 0.3} -3 ${w * 0.55} 0 t${w * 0.4} 0`} fill="none" stroke="#000" strokeOpacity=".1" />)}
     </svg>
   );

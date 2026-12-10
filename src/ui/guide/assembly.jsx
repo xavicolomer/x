@@ -36,23 +36,23 @@ function asmGrainUV(geo) {
   uv.needsUpdate = true;
 }
 /* The board a piece is cut from, as the guide draws it (BOARD_LOOK, boardTexture in finish.js): the main board, or the back's for what's
-   cut from the back board (thin); paints: whether the piece's colour goes on it as paint (MDF, melamine, a frame's moulding) or as a
+   cut from the back board (thin); tint, the colour its material is drawn in over its texture (boardTint); paints: whether the piece's colour goes on it as paint (MDF, melamine, a frame's moulding) or as a
    stain into the grain. */
 function asmBoardOf(kit, thin) {
   const main = kit.boards && kit.boards.main ? kit.boards.main.board.material : kit.wall ? 'pine' : 'melamine';
   const kind = thin ? (kit.boards && kit.boards.back ? kit.boards.back.board.material : 'hardboard') : main;
-  return { kind, L: BOARD_LOOK[kind] || BOARD_LOOK.pine, tex: boardTexture(kind), paints: !!kit.wall || main === 'mdf' || main === 'melamine' };
+  return { kind, L: BOARD_LOOK[kind] || BOARD_LOOK.pine, tex: boardTexture(kind), tint: boardTint(kind), paints: !!kit.wall || main === 'mdf' || main === 'melamine' };
 }
 /* A board in Real as its work leaves it (look: a stack's end, or a stage of a part's timeline, processes.js): painted flat in its colour,
    a primer's white, covered in its film or fabric, the board oiled (a little darker, a soft sheen), varnished (a harder one) or bare;
    null, the board as it comes; room, the piece's colour (painted, or stained into the grain: B.paints); bought, a product's own colour
    and surface. B: asmBoardOf. Made new each time: its caller disposes it (the board's texture is shared and stays). */
 function asmWorkMat(look, B) {
-  if (!look) return new THREE.MeshStandardMaterial({ color: B.L.color, map: B.tex, roughness: B.L.rough });
+  if (!look) return new THREE.MeshStandardMaterial({ color: B.tint, map: B.tex, roughness: B.L.rough });
   if (look.kind === 'paint' || look.kind === 'primer') return std(look.color, look.kind === 'primer' ? 0.8 : 0.5);
   if (look.kind === 'film' || look.kind === 'fabric' || look.kind === 'bought') return surfaceMat(look.surface, look.color, (c) => std(c, look.kind === 'bought' ? 0.6 : 0.5), look.tile);
   if (look.kind === 'room') return B.paints ? std(look.color, 0.5) : oakLike(look.color);
-  return new THREE.MeshStandardMaterial({ color: look.kind === 'oil' ? new THREE.Color(B.L.color).multiplyScalar(0.88) : B.L.color, map: B.tex,
+  return new THREE.MeshStandardMaterial({ color: look.kind === 'oil' ? new THREE.Color(B.tint).multiplyScalar(0.88) : B.tint, map: B.tex,
     roughness: look.kind === 'varnish' ? 0.3 : look.kind === 'oil' ? 0.5 : B.L.rough });
 }
 /* A piece's materials in Textured and in Real (kits.js gives each piece its role, and thin for what's cut from the back board):
@@ -67,8 +67,8 @@ function asmWorkMat(look, B) {
    Made for each kit (into mats, disposed with it); the board textures are shared (boardTexture, finish.js). */
 function asmLookMats(kit, pc, mats) {
   const mk = (m) => { mats.push(m); return m; }, fin = kit.finish || '#f3f2ed', role = pc.whole ? 'whole' : pc.role || 'carcass';
-  const B = asmBoardOf(kit, pc.thin), L = B.L, tex = B.tex;
-  const raw = () => ({ textured: mk(new THREE.MeshLambertMaterial({ color: L.color, map: tex })), real: mk(asmWorkMat(null, B)) });
+  const B = asmBoardOf(kit, pc.thin), tex = B.tex;
+  const raw = () => ({ textured: mk(new THREE.MeshLambertMaterial({ color: B.tint, map: tex })), real: mk(asmWorkMat(null, B)) });
   const W = kit.work, si = W ? stackFor(W.stacks, { key: pc.key, role }) : -1;
   const look = W ? (si >= 0 ? W.ends[si].look : null) : kit.finishing && kit.finishing.look;
   const finished = () => mk(asmWorkMat(look || { kind: 'room', color: fin }, B));
@@ -100,9 +100,9 @@ function asmLookMats(kit, pc, mats) {
       return { drawing: own(new THREE.MeshLambertMaterial({ color: 0xf6f4ef })), textured: own(new THREE.MeshLambertMaterial({ color: 0xdedcd7 })),
         real: own(new THREE.MeshStandardMaterial({ color: 0xf1f0ec, roughness: 0.35, emissiveIntensity: 2.4 })) }; }
     case 'whole': return { textured: mk(new THREE.MeshLambertMaterial({ color: fin })), real: mk(std(fin, 0.5)) };
-    case 'leg': { const pine = boardTexture('pine');
-      return { textured: mk(new THREE.MeshLambertMaterial({ color: BOARD_LOOK.pine.color, map: pine })),
-        real: look && look.kind === 'paint' ? mk(std(look.color, 0.5)) : look ? mk(new THREE.MeshStandardMaterial({ color: BOARD_LOOK.pine.color, map: pine, roughness: 0.55 })) : mk(oakLike(fin)) }; }
+    case 'leg': { const pine = boardTexture('pine'), tint = boardTint('pine');
+      return { textured: mk(new THREE.MeshLambertMaterial({ color: tint, map: pine })),
+        real: look && look.kind === 'paint' ? mk(std(look.color, 0.5)) : look ? mk(new THREE.MeshStandardMaterial({ color: tint, map: pine, roughness: 0.55 })) : mk(oakLike(fin)) }; }
     // the back and the drawers' boxes are drawn finished when a stack names them, or the finish's own rule counts them (finishFaces)
     case 'box': case 'back': return look && partTakesWork(W ? W.stacks : [], si, role, pc.key) ? { textured: raw().textured, real: finished() } : raw();
     default: return { textured: raw().textured, real: finished() };
@@ -245,6 +245,8 @@ function asmHow(pc, st) {
 }
 /* Which way a piece goes apart: its own move, or in All, where a fixing rides with its panel (a dowel in the panel it's tapped into). */
 const asmApartBy = (pc, st) => (!st.step && pc.all ? pc.all : pc.move);
+// a board's photo has come and replaced its drawn stand-in (boardTexture, finish.js): the guide open is drawn again to show it
+onBoardPhotos(() => asmDraw());
 function asmDraw() {
   const A = asm, st = asmState; if (!A || !st || !A.el) return;
   const dash = [], W = A.el.clientWidth, H = A.el.clientHeight;
