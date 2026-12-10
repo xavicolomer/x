@@ -1,0 +1,680 @@
+{
+  "id": "board-saws",
+  "tool": "saw",
+  "icon": "slice",
+  "checked": "2026-12-10",
+  "en": {
+    "slug": "board-saws",
+    "title": "Saws for cutting boards",
+    "short": "Plunge saws, circular saws and jigsaws for cutting 18 mm sheets, and when to let the shop do it.",
+    "intro": "Every part in a Kobo cabinet is a rectangle cut from a 2440 × 1220 mm sheet, and a cabinet only goes together square if its parts are cut straight and to size. You can have the shop cut them, or cut them at home with one of these: a plunge saw on a rail, a circular saw against a straight edge, or a jigsaw for curves and cut-outs.",
+    "verdict": "If your parts are plain rectangles, have the shop cut the boards: its panel saw is straighter than anything here, and Kobo’s cut plan is ready to take with you. To cut at home, the Einhell TE-PS 165 on its guide rail is the most a home workshop needs; the Bosch GKT 55 GCE is the step up, with a speed you can turn down for plywood. The circular saw cuts as straight as the edge you clamp to the board, and the jigsaw is for curves, holes and trimming, not long straight cuts. Where there’s no socket, the Makita DSP600ZJ runs on the same rails on two 18 V batteries."
+  },
+  "es": {
+    "slug": "sierras-para-tableros",
+    "title": "Sierras para cortar tableros",
+    "short": "Sierras de incisión, circulares y de calar para cortar tableros de 18 mm, y cuándo dejar que corte la tienda.",
+    "intro": "Cada pieza de un mueble de Kobo es un rectángulo cortado de un tablero de 2440 × 1220 mm, y un mueble solo queda a escuadra si sus piezas están cortadas rectas y a medida. Puedes pedir que te las corten en la tienda o cortarlas en casa con una de estas: una sierra de incisión sobre carril, una circular contra una regla o una de calar para curvas y huecos.",
+    "verdict": "Si tus piezas son rectángulos simples, pide que te corten los tableros en la tienda: su seccionadora corta más recto que cualquiera de estas, y el plan de corte de Kobo está listo para llevarlo. Para cortar en casa, la Einhell TE-PS 165 sobre su carril es todo lo que necesita un taller doméstico; la Bosch GKT 55 GCE es el paso siguiente, con una velocidad que puedes bajar para el contrachapado. La circular corta tan recto como la regla que fijes al tablero, y la de calar es para curvas, huecos y recortes, no para cortes largos y rectos. Donde no hay enchufe, la Makita DSP600ZJ usa los mismos carriles con dos baterías de 18 V."
+  },
+  "matters": [
+    {
+      "en": "Straightness comes from a guide, not from power. A jigsaw blade bends and wanders over a 1.2 m cut. A circular or plunge saw cuts straighter, and on a guide rail or against a clamped straight edge, straighter still.",
+      "es": "La línea recta depende de la guía, no de la potencia. La hoja de una sierra de calar se dobla y se desvía en un corte de 1,2 m. Una sierra circular o de incisión corta más recto, y sobre un carril o contra una regla fijada con sargentos, más todavía."
+    },
+    {
+      "en": "Every saw here cuts deeper than 18 mm, so depth only matters for thicker wood later.",
+      "es": "Todas las sierras de la lista cortan más de 18 mm, así que la profundidad solo importa si luego cortas madera más gruesa."
+    },
+    {
+      "en": "A plunge saw lowers its blade into the board and runs on a rail, so it leaves a cleaner edge on birch plywood. Only the Festool TS 55 FEBQ-Plus-FS comes with its rail: for the others, buy one with the saw.",
+      "es": "Una sierra de incisión baja la hoja dentro del tablero y avanza sobre un carril, así que deja un canto más limpio en el contrachapado de abedul. Solo la Festool TS 55 FEBQ-Plus-FS trae su carril: para las demás, cómpralo con la sierra."
+    },
+    {
+      "en": "Dust. MDF dust is fine and bad to breathe. Connect a vacuum to the saw’s dust outlet and wear a dust mask.",
+      "es": "El polvo. El de MDF es muy fino y malo de respirar. Conecta un aspirador a la salida de polvo de la sierra y ponte mascarilla."
+    },
+    {
+      "en": "A shop’s panel saw beats them all. It cuts a whole sheet straight and square in minutes, with no rail, no dust and no room needed at home. Take Kobo’s cut plan with you.",
+      "es": "La seccionadora de la tienda les gana a todas. Corta un tablero entero recto y a escuadra en minutos, sin carril, sin polvo y sin necesitar sitio en casa. Llévate el plan de corte de Kobo."
+    }
+  ],
+  "rows": [
+    {
+      "key": "type",
+      "en": "Kind",
+      "es": "Tipo",
+      "unit": null
+    },
+    {
+      "key": "power",
+      "en": "Power",
+      "es": "Potencia",
+      "unit": "W"
+    },
+    {
+      "key": "depth",
+      "en": "Cuts wood up to",
+      "es": "Corta madera de hasta",
+      "unit": "mm"
+    },
+    {
+      "key": "bevel",
+      "en": "Bevel",
+      "es": "Bisel",
+      "unit": "°"
+    },
+    {
+      "key": "blade",
+      "en": "Blade",
+      "es": "Hoja",
+      "unit": "mm"
+    },
+    {
+      "key": "rail",
+      "en": "Guide rail",
+      "es": "Carril guía",
+      "unit": null
+    },
+    {
+      "key": "weight",
+      "en": "Weight",
+      "es": "Peso",
+      "unit": "kg"
+    }
+  ],
+  "products": [
+    {
+      "id": "einhell-te-ps-165",
+      "name": "Einhell TE-PS 165",
+      "model": "4331300",
+      "asin": "B07GSD96RJ",
+      "listing": null,
+      "source": "https://www.einhell.de/en/p/4331300/",
+      "photo": {
+        "src": "https://d2c5rvsfjg2eub.cloudfront.net/image/208244749100/image_cog330hobh4mbcf2bbbjs8oi7m/-FJPG-FWEBP-B800",
+        "credit": "Einhell"
+      },
+      "role": "pick",
+      "specs": {
+        "type": {
+          "en": "Plunge saw",
+          "es": "De incisión"
+        },
+        "power": 1200,
+        "depth": 56,
+        "bevel": {
+          "en": "Up to 45",
+          "es": "Hasta 45"
+        },
+        "blade": 165,
+        "rail": {
+          "en": "Sold separately",
+          "es": "Se vende aparte"
+        },
+        "weight": 4.75
+      },
+      "en": {
+        "for": "Cutting your own parts at home, straight and clean, on Einhell’s rail.",
+        "kit": null,
+        "good": [
+          "It plunges into the board, so cuts can start anywhere on the sheet.",
+          "56 mm deep and 165 mm blade, with depth and bevel set without tools.",
+          "A 36 mm dust outlet for a vacuum."
+        ],
+        "bad": [
+          "Its guide rail is sold separately.",
+          "One speed only, 5,200 rpm with no load."
+        ]
+      },
+      "es": {
+        "for": "Cortar tus piezas en casa, rectas y limpias, sobre el carril de Einhell.",
+        "kit": null,
+        "good": [
+          "Entra en el tablero por incisión, así que el corte puede empezar en cualquier punto.",
+          "56 mm de corte y hoja de 165 mm, con profundidad y bisel sin herramientas.",
+          "Salida de polvo de 36 mm para un aspirador."
+        ],
+        "bad": [
+          "El carril guía se vende aparte.",
+          "Una sola velocidad, 5.200 rpm en vacío."
+        ]
+      }
+    },
+    {
+      "id": "einhell-te-cs-165",
+      "name": "Einhell TE-CS 165",
+      "model": "4331010",
+      "asin": "B00TFZFWFE",
+      "listing": null,
+      "source": "https://www.einhell.de/en/p/4331010",
+      "photo": {
+        "src": "https://d2c5rvsfjg2eub.cloudfront.net/image/208244749100/image_r21mqtkj0949f0sah8joc0r26q/-FJPG-FWEBP-B800",
+        "credit": "Einhell"
+      },
+      "role": "value",
+      "specs": {
+        "type": {
+          "en": "Circular saw",
+          "es": "Circular"
+        },
+        "power": 1200,
+        "depth": 55,
+        "bevel": null,
+        "blade": 165,
+        "rail": {
+          "en": "Sold separately",
+          "es": "Se vende aparte"
+        },
+        "weight": 3.8
+      },
+      "en": {
+        "for": "Straight cuts against a clamped straight edge, when a plunge saw is more than you need.",
+        "kit": null,
+        "good": [
+          "3.8 kg, as light as any corded circular or plunge saw here, so it’s easier to steer along a long cut.",
+          "A parallel guide for strips, and it takes Einhell’s guide rail."
+        ],
+        "bad": [
+          "It can’t plunge: every cut starts at the board’s edge.",
+          "Einhell gives no bevel angle."
+        ]
+      },
+      "es": {
+        "for": "Cortes rectos contra una regla fijada con sargentos, cuando una de incisión es más de lo que necesitas.",
+        "kit": null,
+        "good": [
+          "3,8 kg: ninguna circular ni de incisión con cable de la lista pesa menos, así que se guía mejor en un corte largo.",
+          "Tope paralelo para tiras, y admite el carril guía de Einhell."
+        ],
+        "bad": [
+          "No corta por incisión: cada corte empieza en el borde del tablero.",
+          "Einhell no da el ángulo de bisel."
+        ]
+      }
+    },
+    {
+      "id": "bosch-gkt-55-gce",
+      "name": "Bosch Professional GKT 55 GCE",
+      "model": "0601675000",
+      "asin": "B005TM2VMO",
+      "listing": null,
+      "source": "https://www.bosch-professional.com/za/en/products/gkt-55-gce-0601675000",
+      "photo": {
+        "src": "https://www.bosch-professional.com/binary/ocsmedia/optimized/750x422/o376057v54_GKT_55_GCE_sos_F4_0601675000.png",
+        "credit": "Bosch"
+      },
+      "role": "step-up",
+      "specs": {
+        "type": {
+          "en": "Plunge saw",
+          "es": "De incisión"
+        },
+        "power": 1400,
+        "depth": 57,
+        "bevel": {
+          "en": "−1 to 47",
+          "es": "−1 a 47"
+        },
+        "blade": 165,
+        "rail": {
+          "en": "Sold separately",
+          "es": "Se vende aparte"
+        },
+        "weight": 4.7
+      },
+      "en": {
+        "for": "Makers who cut sheets often and want to slow the blade down for plywood.",
+        "kit": null,
+        "good": [
+          "A speed you set from 3,600 to 6,250 rpm, slower for plywood and MDF.",
+          "1,400 W, the most power here, and 57 mm deep.",
+          "Its bevel goes past 45°, to 47°, and back to −1°."
+        ],
+        "bad": [
+          "No guide rail in the box.",
+          "4.7 kg."
+        ]
+      },
+      "es": {
+        "for": "Quien corta tableros a menudo y quiere bajar la velocidad para el contrachapado.",
+        "kit": null,
+        "good": [
+          "Velocidad regulable de 3.600 a 6.250 rpm, más lenta para contrachapado y MDF.",
+          "1.400 W, la más potente de la lista, y 57 mm de corte.",
+          "El bisel pasa de 45°, hasta 47°, y llega a −1°."
+        ],
+        "bad": [
+          "No trae carril guía.",
+          "4,7 kg."
+        ]
+      }
+    },
+    {
+      "id": "black-decker-bes602",
+      "name": "BLACK+DECKER BES602",
+      "model": "BES602-QS",
+      "asin": "B0CNS2VBF4",
+      "listing": null,
+      "source": "https://www.blackanddecker.es/producto/bes602-qs/sierra-de-calar-400w-velocidad-3000-cpm-bisel-45deg-carrera-18mm-incluye-1-hoja",
+      "photo": {
+        "src": "https://www.blackanddecker.es/EMEA/PRODUCT/IMAGES/HIRES/BES602_1.jpg",
+        "credit": "BLACK+DECKER"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For curves and cut-outs",
+        "es": "Para curvas y huecos"
+      },
+      "specs": {
+        "type": {
+          "en": "Jigsaw",
+          "es": "De calar"
+        },
+        "power": 400,
+        "depth": 65,
+        "bevel": {
+          "en": "Up to 45",
+          "es": "Hasta 45"
+        },
+        "blade": null,
+        "rail": null,
+        "weight": null
+      },
+      "en": {
+        "for": "Curves, holes and trimming: not the long straight cuts across a sheet.",
+        "kit": null,
+        "good": [
+          "It cuts curves and holes, which the circular and plunge saws can’t.",
+          "Its blade changes without tools, and its base tilts up to 45°."
+        ],
+        "bad": [
+          "A jigsaw’s blade bends, so long cuts wander and the edge needs sanding square.",
+          "One speed and 400 W: thick MDF goes slowly."
+        ]
+      },
+      "es": {
+        "for": "Curvas, huecos y recortes: no los cortes largos y rectos de un tablero.",
+        "kit": null,
+        "good": [
+          "Corta curvas y huecos, que las circulares y las de incisión no pueden.",
+          "La hoja se cambia sin herramientas, y la base se inclina hasta 45°."
+        ],
+        "bad": [
+          "La hoja de una sierra de calar se dobla: los cortes largos se desvían y el canto hay que lijarlo a escuadra.",
+          "Una velocidad y 400 W: el MDF grueso va lento."
+        ]
+      }
+    },
+    {
+      "id": "makita-sp6000j",
+      "name": "Makita SP6000J",
+      "model": "SP6000J",
+      "asin": "B00GNB13OM",
+      "listing": null,
+      "source": "https://www.makita.es/product/sp6000.html",
+      "photo": {
+        "src": "https://fi.makitamedia.com/images/3_Makita/301_machines/3011_a_GS1/30120_JPG_zoom/SP6000_C8R0.jpg",
+        "credit": "Makita"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "Plunge saw with speed control",
+        "es": "De incisión con velocidad regulable"
+      },
+      "specs": {
+        "type": {
+          "en": "Plunge saw",
+          "es": "De incisión"
+        },
+        "power": 1300,
+        "depth": 56,
+        "bevel": {
+          "en": "−1 to 48",
+          "es": "−1 a 48"
+        },
+        "blade": 165,
+        "rail": {
+          "en": "Sold separately",
+          "es": "Se vende aparte"
+        },
+        "weight": 4.1
+      },
+      "en": {
+        "for": "Cutting your own parts on a rail, with a speed you can turn down for plywood and MDF.",
+        "kit": null,
+        "good": [
+          "A speed you set from 2,200 to 6,400 rpm, slower for plywood and MDF.",
+          "56 mm deep with a 165 mm blade, and a bevel from −1° to 48°.",
+          "A soft start, an electric brake and a dust outlet for a vacuum."
+        ],
+        "bad": [
+          "Its guide rail is sold separately: Makita makes them 1,000, 1,400, 1,900 and 3,000 mm long."
+        ]
+      },
+      "es": {
+        "for": "Cortar tus piezas sobre un carril, con una velocidad que puedes bajar para el contrachapado y el MDF.",
+        "kit": null,
+        "good": [
+          "Velocidad regulable de 2.200 a 6.400 rpm, más lenta para contrachapado y MDF.",
+          "56 mm de corte con hoja de 165 mm, y bisel de −1° a 48°.",
+          "Arranque suave, freno eléctrico y salida de polvo para un aspirador."
+        ],
+        "bad": [
+          "El carril guía se vende aparte: Makita los hace de 1000, 1400, 1900 y 3000 mm."
+        ]
+      }
+    },
+    {
+      "id": "festool-ts-55-febq-plus-fs",
+      "name": "Festool TS 55 FEBQ-Plus-FS",
+      "model": "577010",
+      "asin": "B0978H83D7",
+      "listing": null,
+      "source": "https://www.festool.com/products/saws/plunge-saws/577010---ts-55-febq-plus-fs",
+      "photo": {
+        "src": "https://media.cdn.festool.io/productmedia/Images/jpg_large/53ee31c0-d915-11f1-8a78-005056b3ad01_800_600.webp",
+        "credit": "Festool"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For a saw and rail in one box",
+        "es": "Sierra y carril en una caja"
+      },
+      "specs": {
+        "type": {
+          "en": "Plunge saw",
+          "es": "De incisión"
+        },
+        "power": 1200,
+        "depth": 55,
+        "bevel": {
+          "en": "−1 to 47",
+          "es": "−1 a 47"
+        },
+        "blade": 160,
+        "rail": {
+          "en": "Included, 1,400 mm",
+          "es": "Incluido, 1400 mm"
+        },
+        "weight": 4.8
+      },
+      "en": {
+        "for": "Makers who want the saw and its guide rail in one box, with a splinter guard for clean edges.",
+        "kit": null,
+        "good": [
+          "Festool’s 1,400 mm guide rail (FS 1400/2) and a Systainer case come with it.",
+          "A splinter guard, and a speed you set from 2,000 to 5,800 rpm, slower for plywood and MDF.",
+          "Its bevel runs from −1° to 47°, with stops at 0° and 45°.",
+          "A quick-acting brake and a dust outlet for a vacuum."
+        ],
+        "bad": [
+          "4.8 kg, the heaviest of the corded plunge saws here.",
+          "Its 1,400 mm rail is shorter than a 2440 mm sheet: a full-length rip needs a longer rail or two joined."
+        ]
+      },
+      "es": {
+        "for": "Quien quiere la sierra y su carril en una sola caja, con protección antiastillas para cantos limpios.",
+        "kit": null,
+        "good": [
+          "Trae el carril guía de 1400 mm de Festool (FS 1400/2) y un maletín Systainer.",
+          "Protección antiastillas y velocidad regulable de 2.000 a 5.800 rpm, más lenta para contrachapado y MDF.",
+          "El bisel va de −1° a 47°, con topes a 0° y 45°.",
+          "Freno rápido y salida de polvo para un aspirador."
+        ],
+        "bad": [
+          "4,8 kg, la más pesada de las de incisión con cable de la lista.",
+          "El carril de 1400 mm es más corto que un tablero de 2440 mm: un corte a lo largo necesita un carril más largo o dos unidos."
+        ]
+      }
+    },
+    {
+      "id": "makita-dsp600zj",
+      "name": "Makita DSP600ZJ",
+      "model": "DSP600ZJ",
+      "asin": "B0771CWTTQ",
+      "listing": null,
+      "source": "https://www.makita.es/product/dsp600.html",
+      "photo": {
+        "src": "https://fi.makitamedia.com/images/3_Makita/301_machines/3011_a_GS1/30120_JPG_zoom/DSP600_C2L0.jpg",
+        "credit": "Makita"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For cutting without a cable",
+        "es": "Para cortar sin cable"
+      },
+      "specs": {
+        "type": {
+          "en": "Plunge saw, cordless",
+          "es": "De incisión, a batería"
+        },
+        "power": null,
+        "depth": 56,
+        "bevel": {
+          "en": "−1 to 48",
+          "es": "−1 a 48"
+        },
+        "blade": 165,
+        "rail": {
+          "en": "Sold separately",
+          "es": "Se vende aparte"
+        },
+        "weight": {
+          "en": "4.4 to 5.1",
+          "es": "4,4 a 5,1"
+        }
+      },
+      "en": {
+        "for": "Cutting sheets on a rail where there’s no socket nearby, or where a cable would catch on the board.",
+        "kit": null,
+        "good": [
+          "No cable to trail along a 2.44 m cut: it runs on two 18 V LXT batteries.",
+          "A speed you set from 2,500 to 6,300 rpm, and 56 mm deep with a 165 mm blade.",
+          "It runs on the same Makita guide rails as the SP6000J, with a bevel from −1° to 48°.",
+          "A soft start, an electric brake and a dust outlet for a vacuum."
+        ],
+        "bad": [
+          "Makita lists no batteries or charger with it, only its case.",
+          "Its guide rail is sold separately.",
+          "4.4 to 5.1 kg with its batteries, depending on which ones you fit."
+        ]
+      },
+      "es": {
+        "for": "Cortar tableros sobre un carril donde no hay enchufe cerca, o donde un cable se engancharía en el tablero.",
+        "kit": null,
+        "good": [
+          "Sin cable que arrastrar en un corte de 2,44 m: funciona con dos baterías LXT de 18 V.",
+          "Velocidad regulable de 2.500 a 6.300 rpm, y 56 mm de corte con hoja de 165 mm.",
+          "Usa los mismos carriles guía de Makita que la SP6000J, con bisel de −1° a 48°.",
+          "Arranque suave, freno eléctrico y salida de polvo para un aspirador."
+        ],
+        "bad": [
+          "Makita no incluye baterías ni cargador, solo su maletín.",
+          "El carril guía se vende aparte.",
+          "De 4,4 a 5,1 kg con las baterías, según cuáles pongas."
+        ]
+      }
+    },
+    {
+      "id": "bosch-pks-55-a",
+      "name": "Bosch PKS 55 A",
+      "model": "0603501000",
+      "asin": "B002EX2Y6E",
+      "listing": null,
+      "source": "https://www.bosch-diy.com/es/es/p/pks-55-a-0603501000",
+      "photo": {
+        "src": "https://www.bosch-diy.com/imagestorage/es-es/pks-55-a-100023251-hires-png-rgb-oneux-50261_w_800_h_418.png?imgWidth=800&imgHeight=418",
+        "credit": "Bosch"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "Circular saw that takes a rail",
+        "es": "Circular que admite carril"
+      },
+      "specs": {
+        "type": {
+          "en": "Circular saw",
+          "es": "Circular"
+        },
+        "power": 1200,
+        "depth": 55,
+        "bevel": {
+          "en": "Up to 45",
+          "es": "Hasta 45"
+        },
+        "blade": 160,
+        "rail": {
+          "en": "Sold separately",
+          "es": "Se vende aparte"
+        },
+        "weight": 4
+      },
+      "en": {
+        "for": "Straight cuts against a clamped straight edge or on Bosch’s guide rail, when a plunge saw is more than you need.",
+        "kit": null,
+        "good": [
+          "Its base has a slot for Bosch’s guide rail, and a parallel guide comes with it for strips.",
+          "A CleanSystem box catches the chips, or you can connect a vacuum.",
+          "55 mm deep with a 160 mm blade, and 4 kg."
+        ],
+        "bad": [
+          "It can’t plunge: every cut starts at the board’s edge.",
+          "One speed only, 5,600 rpm with no load."
+        ]
+      },
+      "es": {
+        "for": "Cortes rectos contra una regla fijada con sargentos o sobre el carril de Bosch, cuando una de incisión es más de lo que necesitas.",
+        "kit": null,
+        "good": [
+          "La base tiene una ranura para el carril guía de Bosch, y trae tope paralelo para tiras.",
+          "Una caja CleanSystem recoge las virutas, o puedes conectar un aspirador.",
+          "55 mm de corte con hoja de 160 mm, y 4 kg."
+        ],
+        "bad": [
+          "No corta por incisión: cada corte empieza en el borde del tablero.",
+          "Una sola velocidad, 5.600 rpm en vacío."
+        ]
+      }
+    },
+    {
+      "id": "makita-hs7601",
+      "name": "Makita HS7601",
+      "model": "HS7601",
+      "asin": "B017SQAOJK",
+      "listing": null,
+      "source": "https://www.makita.es/product/hs7601.html",
+      "photo": {
+        "src": "https://fi.makitamedia.com/images/3_Makita/301_machines/3011_a_GS1/30120_JPG_zoom/HS7601_C2L0.jpg",
+        "credit": "Makita"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For thicker wood too",
+        "es": "También para madera gruesa"
+      },
+      "specs": {
+        "type": {
+          "en": "Circular saw",
+          "es": "Circular"
+        },
+        "power": 1200,
+        "depth": 66,
+        "bevel": {
+          "en": "Up to 45",
+          "es": "Hasta 45"
+        },
+        "blade": 190,
+        "rail": {
+          "en": "With an adapter, sold separately",
+          "es": "Con un adaptador, que se vende aparte"
+        },
+        "weight": 3.8
+      },
+      "en": {
+        "for": "Straight cuts against a clamped straight edge, and thicker wood than 18 mm boards when a project needs it.",
+        "kit": null,
+        "good": [
+          "66 mm deep with a 190 mm blade, the deepest of the circular saws here.",
+          "3.8 kg, as light as any corded circular or plunge saw here.",
+          "A parallel guide and a dust nozzle come with it."
+        ],
+        "bad": [
+          "It can’t plunge: every cut starts at the board’s edge.",
+          "One speed only, 5,200 rpm with no load.",
+          "On a guide rail it needs Makita’s adapter, sold separately."
+        ]
+      },
+      "es": {
+        "for": "Cortes rectos contra una regla fijada con sargentos, y madera más gruesa que los tableros de 18 mm cuando un proyecto lo pida.",
+        "kit": null,
+        "good": [
+          "66 mm de corte con hoja de 190 mm, la que más corta de las circulares de la lista.",
+          "3,8 kg: ninguna circular ni de incisión con cable de la lista pesa menos.",
+          "Trae tope paralelo y boquilla para el polvo."
+        ],
+        "bad": [
+          "No corta por incisión: cada corte empieza en el borde del tablero.",
+          "Una sola velocidad, 5.200 rpm en vacío.",
+          "Sobre un carril guía necesita el adaptador de Makita, que se vende aparte."
+        ]
+      }
+    },
+    {
+      "id": "bosch-pst-900-pel",
+      "name": "Bosch PST 900 PEL",
+      "model": "06033A0200",
+      "asin": "B003DZ13JG",
+      "listing": null,
+      "source": "https://www.bosch-diy.com/es/es/p/pst-900-pel-06033a0200",
+      "photo": {
+        "src": "https://www.bosch-diy.com/imagestorage/es-es/pst-900-pel-100024168-hires-png-rgb-oneux-67892_w_800_h_418.png?imgWidth=800&imgHeight=418",
+        "credit": "Bosch"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For curves, with speed control",
+        "es": "Para curvas, con velocidad regulable"
+      },
+      "specs": {
+        "type": {
+          "en": "Jigsaw",
+          "es": "De calar"
+        },
+        "power": 620,
+        "depth": 90,
+        "bevel": {
+          "en": "Up to 45",
+          "es": "Hasta 45"
+        },
+        "blade": null,
+        "rail": null,
+        "weight": 2.2
+      },
+      "en": {
+        "for": "Curves, holes and cut-outs, with a speed you can turn down for MDF and plywood: not long straight cuts.",
+        "kit": null,
+        "good": [
+          "A stroke rate you set from 500 to 3,100 a minute, and a pendulum action for faster cuts.",
+          "620 W and up to 90 mm in wood, and its base tilts to 45°.",
+          "Tool-free SDS blade change, a light on the cut line, and a splinter guard in the box."
+        ],
+        "bad": [
+          "A jigsaw’s blade bends, so long cuts wander and the edge needs sanding square."
+        ]
+      },
+      "es": {
+        "for": "Curvas, huecos y recortes, con una velocidad que puedes bajar para el MDF y el contrachapado: no cortes largos y rectos.",
+        "kit": null,
+        "good": [
+          "Carreras regulables de 500 a 3.100 por minuto, y movimiento pendular para cortes más rápidos.",
+          "620 W y hasta 90 mm en madera, y la base se inclina hasta 45°.",
+          "Cambio de hoja SDS sin herramientas, luz sobre la línea de corte y protección antiastillas en la caja."
+        ],
+        "bad": [
+          "La hoja de una sierra de calar se dobla: los cortes largos se desvían y el canto hay que lijarlo a escuadra."
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,668 @@
+{
+  "id": "drill-drivers",
+  "tool": "drill",
+  "icon": "drill",
+  "checked": "2026-12-10",
+  "en": {
+    "slug": "drill-drivers",
+    "title": "Drill-drivers for making furniture",
+    "short": "Ten cordless drill-drivers for pilot holes, 4 × 40 mm screws and 35 mm hinge cups.",
+    "intro": "A drill-driver does most of the work in Kobo’s guides: pilot and clearance holes, the 4 × 40 mm screws that hold a box together, and the 35 mm cups that concealed hinges sit in. All ten do it, on 12 V or 18 V batteries. They differ in how much torque they have, how big a bit they take, what they weigh and whether a battery comes with them.",
+    "verdict": "For a first cabinet, start with the Bosch EasyDrill 18V-40: it comes with a battery and charger, has enough torque settings for screws in 18 mm boards, and takes a 35 mm Forstner bit. If you build often, or already have Bosch Professional or Makita batteries, buy the GSR 18V-55 or the DDF485 without a battery: brushless, with 55 and 50 Nm. The Einhell makes sense if you want one battery for garden and workshop tools. If you already own another maker’s 12 V or 18 V batteries, buy that maker’s drill-driver here without one."
+  },
+  "es": {
+    "slug": "taladros-atornilladores",
+    "title": "Taladros atornilladores para hacer muebles",
+    "short": "Diez taladros atornilladores a batería para agujeros guía, tornillos de 4 × 40 mm y copas de bisagra de 35 mm.",
+    "intro": "Un taladro atornillador hace casi todo el trabajo de las guías de Kobo: los agujeros guía y de paso, los tornillos de 4 × 40 mm que sujetan el cuerpo de un mueble y las copas de 35 mm donde van las bisagras ocultas. Los diez de esta comparativa lo hacen, con baterías de 12 V o de 18 V. Se diferencian en el par, en el tamaño de broca que admiten, en lo que pesan y en si traen batería.",
+    "verdict": "Para un primer mueble, empieza por el Bosch EasyDrill 18V-40: trae batería y cargador, tiene ajustes de par de sobra para tornillos en tableros de 18 mm y admite una broca Forstner de 35 mm. Si montas a menudo, o ya tienes baterías Bosch Professional o Makita, compra sin batería el GSR 18V-55 o el DDF485: sin escobillas, con 55 y 50 Nm. El Einhell tiene sentido si quieres una sola batería para herramientas de jardín y de taller. Si ya tienes baterías de 12 V o 18 V de otra marca, compra sin batería el taladro de esa marca de la lista."
+  },
+  "matters": [
+    {
+      "en": "Torque settings. A 4 × 40 mm screw in 18 mm pine or MDF needs a low setting, or the head sinks too deep or the board splits. The more settings, the finer the control: these have 13 to 24, and Metabo gives a range in Nm instead.",
+      "es": "Ajustes de par. Un tornillo de 4 × 40 mm en pino o MDF de 18 mm pide un ajuste bajo; si no, la cabeza se hunde demasiado o el tablero se abre. Cuantos más ajustes, más fino el control: estos tienen de 13 a 24, y Metabo da un margen en Nm."
+    },
+    {
+      "en": "The chuck and the biggest hole in wood. Pilot holes are small, but the 35 mm cup for a concealed hinge needs a Forstner bit and steady torque. Most 35 mm Forstner bits have a 10 mm shank, so a 10 mm chuck takes them; check yours.",
+      "es": "El portabrocas y el mayor agujero en madera. Los agujeros guía son pequeños, pero la copa de 35 mm de una bisagra oculta pide una broca Forstner y un par constante. Casi todas las Forstner de 35 mm tienen vástago de 10 mm, así que un portabrocas de 10 mm las admite; comprueba la tuya."
+    },
+    {
+      "en": "Two speeds. The low one, around 400 to 500 rpm, is for screws and big bits; the high one, around 1,550 to 2,000 rpm, is for small holes.",
+      "es": "Dos velocidades. La baja, de unas 400 a 500 rpm, es para tornillos y brocas grandes; la alta, de unas 1.550 a 2.000 rpm, para agujeros pequeños."
+    },
+    {
+      "en": "Weight, and how it’s measured. You hold it for a row of screws at a time. Makers give the weight with the battery or without it, so compare like with like.",
+      "es": "El peso, y cómo se mide. Lo sostienes durante una fila de tornillos seguida. Unos fabricantes dan el peso con batería y otros sin ella, así que compara lo mismo."
+    },
+    {
+      "en": "The battery. A bare tool needs a battery and charger bought apart, and the same battery runs that maker’s other tools. If you already own one maker’s batteries, stay with that maker.",
+      "es": "La batería. Una herramienta sin batería necesita batería y cargador aparte, y esa batería sirve para las demás herramientas de la marca. Si ya tienes baterías de una marca, quédate con ella."
+    }
+  ],
+  "rows": [
+    {
+      "key": "voltage",
+      "en": "Battery",
+      "es": "Batería",
+      "unit": "V"
+    },
+    {
+      "key": "torque",
+      "en": "Most torque",
+      "es": "Par máximo",
+      "unit": "Nm"
+    },
+    {
+      "key": "clutch",
+      "en": "Torque settings",
+      "es": "Ajustes de par",
+      "unit": null
+    },
+    {
+      "key": "chuck",
+      "en": "Chuck, up to",
+      "es": "Portabrocas, hasta",
+      "unit": "mm"
+    },
+    {
+      "key": "wood",
+      "en": "Biggest hole in wood",
+      "es": "Mayor agujero en madera",
+      "unit": "mm"
+    },
+    {
+      "key": "speed",
+      "en": "Top speed",
+      "es": "Velocidad máxima",
+      "unit": "rpm"
+    },
+    {
+      "key": "weight",
+      "en": "Weight",
+      "es": "Peso",
+      "unit": "kg"
+    },
+    {
+      "key": "motor",
+      "en": "Motor",
+      "es": "Motor",
+      "unit": null
+    }
+  ],
+  "products": [
+    {
+      "id": "bosch-easydrill-18v-40",
+      "name": "Bosch EasyDrill 18V-40",
+      "model": "06039D8072",
+      "asin": "B09PLLDCG4",
+      "listing": null,
+      "source": "https://www.bosch-diy.com/ie/en/p/easydrill-18v-40-06039d8000",
+      "photo": {
+        "src": "https://www.bosch-diy.com/imagestorage/en-ie/easydrill-18v-40-53207-hires-png-rgb-oneux-368938_w_800_h_418.png?imgWidth=800&imgHeight=418",
+        "credit": "Bosch"
+      },
+      "role": "pick",
+      "specs": {
+        "voltage": 18,
+        "torque": 40,
+        "clutch": "20 + 1",
+        "chuck": 13,
+        "wood": 30,
+        "speed": 1630,
+        "weight": {
+          "en": "1.3, with its battery",
+          "es": "1,3, con batería"
+        },
+        "motor": null
+      },
+      "en": {
+        "for": "A first drill-driver for the odd piece of furniture, ready to use out of the box.",
+        "kit": "A battery and a charger: check the listing for its size.",
+        "good": [
+          "20 torque settings and a drill setting give fine control of 4 × 40 mm screws in 18 mm boards.",
+          "Its 13 mm chuck takes a 35 mm Forstner bit for hinge cups.",
+          "1.3 kg with its battery."
+        ],
+        "bad": [
+          "40 Nm, the least here with the Einhell and the Festool, so a 35 mm bit in hardwood goes slowly.",
+          "Bosch doesn’t say whether its motor is brushless."
+        ]
+      },
+      "es": {
+        "for": "Un primer taladro atornillador para algún mueble de vez en cuando, listo para usar.",
+        "kit": "Una batería y un cargador: mira en el anuncio de qué capacidad.",
+        "good": [
+          "20 ajustes de par y uno de taladro controlan bien los tornillos de 4 × 40 mm en tableros de 18 mm.",
+          "El portabrocas de 13 mm admite una broca Forstner de 35 mm para las copas de bisagra.",
+          "1,3 kg con batería."
+        ],
+        "bad": [
+          "40 Nm, el par más bajo de la lista con el Einhell y el Festool, así que una broca de 35 mm en madera dura va lenta.",
+          "Bosch no dice si el motor es sin escobillas."
+        ]
+      }
+    },
+    {
+      "id": "einhell-te-cd-18-40-li-bl",
+      "name": "Einhell TE-CD 18/40 Li BL",
+      "model": "4513995",
+      "asin": "B09QT9MRQV",
+      "listing": null,
+      "source": "https://www.einhell.de/en/p/4513995-te-cd-18-40-li-bl-2x2-0ah",
+      "photo": {
+        "src": "https://d2c5rvsfjg2eub.cloudfront.net/image/208244749100/image_cpo2m57pep60tbkb2degvrcg04/-FJPG-FWEBP-B800",
+        "credit": "Einhell"
+      },
+      "role": "value",
+      "specs": {
+        "voltage": 18,
+        "torque": 40,
+        "clutch": "20",
+        "chuck": 10,
+        "wood": null,
+        "speed": null,
+        "weight": 1.2,
+        "motor": {
+          "en": "Brushless",
+          "es": "Sin escobillas"
+        }
+      },
+      "en": {
+        "for": "Someone who wants a brushless motor and one battery for Einhell’s garden and workshop tools.",
+        "kit": null,
+        "good": [
+          "A brushless motor, with no carbon brushes to wear out.",
+          "Its Power X-Change battery runs Einhell’s other 18 V tools.",
+          "1.2 kg."
+        ],
+        "bad": [
+          "Its chuck takes shanks up to 10 mm: fine for most 35 mm Forstner bits, but check yours.",
+          "Einhell gives no speeds and no biggest hole in wood."
+        ]
+      },
+      "es": {
+        "for": "Quien quiere motor sin escobillas y una sola batería para las herramientas de jardín y taller de Einhell.",
+        "kit": null,
+        "good": [
+          "Motor sin escobillas: no tiene escobillas de carbón que se gasten.",
+          "La batería Power X-Change sirve para las demás herramientas de 18 V de Einhell.",
+          "1,2 kg."
+        ],
+        "bad": [
+          "El portabrocas admite vástagos de hasta 10 mm: vale para casi todas las Forstner de 35 mm, pero comprueba la tuya.",
+          "Einhell no da velocidades ni el mayor agujero en madera."
+        ]
+      }
+    },
+    {
+      "id": "bosch-gsr-18v-55",
+      "name": "Bosch Professional GSR 18V-55",
+      "model": "06019H5209",
+      "asin": "B08221SD6W",
+      "listing": null,
+      "source": "https://www.bosch-professional.com/se/sv/products/gsr-18v-55-06019H5209",
+      "photo": {
+        "src": "https://www.bosch-professional.com/binary/ocsmedia/optimized/750x422/o393929v54_GSR_18V-55_sos_F4_06019h5209.png",
+        "credit": "Bosch"
+      },
+      "role": "step-up",
+      "specs": {
+        "voltage": 18,
+        "torque": 55,
+        "clutch": "20 + 1",
+        "chuck": 13,
+        "wood": 35,
+        "speed": 1800,
+        "weight": {
+          "en": "1.0, without a battery",
+          "es": "1,0, sin batería"
+        },
+        "motor": {
+          "en": "Brushless",
+          "es": "Sin escobillas"
+        }
+      },
+      "en": {
+        "for": "Makers who build often and drill a lot of hinge cups.",
+        "kit": null,
+        "good": [
+          "55 Nm and holes up to 35 mm in wood.",
+          "A brushless motor and a 13 mm chuck.",
+          "20 torque settings and a drill setting."
+        ],
+        "bad": [
+          "Bosch sells it with batteries and without: check what the listing includes.",
+          "Bosch weighs it without a battery: in use it’s heavier than 1.0 kg."
+        ]
+      },
+      "es": {
+        "for": "Quien monta a menudo y taladra muchas copas de bisagra.",
+        "kit": null,
+        "good": [
+          "55 Nm y agujeros de hasta 35 mm en madera.",
+          "Motor sin escobillas y portabrocas de 13 mm.",
+          "20 ajustes de par y uno de taladro."
+        ],
+        "bad": [
+          "Bosch lo vende con baterías y sin ellas: mira qué incluye el anuncio.",
+          "Bosch lo pesa sin batería: en la mano pesa más de 1,0 kg."
+        ]
+      }
+    },
+    {
+      "id": "makita-ddf485",
+      "name": "Makita DDF485",
+      "model": "DDF485Z",
+      "asin": "B07JF84GC6",
+      "listing": null,
+      "source": "https://www.makita.co.nz/products/model/DDF485Z",
+      "photo": {
+        "src": "https://fi.makitamedia.com/images/3_Makita/301_machines/3011_a_GS1/30118_PNG_web/DDF485_C2L0.png",
+        "credit": "Makita"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For Makita’s batteries",
+        "es": "Para baterías Makita"
+      },
+      "specs": {
+        "voltage": 18,
+        "torque": 50,
+        "clutch": "21",
+        "chuck": null,
+        "wood": 38,
+        "speed": 1900,
+        "weight": {
+          "en": "1.4 to 1.7, by battery",
+          "es": "1,4 a 1,7, según batería"
+        },
+        "motor": {
+          "en": "Brushless",
+          "es": "Sin escobillas"
+        }
+      },
+      "en": {
+        "for": "Makers on Makita’s LXT batteries, which run a wide range of 18 V tools.",
+        "kit": "The tool only (Makita’s DDF485Z): no battery or charger.",
+        "good": [
+          "Holes up to 38 mm in wood, and 50 Nm.",
+          "Brushless, with 21 torque settings and 1,900 rpm at the top speed."
+        ],
+        "bad": [
+          "Sold as the bare tool: a battery and charger cost extra.",
+          "1.4 to 1.7 kg, among the heaviest here."
+        ]
+      },
+      "es": {
+        "for": "Quien usa las baterías LXT de Makita, que sirven para una gran gama de herramientas de 18 V.",
+        "kit": "Solo la herramienta (DDF485Z de Makita): sin batería ni cargador.",
+        "good": [
+          "Agujeros de hasta 38 mm en madera, y 50 Nm.",
+          "Sin escobillas, con 21 ajustes de par y 1.900 rpm de velocidad máxima."
+        ],
+        "bad": [
+          "Se vende sin batería: batería y cargador se pagan aparte.",
+          "De 1,4 a 1,7 kg, de los más pesados de la lista."
+        ]
+      }
+    },
+    {
+      "id": "milwaukee-m12-fdd2",
+      "name": "Milwaukee M12 FUEL FDD2",
+      "model": "M12 FDD2-0",
+      "asin": "B0BNC5J3MR",
+      "listing": null,
+      "source": "https://www.milwaukeetool.eu/en-eu/m12-fuel-sub-compact-drill-driver/m12-fdd2/",
+      "photo": {
+        "src": "https://static.milwaukeetool.eu/remote.axd/milwaukee-media-images.s3.amazonaws.com/hi/M12_FDD2-0--Hero_1.png?v=328F1A9A65A553DDA07413E7458FE1C6",
+        "credit": "Milwaukee"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For tight spots, on 12 V",
+        "es": "Para sitios estrechos, a 12 V"
+      },
+      "specs": {
+        "voltage": 12,
+        "torque": 45,
+        "clutch": "13",
+        "chuck": 13,
+        "wood": 35,
+        "speed": 1550,
+        "weight": null,
+        "motor": {
+          "en": "Brushless",
+          "es": "Sin escobillas"
+        }
+      },
+      "en": {
+        "for": "Makers who want a short 12 V drill-driver for pilot holes, screws and hinge cups, or who already use Milwaukee’s M12 batteries.",
+        "kit": null,
+        "good": [
+          "Holes up to 35 mm in wood and a 13 mm chuck, so it takes a 35 mm Forstner bit for hinge cups.",
+          "Brushless, and 151 mm long: short enough to drive screws inside a cabinet.",
+          "A low gear of 450 rpm for screws and big bits."
+        ],
+        "bad": [
+          "13 torque settings, among the fewest here, so the steps between them are bigger.",
+          "Milwaukee gives 45 Nm with its bigger batteries but 37 Nm with the 2.0 Ah one.",
+          "1,550 rpm at the top, the lowest here, so small holes go a little slower."
+        ]
+      },
+      "es": {
+        "for": "Quien quiere un taladro atornillador corto de 12 V para agujeros guía, tornillos y copas de bisagra, o ya usa las baterías M12 de Milwaukee.",
+        "kit": null,
+        "good": [
+          "Agujeros de hasta 35 mm en madera y portabrocas de 13 mm, así que admite una broca Forstner de 35 mm para las copas de bisagra.",
+          "Sin escobillas, y 151 mm de largo: cabe dentro de un mueble para atornillar.",
+          "Una velocidad baja de 450 rpm para tornillos y brocas grandes."
+        ],
+        "bad": [
+          "Con 13 ajustes de par está entre los que menos tienen de la lista, así que el salto entre uno y otro es mayor.",
+          "Milwaukee da 45 Nm con sus baterías grandes, pero 37 Nm con la de 2,0 Ah.",
+          "1.550 rpm como máximo, la más baja de la lista, así que los agujeros pequeños van algo más lentos."
+        ]
+      }
+    },
+    {
+      "id": "dewalt-dcd800",
+      "name": "DeWalt DCD800",
+      "model": "DCD800NT-XJ",
+      "asin": "B09ZB6938S",
+      "listing": null,
+      "source": "https://www.dewalt.es/es-es/producto/dcd800e2t-qw/taladro-atornillador-compacto-sin-escobillas-xr-18v-powerstack",
+      "photo": {
+        "src": "https://assets.dewalt.es/EMEA/PRODUCT/IMAGES/HIRES/WHITEBG/DCD800E2T_2_1280.webp",
+        "credit": "DeWalt"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For big bits in hardwood",
+        "es": "Para brocas grandes en madera dura"
+      },
+      "specs": {
+        "voltage": 18,
+        "torque": 90,
+        "clutch": "15",
+        "chuck": null,
+        "wood": null,
+        "speed": 2000,
+        "weight": {
+          "en": "1.28, not said if with a battery",
+          "es": "1,28, sin decir si con batería"
+        },
+        "motor": {
+          "en": "Brushless",
+          "es": "Sin escobillas"
+        }
+      },
+      "en": {
+        "for": "Makers on DeWalt’s 18 V XR batteries who want the most torque here for big bits in hardwood.",
+        "kit": null,
+        "good": [
+          "90 Nm, the most torque here.",
+          "Brushless, with 2,000 rpm at the top speed, the fastest here.",
+          "Its battery runs DeWalt’s other 18 V XR tools."
+        ],
+        "bad": [
+          "DeWalt gives no chuck size and no biggest hole in wood, so check the listing before you count on hinge cups.",
+          "15 torque settings, fewer than most here."
+        ]
+      },
+      "es": {
+        "for": "Quien usa las baterías XR de 18 V de DeWalt y quiere el par más alto de la lista para brocas grandes en madera dura.",
+        "kit": null,
+        "good": [
+          "90 Nm, el par más alto de la lista.",
+          "Sin escobillas, con 2.000 rpm de velocidad máxima, la más alta de la lista.",
+          "La batería sirve para las demás herramientas XR de 18 V de DeWalt."
+        ],
+        "bad": [
+          "DeWalt no da el tamaño del portabrocas ni el mayor agujero en madera, así que mira el anuncio antes de contar con las copas de bisagra.",
+          "15 ajustes de par, menos que la mayoría de la lista."
+        ]
+      }
+    },
+    {
+      "id": "metabo-bs-18-l-bl",
+      "name": "Metabo BS 18 L BL",
+      "model": "613155800",
+      "asin": "B0F2Y73W4S",
+      "listing": null,
+      "source": "https://www.metabo.com/com/es/maquinas/aparatos-con-acumulador/atornillar-perforar-cincelar-mezclar/atornilladores-de-bateria-taladros-atornilladores-de-bateria/bs-18-l-bl-taladro-atornillador-de-bateria/613155850",
+      "photo": {
+        "src": "https://be.prod.metabo.com/product/products/1315584S_51_website.png",
+        "credit": "Metabo"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For big holes in wood",
+        "es": "Para agujeros grandes en madera"
+      },
+      "specs": {
+        "voltage": 18,
+        "torque": 65,
+        "clutch": {
+          "en": "0.5 to 9 Nm, count not given",
+          "es": "0,5 a 9 Nm, sin decir cuántos"
+        },
+        "chuck": 13,
+        "wood": 40,
+        "speed": 1700,
+        "weight": {
+          "en": "0.9, without a battery",
+          "es": "0,9, sin batería"
+        },
+        "motor": {
+          "en": "Brushless",
+          "es": "Sin escobillas"
+        }
+      },
+      "en": {
+        "for": "Makers who want a brushless drill-driver for big holes in wood, or who use batteries from Metabo or another CAS brand.",
+        "kit": null,
+        "good": [
+          "Holes up to 40 mm in soft wood, the biggest here, and a 13 mm chuck for a 35 mm Forstner bit.",
+          "65 Nm and a brushless motor, at 0.9 kg without a battery.",
+          "Its battery fits Metabo’s 18 V tools and those of the other Cordless Alliance System brands."
+        ],
+        "bad": [
+          "Metabo weighs it without a battery: in use it’s heavier than 0.9 kg."
+        ]
+      },
+      "es": {
+        "for": "Quien quiere un taladro atornillador sin escobillas para agujeros grandes en madera, o usa baterías de Metabo o de otra marca CAS.",
+        "kit": null,
+        "good": [
+          "Agujeros de hasta 40 mm en madera blanda, el mayor de la lista, y portabrocas de 13 mm para una broca Forstner de 35 mm.",
+          "65 Nm y motor sin escobillas, con 0,9 kg sin batería.",
+          "La batería sirve para las herramientas de 18 V de Metabo y de las demás marcas del Cordless Alliance System."
+        ],
+        "bad": [
+          "Metabo lo pesa sin batería: en la mano pesa más de 0,9 kg."
+        ]
+      }
+    },
+    {
+      "id": "ryobi-r18dd3",
+      "name": "Ryobi ONE+ R18DD3",
+      "model": "R18DD3-252S",
+      "asin": "B078YR29HW",
+      "listing": null,
+      "source": "https://es.ryobitools.eu/herramientas-de-bricolaje/perforacion-y-fijacion/taladros-atornilladores-a-bateria/r18dd3/r18dd3-0/",
+      "photo": {
+        "src": "https://static.ryobitools.eu/remote.axd/ryobi-media-images.s3.amazonaws.com/hi/R18DD3-0--Hero_1.jpg?v=28971317242EF851A52D2FA7BCEAB0FC",
+        "credit": "Ryobi"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For Ryobi’s ONE+ batteries",
+        "es": "Para baterías ONE+ de Ryobi"
+      },
+      "specs": {
+        "voltage": 18,
+        "torque": 50,
+        "clutch": "24",
+        "chuck": 13,
+        "wood": 38,
+        "speed": 1800,
+        "weight": {
+          "en": "1.3 bare, 1.7 with a 2.0 Ah battery",
+          "es": "1,3 sin batería, 1,7 con una de 2,0 Ah"
+        },
+        "motor": null
+      },
+      "en": {
+        "for": "Someone who wants one battery for Ryobi’s ONE+ range of home, garden and workshop tools.",
+        "kit": null,
+        "good": [
+          "24 torque settings, the most here, for fine control of 4 × 40 mm screws in 18 mm boards.",
+          "Holes up to 38 mm in wood and a 13 mm chuck, so it takes a 35 mm Forstner bit.",
+          "50 Nm, with a low gear of 500 rpm and a high one of 1,800 rpm."
+        ],
+        "bad": [
+          "Ryobi doesn’t say whether its motor is brushless.",
+          "1.7 kg with a 2.0 Ah battery, among the heaviest here."
+        ]
+      },
+      "es": {
+        "for": "Quien quiere una sola batería para la gama ONE+ de Ryobi, con herramientas de casa, jardín y taller.",
+        "kit": null,
+        "good": [
+          "24 ajustes de par, los que más de la lista, para controlar bien los tornillos de 4 × 40 mm en tableros de 18 mm.",
+          "Agujeros de hasta 38 mm en madera y portabrocas de 13 mm, así que admite una broca Forstner de 35 mm.",
+          "50 Nm, con una velocidad baja de 500 rpm y una alta de 1.800 rpm."
+        ],
+        "bad": [
+          "Ryobi no dice si el motor es sin escobillas.",
+          "1,7 kg con una batería de 2,0 Ah, de los más pesados de la lista."
+        ]
+      }
+    },
+    {
+      "id": "festool-cxs-18",
+      "name": "Festool CXS 18",
+      "model": "576882",
+      "asin": "B0C1CFSKK1",
+      "listing": null,
+      "source": "https://www.festool.es/productos/herramientas-a-bater%C3%ADa/taladro-atornillador-a-bater%C3%ADa/576882---cxs-18-basic",
+      "photo": {
+        "src": "https://media.cdn.festool.io/productmedia/Images/jpg_large/b8eb989a-c07a-11ec-8125-005056b31774_800_600.webp",
+        "credit": "Festool"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For light work in cabinets",
+        "es": "Para trabajos ligeros en muebles"
+      },
+      "specs": {
+        "voltage": 18,
+        "torque": {
+          "en": "40 (22 in wood)",
+          "es": "40 (22 en madera)"
+        },
+        "clutch": "13",
+        "chuck": 10,
+        "wood": 35,
+        "speed": 1600,
+        "weight": {
+          "en": "0.7, without a battery",
+          "es": "0,7, sin batería"
+        },
+        "motor": {
+          "en": "Brushless",
+          "es": "Sin escobillas"
+        }
+      },
+      "en": {
+        "for": "Cabinet makers who want a light 18 V driver for screws and hinge cups, or who already use Festool’s 18 V batteries.",
+        "kit": null,
+        "good": [
+          "0.7 kg without a battery, the lightest weight any maker here gives.",
+          "Holes up to 35 mm in wood, so it drills hinge cups.",
+          "13 torque settings from 1.1 to 8 Nm in first gear, and a brushless motor.",
+          "Its chuck comes off without tools, and Festool’s other 18 V drill attachments fit it."
+        ],
+        "bad": [
+          "Festool gives 22 Nm in wood and 40 Nm in steel, so a 35 mm bit in hardwood goes slowly.",
+          "Its chuck takes shanks up to 10 mm: fine for most 35 mm Forstner bits, but check yours.",
+          "The Basic comes with a chuck, a belt clip and a Systainer, but no battery or charger."
+        ]
+      },
+      "es": {
+        "for": "Quien hace muebles y quiere un atornillador ligero de 18 V para tornillos y copas de bisagra, o ya usa baterías de 18 V de Festool.",
+        "kit": null,
+        "good": [
+          "0,7 kg sin batería, el peso más bajo que da un fabricante de la lista.",
+          "Agujeros de hasta 35 mm en madera, así que taladra las copas de bisagra.",
+          "13 ajustes de par, de 1,1 a 8 Nm en primera, y motor sin escobillas.",
+          "El portabrocas se quita sin herramientas, y le valen los demás accesorios para atornilladores de 18 V de Festool."
+        ],
+        "bad": [
+          "Festool da 22 Nm en madera y 40 Nm en acero, así que una broca de 35 mm en madera dura va lenta.",
+          "El portabrocas admite vástagos de hasta 10 mm: vale para casi todas las Forstner de 35 mm, pero comprueba la tuya.",
+          "La versión Basic trae portabrocas, clip de cinturón y Systainer, pero ni batería ni cargador."
+        ]
+      }
+    },
+    {
+      "id": "hikoki-ds18dd",
+      "name": "HiKOKI DS18DD",
+      "model": "DS18DD",
+      "asin": "B08P22TWPY",
+      "listing": null,
+      "source": "https://hikoki-powertools.eu/es/es/machines-accessories/taladro-atornillador-de-bateria-ds18ddw2z/",
+      "photo": {
+        "src": "https://hikoki-powertools.eu/fileadmin/_processed_/4/f/csm_ds18dd-side_804a263eb0.jpg",
+        "credit": "HiKOKI"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For HiKOKI’s batteries",
+        "es": "Para baterías HiKOKI"
+      },
+      "specs": {
+        "voltage": 18,
+        "torque": 55,
+        "clutch": "20",
+        "chuck": 13,
+        "wood": 36,
+        "speed": 1700,
+        "weight": {
+          "en": "0.8, without a battery",
+          "es": "0,8, sin batería"
+        },
+        "motor": {
+          "en": "Brushless",
+          "es": "Sin escobillas"
+        }
+      },
+      "en": {
+        "for": "Makers on HiKOKI’s 18 V batteries who want a short, brushless drill-driver with 20 torque settings.",
+        "kit": null,
+        "good": [
+          "55 Nm, 20 torque settings and a brushless motor.",
+          "Holes up to 36 mm in wood and a 13 mm chuck for a 35 mm Forstner bit.",
+          "157 mm long and 0.8 kg without a battery."
+        ],
+        "bad": [
+          "HiKOKI weighs it without a battery: in use it’s heavier than 0.8 kg.",
+          "HiKOKI sells it bare and in kits with two batteries: check what the listing includes."
+        ]
+      },
+      "es": {
+        "for": "Quien usa las baterías de 18 V de HiKOKI y quiere un taladro atornillador corto, sin escobillas y con 20 ajustes de par.",
+        "kit": null,
+        "good": [
+          "55 Nm, 20 ajustes de par y motor sin escobillas.",
+          "Agujeros de hasta 36 mm en madera y portabrocas de 13 mm para una broca Forstner de 35 mm.",
+          "157 mm de largo y 0,8 kg sin batería."
+        ],
+        "bad": [
+          "HiKOKI lo pesa sin batería: en la mano pesa más de 0,8 kg.",
+          "HiKOKI lo vende sin batería y en kits con dos baterías: mira qué incluye el anuncio."
+        ]
+      }
+    }
+  ]
+}

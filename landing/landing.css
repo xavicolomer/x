@@ -384,3 +384,57 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius
   .dz-made { border-top: 0; border-left: 1px solid var(--line); padding: 18px 22px 22px; }
 }
 @media (prefers-reduced-motion: reduce) { .dz-caret::after, .dz-dots i { animation: none; } }
+
+/* ---------- Tool comparisons (tools/ and es/herramientas/, written by tools/compare-pages.mjs from src/data/compare) ----------
+   The app's own article page (src/ui/pages/compare.jsx) in the landing's tokens: the pick outlined in green, the verdict on the
+   soft green, the good in green and the not so good in clay; the table scrolls sideways on a phone with its first column kept. */
+.cmp { padding-top: 24px; padding-bottom: 72px; display: grid; gap: 44px; }
+.cmp > * { min-width: 0; }
+.crumbs { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 14px; color: var(--muted); }
+.crumbs a { color: var(--muted); font-weight: 600; text-decoration: none; }
+.crumbs a:hover { color: var(--accent); }
+.cmp-head { display: grid; gap: 16px; }
+.cmp-head .lede { max-width: 44em; }
+.cmp-verdict { background: var(--accent-soft); border-radius: var(--r-panel); padding: 20px 22px; display: grid; gap: 8px; max-width: 52em; }
+.cmp-verdict h2 { font-size: 17px; font-weight: 700; }
+.cmp-h { font-weight: 800; letter-spacing: -.02em; line-height: 1.15; font-size: clamp(1.45rem, 4.6vw, 1.9rem); margin-bottom: 18px; }
+.cmp-cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); }
+.cmp-card { border: 1px solid var(--line); border-radius: var(--r-panel); padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.cmp-card.pick { border: 2px solid var(--accent); padding: 19px; }
+.cmp-role { align-self: flex-start; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: var(--r-btn); border: 1px solid var(--line); color: var(--muted); }
+.cmp-card.pick .cmp-role { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.cmp-card h3 { font-size: 20px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; }
+.cmp-for, .cmp-kit { color: var(--muted); font-size: 15px; }
+.cmp-kit b { color: var(--fg); font-weight: 600; }
+.cmp-lines h4 { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+.cmp-lines li { position: relative; padding-left: 20px; font-size: 15px; }
+.cmp-lines li + li { margin-top: 4px; }
+.cmp-lines li::before { content: "+"; position: absolute; left: 3px; color: var(--accent); font-weight: 800; }
+.cmp-lines.bad li::before { content: "–"; color: var(--clay); }
+.cmp-links { margin-top: auto; padding-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.cmp-links .btn { min-height: 40px; padding: 7px 16px; font-size: 14px; }
+.cmp-links .maker { font-weight: 600; font-size: 14px; padding-block: 10px; }
+.cmp-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-panel); }
+.cmp-table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+.cmp-table th, .cmp-table td { padding: 10px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); min-width: 150px; }
+.cmp-table tbody tr:last-child > * { border-bottom: 0; }
+.cmp-table thead th { vertical-align: bottom; font-weight: 700; }
+.cmp-table thead small { display: block; font-size: 12px; font-weight: 700; color: var(--muted); }
+.cmp-table thead .pick small { color: var(--accent); }
+.cmp-table tbody th, .cmp-table thead td { position: sticky; left: 0; z-index: 1; background: var(--surface); border-right: 1px solid var(--line); min-width: 130px; }
+.cmp-table tbody th { color: var(--muted); font-weight: 500; }
+.cmp-table .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 14px; }
+.cmp-matters { list-style: decimal; padding-left: 22px; display: grid; gap: 12px; max-width: 52em; }
+.cmp-matters li::marker { color: var(--accent); font-weight: 700; }
+.cmp-more { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); }
+.cmp-more a { display: grid; gap: 4px; align-content: start; border: 1px solid var(--line); border-radius: var(--r-panel); padding: 16px 18px; text-decoration: none; color: var(--fg); transition: border-color .2s var(--ease); }
+.cmp-more a:hover { border-color: var(--accent); }
+.cmp-more b { font-weight: 700; }
+.cmp-more span { color: var(--muted); font-size: 14px; }
+.cmp .fine { max-width: 52em; }
+.cmp .cmp-said { margin: -6px 0 18px; }
+/* A product's photo: the maker's, on white, whole (contain), with whose it is under it. */
+.cmp-photo { margin: 0; display: grid; gap: 4px; }
+.cmp-photo span { position: relative; aspect-ratio: 4 / 3; background: var(--surface); }
+.cmp-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.cmp-photo figcaption { font-size: 12px; color: var(--muted); }

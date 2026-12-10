@@ -14,4 +14,118 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/"/>
   </url>
+<!-- compare: written by tools/compare-pages.mjs -->
+  <url>
+    <loc>https://kobo.design/tools/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kobo.design/tools/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/herramientas/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/tools/"/>
+  </url>
+  <url>
+    <loc>https://kobo.design/es/herramientas/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kobo.design/tools/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/herramientas/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/tools/"/>
+  </url>
+  <url>
+    <loc>https://kobo.design/tools/drill-drivers/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kobo.design/tools/drill-drivers/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/herramientas/taladros-atornilladores/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/tools/drill-drivers/"/>
+  </url>
+  <url>
+    <loc>https://kobo.design/es/herramientas/taladros-atornilladores/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kobo.design/tools/drill-drivers/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/herramientas/taladros-atornilladores/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/tools/drill-drivers/"/>
+  </url>
+  <url>
+    <loc>https://kobo.design/tools/board-saws/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kobo.design/tools/board-saws/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/herramientas/sierras-para-tableros/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/tools/board-saws/"/>
+  </url>
+  <url>
+    <loc>https://kobo.design/es/herramientas/sierras-para-tableros/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kobo.design/tools/board-saws/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/herramientas/sierras-para-tableros/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/tools/board-saws/"/>
+  </url>
+  <url>
+    <loc>https://kobo.design/tools/sanders/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kobo.design/tools/sanders/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/herramientas/lijadoras/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/tools/sanders/"/>
+  </url>
+  <url>
+    <loc>https://kobo.design/es/herramientas/lijadoras/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kobo.design/tools/sanders/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/herramientas/lijadoras/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/tools/sanders/"/>
+  </url>
+  <url>
+    <loc>https://kobo.design/tools/clamps/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kobo.design/tools/clamps/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/herramientas/sargentos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/tools/clamps/"/>
+  </url>
+  <url>
+    <loc>https://kobo.design/es/herramientas/sargentos/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kobo.design/tools/clamps/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/herramientas/sargentos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/tools/clamps/"/>
+  </url>
+  <url>
+    <loc>https://kobo.design/tools/3d-printers/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kobo.design/tools/3d-printers/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/herramientas/impresoras-3d/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/tools/3d-printers/"/>
+  </url>
+  <url>
+    <loc>https://kobo.design/es/herramientas/impresoras-3d/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kobo.design/tools/3d-printers/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/herramientas/impresoras-3d/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/tools/3d-printers/"/>
+  </url>
+  <url>
+    <loc>https://kobo.design/tools/resin-printers/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kobo.design/tools/resin-printers/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/herramientas/impresoras-de-resina/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/tools/resin-printers/"/>
+  </url>
+  <url>
+    <loc>https://kobo.design/es/herramientas/impresoras-de-resina/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kobo.design/tools/resin-printers/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/herramientas/impresoras-de-resina/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/tools/resin-printers/"/>
+  </url>
+  <url>
+    <loc>https://kobo.design/tools/laser-cutters/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kobo.design/tools/laser-cutters/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/herramientas/cortadoras-laser/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/tools/laser-cutters/"/>
+  </url>
+  <url>
+    <loc>https://kobo.design/es/herramientas/cortadoras-laser/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kobo.design/tools/laser-cutters/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/herramientas/cortadoras-laser/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/tools/laser-cutters/"/>
+  </url>
+<!-- /compare -->
 </urlset>

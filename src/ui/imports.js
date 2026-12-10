@@ -34,6 +34,8 @@ import {
   BoltIcon, CircleDotIcon, CylinderIcon, DrillIcon, DropletIcon, EraserIcon, Flower2Icon, GripHorizontalIcon, LampFloorIcon, PaintRollerIcon, PinIcon,
   RulerDimensionLineIcon, SliceIcon, StickyNoteIcon, SyringeIcon, TestTubeIcon, TriangleRightIcon, WallpaperIcon, PlugIcon, ToggleRightIcon, SparklesIcon,
 } from 'lucide-react';
+// The tool comparisons (pages/compare.jsx): a tool card's Compare, and the machines' icons.
+import { FlaskConicalIcon, PrinterIcon, ScaleIcon, ZapIcon } from 'lucide-react';
 // The studio: its Paint tool, and in the Room tab a radiator's and a rail's lines in the tree, a moulding taken out of its link, a
 // wall's view buttons, and the icons of its pages' sections and choices (a wall's layout, the kinds of finish, the kinds of moulding).
 // One icon, one meaning: before reusing one here, check it doesn't already stand for something else in the studio.

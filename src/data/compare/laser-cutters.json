@@ -1,0 +1,684 @@
+{
+  "id": "laser-cutters",
+  "tool": null,
+  "icon": "zap",
+  "checked": "2026-12-10",
+  "en": {
+    "slug": "laser-cutters",
+    "title": "Laser cutters for thin plywood and MDF",
+    "short": "Ten laser cutters, diode and CO2, open and enclosed, for drawer dividers, thin panels and engraving, and what keeps you safe with one.",
+    "intro": "A laser cutter burns through thin sheets along a drawing: drawer dividers and trays from 3 to 6 mm plywood or MDF, a pattern in a door panel, a name engraved on a box. It won’t cut Kobo’s 18 mm boards in a way worth doing, and it brings real risks: its light blinds, its smoke needs taking outside, and wood can catch fire. These ten are seven enclosed machines, five diode and two CO2, and three open diode lasers.",
+    "verdict": "At home, buy enclosed. The Creality Falcon A1 Pro cuts 10 mm basswood in one pass, more than thin plywood needs, and its Class 1 box keeps its light in, with an exhaust to send the smoke outside. The Sculpfun S30 Pro Max gives a bigger bed for less, but it’s open: everyone in the room needs laser glasses and you have to deal with the smoke. The xTool P2S is for cutting a lot: a 55 W CO2 tube, a 600 mm bed, and clear acrylic, which diode lasers can’t cut. The xTool M2 and the Atomstack Kraft are closed Class 1 boxes with bigger beds, and the Longer Ray5 40W cuts the thickest of all, but it’s open and Class 4: a workshop machine."
+  },
+  "es": {
+    "slug": "cortadoras-laser",
+    "title": "Cortadoras láser para contrachapado y MDF finos",
+    "short": "Diez cortadoras láser, de diodo y de CO2, abiertas y cerradas, para separadores de cajón, paneles finos y grabado, y lo que te protege al usarlas.",
+    "intro": "Una cortadora láser quema láminas finas siguiendo un dibujo: separadores y bandejas de cajón de contrachapado o MDF de 3 a 6 mm, un dibujo calado en un panel de puerta, un nombre grabado en una caja. No corta los tableros de 18 mm de Kobo de una forma que valga la pena, y trae riesgos reales: su luz ciega, su humo hay que sacarlo fuera y la madera puede arder. Estas diez son siete máquinas cerradas, cinco de diodo y dos de CO2, y tres láseres de diodo abiertos.",
+    "verdict": "En casa, compra cerrada. La Creality Falcon A1 Pro corta 10 mm de tilo en una pasada, más de lo que pide el contrachapado fino, y su caja de clase 1 guarda la luz dentro, con una salida para llevar el humo fuera. La Sculpfun S30 Pro Max da una cama mayor por menos, pero es abierta: todos en la habitación necesitan gafas láser y el humo es cosa tuya. La xTool P2S es para cortar mucho: un tubo de CO2 de 55 W, una cama de 600 mm y acrílico transparente, que los láseres de diodo no cortan. La xTool M2 y la Atomstack Kraft son cajas cerradas de clase 1 con camas mayores, y la Longer Ray5 40W corta lo más grueso de todas, pero es abierta y de clase 4: una máquina de taller."
+  },
+  "matters": [
+    {
+      "en": "Your eyes. An open laser’s light, even reflected, can blind: everyone in the room needs glasses made for its wavelength (450 to 460 nm for these blue diodes), and pets stay out. An enclosed Class 1 machine keeps the light in its box.",
+      "es": "Tus ojos. La luz de un láser abierto, incluso reflejada, puede cegar: todos en la habitación necesitan gafas hechas para su longitud de onda (de 450 a 460 nm en estos diodos azules), y las mascotas, fuera. Una máquina cerrada de clase 1 guarda la luz en su caja."
+    },
+    {
+      "en": "Smoke. Cutting wood makes smoke and soot. Send it outside through a hose from a window, or through a filter made for lasers. An enclosed machine holds the smoke in, so it needs that even more.",
+      "es": "El humo. Cortar madera hace humo y hollín. Sácalo fuera con un tubo por una ventana, o por un filtro hecho para láser. Una máquina cerrada retiene el humo, así que lo necesita aún más."
+    },
+    {
+      "en": "Fire. Never leave one running on its own: wood can catch light. Keep a fire extinguisher by it. Never cut PVC or vinyl, which give off chlorine.",
+      "es": "El fuego. No la dejes nunca funcionando sola: la madera puede prender. Ten un extintor a mano. No cortes nunca PVC ni vinilo, que desprenden cloro."
+    },
+    {
+      "en": "Thickness. Makers give the thickest cut in one pass on soft woods such as basswood or paulownia, which have no glue. Plywood’s glue and MDF cut slower, so expect less than that figure. 3 to 6 mm is what most of these do well.",
+      "es": "El grosor. Los fabricantes dan el corte más grueso en una pasada en maderas blandas como el tilo o la paulownia, que no llevan cola. El contrachapado, por su cola, y el MDF se cortan más despacio, así que espera menos de esa cifra. De 3 a 6 mm es lo que la mayoría hace bien."
+    },
+    {
+      "en": "Watts. Most diode makers give the light’s power, some don’t say; a CO2 maker gives the tube’s. Don’t compare them by the number alone: read the thickest cut, the bed and the speed together.",
+      "es": "Los vatios. La mayoría de fabricantes de diodo dan la potencia de la luz, y algunos no lo dicen; uno de CO2, la del tubo. No los compares solo por el número: lee juntos el corte más grueso, la cama y la velocidad."
+    }
+  ],
+  "rows": [
+    {
+      "key": "type",
+      "en": "Laser",
+      "es": "Láser",
+      "unit": null
+    },
+    {
+      "key": "power",
+      "en": "Power",
+      "es": "Potencia",
+      "unit": "W"
+    },
+    {
+      "key": "class",
+      "en": "Laser class",
+      "es": "Clase de láser",
+      "unit": null
+    },
+    {
+      "key": "area",
+      "en": "Bed",
+      "es": "Cama",
+      "unit": "mm"
+    },
+    {
+      "key": "wood",
+      "en": "Cuts basswood, one pass",
+      "es": "Corta tilo, una pasada",
+      "unit": "mm"
+    },
+    {
+      "key": "enclosed",
+      "en": "Enclosed",
+      "es": "Cerrada",
+      "unit": null
+    },
+    {
+      "key": "speed",
+      "en": "Top speed",
+      "es": "Velocidad máxima",
+      "unit": "mm/s"
+    }
+  ],
+  "products": [
+    {
+      "id": "creality-falcon-a1-pro",
+      "name": "Creality Falcon A1 Pro 20W",
+      "model": "Falcon A1 Pro 20W",
+      "asin": "B0GFS7MF9W",
+      "listing": null,
+      "source": "https://www.creality.com/products/falcon-a1-pro-20w",
+      "photo": {
+        "src": "https://cdn.shopify.com/s/files/1/0799/8714/7049/files/1_1.png?v=1754388094",
+        "credit": "Creality"
+      },
+      "role": "pick",
+      "specs": {
+        "type": {
+          "en": "Diode, 455 nm",
+          "es": "Diodo, 455 nm"
+        },
+        "power": {
+          "en": "20, of light",
+          "es": "20, de luz"
+        },
+        "class": "1",
+        "area": "268 × 358",
+        "wood": 10,
+        "enclosed": {
+          "en": "Yes, with an exhaust",
+          "es": "Sí, con salida de humo"
+        },
+        "speed": 600
+      },
+      "en": {
+        "for": "Cutting drawer dividers and engraving at home, with the light kept in its box.",
+        "kit": null,
+        "good": [
+          "Class 1: its box keeps the laser’s light in.",
+          "10 mm basswood in one pass, plenty for 3 to 6 mm parts.",
+          "A camera and a touch screen, and an exhaust to take the smoke outside."
+        ],
+        "bad": [
+          "A 268 × 358 mm bed, smaller than all here but the iCube Ultra’s.",
+          "16.8 kg."
+        ]
+      },
+      "es": {
+        "for": "Cortar separadores de cajón y grabar en casa, con la luz guardada en su caja.",
+        "kit": null,
+        "good": [
+          "Clase 1: su caja guarda dentro la luz del láser.",
+          "10 mm de tilo en una pasada, de sobra para piezas de 3 a 6 mm.",
+          "Cámara y pantalla táctil, y una salida para llevar el humo fuera."
+        ],
+        "bad": [
+          "Una cama de 268 × 358 mm, menor que todas las de la lista salvo la del iCube Ultra.",
+          "16,8 kg."
+        ]
+      }
+    },
+    {
+      "id": "sculpfun-s30-pro-max",
+      "name": "Sculpfun S30 Pro Max 20W",
+      "model": "S30 Pro Max",
+      "asin": "B0D72878J6",
+      "listing": null,
+      "source": "https://www.sculpfun.com/products/sculpfun-s30-pro-max-laser-engraver-machine",
+      "photo": {
+        "src": "https://www.sculpfun.com/cdn/shop/files/S30-Pro-Max.jpg?v=1751342420",
+        "credit": "Sculpfun"
+      },
+      "role": "value",
+      "specs": {
+        "type": {
+          "en": "Diode",
+          "es": "Diodo"
+        },
+        "power": {
+          "en": "20, of light",
+          "es": "20, de luz"
+        },
+        "class": null,
+        "area": "370 × 360",
+        "wood": null,
+        "enclosed": {
+          "en": "No",
+          "es": "No"
+        },
+        "speed": null
+      },
+      "en": {
+        "for": "A bigger bed for less, for someone ready to set up glasses and the smoke.",
+        "kit": null,
+        "good": [
+          "A 370 × 360 mm bed, which Sculpfun’s kits stretch to 900 × 890 mm.",
+          "An air pump built in, 30 litres a minute, switched by the machine."
+        ],
+        "bad": [
+          "Open: laser glasses for everyone in the room, and no pets.",
+          "You deal with the smoke yourself; Sculpfun gives no thickness or laser class on its page."
+        ]
+      },
+      "es": {
+        "for": "Una cama mayor por menos, para quien esté dispuesto a ocuparse de las gafas y del humo.",
+        "kit": null,
+        "good": [
+          "Una cama de 370 × 360 mm, que los kits de Sculpfun amplían a 900 × 890 mm.",
+          "Bomba de aire integrada, 30 litros por minuto, que la máquina enciende sola."
+        ],
+        "bad": [
+          "Abierta: gafas láser para todos en la habitación, y sin mascotas.",
+          "El humo es cosa tuya; Sculpfun no da grosor ni clase de láser en su página."
+        ]
+      }
+    },
+    {
+      "id": "xtool-p2s",
+      "name": "xTool P2S 55W",
+      "model": "P2S",
+      "asin": "B0DDXZYX3T",
+      "listing": null,
+      "source": "https://www.xtool.com/products/xtool-p2-55w-co2-laser-cutter",
+      "photo": {
+        "src": "https://www.xtool.com/cdn/shop/files/mk-baidituyingyong_us_pc_p-black-standalone_8871-5776_1200x1200.webp?v=1790145559",
+        "credit": "xTool"
+      },
+      "role": "step-up",
+      "specs": {
+        "type": {
+          "en": "CO2",
+          "es": "CO2"
+        },
+        "power": {
+          "en": "55, the tube",
+          "es": "55, el tubo"
+        },
+        "class": "4",
+        "area": "600 × 305",
+        "wood": 18,
+        "enclosed": {
+          "en": "Yes, with an exhaust fan",
+          "es": "Sí, con extractor"
+        },
+        "speed": 600
+      },
+      "en": {
+        "for": "Cutting a lot of plywood and MDF, and clear acrylic too.",
+        "kit": null,
+        "good": [
+          "18 mm basswood in one pass, second only to the Longer Ray5 40W here.",
+          "A 600 × 305 mm bed.",
+          "A CO2 laser cuts clear acrylic, which a diode can’t."
+        ],
+        "bad": [
+          "xTool rates it Class 4: follow its safety guide to the letter.",
+          "45 kg, and its hose must go out of a window: it needs a place of its own."
+        ]
+      },
+      "es": {
+        "for": "Cortar mucho contrachapado y MDF, y también acrílico transparente.",
+        "kit": null,
+        "good": [
+          "18 mm de tilo en una pasada, solo por detrás de la Longer Ray5 40W en la lista.",
+          "Una cama de 600 × 305 mm.",
+          "Un láser de CO2 corta acrílico transparente, que uno de diodo no puede."
+        ],
+        "bad": [
+          "xTool la da como clase 4: sigue su guía de seguridad al pie de la letra.",
+          "45 kg, y su tubo tiene que salir por una ventana: necesita un sitio propio."
+        ]
+      }
+    },
+    {
+      "id": "xtool-m2",
+      "name": "xTool M2 20W",
+      "model": "M2",
+      "asin": "B0GX5N9KXX",
+      "listing": null,
+      "source": "https://www.xtool.com/products/xtool-m2-color-craft-laser-cutter-engraver",
+      "photo": {
+        "src": "https://www.xtool.com/cdn/shop/files/mk-m2_us_pc_10w-20wdanji_4582-159_8d4acad4-1832-4fb8-8fde-14eebd9d1446.webp?v=1779863675",
+        "credit": "xTool"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "Enclosed, Class 1, prints too",
+        "es": "Cerrada, clase 1, también imprime"
+      },
+      "specs": {
+        "type": {
+          "en": "Diode, 455 nm",
+          "es": "Diodo, 455 nm"
+        },
+        "power": {
+          "en": "20, light or input not said",
+          "es": "20, sin decir si de luz o de consumo"
+        },
+        "class": "1",
+        "area": "426 × 320",
+        "wood": 10,
+        "enclosed": {
+          "en": "Yes",
+          "es": "Sí"
+        },
+        "speed": 600
+      },
+      "en": {
+        "for": "Cutting small plywood parts and engraving at home in a closed box, with colour printing as an extra.",
+        "kit": null,
+        "good": [
+          "Class 1, certified by TÜV SÜD: its box keeps the laser’s light in.",
+          "10 mm basswood in one pass with the 20 W module, plenty for 3 to 6 mm parts.",
+          "Two cameras and autofocus, and 12.3 kg, so it sits on a desk."
+        ],
+        "bad": [
+          "A 426 × 320 mm bed: longer dividers won’t fit in one piece.",
+          "Its smoke has to go somewhere: xTool sells an air purifier and a duct fan for it, apart."
+        ]
+      },
+      "es": {
+        "for": "Cortar piezas pequeñas de contrachapado y grabar en casa en una caja cerrada, con impresión en color como extra.",
+        "kit": null,
+        "good": [
+          "Clase 1, certificada por TÜV SÜD: su caja guarda dentro la luz del láser.",
+          "10 mm de tilo en una pasada con el módulo de 20 W, de sobra para piezas de 3 a 6 mm.",
+          "Dos cámaras y enfoque automático, y 12,3 kg, así que cabe en una mesa."
+        ],
+        "bad": [
+          "Una cama de 426 × 320 mm: los separadores más largos no caben de una pieza.",
+          "El humo tiene que salir por algún sitio: xTool vende aparte un purificador y un extractor de conducto."
+        ]
+      }
+    },
+    {
+      "id": "atomstack-kraft",
+      "name": "Atomstack Kraft 20W + 1.2W IR",
+      "model": "Kraft",
+      "asin": "B0DQL829H3",
+      "listing": null,
+      "source": "https://atomstack.com/en-eu/products/atomstack-kraft",
+      "photo": {
+        "src": "https://atomstack.com/cdn/shop/files/2_776ca7fb-46d2-4109-b877-7fdba9fcd0fc.jpg?v=1787213447",
+        "credit": "Atomstack"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "Enclosed, Class 1, larger bed",
+        "es": "Cerrada, clase 1, cama mayor"
+      },
+      "specs": {
+        "type": {
+          "en": "Diode + 1064 nm infrared",
+          "es": "Diodo + infrarrojo de 1064 nm"
+        },
+        "power": {
+          "en": "20 + 1.2 infrared, light or input not said",
+          "es": "20 + 1,2 infrarrojo, sin decir si de luz o de consumo"
+        },
+        "class": "1",
+        "area": "500 × 320",
+        "wood": null,
+        "enclosed": {
+          "en": "Yes, with an exhaust",
+          "es": "Sí, con salida de humo"
+        },
+        "speed": 600
+      },
+      "en": {
+        "for": "Cutting longer plywood parts in a closed box, and marking metal with its infrared laser.",
+        "kit": null,
+        "good": [
+          "Class 1 (IEC 60825-1): fully enclosed, and it stops when the lid opens.",
+          "A 500 × 320 mm bed, the largest of the closed diode lasers here.",
+          "A flame sensor, and an air pump that Atomstack says blows out flames."
+        ],
+        "bad": [
+          "Atomstack says 10 mm of wood in one pass but not which wood, so expect less in plywood.",
+          "23.6 kg and 791 × 610 mm: it needs a table of its own."
+        ]
+      },
+      "es": {
+        "for": "Cortar piezas de contrachapado más largas en una caja cerrada, y marcar metal con su láser infrarrojo.",
+        "kit": null,
+        "good": [
+          "Clase 1 (IEC 60825-1): cerrada del todo, y se para al abrir la tapa.",
+          "Una cama de 500 × 320 mm, la mayor de los láseres de diodo cerrados de la lista.",
+          "Un sensor de llama, y una bomba de aire que, según Atomstack, apaga las llamas."
+        ],
+        "bad": [
+          "Atomstack dice 10 mm de madera en una pasada pero no qué madera, así que espera menos en contrachapado.",
+          "23,6 kg y 791 × 610 mm: necesita una mesa propia."
+        ]
+      }
+    },
+    {
+      "id": "sculpfun-e1",
+      "name": "Sculpfun E1 12W",
+      "model": "E1",
+      "asin": "B0HC7DVYSQ",
+      "listing": null,
+      "source": "https://www.sculpfun.com/products/sculpfun-e1-enclosed-dual-laser-engraving-machine",
+      "photo": {
+        "src": "https://www.sculpfun.com/cdn/shop/files/e1_20260507.png?v=1778142604",
+        "credit": "Sculpfun"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "Enclosed, Class 1, with a camera",
+        "es": "Cerrada, clase 1, con cámara"
+      },
+      "specs": {
+        "type": {
+          "en": "Diode, 455 nm",
+          "es": "Diodo, 455 nm"
+        },
+        "power": {
+          "en": "12, light or input not said",
+          "es": "12, sin decir si de luz o de consumo"
+        },
+        "class": "1",
+        "area": "400 × 320",
+        "wood": null,
+        "enclosed": {
+          "en": "Yes, with an exhaust",
+          "es": "Sí, con salida de humo"
+        },
+        "speed": 600
+      },
+      "en": {
+        "for": "A closed Class 1 box with a 400 × 320 mm bed, for thin parts and engraving.",
+        "kit": null,
+        "good": [
+          "Class 1 and enclosed: it pauses when the lid opens, and has an emergency stop.",
+          "A 400 × 320 mm bed, room for most drawer dividers.",
+          "A camera to place the cut on the board, and an exhaust built in."
+        ],
+        "bad": [
+          "Sculpfun gives no cutting thickness, and 12 W is less than the 20 W closed machines here: thicker plywood takes more passes.",
+          "You set the focus by hand."
+        ]
+      },
+      "es": {
+        "for": "Una caja cerrada de clase 1 con una cama de 400 × 320 mm, para piezas finas y grabado.",
+        "kit": null,
+        "good": [
+          "Clase 1 y cerrada: se para al abrir la tapa, y tiene parada de emergencia.",
+          "Una cama de 400 × 320 mm, sitio para la mayoría de separadores de cajón.",
+          "Una cámara para colocar el corte en el tablero, y salida de humo integrada."
+        ],
+        "bad": [
+          "Sculpfun no da grosor de corte, y 12 W es menos que las máquinas cerradas de 20 W de la lista: el contrachapado más grueso pide más pasadas.",
+          "El enfoque se ajusta a mano."
+        ]
+      }
+    },
+    {
+      "id": "sculpfun-icube-ultra",
+      "name": "Sculpfun iCube Ultra 12W",
+      "model": "iCube Ultra",
+      "asin": "B0FRSDCQTP",
+      "listing": null,
+      "source": "https://www.sculpfun.com/products/icube-ultra-portable-laser-engraving-machine",
+      "photo": {
+        "src": "https://www.sculpfun.com/cdn/shop/files/icube_392d32fc-98cf-4a19-9bef-866b62b92afd.jpg?v=1760598895",
+        "credit": "Sculpfun"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "Small, enclosed, for engraving",
+        "es": "Pequeña y cerrada, para grabar"
+      },
+      "specs": {
+        "type": {
+          "en": "Diode, 455 nm",
+          "es": "Diodo, 455 nm"
+        },
+        "power": {
+          "en": "12, light or input not said",
+          "es": "12, sin decir si de luz o de consumo"
+        },
+        "class": "1",
+        "area": "150 × 150",
+        "wood": null,
+        "enclosed": {
+          "en": "Yes, with a smoke filter",
+          "es": "Sí, con filtro de humo"
+        },
+        "speed": 167
+      },
+      "en": {
+        "for": "Engraving names and making small pieces at home in a small closed box.",
+        "kit": null,
+        "good": [
+          "Class 1 and fully enclosed: it pauses when the door opens.",
+          "A smoke filter built in for engraving; for cutting, Sculpfun points to a larger purifier you connect to it.",
+          "5.95 kg, small enough to put away after."
+        ],
+        "bad": [
+          "A 150 × 150 mm bed: small parts only, no drawer dividers.",
+          "Sculpfun gives 10 mm of paulownia in one pass, a soft wood, and nothing for plywood or MDF."
+        ]
+      },
+      "es": {
+        "for": "Grabar nombres y hacer piezas pequeñas en casa en una caja cerrada pequeña.",
+        "kit": null,
+        "good": [
+          "Clase 1 y cerrada del todo: se para al abrir la puerta.",
+          "Filtro de humo integrado para grabar; para cortar, Sculpfun remite a un purificador mayor que se le conecta.",
+          "5,95 kg, lo bastante pequeña para guardarla después."
+        ],
+        "bad": [
+          "Una cama de 150 × 150 mm: solo piezas pequeñas, nada de separadores de cajón.",
+          "Sculpfun da 10 mm de paulownia en una pasada, una madera blanda, y nada para contrachapado ni MDF."
+        ]
+      }
+    },
+    {
+      "id": "longer-ray5-40w",
+      "name": "Longer Ray5 40W",
+      "model": "Ray5 40W",
+      "asin": "B0FVF2TZNV",
+      "listing": null,
+      "source": "https://www.longer.net/products/longer-ray5-40w-laser-engraver",
+      "photo": {
+        "src": "https://www.longer.net/cdn/shop/files/longer-ray5-40w-laser-engraver.png?v=1783671096",
+        "credit": "Longer"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "Open 40 W diode, thick cuts",
+        "es": "Diodo abierto de 40 W, cortes gruesos"
+      },
+      "specs": {
+        "type": {
+          "en": "Diode, 450–460 nm",
+          "es": "Diodo, 450–460 nm"
+        },
+        "power": {
+          "en": "44–48, of light",
+          "es": "44–48, de luz"
+        },
+        "class": "4",
+        "area": "385 × 385",
+        "wood": 20,
+        "enclosed": {
+          "en": "No",
+          "es": "No"
+        },
+        "speed": 400
+      },
+      "en": {
+        "for": "Cutting thicker plywood fast in a workshop, for someone ready to set up glasses, the smoke and a watch on the fire.",
+        "kit": null,
+        "good": [
+          "20 mm basswood in one pass, the most of any laser here.",
+          "A 385 × 385 mm bed, and a touch screen to run it without a computer.",
+          "Flame and motion sensors, an emergency stop and air assist built in."
+        ],
+        "bad": [
+          "Open and Class 4: Longer includes glasses, but everyone in the room needs a pair for 450–460 nm, and pets stay out. Never leave it running alone.",
+          "You deal with the smoke yourself; Longer sells an enclosure for the Ray5 apart."
+        ]
+      },
+      "es": {
+        "for": "Cortar contrachapado más grueso y deprisa en un taller, para quien esté dispuesto a ocuparse de las gafas, del humo y de vigilar el fuego.",
+        "kit": null,
+        "good": [
+          "20 mm de tilo en una pasada, lo máximo de la lista.",
+          "Una cama de 385 × 385 mm, y pantalla táctil para usarla sin ordenador.",
+          "Sensores de llama y de movimiento, parada de emergencia y asistencia de aire integrados."
+        ],
+        "bad": [
+          "Abierta y de clase 4: Longer incluye gafas, pero todos en la habitación necesitan unas para 450–460 nm, y las mascotas, fuera. No la dejes nunca funcionando sola.",
+          "El humo es cosa tuya; Longer vende aparte una carcasa para la Ray5."
+        ]
+      }
+    },
+    {
+      "id": "ortur-laser-master-3",
+      "name": "Ortur Laser Master 3 10W",
+      "model": "Laser Master 3 (OLM3)",
+      "asin": "B0BGP434W1",
+      "listing": null,
+      "source": "https://ortur.net/products/ortur-laser-master-3-engraver-cutter-machine",
+      "photo": {
+        "src": "https://cdn.shopify.com/s/files/1/0503/4734/4056/files/ortur-laser-master-3-10w-main-pic-product.webp?v=1787131199",
+        "credit": "Ortur"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "Open, mostly for engraving",
+        "es": "Abierta, sobre todo para grabar"
+      },
+      "specs": {
+        "type": {
+          "en": "Diode",
+          "es": "Diodo"
+        },
+        "power": {
+          "en": "10, of light",
+          "es": "10, de luz"
+        },
+        "class": null,
+        "area": "400 × 400",
+        "wood": null,
+        "enclosed": {
+          "en": "No",
+          "es": "No"
+        },
+        "speed": 333
+      },
+      "en": {
+        "for": "Engraving and light cutting on an open frame, for someone ready to set up glasses and the smoke.",
+        "kit": null,
+        "good": [
+          "A 400 × 400 mm bed, which Ortur’s extension kit stretches to 830 × 400 mm.",
+          "It stops if it’s tipped over, and limits how long the laser can stay on."
+        ],
+        "bad": [
+          "Ortur calls the 10 W best for fine engraving and light cutting, and gives no thickness: expect several passes in 3 to 6 mm plywood.",
+          "Open, and no laser class on its page: glasses for everyone in the room, no pets, and never leave it running alone."
+        ]
+      },
+      "es": {
+        "for": "Grabar y hacer cortes finos en un bastidor abierto, para quien esté dispuesto a ocuparse de las gafas y del humo.",
+        "kit": null,
+        "good": [
+          "Una cama de 400 × 400 mm, que el kit de extensión de Ortur amplía a 830 × 400 mm.",
+          "Se para si se inclina, y limita cuánto tiempo puede seguir encendido el láser."
+        ],
+        "bad": [
+          "Ortur dice que la de 10 W es para grabado fino y cortes ligeros, y no da grosor: espera varias pasadas en contrachapado de 3 a 6 mm.",
+          "Abierta, y sin clase de láser en su página: gafas para todos en la habitación, sin mascotas, y no la dejes nunca funcionando sola."
+        ]
+      }
+    },
+    {
+      "id": "atomstack-hurricane",
+      "name": "Atomstack Hurricane 55W",
+      "model": "Hurricane",
+      "asin": "B0F2YYSN2W",
+      "listing": null,
+      "source": "https://atomstack.com/en-eu/products/atomstack-hurricane",
+      "photo": {
+        "src": "https://atomstack.com/cdn/shop/files/2c7d3aa0f7d7d338fcd955d266c941b8_bb021499-e6c4-4056-bba4-16c034f12975.jpg?v=1750405657",
+        "credit": "Atomstack"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "Enclosed CO2, Class 1",
+        "es": "CO2 cerrada, clase 1"
+      },
+      "specs": {
+        "type": {
+          "en": "CO2, 10.6 µm",
+          "es": "CO2, 10,6 µm"
+        },
+        "power": {
+          "en": "55, the tube",
+          "es": "55, el tubo"
+        },
+        "class": "1",
+        "area": "500 × 300",
+        "wood": null,
+        "enclosed": {
+          "en": "Yes",
+          "es": "Sí"
+        },
+        "speed": 600
+      },
+      "en": {
+        "for": "Cutting a lot of plywood, MDF and clear acrylic in a closed Class 1 box.",
+        "kit": null,
+        "good": [
+          "Atomstack rates it Class 1: fully enclosed, with a lid-open stop and an emergency stop.",
+          "A 500 × 300 mm bed, 800 × 500 mm with its conveyor feeder.",
+          "A flame sensor, and with a water tank fitted it puts out flames on its own.",
+          "A CO2 laser cuts clear acrylic, which a diode can’t."
+        ],
+        "bad": [
+          "59 kg and 1042 × 695 mm: it needs a sturdy table and a place of its own.",
+          "Atomstack’s page gives no cutting thickness, and names only its D4 purifier for the smoke: plan how it leaves the room."
+        ]
+      },
+      "es": {
+        "for": "Cortar mucho contrachapado, MDF y acrílico transparente en una caja cerrada de clase 1.",
+        "kit": null,
+        "good": [
+          "Atomstack la da como clase 1: cerrada del todo, con parada al abrir la tapa y parada de emergencia.",
+          "Una cama de 500 × 300 mm, 800 × 500 mm con su alimentador de cinta.",
+          "Un sensor de llama, y con un depósito de agua puesto apaga las llamas sola.",
+          "Un láser de CO2 corta acrílico transparente, que uno de diodo no puede."
+        ],
+        "bad": [
+          "59 kg y 1042 × 695 mm: necesita una mesa robusta y un sitio propio.",
+          "La página de Atomstack no da grosor de corte, y solo nombra su purificador D4 para el humo: piensa cómo sacarlo de la habitación."
+        ]
+      }
+    }
+  ]
+}

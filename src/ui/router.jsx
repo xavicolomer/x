@@ -3,6 +3,7 @@
      #explore #rooms #saved #catalogue #shop #makers #admin   the pages
      #saved/<id>        one of your lists           #list=<token>   a list shared with a link
      #by=<owner|kobo>   an author's page            #maker=<id>     a maker's page
+     #compare=<id>      a tool comparison (pages/compare.jsx), under the Catalogue
      #piece=<owner>/<id>, #make=<shop>/<product>    a guide (How it's made), over the page it was opened from (Explore when opened
                                                     from a link): that's its page, for the header's sections and the page drawn under it
      #join=<token>      an invite to a home, over My homes
@@ -13,6 +14,7 @@ function parseRoute(hash = location.hash) {
   let m;
   if ((m = /^piece=([\w-]{1,80})\/([\w-]{1,60})$/.exec(h))) return { page: routeUnderGuide(), guide: { kind: 'piece', owner: m[1], id: m[2] }, hash: h };
   if ((m = /^make=([\w-]{1,60})\/([\w-]{1,80})$/.exec(h))) return { page: routeUnderGuide(), guide: { kind: 'make', shop: m[1], product: m[2] }, hash: h };
+  if ((m = /^compare=([a-z0-9-]{1,40})$/.exec(h))) return { page: 'catalogue', compare: m[1], hash: h };      // a tool comparison, under the Catalogue
   if ((m = /^by=([\w-]{1,80})$/.exec(h))) return { page: 'by', owner: m[1], hash: h };
   if ((m = /^maker=([\w-]{1,60})$/.exec(h))) return { page: 'makers', maker: m[1], hash: h };
   if ((m = /^makers=([a-z][\w-]{0,39})$/.exec(h))) return { page: 'makers', service: m[1], hash: h };      // Makers showing one service

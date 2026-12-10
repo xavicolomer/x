@@ -45,8 +45,28 @@ Each works today. The comment above each function sets out the options.
 | Which faces of a bought piece its paint or film covers | `productFaces`, `src/processes.js` | From the shop's width, depth and height only: a cupboard's front, sides and top; open shelves' sides and top; a table's top. Nothing for a chair, a cover or legs (Shopping says to ask) |
 | Whether a board's parts keep its grain along their length | `keepGrain`, `src/kits.js` | Never: the cut plan lays parts along or across the sheet, whichever takes fewer sheets (the plans Kobo always made). Pine and plywood have a grain that shows and that a shelf's stiffness follows; MDF and hardboard have none; a melamine printed with a wood has one that only shows. Keeping it can cost a sheet. The owner's rule to write |
 | Which pictures of a piece are refused | `pictureVerdict`, `infra/lambda/pictures.mjs` | Strict: any moderation label at 50% or more, any face Rekognition is 90% sure of covering over 1% of the picture. The owner's call (4 December 2026): ship it strict, then tune it from the `picture check` log lines and the Feedback about wrong refusals |
+| Whether `kobodesign-20` earns on amazon.es | `AMAZON_TAG`, `src/compare/format.js` | Every comparison link carries it since 10 December 2026 (the owner's "All products in the page should have links with affiliate"). Open amazon.es's SiteStripe signed in and see that it's offered; on 29 November only a closed store's id was. Until then the links work but may not earn |
 
 ## 4. Built, not yet checked for real
+
+- **Tool comparisons** (built 10 December 2026 on the owner's "allow another part of the page with articles so we can compare the
+  best tools", his answers (the app and kobo.design, in the repo, drill-drivers, saws for boards, sanders, clamps, 3D printers,
+  resin printers and laser cutters, English and Spanish), "we need the images of each items and links to each with affiliate", the
+  makers' own photos ("Yes, download them") and "10 each"; not committed, built into `dist/` or deployed; docs/CATALOG.md,
+  "Comparisons"). Seven articles of ten products, 70 in all, from the makers' own pages. `npm test` 220 of 220 (`infra/test/compare.test.mjs`:
+  every article passes `checkArticle`, which refuses an eleventh product). kobo.design's pages written into `landing/` on 10 December
+  with 69 of the 70 photos (BLACK+DECKER's site refuses scripts: save its BES602 photo from its page and run `compare_photos.py --file`),
+  the Spanish laser cutters' page checked at 375 px (ten photos, the table scrolling in its own box). The text was gone over the same
+  evening for AI-writing tells (92 edits in both languages; docs/CATALOG.md, "How they're written"), and the app's seven comparisons
+  checked on a `dist-check` build at 1280 and 375 px (ten products and an 11-column table each, the photos from the local landing
+  server, BLACK+DECKER's left out rather than broken). Since the owner's "All products in the page should have links with
+  affiliate" (10 December), every product links to its listing with `kobodesign-20`, marked sponsored, with Amazon's sentence before
+  the links: kobo.design's 140 links regenerated and checked; the app's on a `dist-check` build the same night (all 70 linked, plain
+  on localhost as `tagsHere` means, and the built page's tagged branch read and run for app.kobo.design). Not checked: **every Amazon
+  listing**: all 70 are linked, none confirmed to be the right product. The owner checks them in a private gallery (a claude.ai artifact that saves his
+  answers for Claude to read), with eight doubts to settle (docs/CATALOG.md, "Comparisons"); each one right gets `listing: {date,
+  title}` and its `kit` in both languages. The photos aren't in the repo: run `python -I tools/compare_photos.py` on the machine
+  that deploys the landing, or the pages go out without them.
 
 - **Work stacks, fabric and film** (built 9 December 2026 on the owner's "each material should have like a stack of processes having
   the final state cached and recalculated when changed the order or added or removed steps", "Textile should be similar to paint, a

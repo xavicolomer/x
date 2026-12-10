@@ -33,6 +33,21 @@ Kobo is for three kinds of people, who work on the same measured room:
 - Checkout inside Kobo. Sales happen in the maker's or the shop's own shop.
 - The app in Spanish. The app is in English; this site is in English and Spanish.
 
+<!-- compare: written by tools/compare-pages.mjs -->
+## Tool comparisons
+
+Kobo compares the tools its guides use and the machines makers use, from what each maker publishes on its own page; it hasn't tested them itself, and lists no prices.
+
+- [Tool comparisons](https://kobo.design/tools/): all of them, in English. [En español](https://kobo.design/es/herramientas/).
+- [Drill-drivers for making furniture](https://kobo.design/tools/drill-drivers/): Ten cordless drill-drivers for pilot holes, 4 × 40 mm screws and 35 mm hinge cups. [En español](https://kobo.design/es/herramientas/taladros-atornilladores/).
+- [Saws for cutting boards](https://kobo.design/tools/board-saws/): Plunge saws, circular saws and jigsaws for cutting 18 mm sheets, and when to let the shop do it. [En español](https://kobo.design/es/herramientas/sierras-para-tableros/).
+- [Sanders for finishing furniture](https://kobo.design/tools/sanders/): Random orbital, sheet, palm, detail and belt sanders and a hand block, for sanding boards before paint or oil. [En español](https://kobo.design/es/herramientas/lijadoras/).
+- [Clamps for gluing furniture](https://kobo.design/tools/clamps/): One-handed, screw and parallel clamps, a band, corner, face and spring clamp, for gluing a box square. [En español](https://kobo.design/es/herramientas/sargentos/).
+- [3D printers for furniture parts](https://kobo.design/tools/3d-printers/): Ten printers for knobs, cable grommets, feet, brackets and spare parts, from small open ones to big enclosed ones. [En español](https://kobo.design/es/herramientas/impresoras-3d/).
+- [Resin printers for small, detailed parts](https://kobo.design/tools/resin-printers/): Ten resin printers for fine knobs, handles and hardware, and what washing, curing and safety take. [En español](https://kobo.design/es/herramientas/impresoras-de-resina/).
+- [Laser cutters for thin plywood and MDF](https://kobo.design/tools/laser-cutters/): Ten laser cutters, diode and CO2, open and enclosed, for drawer dividers, thin panels and engraving, and what keeps you safe with one. [En español](https://kobo.design/es/herramientas/cortadoras-laser/).
+
+<!-- /compare -->
 ## Pages
 
 - [Kobo, in English](https://kobo.design/): what Kobo does for clients, makers and shops.

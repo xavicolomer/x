@@ -1,0 +1,702 @@
+{
+  "id": "resin-printers",
+  "tool": null,
+  "icon": "flask-conical",
+  "checked": "2026-12-10",
+  "en": {
+    "slug": "resin-printers",
+    "title": "Resin printers for small, detailed parts",
+    "short": "Ten resin printers for fine knobs, handles and hardware, and what washing, curing and safety take.",
+    "intro": "A resin printer builds a part from liquid resin hardened by light, layer by layer, and gets far finer detail than a printer that melts plastic: crisp edges on a small knob, a handle with a pattern, a scale model of a piece. It also takes more care. Every part comes out wet and must be washed and cured, and the resin needs gloves, glasses and an aired room. These ten differ in how fine a pixel they print, how big a part fits, how they connect and whether they warm their resin.",
+    "verdict": "For knobs, handles and small hardware, the Elegoo Mars 5 Ultra pairs one of the finest pixels here with a compact plate that levels itself, and Wi-Fi saves walking a USB stick. The Saturn 4 Ultra 16K keeps fine detail on a plate twice the size and warms its resin, for bigger parts or several at once. The Mars 5 does small parts for less, with coarser detail. For most furniture parts, a filament printer is the simpler choice: buy resin for the detail."
+  },
+  "es": {
+    "slug": "impresoras-de-resina",
+    "title": "Impresoras de resina para piezas pequeñas y detalladas",
+    "short": "Diez impresoras de resina para pomos, tiradores y herrajes finos, y lo que piden el lavado, el curado y la seguridad.",
+    "intro": "Una impresora de resina construye una pieza con resina líquida endurecida por luz, capa a capa, y da un detalle mucho más fino que una que funde plástico: cantos vivos en un pomo pequeño, un tirador con dibujo, una maqueta de un mueble. También pide más cuidado. Cada pieza sale húmeda y hay que lavarla y curarla, y la resina pide guantes, gafas y una habitación ventilada. Estas diez se diferencian en lo fino de su píxel, en el tamaño de pieza que cabe, en cómo se conectan y en si calientan la resina.",
+    "verdict": "Para pomos, tiradores y herrajes pequeños, la Elegoo Mars 5 Ultra une uno de los píxeles más finos de la lista a una bandeja compacta que se nivela sola, y el Wi-Fi te ahorra ir con un lápiz USB. La Saturn 4 Ultra 16K mantiene el detalle fino en una bandeja del doble de tamaño y calienta su resina, para piezas mayores o varias a la vez. La Mars 5 hace piezas pequeñas por menos, con un detalle más grueso. Para casi todas las piezas de un mueble, una impresora de filamento es más sencilla: compra resina por el detalle."
+  },
+  "matters": [
+    {
+      "en": "Detail comes from the pixel, not the K. The XY figure in µm is the size of one pixel on the plate: the smaller it is, the crisper a small knob’s edges.",
+      "es": "El detalle lo da el píxel, no los K. La cifra XY en µm es lo que mide un píxel en la bandeja: cuanto menor, más vivos los cantos de un pomo pequeño."
+    },
+    {
+      "en": "Size. Small parts need little room, so a compact printer is enough. A bigger plate pays when you print scale models or several parts at a time.",
+      "es": "El tamaño. Las piezas pequeñas necesitan poco sitio, así que una impresora compacta basta. Una bandeja mayor compensa si imprimes maquetas o varias piezas a la vez."
+    },
+    {
+      "en": "Washing and curing. Parts come out coated in liquid resin: wash them in isopropyl alcohol, or in water for a water-washable resin, then cure them under UV light. A wash-and-cure station makes it easier; a tub and a UV lamp do it too. None of these printers includes one unless its listing is a bundle.",
+      "es": "El lavado y el curado. Las piezas salen cubiertas de resina líquida: lávalas con alcohol isopropílico, o con agua si la resina es lavable, y cúralas con luz UV. Una estación de lavado y curado lo hace más fácil; un recipiente y una lámpara UV también sirven. Ninguna de estas impresoras la trae salvo que el anuncio sea un pack."
+    },
+    {
+      "en": "Safety. Uncured resin irritates skin and eyes and can cause an allergy, so wear nitrile gloves and glasses. It gives off fumes: print in a room you can air, never where you sleep. Isopropyl alcohol catches fire easily. Never pour resin or dirty alcohol down the drain; cure what’s left in the sun and take it to your local waste point.",
+      "es": "La seguridad. La resina sin curar irrita la piel y los ojos y puede causar alergia, así que usa guantes de nitrilo y gafas. Desprende vapores: imprime en una habitación que puedas ventilar, nunca donde duermes. El alcohol isopropílico arde con facilidad. No tires nunca resina ni alcohol sucio por el desagüe; cura los restos al sol y llévalos a tu punto limpio."
+    },
+    {
+      "en": "Warmth. Resin prints worse in a cold room. Five of these warm their resin; with the others, keep the room above about 20 °C.",
+      "es": "El calor. La resina imprime peor en una habitación fría. Cinco de estas calientan su resina; con las demás, mantén la habitación por encima de unos 20 °C."
+    }
+  ],
+  "rows": [
+    {
+      "key": "build",
+      "en": "Prints up to",
+      "es": "Imprime hasta",
+      "unit": "mm"
+    },
+    {
+      "key": "screen",
+      "en": "Screen",
+      "es": "Pantalla",
+      "unit": null
+    },
+    {
+      "key": "xy",
+      "en": "Pixel (XY)",
+      "es": "Píxel (XY)",
+      "unit": "µm"
+    },
+    {
+      "key": "speed",
+      "en": "Top speed",
+      "es": "Velocidad máxima",
+      "unit": "mm/h"
+    },
+    {
+      "key": "levelling",
+      "en": "Levelling",
+      "es": "Nivelación",
+      "unit": null
+    },
+    {
+      "key": "connect",
+      "en": "Connects by",
+      "es": "Conexión",
+      "unit": null
+    },
+    {
+      "key": "heating",
+      "en": "Warms its resin",
+      "es": "Calienta la resina",
+      "unit": null
+    }
+  ],
+  "products": [
+    {
+      "id": "elegoo-mars-5-ultra",
+      "name": "Elegoo Mars 5 Ultra",
+      "model": "Mars 5 Ultra",
+      "asin": "B0D2R2ZB43",
+      "listing": null,
+      "source": "https://www.elegoo.com/en-gb/pages/elegoo-mars-5-series",
+      "photo": {
+        "src": "https://cdn.shopify.com/s/files/1/0296/9026/5648/files/f91c887f39b07095c6453b328b4b84cd_89b6a8ea-eb64-49b7-a161-96c53389bb6d.jpg?v=1748253800",
+        "credit": "Elegoo"
+      },
+      "role": "pick",
+      "specs": {
+        "build": "153.36 × 77.76 × 165",
+        "screen": {
+          "en": "7-inch, 9K",
+          "es": "7 pulgadas, 9K"
+        },
+        "xy": "18 × 18",
+        "speed": 150,
+        "levelling": {
+          "en": "Automatic",
+          "es": "Automática"
+        },
+        "connect": {
+          "en": "USB and Wi-Fi",
+          "es": "USB y Wi-Fi"
+        },
+        "heating": null
+      },
+      "en": {
+        "for": "Fine knobs, handles and small hardware, without a big machine.",
+        "kit": null,
+        "good": [
+          "An 18 µm pixel, among the finest here.",
+          "150 mm/h and Wi-Fi.",
+          "It levels itself, and a camera watches the print."
+        ],
+        "bad": [
+          "Its plate is narrow, 77.76 mm one way.",
+          "Elegoo doesn’t say it warms its resin, so keep the room warm."
+        ]
+      },
+      "es": {
+        "for": "Pomos, tiradores y herrajes pequeños con detalle fino, sin una máquina grande.",
+        "kit": null,
+        "good": [
+          "Un píxel de 18 µm, de los más finos de la lista.",
+          "150 mm/h y Wi-Fi.",
+          "Se nivela sola, y una cámara vigila la impresión."
+        ],
+        "bad": [
+          "La bandeja es estrecha: 77,76 mm en un sentido.",
+          "Elegoo no dice que caliente la resina, así que mantén la habitación templada."
+        ]
+      }
+    },
+    {
+      "id": "elegoo-mars-5",
+      "name": "Elegoo Mars 5",
+      "model": "Mars 5",
+      "asin": "B0D2R45QGD",
+      "listing": null,
+      "source": "https://www.elegoo.com/en-gb/pages/elegoo-mars-5-series",
+      "photo": {
+        "src": "https://cdn.shopify.com/s/files/1/0296/9026/5648/files/Mars_5.jpg?v=1743670551",
+        "credit": "Elegoo"
+      },
+      "role": "value",
+      "specs": {
+        "build": "143.43 × 89.6 × 150",
+        "screen": {
+          "en": "6.6-inch, 4K",
+          "es": "6,6 pulgadas, 4K"
+        },
+        "xy": "35 × 35",
+        "speed": 70,
+        "levelling": {
+          "en": "Automatic",
+          "es": "Automática"
+        },
+        "connect": {
+          "en": "USB",
+          "es": "USB"
+        },
+        "heating": null
+      },
+      "en": {
+        "for": "A first resin printer for small parts, where the finest detail matters less.",
+        "kit": null,
+        "good": [
+          "It levels itself, the fiddliest step on most resin printers.",
+          "A plate a little wider than the Ultra’s, 89.6 mm."
+        ],
+        "bad": [
+          "A 35 µm pixel, twice the Ultra’s: fine detail shows its steps.",
+          "USB only, and 70 mm/h."
+        ]
+      },
+      "es": {
+        "for": "Una primera impresora de resina para piezas pequeñas, cuando el detalle más fino importa menos.",
+        "kit": null,
+        "good": [
+          "Se nivela sola, el paso más delicado en casi todas las de resina.",
+          "Una bandeja algo más ancha que la de la Ultra, 89,6 mm."
+        ],
+        "bad": [
+          "Un píxel de 35 µm, el doble que la Ultra: el detalle fino deja ver sus escalones.",
+          "Solo USB, y 70 mm/h."
+        ]
+      }
+    },
+    {
+      "id": "elegoo-saturn-4-ultra-16k",
+      "name": "Elegoo Saturn 4 Ultra 16K",
+      "model": "Saturn 4 Ultra 16K",
+      "asin": "B0DT8V7CV8",
+      "listing": null,
+      "source": "https://www.elegoo.com/en-gb/products/saturn-4-ultra-16k-10inch-monochrome-lcd-resin-3d-printer",
+      "photo": {
+        "src": "https://www.elegoo.com/cdn/shop/files/S4U16K-_01.jpg?v=1792580753",
+        "credit": "Elegoo"
+      },
+      "role": "step-up",
+      "specs": {
+        "build": "211.68 × 118.37 × 220",
+        "screen": {
+          "en": "10-inch, 16K",
+          "es": "10 pulgadas, 16K"
+        },
+        "xy": "14 × 19",
+        "speed": 150,
+        "levelling": {
+          "en": "Automatic",
+          "es": "Automática"
+        },
+        "connect": {
+          "en": "USB and Wi-Fi",
+          "es": "USB y Wi-Fi"
+        },
+        "heating": {
+          "en": "Yes, to 30 °C",
+          "es": "Sí, a 30 °C"
+        }
+      },
+      "en": {
+        "for": "Fine detail on bigger parts, scale models or a batch at a time.",
+        "kit": null,
+        "good": [
+          "A 14 × 19 µm pixel on a plate about twice the Mars’s.",
+          "It keeps its resin at 30 °C, so a cold room matters less.",
+          "It levels itself, with Wi-Fi."
+        ],
+        "bad": [
+          "It needs more bench, more resin and a bigger wash tub."
+        ]
+      },
+      "es": {
+        "for": "Detalle fino en piezas mayores, maquetas o una tanda a la vez.",
+        "kit": null,
+        "good": [
+          "Un píxel de 14 × 19 µm en una bandeja de casi el doble que la Mars.",
+          "Mantiene la resina a 30 °C, así que una habitación fría importa menos.",
+          "Se nivela sola, con Wi-Fi."
+        ],
+        "bad": [
+          "Pide más mesa, más resina y un recipiente de lavado mayor."
+        ]
+      }
+    },
+    {
+      "id": "anycubic-photon-mono-m7-pro",
+      "name": "Anycubic Photon Mono M7 Pro",
+      "model": "Photon Mono M7 Pro",
+      "asin": "B0CX1WR6ZS",
+      "listing": null,
+      "source": "https://uk.anycubic3d.com/products/photon-mono-m7-pro",
+      "photo": {
+        "src": "https://uk.anycubic3d.com/cdn/shop/files/Photon_Mono_M7_Pro_4.jpg?v=1788772450",
+        "credit": "Anycubic"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "Warm resin that refills itself",
+        "es": "Resina caliente que se rellena sola"
+      },
+      "specs": {
+        "build": "223 × 126 × 230",
+        "screen": {
+          "en": "10.1-inch, 14K",
+          "es": "10,1 pulgadas, 14K"
+        },
+        "xy": "16.8 × 24.8",
+        "speed": 130,
+        "levelling": {
+          "en": "None needed",
+          "es": "No hace falta"
+        },
+        "connect": {
+          "en": "USB, Wi-Fi and network cable",
+          "es": "USB, Wi-Fi y cable de red"
+        },
+        "heating": {
+          "en": "Yes",
+          "es": "Sí"
+        }
+      },
+      "en": {
+        "for": "A big plate with warmed resin, for batches and bigger models.",
+        "kit": null,
+        "good": [
+          "223 × 126 × 230 mm, room for batches and bigger models.",
+          "Its vat controls the resin’s temperature, and it refills itself.",
+          "Nothing to level."
+        ],
+        "bad": [
+          "Its pixel is 24.8 µm one way, coarser than the Saturn’s.",
+          "Its 170 mm/h needs Anycubic’s high-speed resin; standard resin goes up to 130."
+        ]
+      },
+      "es": {
+        "for": "Una bandeja grande con resina caliente, para tandas y maquetas mayores.",
+        "kit": null,
+        "good": [
+          "223 × 126 × 230 mm, sitio para tandas y maquetas mayores.",
+          "La cubeta controla la temperatura de la resina y se rellena sola.",
+          "Nada que nivelar."
+        ],
+        "bad": [
+          "El píxel mide 24,8 µm en un sentido, más grueso que el de la Saturn.",
+          "Los 170 mm/h piden la resina rápida de Anycubic; con la estándar llega a 130."
+        ]
+      }
+    },
+    {
+      "id": "creality-halot-x1-neo",
+      "name": "Creality HALOT-X1 Neo",
+      "model": "HALOT-X1 Neo",
+      "asin": "B0HB48BN3V",
+      "listing": null,
+      "source": "https://www.creality.com/products/halot-x1-neo",
+      "photo": {
+        "src": "https://compress-file.creality.com/images/bulongjian/e05f1c4a-a8b3-49f4-80d1-6b888c9d2aa6.webp",
+        "credit": "Creality"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "Fine detail, levelled at the factory",
+        "es": "Detalle fino, nivelada de fábrica"
+      },
+      "specs": {
+        "build": "153.36 × 77.76 × 160",
+        "screen": {
+          "en": "6.8-inch, 9K",
+          "es": "6,8 pulgadas, 9K"
+        },
+        "xy": "18 × 18",
+        "speed": {
+          "en": "60, at 0.2 mm layers",
+          "es": "60, con capas de 0,2 mm"
+        },
+        "levelling": {
+          "en": "Levelled at the factory",
+          "es": "Nivelada de fábrica"
+        },
+        "connect": {
+          "en": "USB and Wi-Fi",
+          "es": "USB y Wi-Fi"
+        },
+        "heating": false
+      },
+      "en": {
+        "for": "Fine knobs and handles on a compact printer that comes levelled, with Wi-Fi.",
+        "kit": null,
+        "good": [
+          "An 18 × 18 µm pixel on a plate the size of the Mars 5 Ultra’s, 153.36 × 77.76 mm.",
+          "Creality levels it at the factory, and it connects by Wi-Fi as well as USB."
+        ],
+        "bad": [
+          "60 mm/h at most, and Creality measures that at thick 0.2 mm layers.",
+          "Creality lists no heating for it, so keep the room warm."
+        ]
+      },
+      "es": {
+        "for": "Pomos y tiradores finos en una impresora compacta que llega nivelada, con Wi-Fi.",
+        "kit": null,
+        "good": [
+          "Un píxel de 18 × 18 µm en una bandeja del tamaño de la de la Mars 5 Ultra, 153,36 × 77,76 mm.",
+          "Creality la nivela en fábrica, y se conecta por Wi-Fi además de por USB."
+        ],
+        "bad": [
+          "Como mucho 60 mm/h, y Creality lo mide con capas gruesas de 0,2 mm.",
+          "Creality no indica que caliente la resina, así que mantén la habitación templada."
+        ]
+      }
+    },
+    {
+      "id": "phrozen-sonic-mini-8k-s",
+      "name": "Phrozen Sonic Mini 8K S",
+      "model": "Sonic Mini 8K S",
+      "asin": "B0B1CY8GP5",
+      "listing": null,
+      "source": "https://phrozen3d.com/en/products/sonic-mini-8k-s",
+      "photo": {
+        "src": "https://phrozen3d.com/uploads/Products/products_1400X1600_Printers/Sonic-mini-8K-S_1400x1600.webp",
+        "credit": "Phrozen"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "Small parts, plain and compact",
+        "es": "Piezas pequeñas, compacta y sencilla"
+      },
+      "specs": {
+        "build": "165 × 72 × 170",
+        "screen": {
+          "en": "7.1-inch, 8K",
+          "es": "7,1 pulgadas, 8K"
+        },
+        "xy": "22",
+        "speed": 80,
+        "levelling": null,
+        "connect": {
+          "en": "USB",
+          "es": "USB"
+        },
+        "heating": null
+      },
+      "en": {
+        "for": "Small, detailed parts on a compact, plain printer you load from a USB stick.",
+        "kit": null,
+        "good": [
+          "A 22 µm pixel, finer than the Mars 5’s 35.",
+          "Up to 80 mm/h, a little more than the Mars 5’s 70.",
+          "Chitubox, Lychee and Tango all slice for it (.PRZ files)."
+        ],
+        "bad": [
+          "Its plate is the narrowest here, 72 mm one way.",
+          "USB only, and Phrozen doesn’t say how it levels or that it warms its resin."
+        ]
+      },
+      "es": {
+        "for": "Piezas pequeñas y detalladas en una impresora compacta y sencilla que cargas desde un lápiz USB.",
+        "kit": null,
+        "good": [
+          "Un píxel de 22 µm, más fino que los 35 de la Mars 5.",
+          "Hasta 80 mm/h, algo más que los 70 de la Mars 5.",
+          "Chitubox, Lychee y Tango laminan para ella (archivos .PRZ)."
+        ],
+        "bad": [
+          "La bandeja es la más estrecha de la lista, 72 mm en un sentido.",
+          "Solo USB, y Phrozen no dice cómo se nivela ni que caliente la resina."
+        ]
+      }
+    },
+    {
+      "id": "anycubic-photon-mono-4",
+      "name": "Anycubic Photon Mono 4",
+      "model": "Photon Mono 4",
+      "asin": "B0DB82S6WK",
+      "listing": null,
+      "source": "https://eu.anycubic3d.com/products/photon-mono-4",
+      "photo": {
+        "src": "https://eu.anycubic3d.com/cdn/shop/files/Mono4_898b0d74-2d56-4979-a97c-79ecba67d498.jpg?v=1788763072",
+        "credit": "Anycubic"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For the finest square pixel",
+        "es": "Para el píxel cuadrado más fino"
+      },
+      "specs": {
+        "build": "153.4 × 87 × 165",
+        "screen": {
+          "en": "7-inch, 10K",
+          "es": "7 pulgadas, 10K"
+        },
+        "xy": "17 × 17",
+        "speed": 50,
+        "levelling": {
+          "en": "By hand, at 4 points",
+          "es": "A mano, en 4 puntos"
+        },
+        "connect": {
+          "en": "USB",
+          "es": "USB"
+        },
+        "heating": false
+      },
+      "en": {
+        "for": "Fine knobs and handles on a small, plain printer you level by hand.",
+        "kit": null,
+        "good": [
+          "A 17 × 17 µm pixel, the finest square one here.",
+          "A plate a little wider than the Mars 5 Ultra’s, 87 mm."
+        ],
+        "bad": [
+          "You level it by hand, at four points.",
+          "USB only, and 50 mm/h with standard resin; 70 needs Anycubic’s high-speed resin.",
+          "Its vat doesn’t control the resin’s temperature, so keep the room warm."
+        ]
+      },
+      "es": {
+        "for": "Pomos y tiradores finos en una impresora pequeña y sencilla que nivelas a mano.",
+        "kit": null,
+        "good": [
+          "Un píxel de 17 × 17 µm, el píxel cuadrado más fino de la lista.",
+          "Una bandeja algo más ancha que la de la Mars 5 Ultra, 87 mm."
+        ],
+        "bad": [
+          "Se nivela a mano, en cuatro puntos.",
+          "Solo USB, y 50 mm/h con resina estándar; 70 pide la resina rápida de Anycubic.",
+          "La cubeta no controla la temperatura de la resina, así que mantén la habitación templada."
+        ]
+      }
+    },
+    {
+      "id": "anycubic-photon-p1",
+      "name": "Anycubic Photon P1",
+      "model": "Photon P1",
+      "asin": "B0GCYVZNVH",
+      "listing": null,
+      "source": "https://eu.anycubic3d.com/products/photon-p1-resin-3d-printer",
+      "photo": {
+        "src": "https://eu.anycubic3d.com/cdn/shop/files/74b96dbb2d19db9758ba306fc55ad040.jpg?v=1788763325",
+        "credit": "Anycubic"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For thick resins",
+        "es": "Para resinas espesas"
+      },
+      "specs": {
+        "build": "223 × 126 × 230",
+        "screen": {
+          "en": "10.1-inch, 14K",
+          "es": "10,1 pulgadas, 14K"
+        },
+        "xy": "16.8 × 24.8",
+        "speed": {
+          "en": "35, at 0.05 mm layers",
+          "es": "35, con capas de 0,05 mm"
+        },
+        "levelling": {
+          "en": "Automatic",
+          "es": "Automática"
+        },
+        "connect": {
+          "en": "USB, Wi-Fi and network cable",
+          "es": "USB, Wi-Fi y cable de red"
+        },
+        "heating": {
+          "en": "Yes, up to 40 °C",
+          "es": "Sí, hasta 40 °C"
+        }
+      },
+      "en": {
+        "for": "Bigger parts or batches, in thick specialist resins too, on a printer that levels itself.",
+        "kit": null,
+        "good": [
+          "It warms its resin up to 40 °C and takes very thick resins, up to 8000 cps.",
+          "It levels itself, and connects by USB, Wi-Fi or network cable.",
+          "A 223 × 126 mm plate, the same as the M7 Pro’s."
+        ],
+        "bad": [
+          "Anycubic gives its speed only at fine 0.05 mm layers, 25 to 35 mm/h, so it doesn’t compare directly with the others.",
+          "Its pixel is 24.8 µm one way, coarser than the Saturn’s."
+        ]
+      },
+      "es": {
+        "for": "Piezas mayores o tandas, también en resinas espesas especiales, en una impresora que se nivela sola.",
+        "kit": null,
+        "good": [
+          "Calienta la resina hasta 40 °C y admite resinas muy espesas, de hasta 8000 cps.",
+          "Se nivela sola, y se conecta por USB, Wi-Fi o cable de red.",
+          "Una bandeja de 223 × 126 mm, la misma que la de la M7 Pro."
+        ],
+        "bad": [
+          "Anycubic solo da su velocidad con capas finas de 0,05 mm, de 25 a 35 mm/h, así que no se compara directamente con las demás.",
+          "El píxel mide 24,8 µm en un sentido, más grueso que el de la Saturn."
+        ]
+      }
+    },
+    {
+      "id": "phrozen-sonic-mighty-revo-14k",
+      "name": "Phrozen Sonic Mighty Revo 14K",
+      "model": "Sonic Mighty Revo 14K",
+      "asin": "B0CQ51NZH5",
+      "listing": null,
+      "source": "https://phrozen3d.com/en/products/sonic-mighty-revo",
+      "photo": {
+        "src": "https://phrozen3d.com/uploads/Products/products_1400X1600_Printers/Sonic-Mighty-14K-Revo_1400x1600.webp",
+        "credit": "Phrozen"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "Watched from your phone",
+        "es": "Vigilada desde el móvil"
+      },
+      "specs": {
+        "build": "223 × 126 × 235",
+        "screen": {
+          "en": "10.1-inch, 14K",
+          "es": "10,1 pulgadas, 14K"
+        },
+        "xy": "16.8 × 24.8",
+        "speed": null,
+        "levelling": {
+          "en": "Automatic, at a button",
+          "es": "Automática, con un botón"
+        },
+        "connect": {
+          "en": "USB and Wi-Fi",
+          "es": "USB y Wi-Fi"
+        },
+        "heating": {
+          "en": "Yes",
+          "es": "Sí"
+        }
+      },
+      "en": {
+        "for": "Bigger parts or batches on a warmed printer that tells your phone when a print may have failed.",
+        "kit": null,
+        "good": [
+          "It has a resin heater, an air purifier and a vent for an exhaust hose.",
+          "It stops if something is left between the plate and the film, and its app warns you of a failed print.",
+          "It zeroes itself at a button, and connects by USB or Wi-Fi."
+        ],
+        "bad": [
+          "Phrozen gives its speed in layers an hour (450 on average), not mm/h, so it doesn’t compare directly.",
+          "Its pixel is 24.8 µm one way, coarser than the Saturn’s.",
+          "At 18 kg and 353 × 345 × 517 mm, it needs a sturdy bench."
+        ]
+      },
+      "es": {
+        "for": "Piezas mayores o tandas en una impresora con calefacción que avisa al móvil cuando una impresión puede haber fallado.",
+        "kit": null,
+        "good": [
+          "Tiene calentador de resina, purificador de aire y una salida para un tubo de extracción.",
+          "Se para si queda algo entre la bandeja y la película, y su app te avisa de una impresión fallida.",
+          "Se pone a cero con un botón, y se conecta por USB o Wi-Fi."
+        ],
+        "bad": [
+          "Phrozen da su velocidad en capas por hora (450 de media), no en mm/h, así que no se compara directamente.",
+          "El píxel mide 24,8 µm en un sentido, más grueso que el de la Saturn.",
+          "Con 18 kg y 353 × 345 × 517 mm, pide una mesa firme."
+        ]
+      }
+    },
+    {
+      "id": "uniformation-gk3-ultra",
+      "name": "UniFormation GK3 Ultra",
+      "model": "GK3 Ultra",
+      "asin": "B0DDX74P1Q",
+      "listing": null,
+      "source": "https://uniformation3d.com/products/uniformation-resin-3d-printer-gk3-ultra",
+      "photo": {
+        "src": "https://uniformation3d.com/cdn/shop/files/1_c9059925-ccf7-47ca-af15-a5d7e33a0e4c.jpg?v=1785814520",
+        "credit": "UniFormation"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For big models and full plates",
+        "es": "Para maquetas grandes y tandas"
+      },
+      "specs": {
+        "build": "300 × 160 × 300",
+        "screen": {
+          "en": "13.5-inch, 16K",
+          "es": "13,5 pulgadas, 16K"
+        },
+        "xy": "20 × 26",
+        "speed": null,
+        "levelling": {
+          "en": "Levelled at the factory",
+          "es": "Nivelada de fábrica"
+        },
+        "connect": {
+          "en": "USB, Wi-Fi and network cable",
+          "es": "USB, Wi-Fi y cable de red"
+        },
+        "heating": {
+          "en": "Yes, to 25 or 30 °C",
+          "es": "Sí, a 25 o 30 °C"
+        }
+      },
+      "en": {
+        "for": "Large scale models, or a full plate of parts at once, on a printer that warms and refills its own resin.",
+        "kit": null,
+        "good": [
+          "300 × 160 × 300 mm, the most room here.",
+          "It warms its resin to 25 or 30 °C and refills the vat from a cartridge.",
+          "Levelled at the factory, and it connects by USB, Wi-Fi or network cable."
+        ],
+        "bad": [
+          "Its pixel is 20 × 26 µm, coarser than the compact printers’: a small knob’s edges come out softer.",
+          "UniFormation gives its speed only as seconds a layer, not mm/h.",
+          "At 455 × 400 × 575 mm it needs a big bench, a big wash tub and plenty of resin."
+        ]
+      },
+      "es": {
+        "for": "Maquetas grandes, o una bandeja llena de piezas a la vez, en una impresora que calienta y rellena su propia resina.",
+        "kit": null,
+        "good": [
+          "300 × 160 × 300 mm, el mayor espacio de la lista.",
+          "Calienta la resina a 25 o 30 °C y rellena la cubeta desde un cartucho.",
+          "Nivelada de fábrica, y se conecta por USB, Wi-Fi o cable de red."
+        ],
+        "bad": [
+          "El píxel mide 20 × 26 µm, más grueso que el de las compactas: los cantos de un pomo pequeño salen más suaves.",
+          "UniFormation solo da su velocidad en segundos por capa, no en mm/h.",
+          "Con 455 × 400 × 575 mm pide una mesa grande, un recipiente de lavado grande y mucha resina."
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,578 @@
+{
+  "id": "clamps",
+  "tool": "clamps",
+  "icon": "toolbox",
+  "checked": "2026-12-10",
+  "en": {
+    "slug": "clamps",
+    "title": "Clamps for gluing furniture",
+    "short": "One-handed, screw and parallel clamps, a band, corner, face and spring clamp, for gluing a box square.",
+    "intro": "Kobo’s guides glue and screw a cabinet together, and clamps do two jobs there: they hold the joints shut while the glue sets, and they hold one part against the next while you drill through it. A chest of drawers can be 80 cm wide, wider than most clamps open. These ten, from Bessey, Piher and Kreg, cover the jobs between them.",
+    "verdict": "Start with two EZ360 one-handed clamps: they hold a drawer box or a side while you drill and screw it, with your other hand free. Add the BAN700 band clamp to pull a whole box square, however wide, and a WS3 corner clamp or two if you join boards at right angles on your own. The classiX GS screw clamps are the cheap, strong way to add more clamps, with scrap blocks under their jaws. To glue a whole carcass in one go, two KRE100 parallel clamps close across 80 cm with their jaws kept parallel."
+  },
+  "es": {
+    "slug": "sargentos",
+    "title": "Sargentos para encolar muebles",
+    "short": "Sargentos de una mano, de husillo y paralelos, un tensor de cinta, una escuadra, una pinza de cara y una de muelle, para encolar una caja a escuadra.",
+    "intro": "Las guías de Kobo encolan y atornillan el cuerpo de un mueble, y los sargentos hacen ahí dos trabajos: mantienen cerradas las uniones mientras fragua la cola, y sujetan una pieza contra la siguiente mientras taladras a través de ella. Una cómoda puede medir 80 cm de ancho, más de lo que abren casi todos los sargentos. Estos diez, de Bessey, Piher y Kreg, cubren entre ellos todo el trabajo.",
+    "verdict": "Empieza por dos EZ360 de una mano: sujetan un cajón o un lateral mientras taladras y atornillas, con la otra mano libre. Añade el tensor de cinta BAN700 para cerrar una caja entera a escuadra, sea cual sea su ancho, y una o dos escuadras WS3 si unes tableros en ángulo recto sin ayuda. Los sargentos de husillo classiX GS son la forma barata y fuerte de tener más, con tacos de madera bajo las mordazas. Para encolar un cuerpo entero de una vez, dos sargentos paralelos KRE100 cierran 80 cm con las mordazas paralelas."
+  },
+  "matters": [
+    {
+      "en": "Length. A chest of drawers can be 80 cm wide, and a bar clamp only closes across it if it opens that far. Bessey’s one-handed clamps stop at 600 mm; the Quick Piher opens to 900 mm and the KRE100 to 1,000 mm, or a band clamp goes round the whole box.",
+      "es": "La longitud. Una cómoda puede medir 80 cm de ancho, y un sargento solo la cierra si abre hasta esa medida. Los de una mano de Bessey llegan a 600 mm; el Quick Piher abre hasta 900 mm y el KRE100 hasta 1.000 mm, o un tensor de cinta rodea la caja entera."
+    },
+    {
+      "en": "Force, and marks. More force isn’t better on an 18 mm board: too much dents the face and bows thin parts. Glue needs firm, even contact, so put scrap blocks under strong jaws.",
+      "es": "La fuerza, y las marcas. Más fuerza no es mejor en un tablero de 18 mm: demasiada marca la cara y curva las piezas finas. La cola pide un contacto firme y uniforme, así que pon tacos de madera bajo las mordazas fuertes."
+    },
+    {
+      "en": "Reach. The throat decides how far in from the edge a clamp holds. A deeper one reaches further into a panel, to hold a part while you drill through it into the next.",
+      "es": "El alcance. La garganta decide hasta dónde sujeta un sargento desde el borde. Una más honda llega más dentro de un panel, para sujetar una pieza mientras taladras a través de ella hacia la siguiente."
+    },
+    {
+      "en": "Square. Clamps pull a joint shut but don’t square it. A corner clamp holds one right angle; a band clamp pulls all four corners at once. Measure both diagonals: they’re equal when the box is square.",
+      "es": "La escuadra. Los sargentos cierran una unión pero no la escuadran. Una escuadra de apriete sujeta un ángulo recto; un tensor de cinta tira de las cuatro esquinas a la vez. Mide las dos diagonales: son iguales cuando la caja está a escuadra."
+    },
+    {
+      "en": "One hand or two. A one-handed clamp leaves your other hand to hold the part, and it can spread as well as squeeze. A screw clamp takes both hands but holds harder.",
+      "es": "Una mano o dos. Un sargento de una mano te deja la otra para sujetar la pieza, y además puede separar. Uno de husillo pide las dos manos pero aprieta más."
+    }
+  ],
+  "rows": [
+    {
+      "key": "type",
+      "en": "Kind",
+      "es": "Tipo",
+      "unit": null
+    },
+    {
+      "key": "opening",
+      "en": "Opens up to",
+      "es": "Abre hasta",
+      "unit": "mm"
+    },
+    {
+      "key": "throat",
+      "en": "Reach",
+      "es": "Alcance",
+      "unit": "mm"
+    },
+    {
+      "key": "force",
+      "en": "Force",
+      "es": "Fuerza",
+      "unit": "N"
+    },
+    {
+      "key": "spreads",
+      "en": "Spreads too",
+      "es": "También separa",
+      "unit": null
+    }
+  ],
+  "products": [
+    {
+      "id": "bessey-ez360-set",
+      "name": "Bessey EZ360-SET, 300 mm",
+      "model": "EZ360-SET",
+      "asin": "B0CCYB5PF2",
+      "listing": null,
+      "source": "https://bessey.de/en-gb/bessey-tool/ez360",
+      "photo": {
+        "src": "https://besseyhotstorage.blob.core.windows.net/bessey-website-storage-production-2024-09/media/bmecat/clamping%20tools/one-handed%20clamps/one-handed%20clamp%20set%20with%20rotating%20handle%20ez360m-ez360-set/ez360m-ez360-set.jpg",
+        "credit": "Bessey"
+      },
+      "role": "pick",
+      "specs": {
+        "type": {
+          "en": "One-handed",
+          "es": "De una mano"
+        },
+        "opening": 300,
+        "throat": 80,
+        "force": 1400,
+        "spreads": true
+      },
+      "en": {
+        "for": "Most first pieces: clamps that hold a drawer box or a side while the glue sets.",
+        "kit": null,
+        "good": [
+          "An 80 mm reach holds a part well in from its edge while you drill.",
+          "Set with one hand, and its handle turns all the way round to keep clear of the work.",
+          "It spreads as well as squeezes, without tools."
+        ],
+        "bad": [
+          "300 mm doesn’t span an 80 cm box."
+        ]
+      },
+      "es": {
+        "for": "Casi todos los primeros muebles: sargentos que sujetan un cajón o un lateral mientras fragua la cola.",
+        "kit": null,
+        "good": [
+          "Con 80 mm de alcance, sujeta una pieza bien dentro del borde mientras taladras.",
+          "Se aprieta con una mano, y el mango gira del todo para no estorbar.",
+          "Separa además de apretar, sin herramientas."
+        ],
+        "bad": [
+          "300 mm no abarcan una caja de 80 cm."
+        ]
+      }
+    },
+    {
+      "id": "bessey-classix-gs-250",
+      "name": "Bessey classiX GS 250/120",
+      "model": "GS25",
+      "asin": "B0072599M6",
+      "listing": null,
+      "source": "https://bessey.de/en-gb/bessey-tool/products/clamping-tools/all-steel-screw-clamps/all-steel-screw-clamp-with-wooden-handle-classix-gs",
+      "photo": {
+        "src": "https://besseyhotstorage.blob.core.windows.net/bessey-website-storage-production-2024-09/media/bmecat/clamping%20tools/all-steel%20screw%20clamps/all-steel%20screw%20clamp%20with%20wooden%20handle%20classix%20gs/gs.jpg",
+        "credit": "Bessey"
+      },
+      "role": "value",
+      "specs": {
+        "type": {
+          "en": "Screw (F-clamp)",
+          "es": "De husillo"
+        },
+        "opening": 250,
+        "throat": 120,
+        "force": 5000,
+        "spreads": null
+      },
+      "en": {
+        "for": "A few cheap, strong clamps for gluing and for holding parts while you drill.",
+        "kit": null,
+        "good": [
+          "Up to 5,000 N, far more than the one-handed clamps.",
+          "A 120 mm reach, the deepest here with the Piher F-80.",
+          "All steel, with a wooden handle."
+        ],
+        "bad": [
+          "Two hands and a few turns to set it.",
+          "That force marks pine: put scrap blocks under the jaws."
+        ]
+      },
+      "es": {
+        "for": "Unos cuantos sargentos baratos y fuertes para encolar y para sujetar piezas mientras taladras.",
+        "kit": null,
+        "good": [
+          "Hasta 5.000 N, mucho más que los de una mano.",
+          "120 mm de alcance, el mayor de la lista con el Piher F-80.",
+          "Todo de acero, con mango de madera."
+        ],
+        "bad": [
+          "Pide las dos manos y unas vueltas para apretar.",
+          "Esa fuerza marca el pino: pon tacos de madera bajo las mordazas."
+        ]
+      }
+    },
+    {
+      "id": "bessey-ez360-45",
+      "name": "Bessey EZ360-45",
+      "model": "EZ360-45",
+      "asin": "B0CCDC5HJJ",
+      "listing": null,
+      "source": "https://bessey.de/en-gb/bessey-tool/ez360",
+      "photo": {
+        "src": "https://besseyhotstorage.blob.core.windows.net/bessey-website-storage-production-2024-09/media/bmecat/clamping%20tools/one-handed%20clamps/one-handed%20clamp%20ez360/ez360.jpg",
+        "credit": "Bessey"
+      },
+      "role": "step-up",
+      "badge": {
+        "en": "For bigger parts",
+        "es": "Para piezas mayores"
+      },
+      "specs": {
+        "type": {
+          "en": "One-handed",
+          "es": "De una mano"
+        },
+        "opening": 450,
+        "throat": 80,
+        "force": 1400,
+        "spreads": true
+      },
+      "en": {
+        "for": "Bigger parts, like a wardrobe’s side or a shelf unit up to about 40 cm deep.",
+        "kit": null,
+        "good": [
+          "Opens to 450 mm, half as far again as the 300 mm one.",
+          "The same 80 mm reach and 1,400 N."
+        ],
+        "bad": [
+          "Still short of an 80 cm box."
+        ]
+      },
+      "es": {
+        "for": "Piezas mayores, como el lateral de un armario o una estantería de hasta unos 40 cm de fondo.",
+        "kit": null,
+        "good": [
+          "Abre hasta 450 mm, la mitad más que el de 300 mm.",
+          "El mismo alcance de 80 mm y 1.400 N."
+        ],
+        "bad": [
+          "Sigue sin llegar a una caja de 80 cm."
+        ]
+      }
+    },
+    {
+      "id": "bessey-ban700",
+      "name": "Bessey BAN700 band clamp",
+      "model": "BAN700",
+      "asin": "B000JLSNGI",
+      "listing": null,
+      "source": "https://bessey.de/en-gb/bessey-tool/products/clamping-tools/band-clamps/band-clamp-ban700",
+      "photo": {
+        "src": "https://besseyhotstorage.blob.core.windows.net/bessey-website-storage-production-2024-09/media/bmecat/clamping%20tools/band%20clamps/band%20clamp%20ban700/ban700.jpg",
+        "credit": "Bessey"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For a whole box",
+        "es": "Para una caja entera"
+      },
+      "specs": {
+        "type": {
+          "en": "Band",
+          "es": "De cinta"
+        },
+        "opening": 7000,
+        "throat": null,
+        "force": null,
+        "spreads": false
+      },
+      "en": {
+        "for": "Pulling a whole box square in one go, however wide it is.",
+        "kit": "One band clamp with four corner pieces.",
+        "good": [
+          "Its band goes round a box of any size Kobo makes.",
+          "It pulls all four corners at once, on four corner pieces."
+        ],
+        "bad": [
+          "It can’t hold one part while you drill.",
+          "Bessey gives no force for it."
+        ]
+      },
+      "es": {
+        "for": "Cerrar una caja entera a escuadra de una vez, sea cual sea su ancho.",
+        "kit": "Un tensor de cinta con cuatro cantoneras.",
+        "good": [
+          "La cinta rodea cualquier caja de las que hace Kobo.",
+          "Tira de las cuatro esquinas a la vez, sobre cuatro cantoneras."
+        ],
+        "bad": [
+          "No sujeta una pieza suelta mientras taladras.",
+          "Bessey no da su fuerza."
+        ]
+      }
+    },
+    {
+      "id": "bessey-ws3",
+      "name": "Bessey WS3 corner clamp",
+      "model": "WS3",
+      "asin": "B000JLSMZ0",
+      "listing": null,
+      "source": "https://bessey.de/en-gb/bessey-tool/products/clamping-tools/angle-and-mitre-clamps/angle-clamp-ws3ws6",
+      "photo": {
+        "src": "https://besseyhotstorage.blob.core.windows.net/bessey-website-storage-production-2024-09/media/bmecat/clamping%20tools/angle%20and%20mitre%20clamps/angle%20clamp%20ws3ws6/ws3.jpg",
+        "credit": "Bessey"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For a square corner",
+        "es": "Para una esquina a escuadra"
+      },
+      "specs": {
+        "type": {
+          "en": "Corner, 90°",
+          "es": "Escuadra, 90°"
+        },
+        "opening": 55,
+        "throat": null,
+        "force": 6000,
+        "spreads": false
+      },
+      "en": {
+        "for": "Holding two boards at a right angle while you screw them, working on your own.",
+        "kit": null,
+        "good": [
+          "Holds two boards at a true right angle for gluing and screwing.",
+          "Takes boards up to 55 mm thick on each side."
+        ],
+        "bad": [
+          "One corner at a time: a box needs several, or a band clamp."
+        ]
+      },
+      "es": {
+        "for": "Sujetar dos tableros en ángulo recto mientras los atornillas, trabajando solo.",
+        "kit": null,
+        "good": [
+          "Sujeta dos tableros en ángulo recto exacto para encolar y atornillar.",
+          "Admite tableros de hasta 55 mm de grosor por lado."
+        ],
+        "bad": [
+          "Una esquina cada vez: una caja pide varias, o un tensor de cinta."
+        ]
+      }
+    },
+    {
+      "id": "bessey-kre100-2k",
+      "name": "Bessey K Body REVO KRE100-2K, 1000 mm",
+      "model": "KRE100-2K",
+      "asin": "B075CTBCRL",
+      "listing": null,
+      "source": "https://bessey.de/en-gb/bessey-tool/products/clamping-tools/parallel-clamps-and-area-pressure-clamps/k-body-revo-kre",
+      "photo": {
+        "src": "https://besseyhotstorage.blob.core.windows.net/bessey-website-storage-production-2024-09/media/bmecat/clamping%20tools/parallel%20clamps%20and%20area%20pressure%20clamps/k%20body%20revo%20kre/kre.jpg",
+        "credit": "Bessey"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For a whole carcass",
+        "es": "Para un cuerpo entero"
+      },
+      "specs": {
+        "type": {
+          "en": "Parallel",
+          "es": "Paralelo"
+        },
+        "opening": 1000,
+        "throat": 95,
+        "force": 8000,
+        "spreads": true
+      },
+      "en": {
+        "for": "Gluing up a whole carcass, like an 80 cm chest of drawers, with jaws that press its sides parallel.",
+        "kit": null,
+        "good": [
+          "Opens to 1,000 mm: it closes across an 80 cm box with 20 cm to spare.",
+          "Its jaws are large, stay parallel and have removable caps, so they press a joint evenly.",
+          "Up to 8,000 N and a 95 mm reach, and it turns round to spread, from 255 to 1,130 mm, without tools."
+        ],
+        "bad": [
+          "Two hands and a few turns of the handle to set it, and it weighs 3.45 kg.",
+          "8,000 N is far more than an 18 mm board needs: tighten it only until the joint closes."
+        ]
+      },
+      "es": {
+        "for": "Encolar un cuerpo entero, como una cómoda de 80 cm, con unas mordazas que aprietan sus laterales en paralelo.",
+        "kit": null,
+        "good": [
+          "Abre hasta 1.000 mm: cierra una caja de 80 cm y le sobran 20 cm.",
+          "Las mordazas son grandes, se mantienen paralelas y llevan tapas desmontables, así que aprietan la unión por igual.",
+          "Hasta 8.000 N y 95 mm de alcance, y se gira para separar, de 255 a 1.130 mm, sin herramientas."
+        ],
+        "bad": [
+          "Pide las dos manos y unas vueltas del mango para apretar, y pesa 3,45 kg.",
+          "8.000 N es mucho más de lo que pide un tablero de 18 mm: aprieta solo hasta que cierre la unión."
+        ]
+      }
+    },
+    {
+      "id": "piher-quick-90",
+      "name": "Piher Quick Piher, 900 mm",
+      "model": "52690",
+      "asin": "B00X80MUTS",
+      "listing": null,
+      "source": "https://www.piher.com/en/quick-piher/141-quick-piher.html",
+      "photo": {
+        "src": "https://www.piher.com/553-thickbox_default/quick-piher.jpg",
+        "credit": "Piher"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For an 80 cm box, one-handed",
+        "es": "Para una caja de 80 cm, con una mano"
+      },
+      "specs": {
+        "type": {
+          "en": "One-handed",
+          "es": "De una mano"
+        },
+        "opening": 900,
+        "throat": null,
+        "force": 1471,
+        "spreads": true
+      },
+      "en": {
+        "for": "Closing an 80 cm box with one hand while the other holds the parts in place.",
+        "kit": null,
+        "good": [
+          "Opens to 900 mm: it spans an 80 cm box with room for scrap blocks.",
+          "Set with one hand, and it turns round to spread with one click.",
+          "Light for its length: 1.24 kg, with 7.4 cm non-slip pads."
+        ],
+        "bad": [
+          "Piher rates it at 150 kg (1,471 N), about the same as the EZ360s and far less than a screw or parallel clamp."
+        ]
+      },
+      "es": {
+        "for": "Cerrar una caja de 80 cm con una mano mientras la otra sujeta las piezas en su sitio.",
+        "kit": null,
+        "good": [
+          "Abre hasta 900 mm: abarca una caja de 80 cm con sitio para los tacos.",
+          "Se aprieta con una mano, y se gira para separar con un clic.",
+          "Ligero para su longitud: 1,24 kg, con zapatas antideslizantes de 7,4 cm."
+        ],
+        "bad": [
+          "Piher da 150 kg (1.471 N) de presión, casi lo mismo que los EZ360 y mucho menos que uno de husillo o uno paralelo."
+        ]
+      }
+    },
+    {
+      "id": "piher-f-80",
+      "name": "Piher F-80 screw clamp, 800 mm",
+      "model": "04080",
+      "asin": "B00JKRTWCQ",
+      "listing": null,
+      "source": "https://www.piher.com/en/aprietos-clasicos-piher/13-mod-f---alcance-12-cm---llanta-35x8mm.html",
+      "photo": {
+        "src": "https://www.piher.com/19-thickbox_default/mod-f---alcance-12-cm---llanta-35x8mm.jpg",
+        "credit": "Piher"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For long, strong glue-ups",
+        "es": "Para encolados largos y fuertes"
+      },
+      "specs": {
+        "type": {
+          "en": "Screw (F-clamp)",
+          "es": "De husillo"
+        },
+        "opening": 800,
+        "throat": 120,
+        "force": 9000,
+        "spreads": null
+      },
+      "en": {
+        "for": "Strong glue-ups up to 80 cm across, and holding a part hard while you drill through it.",
+        "kit": null,
+        "good": [
+          "Up to 9,000 N, the most force here.",
+          "A 120 mm reach, as deep as the classiX GS, on an 800 mm bar.",
+          "A brake on the moving jaw stops it sliding down the bar."
+        ],
+        "bad": [
+          "It opens to exactly 800 mm, so an 80 cm box leaves no room for scrap blocks under its jaws.",
+          "Two hands and a few turns to set it, and it weighs 3 kg."
+        ]
+      },
+      "es": {
+        "for": "Encolados fuertes de hasta 80 cm, y sujetar una pieza con fuerza mientras taladras a través de ella.",
+        "kit": null,
+        "good": [
+          "Hasta 9.000 N, la mayor fuerza de la lista.",
+          "120 mm de alcance, tan hondo como el classiX GS, en una barra de 800 mm.",
+          "Un freno en la mordaza móvil evita que resbale por la barra."
+        ],
+        "bad": [
+          "Abre justo 800 mm, así que una caja de 80 cm no deja sitio para tacos bajo las mordazas.",
+          "Pide las dos manos y unas vueltas para apretar, y pesa 3 kg."
+        ]
+      }
+    },
+    {
+      "id": "kreg-khc-premium",
+      "name": "Kreg Classic Face Clamp, 76 mm reach",
+      "model": "KHC-PREMIUM",
+      "asin": "B001DC9UR8",
+      "listing": null,
+      "source": "https://www.kregtool.com/es/productos/solucion-de-sujecion/pinza/abrazadera-de-cara-clasica/KHC-PREMIUM.html",
+      "photo": {
+        "src": "https://cdn-content.kregtool.com/root/es_ES/hi-res/KHC-PREMIUM-01.jpg",
+        "credit": "Kreg"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For a flush joint",
+        "es": "Para una unión enrasada"
+      },
+      "specs": {
+        "type": {
+          "en": "Face clamp",
+          "es": "De cara"
+        },
+        "opening": 70,
+        "throat": 76,
+        "force": null,
+        "spreads": null
+      },
+      "en": {
+        "for": "Holding two boards flush while you screw them: Kreg makes it for pocket-hole joints.",
+        "kit": null,
+        "good": [
+          "Large pads spread the force and hold both faces flush while you drive the screws.",
+          "Takes up to 70 mm, two 18 mm boards with room to spare, with a 76 mm reach.",
+          "A screw sets it to the boards’ thickness, and its pressure is adjustable."
+        ],
+        "bad": [
+          "Opens to 70 mm: it holds a joint, never a whole box."
+        ]
+      },
+      "es": {
+        "for": "Sujetar dos tableros enrasados mientras los atornillas: Kreg la hace para las uniones de bolsillo.",
+        "kit": null,
+        "good": [
+          "Unas almohadillas grandes reparten la fuerza y mantienen las dos caras enrasadas mientras atornillas.",
+          "Admite hasta 70 mm, dos tableros de 18 mm con sitio de sobra, con 76 mm de alcance.",
+          "Un tornillo la ajusta al grosor de los tableros, y la presión se regula."
+        ],
+        "bad": [
+          "Abre hasta 70 mm: sujeta una unión, nunca una caja entera."
+        ]
+      }
+    },
+    {
+      "id": "piher-spring-clamp-2",
+      "name": "Piher Metal Spring Clamp 2, 55 mm",
+      "model": "30008",
+      "asin": "B00BQHWGPS",
+      "listing": null,
+      "source": "https://www.piher.com/en/pinzas/96-pinza-profesional-metalica.html",
+      "photo": {
+        "src": "https://www.piher.com/280-thickbox_default/pinza-profesional-metalica.jpg",
+        "credit": "Piher"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For quick, light holds",
+        "es": "Para sujetar rápido y ligero"
+      },
+      "specs": {
+        "type": {
+          "en": "Spring",
+          "es": "De muelle"
+        },
+        "opening": 55,
+        "throat": 45,
+        "force": null,
+        "spreads": null
+      },
+      "en": {
+        "for": "Quick, light holds: a scrap block, a straight edge or a small part while you mark or drill it.",
+        "kit": null,
+        "good": [
+          "Opens to 55 mm, enough for two 18 mm boards.",
+          "A steel body and a tempered spring, with PVC caps on its tips and handles."
+        ],
+        "bad": [
+          "A 45 mm reach only holds near an edge."
+        ]
+      },
+      "es": {
+        "for": "Sujeciones rápidas y ligeras: un taco, una regla o una pieza pequeña mientras la marcas o la taladras.",
+        "kit": null,
+        "good": [
+          "Abre hasta 55 mm, bastante para dos tableros de 18 mm.",
+          "Cuerpo de acero y muelle templado, con protectores de PVC en puntas y mangos."
+        ],
+        "bad": [
+          "Con 45 mm de alcance solo sujeta cerca del borde."
+        ]
+      }
+    }
+  ]
+}

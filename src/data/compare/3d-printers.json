@@ -1,0 +1,664 @@
+{
+  "id": "3d-printers",
+  "tool": null,
+  "icon": "printer",
+  "checked": "2026-12-10",
+  "en": {
+    "slug": "3d-printers",
+    "title": "3D printers for furniture parts",
+    "short": "Ten printers for knobs, cable grommets, feet, brackets and spare parts, from small open ones to big enclosed ones.",
+    "intro": "A 3D printer makes the small parts a piece of furniture needs and no shop sells in the shape you want: knobs and handles, cable grommets, feet and glides, shelf supports, drawer dividers, a spare part for something you already own. These ten print from a reel of plastic. They differ in how big a part fits, which plastics they print, and whether they’re enclosed.",
+    "verdict": "The Bambu Lab A1 is the one most people should buy: 256 mm each way fits brackets and long dividers, it calibrates itself, and it prints PLA and PETG, which do for most furniture parts. If your parts sit near a radiator or in a sunny window, the enclosed P2S prints ASA and ABS, which keep their shape when warm. The A1 mini is for small parts on a small desk. For long parts in one piece, the K2 Plus and the QIDI Plus4 are enclosed and print ASA and ABS; the Prusa CORE One+ also comes as a kit, and the Centauri Carbon 2 and the Kobra S1 are enclosed choices from other makers."
+  },
+  "es": {
+    "slug": "impresoras-3d",
+    "title": "Impresoras 3D para piezas de muebles",
+    "short": "Diez impresoras para pomos, pasacables, patas, escuadras y recambios, de pequeñas abiertas a grandes cerradas.",
+    "intro": "Una impresora 3D hace las piezas pequeñas que pide un mueble y que ninguna tienda vende con la forma que quieres: pomos y tiradores, pasacables, patas y deslizadores, soportes de balda, separadores de cajón, un recambio para algo que ya tienes. Estas diez imprimen con una bobina de plástico. Se diferencian en el tamaño de pieza que cabe, en los plásticos que imprimen y en si son cerradas.",
+    "verdict": "La Bambu Lab A1 es la que debería comprar casi todo el mundo: en sus 256 mm por lado caben escuadras y separadores largos, se calibra sola e imprime PLA y PETG, que sirven para casi todas las piezas de un mueble. Si tus piezas van junto a un radiador o al sol, la P2S, cerrada, imprime ASA y ABS, que mantienen la forma con calor. La A1 mini es para piezas pequeñas en una mesa pequeña. Para piezas largas enteras, la K2 Plus y la QIDI Plus4 son cerradas e imprimen ASA y ABS; la Prusa CORE One+ también se vende en kit, y la Centauri Carbon 2 y la Kobra S1 son opciones cerradas de otros fabricantes."
+  },
+  "matters": [
+    {
+      "en": "How big a part fits. Knobs, grommets and feet fit any of these. Brackets, shelf supports and long drawer dividers want 250 mm or more; 220 mm is tight and 180 mm tighter.",
+      "es": "El tamaño de pieza que cabe. Pomos, pasacables y patas caben en cualquiera. Escuadras, soportes de balda y separadores de cajón largos piden 250 mm o más; con 220 mm van justos y con 180 mm, más."
+    },
+    {
+      "en": "Heat. PLA softens near a radiator or in a sunny window. PETG copes better, and ASA and ABS best, but those two need a hotter bed and a closed printer, or they warp as they cool.",
+      "es": "El calor. El PLA se ablanda junto a un radiador o al sol. El PETG aguanta mejor, y el ASA y el ABS, más aún, pero esos dos piden una cama más caliente y una impresora cerrada, o se deforman al enfriarse."
+    },
+    {
+      "en": "Open or enclosed. An open printer suits PLA and PETG. An enclosed one keeps the warmth in and draughts out for ASA and ABS, which also give off fumes: print them in a room you can air.",
+      "es": "Abierta o cerrada. Una impresora abierta va bien con PLA y PETG. Una cerrada guarda el calor y evita corrientes para el ASA y el ABS, que además desprenden humos: imprímelos en una habitación que puedas ventilar."
+    },
+    {
+      "en": "Setting it up. Most level themselves and come assembled, so the first part can print the same evening. The Neptune 4 Pro and the AD5X need some putting together, and the Prusa is also sold as a kit.",
+      "es": "La puesta en marcha. Casi todas se nivelan solas y vienen montadas, así que la primera pieza puede imprimirse esa misma tarde. La Neptune 4 Pro y la AD5X piden algo de montaje, y la Prusa también se vende en kit."
+    },
+    {
+      "en": "Several colours. Most take an add-on that feeds several reels, often sold as a “Combo”; the AD5X has one built in and the Neptune 4 Pro takes none. A knob doesn’t need it; check whether the listing includes it.",
+      "es": "Varios colores. Casi todas admiten un accesorio que alimenta varias bobinas, a menudo vendido como “Combo”; la AD5X lo lleva de serie y la Neptune 4 Pro no admite ninguno. Un pomo no lo necesita; mira si el anuncio lo incluye."
+    }
+  ],
+  "rows": [
+    {
+      "key": "volume",
+      "en": "Prints up to",
+      "es": "Imprime hasta",
+      "unit": "mm"
+    },
+    {
+      "key": "enclosed",
+      "en": "Enclosed",
+      "es": "Cerrada",
+      "unit": null
+    },
+    {
+      "key": "nozzle",
+      "en": "Nozzle, up to",
+      "es": "Boquilla, hasta",
+      "unit": "°C"
+    },
+    {
+      "key": "bed",
+      "en": "Bed, up to",
+      "es": "Cama, hasta",
+      "unit": "°C"
+    },
+    {
+      "key": "abs",
+      "en": "ASA and ABS",
+      "es": "ASA y ABS",
+      "unit": null
+    },
+    {
+      "key": "speed",
+      "en": "Top speed",
+      "es": "Velocidad máxima",
+      "unit": "mm/s"
+    },
+    {
+      "key": "weight",
+      "en": "Weight",
+      "es": "Peso",
+      "unit": "kg"
+    }
+  ],
+  "products": [
+    {
+      "id": "bambu-lab-a1",
+      "name": "Bambu Lab A1",
+      "model": "A1",
+      "asin": "B0GQMN8VLS",
+      "listing": null,
+      "source": "https://bambulab.com/en/a1/tech-specs",
+      "photo": {
+        "src": "https://portal.bblmw.com/nav/product/A1.png",
+        "credit": "Bambu Lab"
+      },
+      "role": "pick",
+      "specs": {
+        "volume": "256 × 256 × 256",
+        "enclosed": {
+          "en": "No",
+          "es": "No"
+        },
+        "nozzle": 300,
+        "bed": 100,
+        "abs": {
+          "en": "Not recommended",
+          "es": "No recomendado"
+        },
+        "speed": 500,
+        "weight": 8.3
+      },
+      "en": {
+        "for": "Most people: room for brackets and long parts, and almost nothing to set up.",
+        "kit": null,
+        "good": [
+          "256 mm each way fits brackets, shelf supports and long dividers.",
+          "It levels and calibrates itself.",
+          "PLA, PETG and TPU are what Bambu Lab calls ideal for it."
+        ],
+        "bad": [
+          "Open: Bambu Lab doesn’t recommend ASA or ABS on it.",
+          "8.3 kg and a wide frame: give it its own table."
+        ]
+      },
+      "es": {
+        "for": "Casi todo el mundo: sitio para escuadras y piezas largas, y casi nada que ajustar.",
+        "kit": null,
+        "good": [
+          "En 256 mm por lado caben escuadras, soportes de balda y separadores largos.",
+          "Se nivela y calibra sola.",
+          "PLA, PETG y TPU son, según Bambu Lab, ideales para ella."
+        ],
+        "bad": [
+          "Abierta: Bambu Lab no recomienda ASA ni ABS en ella.",
+          "8,3 kg y un marco ancho: dale su propia mesa."
+        ]
+      }
+    },
+    {
+      "id": "bambu-lab-a1-mini",
+      "name": "Bambu Lab A1 mini",
+      "model": "A1 mini",
+      "asin": "B0CZ9JXF9L",
+      "listing": null,
+      "source": "https://bambulab.com/en/a1-mini/tech-specs",
+      "photo": {
+        "src": "https://portal.bblmw.com/nav/product/A1mini.png",
+        "credit": "Bambu Lab"
+      },
+      "role": "value",
+      "specs": {
+        "volume": "180 × 180 × 180",
+        "enclosed": {
+          "en": "No",
+          "es": "No"
+        },
+        "nozzle": 300,
+        "bed": 80,
+        "abs": {
+          "en": "Not recommended",
+          "es": "No recomendado"
+        },
+        "speed": 500,
+        "weight": 5.5
+      },
+      "en": {
+        "for": "Knobs, grommets, feet and small spare parts, on a shelf or a small desk.",
+        "kit": null,
+        "good": [
+          "The smallest here, and 5.5 kg.",
+          "It levels and calibrates itself, like the A1.",
+          "PLA, PETG and TPU, like the A1."
+        ],
+        "bad": [
+          "180 mm each way is tight for brackets and long dividers.",
+          "Its bed only reaches 80 °C."
+        ]
+      },
+      "es": {
+        "for": "Pomos, pasacables, patas y recambios pequeños, en una estantería o una mesa pequeña.",
+        "kit": null,
+        "good": [
+          "La más pequeña de la lista, y 5,5 kg.",
+          "Se nivela y calibra sola, como la A1.",
+          "PLA, PETG y TPU, como la A1."
+        ],
+        "bad": [
+          "180 mm en cada sentido van justos para escuadras y separadores largos.",
+          "La cama solo llega a 80 °C."
+        ]
+      }
+    },
+    {
+      "id": "bambu-lab-p2s",
+      "name": "Bambu Lab P2S",
+      "model": "P2S",
+      "asin": "B0G87M7V8Z",
+      "listing": null,
+      "source": "https://bambulab.com/en/p2s/specs",
+      "photo": {
+        "src": "https://portal.bblmw.com/nav/product/P2S-qw75b7il1t.png",
+        "credit": "Bambu Lab"
+      },
+      "role": "step-up",
+      "specs": {
+        "volume": "256 × 256 × 256",
+        "enclosed": {
+          "en": "Yes, with a carbon filter",
+          "es": "Sí, con filtro de carbón"
+        },
+        "nozzle": 300,
+        "bed": 110,
+        "abs": {
+          "en": "Yes",
+          "es": "Sí"
+        },
+        "speed": 600,
+        "weight": 14.9
+      },
+      "en": {
+        "for": "Parts that live near a radiator or in the sun, printed in ASA or ABS.",
+        "kit": null,
+        "good": [
+          "Enclosed, with an activated carbon filter.",
+          "A 110 °C bed: ASA, ABS, PC and nylon are on Bambu Lab’s list for it.",
+          "The same 256 mm as the A1, and 600 mm/s at the top."
+        ],
+        "bad": [
+          "14.9 kg, nearly twice the A1.",
+          "For PLA and PETG alone, the A1 does the job."
+        ]
+      },
+      "es": {
+        "for": "Piezas que van junto a un radiador o al sol, impresas en ASA o ABS.",
+        "kit": null,
+        "good": [
+          "Cerrada, con filtro de carbón activo.",
+          "Cama a 110 °C: ASA, ABS, PC y nailon están en la lista de Bambu Lab para ella.",
+          "Los mismos 256 mm que la A1, y 600 mm/s como máximo."
+        ],
+        "bad": [
+          "14,9 kg, casi el doble que la A1.",
+          "Si solo imprimes PLA y PETG, te basta la A1."
+        ]
+      }
+    },
+    {
+      "id": "elegoo-centauri-carbon-2",
+      "name": "Elegoo Centauri Carbon 2",
+      "model": "Centauri Carbon 2",
+      "asin": "B0G528LGVQ",
+      "listing": null,
+      "source": "https://www.elegoo.com/products/centauri-carbon-2",
+      "photo": {
+        "src": "https://www.elegoo.com/cdn/shop/files/CC2-_-260811.jpg?v=1786594529",
+        "credit": "Elegoo"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "Enclosed, from another maker",
+        "es": "Cerrada, de otro fabricante"
+      },
+      "specs": {
+        "volume": "256 × 256 × 256",
+        "enclosed": {
+          "en": "Yes",
+          "es": "Sí"
+        },
+        "nozzle": 350,
+        "bed": 110,
+        "abs": {
+          "en": "Yes",
+          "es": "Sí"
+        },
+        "speed": 500,
+        "weight": 17.5
+      },
+      "en": {
+        "for": "An enclosed printer for ASA and ABS parts, from a maker other than Bambu Lab.",
+        "kit": null,
+        "good": [
+          "Enclosed, with a 350 °C nozzle.",
+          "Elegoo rates it for ABS, ASA, PETG-CF, PC and nylon.",
+          "256 mm each way."
+        ],
+        "bad": [
+          "17.5 kg, more than the P2S."
+        ]
+      },
+      "es": {
+        "for": "Una impresora cerrada para piezas de ASA y ABS, de un fabricante distinto de Bambu Lab.",
+        "kit": null,
+        "good": [
+          "Cerrada, con boquilla a 350 °C.",
+          "Elegoo la da para ABS, ASA, PETG-CF, PC y nailon.",
+          "256 mm en cada sentido."
+        ],
+        "bad": [
+          "17,5 kg, más que la P2S."
+        ]
+      }
+    },
+    {
+      "id": "prusa-core-one-plus",
+      "name": "Prusa CORE One+",
+      "model": "CORE One+",
+      "asin": "B0G65QTG7W",
+      "listing": null,
+      "source": "https://www.prusa3d.com/product/prusa-core-one/",
+      "photo": {
+        "src": "https://www.prusa3d.com/content/images/product/7ee28239-d63e-4ae7-b0a4-f099c2594a37.jpg",
+        "credit": "Prusa Research"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "Open source, assembled or as a kit",
+        "es": "Código abierto, montada o en kit"
+      },
+      "specs": {
+        "volume": "250 × 220 × 270",
+        "enclosed": {
+          "en": "Yes, chamber heated to 55 °C",
+          "es": "Sí, cámara calentada a 55 °C"
+        },
+        "nozzle": 290,
+        "bed": 120,
+        "abs": {
+          "en": "Yes",
+          "es": "Sí"
+        },
+        "speed": null,
+        "weight": 22.5
+      },
+      "en": {
+        "for": "An enclosed printer for ASA and ABS parts that you can buy assembled or build yourself from Prusa’s kit.",
+        "kit": null,
+        "good": [
+          "A chamber heated to 55 °C and a 120 °C bed; Prusa lists ASA and ABS among its advanced materials.",
+          "It calibrates the first layer itself, with a load cell in the print head.",
+          "Sold assembled or as a kit you build; Prusa says both are the same printer.",
+          "Its firmware is open source, and Prusa publishes its CAD files."
+        ],
+        "bad": [
+          "220 mm front to back, less than the 256 mm printers.",
+          "22.5 kg: give it a sturdy table."
+        ]
+      },
+      "es": {
+        "for": "Una impresora cerrada para piezas de ASA y ABS que puedes comprar montada o montar tú con el kit de Prusa.",
+        "kit": null,
+        "good": [
+          "Cámara calentada a 55 °C y cama a 120 °C; Prusa incluye el ASA y el ABS entre sus materiales avanzados.",
+          "Calibra sola la primera capa, con una célula de carga en el cabezal.",
+          "Se vende montada o en kit para montarla tú; según Prusa, es la misma impresora.",
+          "El firmware es de código abierto, y Prusa publica sus archivos CAD."
+        ],
+        "bad": [
+          "220 mm de fondo, menos que las de 256 mm.",
+          "22,5 kg: dale una mesa firme."
+        ]
+      }
+    },
+    {
+      "id": "creality-k2-plus",
+      "name": "Creality K2 Plus",
+      "model": "K2 Plus",
+      "asin": "B0DWXD8412",
+      "listing": null,
+      "source": "https://www.creality.com/products/creality-k2-plus-cfs-combo",
+      "photo": {
+        "src": "https://cdn.creality.com/ow/product-info/468eca76-0947-4537-9795-1e9c0a6f4469.png",
+        "credit": "Creality"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For the biggest parts",
+        "es": "Para las piezas más grandes"
+      },
+      "specs": {
+        "volume": "350 × 350 × 350",
+        "enclosed": {
+          "en": "Yes, chamber heated to 60 °C",
+          "es": "Sí, cámara calentada a 60 °C"
+        },
+        "nozzle": 350,
+        "bed": 120,
+        "abs": {
+          "en": "Yes",
+          "es": "Sí"
+        },
+        "speed": 600,
+        "weight": 35
+      },
+      "en": {
+        "for": "Long shelf supports, wide brackets and other big parts in one piece, in ASA or ABS as well as PLA.",
+        "kit": null,
+        "good": [
+          "350 mm each way, the biggest here: long dividers and wide brackets fit in one piece.",
+          "Enclosed, with the chamber heated to 60 °C, which Creality gives for ABS and ASA.",
+          "It comes assembled and levels itself.",
+          "An air purifier filters the fumes from melting plastic."
+        ],
+        "bad": [
+          "35 kg and 64 cm tall: it wants a floor or a strong bench."
+        ]
+      },
+      "es": {
+        "for": "Soportes de balda largos, escuadras anchas y otras piezas grandes de una sola pieza, en ASA o ABS además de PLA.",
+        "kit": null,
+        "good": [
+          "350 mm en cada sentido, la mayor de la lista: separadores largos y escuadras anchas caben de una pieza.",
+          "Cerrada, con la cámara calentada a 60 °C, la que Creality indica para ABS y ASA.",
+          "Viene montada y se nivela sola.",
+          "Un purificador de aire filtra los humos del plástico fundido."
+        ],
+        "bad": [
+          "35 kg y 64 cm de alto: pide el suelo o un banco robusto."
+        ]
+      }
+    },
+    {
+      "id": "qidi-plus4",
+      "name": "QIDI Plus4",
+      "model": "Plus4",
+      "asin": "B0D9CZXBSK",
+      "listing": null,
+      "source": "https://qidi3d.com/pages/qidi-plus-4-techspecs",
+      "photo": {
+        "src": "https://qidi3d.com/cdn/shop/files/PLUS4_a838191a-7fc5-49d6-a245-4fb88c793490.png?v=1773372605",
+        "credit": "QIDI"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "Big parts in ASA or ABS",
+        "es": "Piezas grandes en ASA o ABS"
+      },
+      "specs": {
+        "volume": "305 × 305 × 280",
+        "enclosed": {
+          "en": "Yes, heated to 65 °C, with a carbon filter",
+          "es": "Sí, calentada a 65 °C, con filtro de carbón"
+        },
+        "nozzle": 370,
+        "bed": 120,
+        "abs": {
+          "en": "Yes",
+          "es": "Sí"
+        },
+        "speed": 600,
+        "weight": 27
+      },
+      "en": {
+        "for": "Longer parts that must keep their shape when warm, printed in ASA or ABS in a heated chamber.",
+        "kit": null,
+        "good": [
+          "305 × 305 × 280 mm: room for longer brackets and supports than the 256 mm printers.",
+          "A chamber QIDI heats to 65 °C, with an activated carbon filter.",
+          "A 370 °C nozzle, the hottest here, and a 120 °C bed; QIDI lists ABS, ASA, PC and nylon.",
+          "It levels itself."
+        ],
+        "bad": [
+          "27 kg, and about half a metre each way."
+        ]
+      },
+      "es": {
+        "for": "Piezas más largas que deben mantener la forma con calor, impresas en ASA o ABS en una cámara calentada.",
+        "kit": null,
+        "good": [
+          "305 × 305 × 280 mm: sitio para escuadras y soportes más largos que en las de 256 mm.",
+          "Una cámara que QIDI calienta a 65 °C, con filtro de carbón activo.",
+          "Boquilla a 370 °C, la más caliente de la lista, y cama a 120 °C; QIDI incluye ABS, ASA, PC y nailon.",
+          "Se nivela sola."
+        ],
+        "bad": [
+          "27 kg, y cerca de medio metro en cada sentido."
+        ]
+      }
+    },
+    {
+      "id": "anycubic-kobra-s1",
+      "name": "Anycubic Kobra S1",
+      "model": "Kobra S1",
+      "asin": "B0DQPL3M3V",
+      "listing": null,
+      "source": "https://store.anycubic.com/products/kobra-s1-ace-2-pro-combo-3d-printer",
+      "photo": {
+        "src": "https://store.anycubic.com/cdn/shop/files/b8c62fa8906a43dcba0d82215f1a6ce7.jpg?v=1776927969",
+        "credit": "Anycubic"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "Enclosed, with a colour feeder",
+        "es": "Cerrada, con alimentador de color"
+      },
+      "specs": {
+        "volume": "250 × 250 × 250",
+        "enclosed": {
+          "en": "Yes",
+          "es": "Sí"
+        },
+        "nozzle": 320,
+        "bed": 120,
+        "abs": {
+          "en": "Yes",
+          "es": "Sí"
+        },
+        "speed": 600,
+        "weight": 18
+      },
+      "en": {
+        "for": "ASA and ABS parts in an enclosed printer, and parts in up to four colours from the feeder it’s sold with.",
+        "kit": null,
+        "good": [
+          "Enclosed, and Anycubic lists ABS and ASA for it.",
+          "250 mm each way, close to the A1’s 256 mm.",
+          "Anycubic sells it with its ACE 2 Pro, which feeds four reels and dries them at up to 65 °C.",
+          "It levels itself."
+        ],
+        "bad": [
+          "18 kg, plus 3.7 kg for the ACE 2 Pro on top.",
+          "Anycubic’s own store sells it only with the ACE 2 Pro: check what the listing includes."
+        ]
+      },
+      "es": {
+        "for": "Piezas de ASA y ABS en una impresora cerrada, y piezas de hasta cuatro colores con el alimentador con el que se vende.",
+        "kit": null,
+        "good": [
+          "Cerrada, y Anycubic incluye ABS y ASA en su lista.",
+          "250 mm en cada sentido, cerca de los 256 mm de la A1.",
+          "Anycubic la vende con su ACE 2 Pro, que alimenta cuatro bobinas y las seca hasta a 65 °C.",
+          "Se nivela sola."
+        ],
+        "bad": [
+          "18 kg, más 3,7 kg del ACE 2 Pro encima.",
+          "La tienda de Anycubic solo la vende con el ACE 2 Pro: mira qué incluye el anuncio."
+        ]
+      }
+    },
+    {
+      "id": "flashforge-ad5x",
+      "name": "Flashforge AD5X",
+      "model": "AD5X",
+      "asin": "B0DN1J9284",
+      "listing": null,
+      "source": "https://www.flashforge.com/products/flashforge-ad5x-3d-printer",
+      "photo": {
+        "src": "https://www.flashforge.com/cdn/shop/files/20260509-093938.png?v=1778291961",
+        "credit": "Flashforge"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "Four colours built in",
+        "es": "Cuatro colores de serie"
+      },
+      "specs": {
+        "volume": "220 × 220 × 220",
+        "enclosed": {
+          "en": "No",
+          "es": "No"
+        },
+        "nozzle": 300,
+        "bed": 110,
+        "abs": {
+          "en": "Not on Flashforge’s list",
+          "es": "No está en la lista de Flashforge"
+        },
+        "speed": 300,
+        "weight": null
+      },
+      "en": {
+        "for": "Knobs, grommets and small parts in up to four colours, printed in PLA or PETG.",
+        "kit": null,
+        "good": [
+          "The four-reel feeder is part of the printer, not an add-on.",
+          "PLA, PETG and TPU are on Flashforge’s list, and they do for most furniture parts.",
+          "It levels itself."
+        ],
+        "bad": [
+          "220 mm each way is tight for brackets and long dividers.",
+          "Open, and ASA and ABS aren’t on Flashforge’s list; it sells an enclosure kit apart.",
+          "You fit the screen, the reel holder and the colour unit yourself.",
+          "300 mm/s at the top, the slowest here of the printers that give one."
+        ]
+      },
+      "es": {
+        "for": "Pomos, pasacables y piezas pequeñas de hasta cuatro colores, impresos en PLA o PETG.",
+        "kit": null,
+        "good": [
+          "El alimentador de cuatro bobinas forma parte de la impresora, no es un accesorio.",
+          "PLA, PETG y TPU están en la lista de Flashforge, y sirven para casi todas las piezas de un mueble.",
+          "Se nivela sola."
+        ],
+        "bad": [
+          "220 mm en cada sentido van justos para escuadras y separadores largos.",
+          "Abierta, y el ASA y el ABS no están en la lista de Flashforge; vende aparte una carcasa.",
+          "Tú montas la pantalla, el portabobinas y el módulo de color.",
+          "300 mm/s como máximo, la más lenta de las que dan su velocidad."
+        ]
+      }
+    },
+    {
+      "id": "elegoo-neptune-4-pro",
+      "name": "Elegoo Neptune 4 Pro",
+      "model": "Neptune 4 Pro",
+      "asin": "B0DLNGLHDD",
+      "listing": null,
+      "source": "https://www.elegoo.com/products/elegoo-neptune-4-pro-fdm-3d-printer",
+      "photo": {
+        "src": "https://www.elegoo.com/cdn/shop/files/N4P-1_1.jpg?v=1750730577",
+        "credit": "Elegoo"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "Open, to put together yourself",
+        "es": "Abierta, para montarla tú"
+      },
+      "specs": {
+        "volume": "225 × 225 × 265",
+        "enclosed": {
+          "en": "No",
+          "es": "No"
+        },
+        "nozzle": 300,
+        "bed": 110,
+        "abs": {
+          "en": "Yes, inside an enclosure",
+          "es": "Sí, dentro de una carcasa"
+        },
+        "speed": 500,
+        "weight": 8.9
+      },
+      "en": {
+        "for": "Knobs, feet and brackets in PLA or PETG, on an open printer you bolt together yourself.",
+        "kit": null,
+        "good": [
+          "225 × 225 × 265 mm: more room than the A1 mini, a little less than the A1 across.",
+          "Elegoo lists PLA, PETG, TPU, ABS, ASA and nylon for it.",
+          "It maps its bed at 121 points."
+        ],
+        "bad": [
+          "Open: Elegoo recommends an enclosure for ABS and ASA, sold apart.",
+          "It comes as a base and a gantry frame, with fasteners and tools: you put it together.",
+          "Levelling is manual plus automatic, and Elegoo lists no full-auto calibration."
+        ]
+      },
+      "es": {
+        "for": "Pomos, patas y escuadras en PLA o PETG, en una impresora abierta que atornillas tú.",
+        "kit": null,
+        "good": [
+          "225 × 225 × 265 mm: más sitio que la A1 mini y algo menos de ancho y fondo que la A1.",
+          "Elegoo incluye PLA, PETG, TPU, ABS, ASA y nailon en su lista.",
+          "Mide su cama en 121 puntos."
+        ],
+        "bad": [
+          "Abierta: Elegoo recomienda una carcasa para ABS y ASA, que se vende aparte.",
+          "Llega en dos partes, la base y el pórtico, con tornillería y herramientas: la montas tú.",
+          "La nivelación es manual más automática, y Elegoo no indica calibración automática completa."
+        ]
+      }
+    }
+  ]
+}

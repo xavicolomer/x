@@ -10,3 +10,6 @@ infra/dev/.data*.json
 infra/dev/*.blobs/
 infra/dev/.blobs/
 .impeccable/questions/
+
+# The tool comparisons' photos: the makers', fetched by tools/compare_photos.py, never in this public repo
+landing/img/compare/

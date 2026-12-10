@@ -248,6 +248,7 @@ function CatCard({ p }) {
   // a piece of furniture opens in 3D from its picture (the mouse's: the name is the one in the tab order) and its name, as Explore's
   // cards open a project; materials keep their picture's views
   const can = placeable(p), route = catViewRoute(p), open = route ? () => go(`make=${route}`) : null;
+  const cmp = p.kind === 'tool' ? cmpForTool(p.id.slice(5)) : null;      // a tool with a comparison of its own (pages/compare.jsx)
   return (
     <Card component="article" sx={{ display: 'flex', flexDirection: 'column' }}>
       {open ? (
@@ -273,6 +274,7 @@ function CatCard({ p }) {
         <Box sx={{ mt: 'auto', pt: 1, display: 'flex', gap: 2, alignItems: 'center' }}>
           {can && <RoundAction label="Place in a room" onClick={() => placeDialog(p)} data-place={p.ref} data-ga="place"><HousePlusIcon size={20} /></RoundAction>}
           <CatShopLink p={p} round />
+          {cmp && <RoundAction label={`Compare ${cmp.en.title.split(' for ')[0].toLowerCase()}`} href={'#compare=' + cmp.id} data-ga="compare-open" data-compare={cmp.id}><ScaleIcon size={20} /></RoundAction>}
         </Box>
       </CardContent>
     </Card>
@@ -423,6 +425,8 @@ function CataloguePage({ route }) {
     return code ? list.sort((x, y) => is(y) - is(x)) : list;
   }, [everything, catSel.group, catSel.kind, catSel.fam, q, catSel.filt.make, catSel.filt.colour, catSel.filt.price, catSel.filt.shop, catSel.filt.fit.w, catSel.filt.fit.d, catSel.filt.fit.h]);
   const shown = all.slice(0, catSel.limit || CAT_PAGE), rest = all.length - shown.length, disclosure = useMemo(() => catDisclosure(shown), [shown]);
+  // the tool comparisons, above the products, where tools are shown and nothing is searched for
+  const compare = !q && (catSel.group === 'all' || (catSel.group === 'wood' && (catSel.kind === 'all' || catSel.kind === 'tool')));
   return (
     <PageBody area="catalogue">
       <PageHeader title="Catalogue" intro="Furniture, lights, decoration, flooring, wallpaper and paint from shops on Kobo, with their real sizes, and the wood and tools to make and fit things. Place them in your rooms; the shopping list adds up the prices and links back to the shop." />
@@ -432,6 +436,7 @@ function CataloguePage({ route }) {
         <CatChips />
         {filtersOn && <CatFilters pool={pool} />}
       </Stack>
+      {compare && <Box sx={{ mb: 8 }}><CompareList /></Box>}
       {all.length ? (
         <>
           <CardGrid>

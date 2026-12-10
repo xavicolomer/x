@@ -1,0 +1,719 @@
+{
+  "id": "sanders",
+  "tool": "sander",
+  "icon": "eraser",
+  "checked": "2026-12-10",
+  "en": {
+    "slug": "sanders",
+    "title": "Sanders for finishing furniture",
+    "short": "Random orbital, sheet, palm, detail and belt sanders and a hand block, for sanding boards before paint or oil.",
+    "intro": "Before a cabinet is primed, painted, oiled or varnished, Kobo’s guides sand its boards at 120 and then 180 grit. Faces are big and flat, edges are narrow, and inside corners are hard to reach, so each kind of sander does a different part of the job. These are ten of them, from a hand block to a belt sander, by Bosch, Makita, Einhell, Metabo and Festool.",
+    "verdict": "For most people, the Bosch PEX 220 A does the faces of every board quickly, and a hand block does the edges, where a machine rounds them over. Add the PSM 100 A if your pieces have inside corners or small parts, or pick the PSS 200 AC instead of the PEX if you’d rather sand right up to an edge and use paper cut from a roll. The Makita 9911 belt sander is for levelling glued-up pine or stripping an old finish, before an orbital does the fine passes."
+  },
+  "es": {
+    "slug": "lijadoras",
+    "title": "Lijadoras para el acabado de muebles",
+    "short": "Lijadoras roto-orbitales, orbitales, de palma, de detalle y de banda, y un taco, para lijar los tableros antes de pintar o aceitar.",
+    "intro": "Antes de imprimar, pintar, aceitar o barnizar un mueble, las guías de Kobo lijan sus tableros con grano 120 y después 180. Las caras son grandes y planas, los cantos son estrechos y las esquinas interiores cuestan, así que cada tipo de lijadora hace una parte distinta del trabajo. Estas son diez, de un taco a mano a una lijadora de banda, de Bosch, Makita, Einhell, Metabo y Festool.",
+    "verdict": "Para casi todos, la Bosch PEX 220 A lija rápido las caras de todos los tableros, y un taco a mano hace los cantos, donde una máquina los redondea. Añade la PSM 100 A si tus piezas tienen esquinas interiores o piezas pequeñas, o elige la PSS 200 AC en lugar de la PEX si prefieres lijar hasta el borde y usar papel cortado de un rollo. La lijadora de banda Makita 9911 es para nivelar pino encolado o quitar un acabado viejo, antes de que una orbital haga las pasadas finas."
+  },
+  "matters": [
+    {
+      "en": "The pad’s shape decides where it reaches. A round pad sands flat faces fast but can’t get into a corner; a rectangular or triangular one can.",
+      "es": "La forma del plato decide hasta dónde llega. Uno redondo lija rápido las caras planas pero no entra en una esquina; uno rectangular o triangular sí."
+    },
+    {
+      "en": "A smaller orbit leaves finer scratches. That matters for the 180 grit pass, just before paint or varnish shows every mark.",
+      "es": "Una órbita más pequeña deja un rayado más fino. Eso importa en la pasada de grano 180, justo antes de que la pintura o el barniz muestren cada marca."
+    },
+    {
+      "en": "Edges stay square by hand. A machine rounds the edge of an 18 mm board in seconds; a flat hand block keeps it crisp.",
+      "es": "Los cantos se quedan rectos a mano. Una máquina redondea el canto de un tablero de 18 mm en segundos; un taco plano lo mantiene vivo."
+    },
+    {
+      "en": "Dust. Pine, plywood and MDF all make fine dust, and a small dust box fills quickly. Use a vacuum on the outlet where you can, and a dust mask.",
+      "es": "El polvo. El pino, el contrachapado y el MDF sueltan polvo fino, y un depósito pequeño se llena pronto. Conecta un aspirador a la salida si puedes, y ponte mascarilla."
+    },
+    {
+      "en": "How the paper fixes on. Hook-and-loop sheets change in seconds; clamps take plain paper cut from a roll, which costs less.",
+      "es": "Cómo se sujeta el papel. Las hojas de velcro se cambian en segundos; las pinzas sujetan papel cortado de un rollo, que sale más barato."
+    }
+  ],
+  "rows": [
+    {
+      "key": "kind",
+      "en": "Kind",
+      "es": "Tipo",
+      "unit": null
+    },
+    {
+      "key": "power",
+      "en": "Power",
+      "es": "Potencia",
+      "unit": "W"
+    },
+    {
+      "key": "pad",
+      "en": "Pad",
+      "es": "Plato",
+      "unit": "mm"
+    },
+    {
+      "key": "area",
+      "en": "Sanding area",
+      "es": "Superficie de lijado",
+      "unit": "cm²"
+    },
+    {
+      "key": "orbit",
+      "en": "Orbit",
+      "es": "Órbita",
+      "unit": "mm"
+    },
+    {
+      "key": "opm",
+      "en": "Orbits a minute",
+      "es": "Oscilaciones por minuto",
+      "unit": null
+    },
+    {
+      "key": "dust",
+      "en": "Dust",
+      "es": "Polvo",
+      "unit": null
+    },
+    {
+      "key": "fixing",
+      "en": "Paper fixing",
+      "es": "Sujeción del papel",
+      "unit": null
+    },
+    {
+      "key": "weight",
+      "en": "Weight",
+      "es": "Peso",
+      "unit": "kg"
+    }
+  ],
+  "products": [
+    {
+      "id": "bosch-pex-220-a",
+      "name": "Bosch PEX 220 A",
+      "model": "0603378000",
+      "asin": "B0007VHJD8",
+      "listing": null,
+      "source": "https://www.bosch-diy.com/es/es/p/pex-220-a-0603378000",
+      "photo": {
+        "src": "https://www.bosch-diy.com/imagestorage/es-es/pex-220-a-100008530-hires-png-rgb-oneux-328620_w_800_h_418.png?imgWidth=800&imgHeight=418",
+        "credit": "Bosch"
+      },
+      "role": "pick",
+      "specs": {
+        "kind": {
+          "en": "Random orbital",
+          "es": "Roto-orbital"
+        },
+        "power": 220,
+        "pad": "Ø 125",
+        "area": null,
+        "orbit": 2.5,
+        "opm": 24000,
+        "dust": {
+          "en": "Dust box with a microfilter",
+          "es": "Depósito con microfiltro"
+        },
+        "fixing": null,
+        "weight": null
+      },
+      "en": {
+        "for": "Sanding the faces of a cabinet’s boards: one machine for most of the job.",
+        "kit": null,
+        "good": [
+          "A 125 mm round pad covers big faces, the sides and shelves, quickly.",
+          "A 2.5 mm orbit, small enough for a fine pass at 180 grit.",
+          "A dust box with a microfilter."
+        ],
+        "bad": [
+          "A round pad can’t reach into inside corners."
+        ]
+      },
+      "es": {
+        "for": "Lijar las caras de los tableros de un mueble: una sola máquina para casi todo.",
+        "kit": null,
+        "good": [
+          "Un plato redondo de 125 mm cubre rápido caras grandes, laterales y baldas.",
+          "Una órbita de 2,5 mm, lo bastante pequeña para una pasada fina con grano 180.",
+          "Depósito de polvo con microfiltro."
+        ],
+        "bad": [
+          "Un plato redondo no entra en las esquinas interiores."
+        ]
+      }
+    },
+    {
+      "id": "bosch-hand-sanding-block",
+      "name": "Bosch hand sanding block",
+      "model": "2608601218",
+      "asin": "B00LPGL9IU",
+      "listing": null,
+      "source": "https://www.bosch-professional.com/gb/en/plastic-sanding-blocks-clamping-device-2868192-ocs-ac",
+      "photo": {
+        "src": "https://www.bosch-professional.com/binary/ocsmedia/optimized/full/o190809v82_2608601218_bo_pro_u_f_1.png",
+        "credit": "Bosch"
+      },
+      "role": "value",
+      "specs": {
+        "kind": {
+          "en": "Hand block",
+          "es": "Taco a mano"
+        },
+        "power": null,
+        "pad": "85 × 165",
+        "area": null,
+        "orbit": null,
+        "opm": null,
+        "dust": null,
+        "fixing": {
+          "en": "Clamps",
+          "es": "Pinzas"
+        },
+        "weight": null
+      },
+      "en": {
+        "for": "Edges, the last pass at 180 grit, and anyone sanding a few small pieces.",
+        "kit": null,
+        "good": [
+          "A flat block keeps edges square and corners crisp.",
+          "No motor: no swirl marks and nothing to plug in.",
+          "Its clamps take any sheet, or paper cut from a roll."
+        ],
+        "bad": [
+          "Sanding big faces by hand is slow.",
+          "No dust extraction."
+        ]
+      },
+      "es": {
+        "for": "Cantos, la última pasada con grano 180 y quien lija pocas piezas pequeñas.",
+        "kit": null,
+        "good": [
+          "Un taco plano mantiene los cantos rectos y las esquinas vivas.",
+          "Sin motor: sin marcas circulares y sin enchufes.",
+          "Las pinzas sujetan cualquier hoja, o papel cortado de un rollo."
+        ],
+        "bad": [
+          "Lijar caras grandes a mano es lento.",
+          "Sin aspiración de polvo."
+        ]
+      }
+    },
+    {
+      "id": "bosch-pss-200-ac",
+      "name": "Bosch PSS 200 AC",
+      "model": "0603340100",
+      "asin": "B0078GBGVG",
+      "listing": null,
+      "source": "https://www.bosch-diy.com/ae/en/p/pss-200-ac-0603340100",
+      "photo": {
+        "src": "https://www.bosch-diy.com/imagestorage/en-ae/pss-200-ac-100009495-hires-png-rgb-oneux-6085_w_800_h_418.png?imgWidth=800&imgHeight=418",
+        "credit": "Bosch"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For sanding up to an edge",
+        "es": "Para lijar hasta el borde"
+      },
+      "specs": {
+        "kind": {
+          "en": "Orbital (sheet)",
+          "es": "Orbital"
+        },
+        "power": 200,
+        "pad": "92 × 182",
+        "area": 167,
+        "orbit": 2.0,
+        "opm": 24000,
+        "dust": {
+          "en": "Dust box with a microfilter",
+          "es": "Depósito con microfiltro"
+        },
+        "fixing": {
+          "en": "Clamps",
+          "es": "Pinzas"
+        },
+        "weight": 1.6
+      },
+      "en": {
+        "for": "Sanding flat faces right up to their edges, with paper cut from a roll.",
+        "kit": null,
+        "good": [
+          "Its rectangular 92 × 182 mm pad sands closer to edges and corners than a round one.",
+          "A 2.0 mm orbit for fine passes.",
+          "Its clamps take paper cut from a roll."
+        ],
+        "bad": [
+          "1.6 kg, heavier than most of the machines here.",
+          "Changing paper in clamps is slower than hook-and-loop."
+        ]
+      },
+      "es": {
+        "for": "Lijar caras planas hasta el borde, con papel cortado de un rollo.",
+        "kit": null,
+        "good": [
+          "El plato rectangular de 92 × 182 mm lija más cerca de bordes y esquinas que uno redondo.",
+          "Una órbita de 2,0 mm para pasadas finas.",
+          "Las pinzas sujetan papel cortado de un rollo."
+        ],
+        "bad": [
+          "1,6 kg, más pesada que casi todas las máquinas de la lista.",
+          "Cambiar el papel en las pinzas es más lento que con velcro."
+        ]
+      }
+    },
+    {
+      "id": "bosch-psm-100-a",
+      "name": "Bosch PSM 100 A",
+      "model": "06033B7000",
+      "asin": "B00IPIYLO0",
+      "listing": null,
+      "source": "https://www.bosch-diy.com/za/en/p/psm-100-a-06033b7000",
+      "photo": {
+        "src": "https://www.bosch-diy.com/imagestorage/en-za/psm-100-a-100035549-hires-png-rgb-oneux-332913_w_800_h_418.png?imgWidth=800&imgHeight=418",
+        "credit": "Bosch"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For corners and small parts",
+        "es": "Para esquinas y piezas pequeñas"
+      },
+      "specs": {
+        "kind": {
+          "en": "Detail (delta)",
+          "es": "De detalle (delta)"
+        },
+        "power": 100,
+        "pad": null,
+        "area": 104,
+        "orbit": 1.4,
+        "opm": 26000,
+        "dust": {
+          "en": "Dust box with a microfilter",
+          "es": "Depósito con microfiltro"
+        },
+        "fixing": {
+          "en": "Hook-and-loop",
+          "es": "Velcro"
+        },
+        "weight": 0.9
+      },
+      "en": {
+        "for": "Inside corners, small parts and details a bigger sander can’t reach.",
+        "kit": null,
+        "good": [
+          "Its triangular pad reaches into corners.",
+          "0.9 kg and a 1.4 mm orbit: the lightest and finest machine here.",
+          "Hook-and-loop sheets change quickly."
+        ],
+        "bad": [
+          "100 W and a small pad: slow on big faces.",
+          "Its small dust box fills quickly with MDF."
+        ]
+      },
+      "es": {
+        "for": "Esquinas interiores, piezas pequeñas y detalles a los que no llega una lijadora mayor.",
+        "kit": null,
+        "good": [
+          "El plato triangular entra en las esquinas.",
+          "0,9 kg y una órbita de 1,4 mm: la máquina más ligera y fina de la lista.",
+          "Las hojas de velcro se cambian rápido."
+        ],
+        "bad": [
+          "100 W y un plato pequeño: lenta en caras grandes.",
+          "El depósito, pequeño, se llena pronto con MDF."
+        ]
+      }
+    },
+    {
+      "id": "makita-bo5031",
+      "name": "Makita BO5031",
+      "model": "BO5031",
+      "asin": "B00C4XBR4O",
+      "listing": null,
+      "source": "https://www.makita.es/product/bo5031.html",
+      "photo": {
+        "src": "https://fi.makitamedia.com/images/3_Makita/301_machines/3011_a_GS1/30120_JPG_zoom/BO5031_C2L0.jpg",
+        "credit": "Makita"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For faces, with speed control",
+        "es": "Para caras, con control de velocidad"
+      },
+      "specs": {
+        "kind": {
+          "en": "Random orbital",
+          "es": "Roto-orbital"
+        },
+        "power": 300,
+        "pad": "Ø 125",
+        "area": null,
+        "orbit": 2.8,
+        "opm": {
+          "en": "8,000–24,000",
+          "es": "8000–24 000"
+        },
+        "dust": {
+          "en": "Dust box with a paper bag",
+          "es": "Caja para el polvo con bolsa de papel"
+        },
+        "fixing": {
+          "en": "Hook-and-loop",
+          "es": "Velcro"
+        },
+        "weight": 1.3
+      },
+      "en": {
+        "for": "Sanding the faces of a cabinet’s boards, with variable speed for the fine pass.",
+        "kit": null,
+        "good": [
+          "Variable speed, 8,000 to 24,000 oscillations a minute: turn it down for the 180 grit pass.",
+          "A 125 mm hook-and-loop pad for big faces; sheets change in seconds.",
+          "A dust box with a paper bag, and a port for a vacuum hose."
+        ],
+        "bad": [
+          "A 2.8 mm orbit, larger than the PEX 220 A’s 2.5 mm, leaves slightly coarser scratches at 180 grit.",
+          "A round pad can’t reach into inside corners."
+        ]
+      },
+      "es": {
+        "for": "Lijar las caras de los tableros de un mueble, con velocidad variable para la pasada fina.",
+        "kit": null,
+        "good": [
+          "Velocidad variable, de 8000 a 24 000 oscilaciones por minuto: bájala para la pasada con grano 180.",
+          "Un plato de velcro de 125 mm para caras grandes; las hojas se cambian en segundos.",
+          "Caja para el polvo con bolsa de papel, y salida para la manguera de un aspirador."
+        ],
+        "bad": [
+          "Una órbita de 2,8 mm, mayor que los 2,5 mm de la PEX 220 A, deja un rayado algo más grueso con grano 180.",
+          "Un plato redondo no entra en las esquinas interiores."
+        ]
+      }
+    },
+    {
+      "id": "einhell-tc-rs-425-e",
+      "name": "Einhell TC-RS 425 E",
+      "model": "4462005",
+      "asin": "B0BV25ZGP6",
+      "listing": null,
+      "source": "https://www.einhell.es/p/4462005-tc-rs-425-e/",
+      "photo": {
+        "src": "https://d2c5rvsfjg2eub.cloudfront.net/image/208244749100/image_kp4n7j2n6t5gle0d2nnobft27h/-FJPG-FWEBP-B800",
+        "credit": "Einhell"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For big faces, with 425 W",
+        "es": "Para caras grandes, con 425 W"
+      },
+      "specs": {
+        "kind": {
+          "en": "Random orbital",
+          "es": "Roto-orbital"
+        },
+        "power": 425,
+        "pad": "Ø 125",
+        "area": null,
+        "orbit": 2.5,
+        "opm": {
+          "en": "12,000–26,000",
+          "es": "12 000–26 000"
+        },
+        "dust": {
+          "en": "Dust bag and a 35 mm vacuum adaptor",
+          "es": "Bolsa para el polvo y adaptador de 35 mm"
+        },
+        "fixing": {
+          "en": "Hook-and-loop",
+          "es": "Velcro"
+        },
+        "weight": 1.69
+      },
+      "en": {
+        "for": "Sanding the faces of every board with a corded random orbital that collects its own dust.",
+        "kit": null,
+        "good": [
+          "425 W, the most of the random orbital sanders here, on a 125 mm pad.",
+          "A 2.5 mm orbit, as fine as the PEX 220 A’s, and speed control for the 180 grit pass.",
+          "Its own dust bag, plus a 35 mm adaptor for a wet and dry vacuum.",
+          "Hook-and-loop sheets change in seconds."
+        ],
+        "bad": [
+          "1.69 kg, the heaviest random orbital here that gives its weight.",
+          "A 2 m cable: on a big piece you may need an extension lead."
+        ]
+      },
+      "es": {
+        "for": "Lijar las caras de todos los tableros con una roto-orbital con cable que recoge su propio polvo.",
+        "kit": null,
+        "good": [
+          "425 W, la roto-orbital más potente de la lista, con un plato de 125 mm.",
+          "Una órbita de 2,5 mm, tan fina como la de la PEX 220 A, y control de velocidad para la pasada con grano 180.",
+          "Bolsa propia para el polvo, y un adaptador de 35 mm para un aspirador de sólidos y líquidos.",
+          "Las hojas de velcro se cambian en segundos."
+        ],
+        "bad": [
+          "1,69 kg, la roto-orbital más pesada de las que dan su peso.",
+          "Un cable de 2 m: con una pieza grande quizá necesites un alargador."
+        ]
+      }
+    },
+    {
+      "id": "metabo-sxe-150-2-5-bl",
+      "name": "Metabo SXE 150-2.5 BL",
+      "model": "615025000",
+      "asin": "B075VLMW5R",
+      "listing": null,
+      "source": "https://www.metabo.com/com/es/maquinas/cortar-rectificar-fresar/tratamiento-de-la-madera/lijadora-excentrica/sxe-150-2-5-bl-lijadora-excentrica/615025000",
+      "photo": {
+        "src": "https://be.prod.metabo.com/product/products/1502500S_51_website.png",
+        "credit": "Metabo"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For wide panels, light in the hand",
+        "es": "Para tableros anchos, ligera en la mano"
+      },
+      "specs": {
+        "kind": {
+          "en": "Random orbital",
+          "es": "Roto-orbital"
+        },
+        "power": 350,
+        "pad": "Ø 150",
+        "area": null,
+        "orbit": 2.5,
+        "opm": {
+          "en": "8,000–20,000",
+          "es": "8000–20 000"
+        },
+        "dust": {
+          "en": "Vacuum port, no bag or box",
+          "es": "Conexión para aspirador, sin bolsa ni depósito"
+        },
+        "fixing": {
+          "en": "Hook-and-loop",
+          "es": "Velcro"
+        },
+        "weight": 1.0
+      },
+      "en": {
+        "for": "Wide faces such as sides, tops and doors, sanded with a vacuum attached.",
+        "kit": null,
+        "good": [
+          "A 150 mm pad, the largest here: fewer passes over wide sides and tops.",
+          "1 kg and a 2.5 mm orbit: the lightest random orbital with a published weight, and fine enough for 180 grit.",
+          "A brushless motor with speed control, and a 4.3 m cable."
+        ],
+        "bad": [
+          "No dust bag or box comes with it: it needs a vacuum plugged in.",
+          "It takes 150 mm discs; for 125 mm ones you need Metabo’s 125 mm pad (630264000)."
+        ]
+      },
+      "es": {
+        "for": "Caras anchas como laterales, tapas y puertas, lijadas con un aspirador conectado.",
+        "kit": null,
+        "good": [
+          "Un plato de 150 mm, el mayor de la lista: menos pasadas en laterales y tapas anchas.",
+          "1 kg y una órbita de 2,5 mm: la roto-orbital más ligera de las que dan su peso, y lo bastante fina para grano 180.",
+          "Motor sin escobillas con control de velocidad, y un cable de 4,3 m."
+        ],
+        "bad": [
+          "No trae bolsa ni depósito para el polvo: necesita un aspirador conectado.",
+          "Usa discos de 150 mm; para los de 125 mm necesitas el plato de 125 mm de Metabo (630264000)."
+        ]
+      }
+    },
+    {
+      "id": "festool-ets-ec-125-3-eq-plus",
+      "name": "Festool ETS EC 125/3 EQ-Plus",
+      "model": "576341",
+      "asin": "B081PJW2DN",
+      "listing": null,
+      "source": "https://www.festool.es/productos/lijadoras/lijadoras-exc%C3%A9ntricas/576341---ets-ec-1253-eq-plus",
+      "photo": {
+        "src": "https://media.cdn.festool.io/productmedia/Images/jpg_large/5b373ead-b1e1-11e9-80fe-005056b31774_800_600.webp",
+        "credit": "Festool"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For long sessions, on an extractor",
+        "es": "Para sesiones largas, con aspirador"
+      },
+      "specs": {
+        "kind": {
+          "en": "Random orbital",
+          "es": "Roto-orbital"
+        },
+        "power": 400,
+        "pad": "Ø 125",
+        "area": null,
+        "orbit": 3.0,
+        "opm": null,
+        "dust": {
+          "en": "27 mm extractor port, no bag",
+          "es": "Salida de 27 mm para aspirador, sin bolsa"
+        },
+        "fixing": {
+          "en": "StickFix (hook-and-loop)",
+          "es": "StickFix (velcro)"
+        },
+        "weight": 1.4
+      },
+      "en": {
+        "for": "Anyone sanding many boards who has a dust extractor to plug it into.",
+        "kit": null,
+        "good": [
+          "A brushless 400 W motor whose speed you set, and which holds it under load.",
+          "A pad brake, so the pad doesn’t race when you lift it off the board."
+        ],
+        "bad": [
+          "No dust bag or box: it needs an extractor on its 27 mm port.",
+          "A 3 mm orbit, larger than the 2.5 mm of the PEX 220 A, the Einhell and the Metabo, leaves coarser scratches at 180 grit."
+        ]
+      },
+      "es": {
+        "for": "Quien lija muchos tableros y tiene un aspirador al que conectarla.",
+        "kit": null,
+        "good": [
+          "Motor sin escobillas de 400 W, con velocidad regulable que se mantiene bajo carga.",
+          "Freno de plato, para que no se embale al levantarla del tablero."
+        ],
+        "bad": [
+          "Sin bolsa ni depósito para el polvo: necesita un aspirador en su salida de 27 mm.",
+          "Una órbita de 3 mm, mayor que los 2,5 mm de la PEX 220 A, la Einhell y la Metabo, deja un rayado más grueso con grano 180."
+        ]
+      }
+    },
+    {
+      "id": "makita-bo4556",
+      "name": "Makita BO4556",
+      "model": "BO4556",
+      "asin": "B00134477O",
+      "listing": null,
+      "source": "https://www.makita.es/product/bo4556.html",
+      "photo": {
+        "src": "https://fi.makitamedia.com/images/3_Makita/301_machines/3011_a_GS1/30120_JPG_zoom/BO4556_C2L0.jpg",
+        "credit": "Makita"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For sanding flat into corners",
+        "es": "Para lijar plano hasta las esquinas"
+      },
+      "specs": {
+        "kind": {
+          "en": "Orbital (palm)",
+          "es": "Orbital de palma"
+        },
+        "power": 200,
+        "pad": "112 × 102",
+        "area": null,
+        "orbit": 1.5,
+        "opm": 28000,
+        "dust": {
+          "en": "Dust-bag nozzle",
+          "es": "Tobera para bolsa de polvo"
+        },
+        "fixing": null,
+        "weight": 1.1
+      },
+      "en": {
+        "for": "Small parts and faces sanded right into their corners, with a square pad.",
+        "kit": null,
+        "good": [
+          "Its square 112 × 102 mm pad sands into corners and right up to edges.",
+          "A 1.5 mm orbit, nearly as fine as the PSM 100 A’s 1.4 mm, for the last pass at 180 grit.",
+          "1.1 kg, one of the lightest machines here."
+        ],
+        "bad": [
+          "200 W and a small pad: slow on big faces."
+        ]
+      },
+      "es": {
+        "for": "Piezas pequeñas y caras lijadas hasta las esquinas, con un plato cuadrado.",
+        "kit": null,
+        "good": [
+          "El plato cuadrado de 112 × 102 mm entra en las esquinas y llega hasta los bordes.",
+          "Una órbita de 1,5 mm, casi tan fina como los 1,4 mm de la PSM 100 A, para la última pasada con grano 180.",
+          "1,1 kg, de las máquinas más ligeras de la lista."
+        ],
+        "bad": [
+          "200 W y un plato pequeño: lenta en caras grandes."
+        ]
+      }
+    },
+    {
+      "id": "makita-9911",
+      "name": "Makita 9911",
+      "model": "9911",
+      "asin": "B0000223IV",
+      "listing": null,
+      "source": "https://www.makita.es/product/9911.html",
+      "photo": {
+        "src": "https://fi.makitamedia.com/images/3_Makita/301_machines/3011_a_GS1/30120_JPG_zoom/9911_C2L0.jpg",
+        "credit": "Makita"
+      },
+      "role": "alternative",
+      "badge": {
+        "en": "For levelling and removing stock",
+        "es": "Para nivelar y quitar material"
+      },
+      "specs": {
+        "kind": {
+          "en": "Belt",
+          "es": "De banda"
+        },
+        "power": 650,
+        "pad": {
+          "en": "Belt 76 × 457",
+          "es": "Banda 76 × 457"
+        },
+        "area": null,
+        "orbit": null,
+        "opm": null,
+        "dust": {
+          "en": "Dust bag",
+          "es": "Bolsa de polvo"
+        },
+        "fixing": {
+          "en": "Endless belt",
+          "es": "Banda sin fin"
+        },
+        "weight": 2.7
+      },
+      "en": {
+        "for": "Levelling glued-up pine or taking off old paint fast, before an orbital sander does the fine passes.",
+        "kit": null,
+        "good": [
+          "650 W on a 76 mm belt, the most power here, to take wood or an old finish off.",
+          "Belt speed you set, from 75 to 270 m/min."
+        ],
+        "bad": [
+          "2.7 kg, the heaviest machine here.",
+          "No orbit: a belt leaves straight scratches, so finish with an orbital sander before paint or oil."
+        ]
+      },
+      "es": {
+        "for": "Nivelar pino encolado o quitar pintura vieja rápido, antes de que una orbital haga las pasadas finas.",
+        "kit": null,
+        "good": [
+          "650 W sobre una banda de 76 mm, la mayor potencia de la lista, para quitar madera o un acabado viejo.",
+          "Velocidad de banda regulable, de 75 a 270 m/min."
+        ],
+        "bad": [
+          "2,7 kg, la máquina más pesada de la lista.",
+          "Sin órbita: la banda deja un rayado recto, así que termina con una orbital antes de pintar o aceitar."
+        ]
+      }
+    }
+  ]
+}

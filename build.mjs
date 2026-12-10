@@ -9,6 +9,8 @@ import { build } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkArticle, uncheckedListings, COMPARE_ORDER, photoPath } from './src/compare/format.js';
+import { comparePages } from './tools/compare-pages.mjs';
 
 // fileURLToPath, not URL.pathname: on Windows .pathname gives "/D:/..." and the build writes to "D:\D:\...".
 // KOBO_DIST builds somewhere else than dist/ (a folder under this one), so two builds at once don't write over each other.
@@ -23,7 +25,7 @@ mkdirSync(DIST, { recursive: true });
 const LOGIC = ['runtime-local.js', 'runtime-aws.js', 'app-data.js', 'hardware.js', 'design.js', 'catalog.js', 'plans.js', 'kits.js', 'processes.js', 'fits.js', 'social.js', 'analytics.js'];
 // The screens, in order: a file may use the names of the ones before it at load, and any of them at run time.
 const UI = ['store.jsx', 'theme.jsx', 'router.jsx', 'parts.jsx', 'dialogs.jsx', 'cards.jsx', 'account.jsx', 'pages/explore.jsx', 'pages/homes.jsx',
-  'pages/saved.jsx', 'pages/catalogue.jsx', 'pages/shop.jsx', 'pages/makers.jsx', 'pages/admin.jsx', 'studio/studio.jsx', 'studio/room.jsx', 'studio/walls.jsx', 'studio/pickers.jsx', 'studio/list.jsx', 'studio/design.jsx', 'studio/spaces.jsx', 'studio/props.jsx', 'studio/structure.jsx', 'studio/stacks.jsx', 'studio/dialogs.jsx', 'guide/assembly.jsx', 'guide/drawing.jsx', 'guide/projector.jsx',
+  'pages/saved.jsx', 'pages/catalogue.jsx', 'pages/compare.jsx', 'pages/shop.jsx', 'pages/makers.jsx', 'pages/admin.jsx', 'studio/studio.jsx', 'studio/room.jsx', 'studio/walls.jsx', 'studio/pickers.jsx', 'studio/list.jsx', 'studio/design.jsx', 'studio/spaces.jsx', 'studio/props.jsx', 'studio/structure.jsx', 'studio/stacks.jsx', 'studio/dialogs.jsx', 'guide/assembly.jsx', 'guide/drawing.jsx', 'guide/projector.jsx',
   'shell.jsx', 'boot.jsx'];
 const imports = `import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -32,13 +34,29 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 ${read('ui/imports.js')}
 `;
+// The tool comparisons (src/data/compare, docs/CATALOG.md "Comparisons"): each checked (compare/format.js); one that fails stops the
+// build. Every product links to its Amazon listing; those a person hasn't opened yet (the gallery's check) are counted here.
+const ARTICLES = COMPARE_ORDER.map(id => JSON.parse(read(`data/compare/${id}.json`)));
+const compareProblems = ARTICLES.flatMap(checkArticle);
+if (compareProblems.length) { console.error('Comparisons:\n  ' + compareProblems.join('\n  ')); process.exit(1); }
+const unchecked = ARTICLES.flatMap(uncheckedListings);
+if (unchecked.length) console.warn(`Comparisons: ${unchecked.length} Amazon listings linked but not yet checked by a person.`);
+// the makers' photos live only where tools/compare_photos.py ran (never in the repo): a page leaves out one that's missing
+const noPhoto = ARTICLES.flatMap(a => a.products).filter(p => !existsSync(new URL(`landing${photoPath(p)}`, import.meta.url)));
+if (noPhoto.length) console.warn(`Comparisons: ${noPhoto.length} photo${noPhoto.length === 1 ? '' : 's'} not in landing/img/compare (${noPhoto.map(p => p.id).join(', ')}), built without them: python -I tools/compare_photos.py`);
+// kobo.design's pages of them, EN and ES, written into landing/ (tools/compare-pages.mjs) and deployed with it
+comparePages(ARTICLES);
+
 // The catalogues that ship with the app (src/data, docs/CATALOG.md); the API serves the same files (BUILTIN_SHOPS in infra/lambda/api.mjs).
 const SHOPS = ['ikea-es', 'servei-estacio', 'kobo-paint', 'bruguer', 'titanlux', 'proa', 'dc-fix', 'venilia'];
 const seed = `const SHOP_SEEDS = { ${SHOPS.map(id => `'${id}': ${read(`data/${id}.json`).trim()}`).join(', ')} };\n`
   // the hardware library (hardware.js, docs/CATALOG.md): the runners, legs, castors, handles and knobs Kobo's cabinets are made with
   + `const HARDWARE = ${read('data/hardware.json').trim()};\n`
   // RAL Classic's flat colours (catalog.js, "RAL"): every paint's nearest RAL, and the RAL tins Amazon sells in their place
-  + `const RAL = ${read('data/ral.json').trim()};\n`;
+  + `const RAL = ${read('data/ral.json').trim()};\n`
+  // the tool comparisons' titles, for the Catalogue's list (pages/compare.jsx); the articles themselves come with import()
+  + `const COMPARE_INDEX = ${JSON.stringify(ARTICLES.map(a => ({ id: a.id, tool: a.tool, icon: a.icon, n: a.products.length,
+    en: { slug: a.en.slug, title: a.en.title, short: a.en.short }, es: { slug: a.es.slug, title: a.es.title, short: a.es.short } })))};\n`;
 const logic = read('engine.js').replace('/*@@FINISH@@*/', read('finish.js')) + '\n' + LOGIC.filter(f => existsSync(join(SRC, f))).map(read).join('\n');
 const screens = UI.filter(f => existsSync(join(SRC, 'ui', f))).map(f => `// ---- src/ui/${f}\n` + read(`ui/${f}`)).join('\n');
 const source = imports + seed + logic + '\n' + screens;
