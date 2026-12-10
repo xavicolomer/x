@@ -533,14 +533,14 @@ const TEMPLATES = {
     openings: [{ kind: 'window', wall: 'back', off: 0.21, w: 1.14, h: 1.65, y: 0.93 }, { kind: 'radiator', wall: 'back', off: 0.43, w: 0.77, h: 0.6, y: 0.12 },
       { kind: 'door', wall: 'front', off: 0.85, w: 0.82, h: 2.03 }],
     walls: { right: { layout: 'split', split: 0.9, rail: true, trim: '#eee2d3', lo: { f: { color: '#eee2d3' }, frames: true }, hi: { f: { color: '#eee2d3' }, frames: true } } },
-    items: [item('wardrobe', w / 2 - 0.75, l / 2 - 0.3, 2), item('sofa3', -w / 2 + 0.52, -0.07, 1, { name: 'Sofa bed', w: 2.0, d: 0.95 }), item('cot', w / 2 - 0.33, 0, 3),
+    items: [item('wardrobe', w / 2 - 0.3, l / 2 - 0.55, 3, { w: 1.0 }), item('sofa3', -w / 2 + 0.52, -0.07, 1, { name: 'Sofa bed', w: 2.0, d: 0.95 }), item('cot', w / 2 - 0.33, 0, 3),
       item('dresser', w / 2 - 0.48, -l / 2 + 0.29, 0, { d: 0.58, h: 0.92 }), item('lamp', -w / 2 + 0.18, -l / 2 + 0.28), item('rug', 0.15, -0.25)] }) },
   flat: { name: 'Two-bedroom flat', note: 'Living room, kitchen, hall, bedroom and nursery, with doors between', flat: true },
   bedroom: { name: 'Bedroom', note: 'Double bed, bedside tables, wardrobe', size: [3.6, 4.2, 2.6], make: (w, l, h) => ({ w, l, h,
     openings: [{ kind: 'window', wall: 'left', off: l / 2 - 0.7, w: 1.4, h: 1.4, y: 0.85 }, { kind: 'door', wall: 'front', off: 0.3, w: 0.82, h: 2.03 }],
     walls: { back: { layout: 'split', split: 1.2, rail: true, railStyle: 'scallop', lo: { f: { type: 'panel', color: '#bac7b1' } }, hi: { f: { color: '#f6f5f1' } } } },
-    items: [item('bed160', 0, -l / 2 + 1.05), item('night', -1.1, -l / 2 + 0.2), item('night', 1.1, -l / 2 + 0.2), item('wardrobe', w / 2 - 0.3, l / 2 - 1.2, 3, { w: 1.8 }),
-      item('rugbig', 0, -0.2, 1), item('lamp', -w / 2 + 0.25, l / 2 - 0.4)] }) },
+    items: [item('bed160', 0, -l / 2 + 1.05), item('night', -1.1, -l / 2 + 0.2), item('night', 1.1, -l / 2 + 0.2), item('wardrobe', -w / 2 + 0.9, l / 2 - 0.3, 2, { w: 1.8 }),
+      item('rugbig', 0, -0.2, 1), item('lamp', -w / 2 + 0.25, -l / 2 + 0.25)] }) },
   living: { name: 'Living room', note: 'Sofa, armchair, dining table, shelves', size: [4.5, 5.2, 2.6], make: (w, l, h) => ({ w, l, h,
     openings: [{ kind: 'window', wall: 'back', off: 0.6, w: 1.6, h: 1.5, y: 0.8 }, { kind: 'window', wall: 'back', off: w - 2.0, w: 1.4, h: 1.5, y: 0.8 },
       { kind: 'radiator', wall: 'back', off: 0.8, w: 1.2, h: 0.6, y: 0.12 }, { kind: 'door', wall: 'right', off: l - 1.2, w: 0.82, h: 2.03 }],
@@ -570,7 +570,11 @@ function exampleFlat(name, h) {
   const nursery = roomFrom('nursery', 'Nursery', 3.0, 3.0, h, 2.2, 2.0);
   nursery.openings = [{ id: newId('o'), kind: 'window', wall: 'right', off: 0.9, w: 1.14, h: 1.4, y: 0.93 }, { id: newId('o'), kind: 'radiator', wall: 'right', off: 1.1, w: 0.77, h: 0.6, y: 0.12 }];
   nursery.frames = ['hi', 'lo'].flatMap(key => fillFrames(nursery, 'right', key, { style: 'mould' }));     // laid out again round the window it has now
-  nursery.items = nursery.items.map(it => { const c = clampItem(nursery, it); return { ...it, ...c }; });
+  // laid out again too: the hall's door is on its left wall and the radiator under the window on its right, where the starter
+  // puts the sofa bed and the cot. The cot and the wardrobe go on the wall it shares with the bedroom, the sofa bed opposite.
+  const nW = nursery.w / 2, nL = nursery.l / 2;
+  nursery.items = [item('wardrobe', -nW + 0.75, -nL + 0.3), item('cot', 0.7, -nL + 0.33), item('sofa3', -nW + 1.0, nL - 0.475, 2, { name: 'Sofa bed', w: 2.0, d: 0.95 }),
+    item('dresser', nW - 0.48, nL - 0.29, 2, { d: 0.58, h: 0.92 }), item('lamp', nW - 0.18, 0.7), item('rug', 0, 0.05)];
   const rooms = [hall, living, kitchen, bed, nursery];
   for (const [r, side] of [[living, 'left'], [kitchen, 'left'], [bed, 'right'], [nursery, 'right']]) { const d = doorBetween(hall, r, side); if (d) r.openings.push(d); }
   for (const r of rooms) for (const it of r.items) { const c = clampItem(r, it); it.x = c.x; it.z = c.z; }

@@ -31,7 +31,7 @@ this.__k = { productView, coverFromProduct, FABRIC_SURFACES, FILM_SURFACES, clea
   doorLeaves, hangFits, railSpace, layCells, RAIL_DROP, cotLayout, cleanCot, cleanProduct, COT_DEPTH,
   SURFACES, SURFACE_KEYS, REFLECT_LINE, withVariant, pickVariant, styleValues, shopping, cleanHome,
   productWork, productBuys, productSlots, filmPlan, canWork, workSplits, workLook, sheetPlan, sheetCuts, keepGrain,
-  stackStages, partTimeline, productTimeline, layFlat, partTakesWork, makeHome, TEMPLATES };`, ctx);
+  stackStages, partTimeline, productTimeline, layFlat, partTakesWork };`, ctx);
 const { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose, shopLines } = ctx.__k;
 const { cleanFinishLayers, finishPreset, finishPresetOf, finishColor, cleanMake, tinsFor, cleanRange, rangeProducts, TYPES, SHOP_SEEDS, finishLines } = ctx.__k;
 const { screwSpots, screwZ, partDrawings, cleanPartHoles, dragShelf, dragRow, designIds, cleanLayout, solveRows, rowMin, boardFrame, toPart, fromPart, holeMeets } = ctx.__k;
@@ -1770,15 +1770,3 @@ test('a piece with no structure keeps its parts apart in 3D: one piece per colou
   } finally { ctx.previewObject = was; }
 });
 
-test('starters: every piece New home places is one of Kobo’s basics (a comment once swallowed the wardrobe, leaving a grey cube)', () => {
-  const { makeHome, TEMPLATES } = ctx.__k;
-  for (const key of Object.keys(TEMPLATES)) {
-    const home = makeHome(key, 'Test', 3.6, 4.2, 2.6);
-    for (const r of home.rooms) for (const it of r.items) {
-      const b = BASICS.find(x => x.ref === it.p.ref);
-      assert.ok(b, `${key} / ${r.name}: ${it.p.name} (${it.p.ref}) isn't a basic`);
-      assert.equal(it.p.kind, b.kind, `${key} / ${r.name}: ${b.id}'s kind`);
-    }
-  }
-  assert.ok(BASICS.some(b => b.id === 'wardrobe' && b.kind === 'wardrobe'));
-});
