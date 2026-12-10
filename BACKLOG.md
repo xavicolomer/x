@@ -6,7 +6,8 @@ its line here in the same commit.
 
 ## 1. Bugs
 
-Nothing open (5 December 2026).
+- New home's Nursery starter puts its wardrobe across the room's own door (`TEMPLATES.nursery`, `src/app-data.js`): the template's
+  layout, seen on 10 December 2026 once the wardrobe drew again (b6ec3cb). Kobo's example baby's room moves it off the door by hand.
 
 ## 2. Housekeeping
 
