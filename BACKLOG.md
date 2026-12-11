@@ -11,7 +11,12 @@ Nothing open (10 December 2026). New home's starters are checked for pieces in a
 
 ## 2. Housekeeping
 
-Nothing open (4 December 2026). The `kobo-mui` worktree is gone; its branch, `mui-rewrite`, is merged (76762e6) and kept locally.
+- `tools/landing_es.py` no longer makes the Spanish landing page that's live: its table has none of the "Describe it, and Kobo
+  draws it up" section, whose Spanish was written into `landing/es/index.html` by hand, so running it now puts that section back
+  in English (found 11 December 2026). Add that section's pairs to `PAIRS`, then check the script gives back today's page. The
+  tool comparisons' footer link has its pair.
+
+The `kobo-mui` worktree is gone (4 December 2026); its branch, `mui-rewrite`, is merged (76762e6) and kept locally.
 
 ## 3. Choices with a default in place
 

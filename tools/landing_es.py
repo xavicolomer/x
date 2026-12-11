@@ -154,6 +154,7 @@ PAIRS = [
     ('Not yet. It is planned: a button beside a product that says See it in your home and opens the customer’s own room with the product imported into it.',
      'Todavía no. Está previsto: un botón junto a un producto que dice Verlo en tu casa y abre la habitación del cliente con el producto importado.'),
     ('<a href="#questions">Questions</a>', '<a href="#questions">Preguntas</a>'),
+    ('<a href="tools/">Tool comparisons</a>', '<a href="herramientas/">Comparativas de herramientas</a>'),
     # close + footer
     ('Start with one room.', 'Empieza por una habitación.'),
     ('Free for one private home and everything you publish. Plans for more homes are coming. You don’t need an account to look around: your homes stay in this browser until you sign in.',
