@@ -6,8 +6,12 @@ its line here in the same commit.
 
 ## 1. Bugs
 
-Nothing open (10 December 2026). New home's starters are checked for pieces in a door's swing, against a radiator or on each other
-(`infra/test/starters.test.mjs`).
+- A home has no address (found on the live site, 11 December 2026): opening Kobo's example baby's room from Explore left the address
+  at `#explore`, and going to `#compare=drill-drivers` left the room open on top of the comparison. On a phone, Back can't close
+  a home, and nobody can send a link to one. The studio is state, not a route (`router.jsx` has none for it): a published home
+  needs its own address, as a guide has `#piece=`.
+
+New home's starters are checked for pieces in a door's swing, against a radiator or on each other (`infra/test/starters.test.mjs`).
 
 ## 2. Housekeeping
 
@@ -54,6 +58,11 @@ Each works today. The comment above each function sets out the options.
 
 ## 4. Built, not yet checked for real
 
+Gone over on the live site on 11 December 2026 (the owner's "Check what's built"), signed out, at 375 px in the browser pane's
+phone emulation, not on a real phone: what each item below no longer lists was checked then. Two things were fixed the same day
+and checked on a `dist-check` build (the owner's "Yes"), not yet in `dist/` or live: the Load look on a phone (What it can carry)
+and a part drawing's note for someone else's piece (Parts, holes, screws and dragging).
+
 - **Tool comparisons** (built 10 December 2026 on the owner's "allow another part of the page with articles so we can compare the
   best tools", his answers (the app and kobo.design, in the repo, drill-drivers, saws for boards, sanders, clamps, 3D printers,
   resin printers and laser cutters, English and Spanish), "we need the images of each items and links to each with affiliate", the
@@ -70,7 +79,8 @@ Each works today. The comment above each function sets out the options.
   "Prices"). 62 of the 70 have one, each read on its seller's page in the browser on 11 December (the printers and lasers on
   their makers' stores, the tools mostly on Leroy Merlin's marketplace); kobo.design's pages regenerated and looked at, English
   and Spanish, at 1280 and 375 px, and the app's on a `dist-check` build the same day (prices in the body font, links plain, no
-  console errors). Not checked: **every Amazon listing**: all 70 are linked, none confirmed to be the right product. The owner checks them in a private gallery (a claude.ai artifact that saves his
+  console errors). Live in the app at 375 px on 11 December: drill-drivers, its ten photos, no sideways scroll, the table scrolling
+  in its own box. Not checked: **every Amazon listing**: all 70 are linked, none confirmed to be the right product. The owner checks them in a private gallery (a claude.ai artifact that saves his
   answers for Claude to read), with eight doubts to settle (docs/CATALOG.md, "Comparisons"); each one right gets `listing: {date,
   title}` and its `kit` in both languages. The photos aren't in the repo: run `python -I tools/compare_photos.py` on the machine
   that deploys the landing, or the pages go out without them.
@@ -87,10 +97,10 @@ Each works today. The comment above each function sets out the options.
   pasting rows (one with no colour skipped) and the colours reaching the film gallery; `#makers=upholstery`; 375 px. Since then
   the films are real: 35 rolls on amazon.es, each on its own `/dp/` listing (d-c-fix 28 and Vénilia 7, `src/data/dc-fix.json` and
   `src/data/venilia.json`, price on Amazon's site; their screen colours estimated from the colour's name, never a maker's swatch),
-  shown in the Catalogue's Fabrics and films on `dist-check`. Not checked: a step naming real makers (the dev data has none), a
-  colour's own photo uploaded in a chart, and the listings themselves after today (Amazon's come and go). If the live Makers page
-  doesn't show Adhesive film and wrapping and Upholstery and covers after the API is deployed, admins saved their own services
-  list: add the two there.
+  shown in the Catalogue's Fabrics and films on `dist-check`. The live Makers page lists Adhesive film and wrapping and Upholstery
+  and covers (11 December). Not checked: a step naming real makers (Makers has none yet, live or in the dev data), a colour's own
+  photo uploaded in a chart, and the listings themselves after today (Amazon's come and go). None of Kobo's published pieces has
+  a work stack (Content, below).
 
 - **A part's timeline** (built 9 and 10 December 2026 on the owner's "a user buys a piece of wood, cuts it to shape, sands it, adds
   holes for screws, and finally paints it… double click to see a scrollable transformation timeline", "from the same piece of wood
@@ -106,7 +116,10 @@ Each works today. The comment above each function sets out the options.
   checked: a real phone's double tap (only the browser's mobile emulation), a film put on before the cut in the 3D (tested in
   `partTimeline` only), a bought piece drawn by its shop's 3D model (it has no parts to tag, so no timeline: by design), and a
   trim the shop gives no colour for, whose "As bought" shows as the view draws it, work and all. Checked live: the chest of
-  drawers' side from "See it made" on app.kobo.design, no console errors; the live API serves the 35 films.
+  drawers' side from "See it made" on app.kobo.design, no console errors; the live API serves the 35 films. Live at 375 px on 11
+  December: the tall plywood cabinet's left side from "See it made", its five stages to "In the piece's colour", the piece whole
+  above the card, × putting the guide back. A double-click in the phone emulation didn't open it (it may have landed between the
+  boards, under their letters), so the double tap still waits for a real phone.
 
 - **Variants and surfaces** (built 9 December 2026 on the owner's "we need a way to add some options, on each furniture, like the
   finish or the cloth type… bump mapping… reflection mapping" and "Variants"; live 10 December 2026 as e6bf82a, build da4fddd, pushed and deployed). `npm test` 184 of
@@ -118,8 +131,8 @@ Each works today. The comment above each function sets out the options.
   (a vendor's wardrobe in gloss with a matt option, a sofa in velvet with a bouclé option, both read back from the API); velvet's
   sheen and bouclé's loops in Real; 375 px. Found and fixed on the way: a gloss read matt (`reflective`), black-brown drew as
   walnut and dark green as sage (`colour()`), the chosen chip's dot vanished into its fill, For shops' empty choices showed
-  blank. Not checked: POÄNG's frame keeping its cover (the dev server's catalogue was read before the run reached it), links
-  (the run's file still has the old pattern until its fix-up). Seen and left: bouclé's loops stretch flatter on the seat
+  blank. Live on 11 December: POÄNG keeps its cover (Vissle verde oscuro) when its frame changes (birch, black, oak), and each
+  variant has its own link (`/p/-s29625016/`, which IKEA sends on to the black chair in Vissle verde oscuro). Seen and left: bouclé's loops stretch flatter on the seat
   cushions' tops than on the back; 15 chips push Place in a room below the fold on a phone.
 
 - **Every piece opens in 3D, one structure for all, columns and rails** (built 8 December 2026 on the owner's "it should be the
@@ -134,8 +147,8 @@ Each works today. The comment above each function sets out the options.
   IKEA's first 25 structures went live 9 December (c83b9a3, written as the setting on the owner's yes): live, the HEMNES 8 opens
   8 drawers and the PAX 250 5 doors, with no console errors. Any other IKEA piece's 3D is still the room's old drawing.
 - **Cots from their official measures** (live 9 December as 9951f5e, built as fe78685): `npm test` 177 of 177; checked on `dist-check` and
-  live: SNIGLAR, MYLLRA (its drawer) and Kobo's own cot in 3D, no console errors. Not checked yet: a cot placed in a room, the cot's rows in
-  For shops' product form, and the IKEA cots' bar gap where IKEA doesn't give one (6.5 cm, NCT's and Which?'s figure for EN 716).
+  live: SNIGLAR, MYLLRA (its drawer) and Kobo's own cot in 3D, no console errors; on 11 December, a cot placed in a room (Kobo's
+  example baby's room, its bars drawn). Not checked yet: the cot's rows in For shops' product form, and the IKEA cots' bar gap where IKEA doesn't give one (6.5 cm, NCT's and Which?'s figure for EN 716).
 - The guide's `asmReloadMake` rebuilds the view after a save; an item already placed keeps the copy of the product it was placed
   with, so a structure set later shows only in new placements. Say so if anyone asks why their room didn't change.
 
@@ -157,8 +170,9 @@ Each works today. The comment above each function sets out the options.
   A"; the drill step says to leave them, the gluing step says how deep (22 mm for a W through 18 mm) and the fronts' step to drill
   through the box's holes into the front's back. `npm test` 155/155; e2e-offline 75, e2e-aws 81 on the check build. Checked on the
   check build, in imperial: the bookcase's shelves (six holes in their ends) and sides (three in the top edge), no console errors;
-  the PDF by its drawing commands (18 edge holes, 15 holes from the far face), not by eye, since the pane can't show a PDF. Not
-  checked: at 375 px, and on a real board (the 2.5 mm bit 22 mm into pine's end grain).
+  the PDF by its drawing commands (18 edge holes, 15 holes from the far face), not by eye, since the pane can't show a PDF. At 375
+  px live on 11 December: the tall plywood cabinet's left side (13 11/16 × 71 5/16 in), its drawing, notes and table; where holes
+  are close on so tall a part, their numbers overlap. Not checked: on a real board (the 2.5 mm bit 22 mm into pine's end grain).
 
 - **Every hole from its screw** (built 6 December 2026 on the owner's "Yes, fix it here" and "holes will always depend on the
   screw. there should not be ANY number hardcoded"; live on 6 December 2026 as 8af84c1, built as 7f36628). The screws are in `hardware.json` (kind
@@ -170,7 +184,7 @@ Each works today. The comment above each function sets out the options.
   countersink", no listing) in place of Bosch's 3 mm bit and the 2 mm bit. Sources and what's still Kobo's own: docs/CATALOG.md,
   "The screws' holes". `npm test` 155/155; e2e-offline 75, e2e-aws 81 on the check build; the bedside table's side and Shopping
   checked on the check build (rings drawn, the table's sizes, the bits line), the PDF built (11 pages, no console errors), not
-  looked at by eye. Not checked: 375 px, a real board.
+  looked at by eye; 375 px live on 11 December (above). Not checked: a real board.
 
 - **How it's made's looks, drawers and a piece's pictures** (live on 4 December 2026, 8d7e30d; the live page matches `dist/web`,
   and the Lambda has Rekognition's rights and the 1-day `_pending/` expiry). Checked on the dev server at 1280 and 375 px: the three looks with Apart, the drawers'
@@ -212,7 +226,7 @@ Each works today. The comment above each function sets out the options.
   Proalux: 4 hours between coats, no note), a room swatch turning the paint into any furniture paint, the room and Real following
   the paint, Shopping (the swatch, the primer, roller and cloth links, sandpaper in packs), no console errors. `npm test` 132/132.
   Not checked: the PDF opened (its lines come from `shopLines`, which the tests cover), a published piece that has a finish (the
-  read-only chips and coats), a real phone, the Finish on a piece in a signed-in home on the live site. A chart change needs the API stack deployed too: it
+  read-only chips and coats: there's none to open, Content below), a real phone, the Finish on a piece in a signed-in home on the live site. A chart change needs the API stack deployed too: it
   reads the charts once, at start-up (`BUILTIN_SHOPS` in `infra/lambda/api.mjs`), as the dev server does.
 - **Parts, holes, screws and dragging** (live on 5 December 2026, 2b737de; the live page matches `dist/web`, and the tall plywood
   cabinet's guide on the live site has the cut and drill steps, the screws per joint, the wall fixing, and in Shopping 66 box
@@ -222,20 +236,29 @@ Each works today. The comment above each function sets out the options.
   a shelf dragged on the bookcase (the others stay) and a drawer row moved, both saved; at 375 px, the drawing, its table
   scrolling sideways inside itself, the hole form, and the finish switch moving the oil before the assembly with the touch-up
   last. The PDF's parts pages rendered from the tall plywood cabinet in metric and imperial (20 drawings, 77 holes, 10 pages).
+  Signed out on the live site on 11 December, Kobo's tall plywood cabinet is read-only: no Add a hole, and its drawing's note
+  told people to "drag a shelf or a door in the 3D", which only works on your own piece in the studio; it says so only there
+  now (drawing.jsx, the same test as `asmDragOf`). On `dist-check`, the catalogue's chest of drawers' side reads "Kobo’s holes,
+  in black, come from the design." with no Add a hole.
   `npm test` 146/146. Again on the 5th, with the full-screen dialog fix and the `drawer-tall` warning (since replaced by `drawer-load`): both browser tests on the
   check build (`KOBO_DIST=dist-check`; e2e-offline 75 checks, after updating it for the guide's own page and its 10 steps;
   e2e-aws 78), the catalogue bookcase's eight steps (cut, drill 36 pilot holes, the screws per joint, the glued back, the wall
   fixing), a part's drawing full screen at 375 px and a card at 1024, Feedback still a card on a phone, and the studio's chest
   (finished flat: cut, drill, sand, oil, the assembly, the touch-up last); no console or server errors. Not checked: the PDF
-  printed at 100% and a hole measured with a rule, a real phone, a real mouse drag on a touch screen, and a published piece by someone else (read-only,
-  no drag).
+  printed at 100% and a hole measured with a rule, a real phone, and a real mouse drag on a touch screen.
 - **What it can carry** (live 5 December 2026 as 7632e95; both browser suites passed on it, 75 and 78 checks). Checked on the dev server (a check build): Load on
   the catalogue's bookcase (its top and shelves amber under books, 1.3 mm the day it's loaded and 2 mm months on; 0.05″ and
   0.08″ in imperial), the chest of drawers (clothes at first, all green; books turn its drawers red at 51 kg against 35), the
   KALLAX at 375 px (its top amber, 23 of 25 kg), and a shelf dragged in the studio's bookcase with Load on (it stays in Load,
-  bent); no console errors. `npm test` 149/149. Not run: the browser tests (`tests/`). Not checked: a real phone, a piece with
-  doors and shelves behind them, and the numbers against a real shelf: load one of Kobo's 80 cm pine shelves with books and
-  measure it.
+  bent); no console errors. `npm test` 149/149. Not run: the browser tests (`tests/`). Live on 11 December, a piece with doors and
+  shelves behind them, Kobo's tall plywood cabinet: all fine with clothes, its top B near its limit with books and two more
+  amber or red. At 375 px its card and the open-and-shut row, under it, covered all but 40 to 70 px of the 3D: `asmResize` keeps
+  at most half the stage for the controls, and they took about 330 px of its 430, so the piece sat behind the card. Fixed the
+  same day: on a phone the Load look hides that row too, as it hides the steps and slider, and its chips sit on one row that
+  scrolls sideways instead of wrapping onto two. On `dist-check` at 375 px, the catalogue's chest of drawers under books (three
+  lines of text) leaves 216 px of its 408 clear above the card, the piece whole, and a tap on a drawer still opens it; at 1024 px
+  the row stays and the chips wrap as before. Not checked: a real phone, and the numbers
+  against a real shelf: load one of Kobo's 80 cm pine shelves with books and measure it.
 - **Every fitting's screws and holes** (live on 5 December 2026, 278d529, built as 2a6430c; the live page matches `dist/web`, and
   the live bedside table's guide drills 20 pilots for its runners' screws Z2 and screws its runners on Hettich's holes). The runners on
   Hettich's holes (box and drawer sides, every length), the hidden runners' rear pins and front locking devices (Hettich 9144597,
@@ -248,7 +271,8 @@ Each works today. The comment above each function sets out the options.
   cupboard with lit doors on castors (steps 2, 8 and 11, the plates, the 26 screws Z in its parts); no console errors. Not
   checked: a real runner screwed on its holes (Hettich's sheet is for a front laid on; Kobo adds the front's thickness), the
   Quadro drawer without a notch in its back (Kobo's reading of Hettich's drawing: its back stands on the bottom), the 3.5 × 16
-  screws in KA and Quadro runners, whose sheets ask for 4 mm, at 375 px, and the PDF's drawings with the new holes.
+  screws in KA and Quadro runners, whose sheets ask for 4 mm, and the PDF's drawings with the new holes. At 375 px live on 11
+  December: the tall plywood cabinet's left side with its runners' holes (The screws' holes in the parts they go into, above).
 - **Describe it** (3 December 2026; deployed 4 December 2026, switched off: the live `config.json` has no `design`). Before it goes
   live: the owner creates a DeepSeek key for Kobo and stores it in Parameter Store from their own shell (`infra/README.md`,
   "Describe it"; on 4 December there was no `/kobo/deepseek-key`); then a look at the dialog on the dev server
@@ -271,8 +295,10 @@ Each works today. The comment above each function sets out the options.
 - Use Project this wall on a real wall with a real projector.
 - The browser tests (`tests/`) don't cover phone layouts, 3D dragging, piece pages, Makers, Admin, Google sign-in or the consent
   bar. Those were checked by hand on 1 December 2026; tests would catch the next break.
-- Kobo's amazon.es affiliate tag exists but isn't in Settings' affiliate programmes yet. First check that amazon.es SiteStripe offers
-  it. (`src/catalog.js`'s example, `tag=yourtag-21`, is only an example.)
+- Kobo's amazon.es affiliate tag exists and is unused: the owner chose prices on the comparisons over it (11 December 2026), and it
+  isn't in Settings' affiliate programmes. Before putting it there for the app's other Amazon links, check that no price is shown
+  beside a link it would tag (Amazon's agreement allows prices beside tagged links only from its product API) and that amazon.es
+  SiteStripe offers it. (`src/catalog.js`'s example, `tag=yourtag-21`, is only an example.)
 - IKEA España runs its own affiliate programme (up to 5% of the product, for publishers and creators, by application through a
   Tradedoubler portal; read 8 December 2026). The owner applies; once approved, an admin adds a programme for ikea.com in Settings
   with the deep-link template IKEA gives (`{url}`), and every IKEA Shop link goes through `buyLink`. No code. Its link format is
@@ -280,15 +306,20 @@ Each works today. The comment above each function sets out the options.
 
 ## 5. Content
 
-- Explore needs homes and projects from people other than Kobo. At the last count (late November) it had no published homes, and
-  its furniture projects were all Kobo's own.
+- Explore needs homes and projects from people other than Kobo. At the last count (11 December 2026) it had Kobo's three example
+  rooms and nine pieces of furniture, all Kobo's own.
+- Kobo's nine published pieces were published before finishes and work stacks (the live API, 11 December 2026): none has a finish
+  or a stack, so nothing on Explore shows either, or a paint stage in a part's timeline. "Tall pine bookcase, painted white" has
+  no paint: its Shopping says "Paint for furniture, or a wood oil" and its steps don't paint it. Give it its white paint, and any
+  other its finish, and publish them again as Kobo, from an admin's account.
 - IKEA's structures: 50 are ready in `tools/ikea-structures.json` (9 December 2026), read from IKEA's own photos and pages
   (docs/CATALOG.md, "IKEA's structures"). The first 25 (the 15 most popular chests of drawers and 10 most popular wardrobes with
   hinged doors) are live since 9 December (c83b9a3), written as `settings/structures` on the owner's yes. The other 25, added the same
   evening (the PAX / FORSAND 170 on the owner's report, then "The rest of IKEA's"), are every other IKEA piece with a drawer or door
   the structure can say. They pass the editor's checks; four were opened on `dist-check` (HEMNES glass-door cabinet, BYÅS, TROFAST,
   EKET) and the PAX 170. Live since 9 December (617d5d6, the setting written again on the owner's yes, "Yes, make them live"):
-  the API serves all 50, and the PAX 170 and HEMNES TV unit open live with no console errors; the other 23 weren't opened live. Left out, until the structure can say them: the shoe
+  the API serves all 50, and the PAX 170 and HEMNES TV unit open live with no console errors; the other 23 opened live on 11
+  December at 375 px, each with its own drawers or doors (one to six) and no console errors. Left out, until the structure can say them: the shoe
   cabinets whose compartments tilt out (BISSA, STÄLL, BRUSALI), the four wardrobes with sliding doors (KLEPPSTAD, RAKKESTAD, HAUGA,
   ANKARUDDEN), and VILHATTEN and VISTHUS, whose tall door stands beside stacked drawers. Beds (canapés, beds with drawers) can't have
   a structure at all yet. Never from the product's name or size.

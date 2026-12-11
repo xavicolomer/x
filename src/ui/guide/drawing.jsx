@@ -205,7 +205,8 @@ function AsmPartDialog({ kit0, first, close }) {
         </AsmNote>
         <AsmNote sx={{ mt: 1 }}>
           {!holes.length && !(d.marks || []).length && `${PART_BARE} `}
-          {holes.some(o => o.kind !== 'mine') && 'Kobo’s holes, in black, come from the design: drag a shelf or a door in the 3D to move them. '}
+          {/* only where the 3D lets them drag (asmDragOf: someone's own piece in the studio, with its design) */}
+          {holes.some(o => o.kind !== 'mine') && (edit && kit.design ? 'Kobo’s holes, in black, come from the design: drag a shelf or a door in the 3D to move them. ' : 'Kobo’s holes, in black, come from the design. ')}
           {holes.some(o => o.edge) && `${PART_EDGES} `}
           {holes.some(o => o.kind === 'joint') && `${PART_JOINTS} `}
           {holes.some(o => o.sink) && `${PART_SINK} `}

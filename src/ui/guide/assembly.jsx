@@ -1595,7 +1595,9 @@ function AsmLoadCard({ loads, onUse, phone }) {
   return (
     <Paper variant="outlined" aria-live="polite" sx={{ flexBasis: '100%', maxWidth: 560, px: 3, py: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       <Typography component="b" variant="caption" sx={{ fontWeight: 700, color: 'primary.main' }}>What it can carry, full of</Typography>
-      <Stack direction="row" role="group" aria-label="What goes in it" sx={{ flexWrap: 'wrap', gap: 1 }}>
+      {/* on a phone one row that scrolls sideways: wrapped onto two, the card grew past half the stage and hid the piece's foot */}
+      <Stack direction="row" role="group" aria-label="What goes in it"
+        sx={{ gap: 1, ...(phone ? { flexWrap: 'nowrap', overflowX: 'auto', scrollbarWidth: 'none', '& > *': { flex: 'none' } } : { flexWrap: 'wrap' }) }}>
         {Object.entries(LOAD_USES).map(([k, u]) => (
           <Chip key={k} size="small" label={u.name} clickable aria-pressed={k === loads.use} color={k === loads.use ? 'primary' : 'default'}
             variant={k === loads.use ? 'filled' : 'outlined'} onClick={() => onUse(k)} data-ga={`asm-load:${k}`} />
@@ -1826,8 +1828,10 @@ function AsmBody({ now, phone, page }) {
             <span>Apart</span>
           </Stack>
           {/* the parts that move, each on its own (UI_CONTROLS rule 3: an icon toggle each, its icon showing its state, its name in the
-              tooltip), in the order they are from the top; a switch for all of them at once; and a tap on a part on the model */}
-          {moves.length > 0 && !tl && (
+              tooltip), in the order they are from the top; a switch for all of them at once; and a tap on a part on the model. On a
+              phone the Load look's card takes their place too: with both, they covered most of the stage and the piece sat behind them
+              (asmResize keeps at most half the stage for the controls) */}
+          {moves.length > 0 && !tl && !(loadOn && phone) && (
             <Stack direction="row" role="group" aria-label="Open and shut" sx={{ alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', pl: opens.length ? 2 : 1, pr: 1,
               minHeight: 44, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 999 }}>
               {opens.length > 1 && (
