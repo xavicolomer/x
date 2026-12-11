@@ -59,9 +59,10 @@ Each works today. The comment above each function sets out the options.
 ## 4. Built, not yet checked for real
 
 Gone over on the live site on 11 December 2026 (the owner's "Check what's built"), signed out, at 375 px in the browser pane's
-phone emulation, not on a real phone: what each item below no longer lists was checked then. Two things were fixed the same day
-and checked on a `dist-check` build (the owner's "Yes"), not yet in `dist/` or live: the Load look on a phone (What it can carry)
-and a part drawing's note for someone else's piece (Parts, holes, screws and dragging).
+phone emulation, not on a real phone: what each item below no longer lists was checked then. Two things were fixed the same day,
+checked on a `dist-check` build, and are live since that evening as d573e84, built as 37f66c4 (pushed and deployed, the owner's
+"Yes"): the Load look on a phone (What it can carry) and a part drawing's note for someone else's piece (Parts, holes, screws and
+dragging).
 
 - **Tool comparisons** (built 10 December 2026 on the owner's "allow another part of the page with articles so we can compare the
   best tools", his answers (the app and kobo.design, in the repo, drill-drivers, saws for boards, sanders, clamps, 3D printers,
@@ -257,7 +258,9 @@ and a part drawing's note for someone else's piece (Parts, holes, screws and dra
   same day: on a phone the Load look hides that row too, as it hides the steps and slider, and its chips sit on one row that
   scrolls sideways instead of wrapping onto two. On `dist-check` at 375 px, the catalogue's chest of drawers under books (three
   lines of text) leaves 216 px of its 408 clear above the card, the piece whole, and a tap on a drawer still opens it; at 1024 px
-  the row stays and the chips wrap as before. Not checked: a real phone, and the numbers
+  the row stays and the chips wrap as before. Live the same evening (d573e84, build 37f66c4), at 375 px under books: the chest
+  and the tall plywood cabinet each leave 216 of 408 px clear and show whole, no console errors; the cabinet's top letters crowd
+  up against the look buttons. Not checked: a real phone, and the numbers
   against a real shelf: load one of Kobo's 80 cm pine shelves with books and measure it.
 - **Every fitting's screws and holes** (live on 5 December 2026, 278d529, built as 2a6430c; the live page matches `dist/web`, and
   the live bedside table's guide drills 20 pilots for its runners' screws Z2 and screws its runners on Hettich's holes). The runners on
