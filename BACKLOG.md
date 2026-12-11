@@ -57,7 +57,7 @@ Each works today. The comment above each function sets out the options.
 - **Tool comparisons** (built 10 December 2026 on the owner's "allow another part of the page with articles so we can compare the
   best tools", his answers (the app and kobo.design, in the repo, drill-drivers, saws for boards, sanders, clamps, 3D printers,
   resin printers and laser cutters, English and Spanish), "we need the images of each items and links to each with affiliate", the
-  makers' own photos ("Yes, download them") and "10 each"; committed as c75ee8a with its build e4142e9 on his "Yes", not pushed or deployed; docs/CATALOG.md,
+  makers' own photos ("Yes, download them") and "10 each"; committed as c75ee8a with its build e4142e9, pushed and deployed on 11 December 2026 on his "Yes" (app and kobo.design, checked live: tagged links, Amazon's sentence, 69 photos); docs/CATALOG.md,
   "Comparisons"). Seven articles of ten products, 70 in all, from the makers' own pages. `npm test` 220 of 220 (`infra/test/compare.test.mjs`:
   every article passes `checkArticle`, which refuses an eleventh product). kobo.design's pages written into `landing/` on 10 December
   with 69 of the 70 photos (BLACK+DECKER's site refuses scripts: save its BES602 photo from its page and run `compare_photos.py --file`),
