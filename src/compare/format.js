@@ -4,8 +4,11 @@
    reads it to write kobo.design's pages (tools/compare-pages.mjs), and the tests check the articles with it.
 
    An article compares makers' published specifications, never tests of our own: each product's numbers come from its maker's page
-   (`source`), and its Amazon listing is linked only once someone has opened it and seen it's that product (`listing`). No prices and
-   no Amazon pictures (Amazon's rules without its product API): a price is on the shop's site.
+   (`source`), and its photo is the maker's. Its price (`price`) is what a named seller's own page asked on the day it was read: a
+   big Spanish DIY shop for hand tools, whose makers sell only through shops, and the maker's own European store for printers and
+   lasers, which are sold direct (the owner, 11 December 2026). Never Amazon's pictures or prices: Amazon's rules allow those only
+   through its product API, which isn't open to Kobo yet. So the links to Amazon carry no Associates tag either (his choice, the
+   same day): Amazon's agreement lets a site that tags its links show prices only from that API.
    ===================================================================== */
 /* The articles, in the order the Catalogue and kobo.design list them: the tools a Kobo cabinet takes first, then the machines. */
 export const COMPARE_ORDER = ['drill-drivers', 'board-saws', 'sanders', 'clamps', '3d-printers', 'resin-printers', 'laser-cutters'];
@@ -27,8 +30,9 @@ export const WORDS = {
     forWho: 'Who it’s for', kit: 'In the box', good: 'Good', bad: 'Not so good',
     amazon: 'See it on Amazon', maker: 'Maker’s page',
     none: '—', yes: 'Yes', no: 'No', kitUnknown: 'Check the listing',
-    how: 'How we compare: with what each maker publishes on its own page. We haven’t tested these tools ourselves, so this can’t tell you how long one lasts or how it feels in use. We list no prices: they change, and they’re on the shop’s site.',
-    checked: 'Checked', disclosure: 'As an Amazon Associate, Kobo earns from qualifying purchases. The links to Amazon on this page are affiliate links; you pay the same.',
+    price: 'Price', about: 'about', at: 'at', noPrice: 'none found',
+    how: 'How we compare: with what each maker publishes on its own page. We haven’t tested these tools ourselves, so this can’t tell you how long one lasts or how it feels in use. Prices are rounded, from the shop or maker named on each, as its site showed them in the month given. They change often, and other shops may charge less.',
+    checked: 'Checked',
     all: 'All comparisons', back: 'Back to the Catalogue', made: 'Made with Kobo', photo: 'Photo',
   },
   es: {
@@ -37,8 +41,9 @@ export const WORDS = {
     forWho: 'Para quién', kit: 'En la caja', good: 'A favor', bad: 'En contra',
     amazon: 'Ver en Amazon', maker: 'Página del fabricante',
     none: '—', yes: 'Sí', no: 'No', kitUnknown: 'Mira el anuncio',
-    how: 'Cómo comparamos: con lo que cada fabricante publica en su propia página. No hemos probado estas herramientas, así que esto no te dice cuánto dura cada una ni qué tal va en el uso. No damos precios: cambian, y están en la web de la tienda.',
-    checked: 'Revisado', disclosure: 'En calidad de Afiliado de Amazon, Kobo obtiene ingresos por las compras adscritas que cumplen los requisitos aplicables. Los enlaces a Amazon de esta página son de afiliado; pagas lo mismo.',
+    price: 'Precio', about: 'unos', at: 'en', noPrice: 'no lo hemos encontrado',
+    how: 'Cómo comparamos: con lo que cada fabricante publica en su propia página. No hemos probado estas herramientas, así que esto no te dice cuánto dura cada una ni qué tal va en el uso. Los precios están redondeados y son los de la tienda o el fabricante que se indica en cada uno, tal como los mostraba su web en el mes indicado. Cambian a menudo, y otras tiendas pueden cobrar menos.',
+    checked: 'Revisado',
     all: 'Todas las comparativas', back: 'Volver al Catálogo', made: 'Hecho con Kobo', photo: 'Foto',
   },
 };
@@ -66,14 +71,29 @@ export function specText(v, lang) {
 export const roleText = (p, lang) => (p.badge ? p.badge[lang] : (ROLES[p.role] || ROLES.alternative)[lang]);
 /* The products in the order they're shown: the pick, the budget one, then the rest as the article lists them. */
 export const ordered = (a) => [...a.products].sort((x, y) => ROLE_ORDER.indexOf(x.role) - ROLE_ORDER.indexOf(y.role));
-/* A product's Amazon listing: the plain /dp/ page, never a search. tag: an Associates tracking id, when there is one. */
-export const amazonUrl = (asin, tag) => `https://www.amazon.es/dp/${asin}/${tag ? `?tag=${encodeURIComponent(tag)}` : ''}`;
-/* Kobo's Amazon Associates tracking id, which every product's link carries (the owner, 10 December 2026: "All products in the page
-   should have links with affiliate"; the id was made in his account for kobo.design and app.kobo.design on 2026-11-29), and where
-   it may be used. Amazon pays only for links on the sites an account lists, so the offline kobo.html and the claude.ai copy link
-   to Amazon untagged. The disclosure (WORDS.disclosure) is the sentence Amazon's agreement asks for, shown before the links. */
-export const AMAZON_TAG = 'kobodesign-20';
-export const tagsHere = (host) => /(^|\.)kobo\.design$/.test(String(host || ''));
+/* A product's Amazon listing: the plain /dp/ page, never a search, and never tagged while the articles show prices (above). */
+export const amazonUrl = (asin) => `https://www.amazon.es/dp/${asin}/`;
+
+/* ---------- Prices: what a seller's own page asked (`price`: {eur, date, url, at, for?}, null when none was found) ---------- */
+/* How near a price is shown, so it reads as the guide it is and a few euros' change on the maker's site doesn't make it wrong.
+   TODO(owner): the rounding. Until then: whole euros under 100, the nearest 5 under 1,000, the nearest 10 above. */
+export function roundPrice(eur) {
+  const step = eur < 100 ? 1 : eur < 1000 ? 5 : 10;
+  return Math.max(step, Math.round(eur / step) * step);
+}
+const EUR = { en: new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }), es: new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }) };
+const MONTH = { en: new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }), es: new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric', timeZone: 'UTC' }) };
+/* "about €90" / "unos 90 €", with what that price buys when it isn't the product the article names ("with two batteries"), or the
+   words for no price. where: with the seller, "about €90 at Leroy Merlin". */
+export function priceText(p, lang, where = false) {
+  const W = WORDS[lang] || WORDS.en, pr = p.price;
+  if (!pr) return W.noPrice;
+  const amount = `${W.about} ${EUR[lang === 'es' ? 'es' : 'en'].format(roundPrice(pr.eur))}`;
+  const at = where ? `${amount} ${W.at} ${pr.at}` : amount;
+  return pr.for ? `${at} (${pr.for[lang] || pr.for.en})` : at;
+}
+/* The month it was read: "December 2026" / "diciembre de 2026". */
+export const priceMonth = (p, lang) => (p.price ? MONTH[lang === 'es' ? 'es' : 'en'].format(new Date(`${p.price.date}T00:00:00Z`)) : '');
 /* Where kobo.design serves a product's photo (tools/compare_photos.py makes it; the repo never holds it). */
 export const PHOTO_DIR = 'img/compare';
 export const photoPath = (p) => `/${PHOTO_DIR}/${p.id}.webp`;
@@ -87,7 +107,7 @@ export const MAX_PRODUCTS = 10;
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/, ASIN = /^B[0-9A-Z]{9}$/, DATE = /^\d{4}-\d{2}-\d{2}$/;
 const text = (s, max = 2000) => typeof s === 'string' && s.trim().length > 0 && s.length <= max;
 const both = (o, max) => !!o && typeof o === 'object' && LANGS.every(l => text(o[l], max));
-/* Anything that says a price: none in the articles (they change, and Amazon's rules keep them on its site). */
+/* Anything that says a price in the words: a price is only ever the product's `price`, with its date and where it was read. */
 const PRICEY = /€|\beur\b|\bprecio\b|\bprice[sd]?\b/i;
 function* strings(o) { if (typeof o === 'string') yield o; else if (o && typeof o === 'object') for (const v of Object.values(o)) yield* strings(v); }
 export function checkArticle(a) {
@@ -126,6 +146,13 @@ export function checkArticle(a) {
     let ph = null; try { ph = new URL(p.photo && p.photo.src); } catch {}
     if (!ph || ph.protocol !== 'https:' || /amazon\.|media-amazon|ssl-images-amazon/.test(ph.hostname) || !text(p.photo.credit, 40)) pat('its photo is the maker’s own, https, with whose it is ({src, credit})');
     if (p.listing !== null && !(p.listing && DATE.test(p.listing.date || '') && text(p.listing.title, 300))) pat('its listing is null until checked, then {date, title}');
+    // a price a named seller's own product page asked on a day: never Amazon's, never a search's
+    const pr = p.price;
+    let pu = null; try { pu = new URL(pr && pr.url); } catch {}
+    if (pr !== null && !(pr && typeof pr.eur === 'number' && isFinite(pr.eur) && pr.eur > 0 && pr.eur < 100000 && DATE.test(pr.date || '')
+      && pu && pu.protocol === 'https:' && !/amazon\./.test(pu.hostname) && !/[?&](q|k|query|search)=|\/search\b/.test(pr.url)
+      && text(pr.at, 40) && (pr.for === undefined || both(pr.for, 80))))
+      pat('its price is null when none was found, else {eur, date, url, at}: a seller’s own product page and its name (and `for`, in both languages, when it buys something else)');
     const specs = p.specs && typeof p.specs === 'object' ? p.specs : null;
     if (!specs) pat('no specs');
     else {
@@ -144,8 +171,9 @@ export function checkArticle(a) {
     if (LANGS.some(l => p[l] && (p[l].good || []).length !== (p.en.good || []).length)) pat('as many good lines in each language');
     if (LANGS.some(l => p[l] && (p[l].bad || []).length !== (p.en.bad || []).length)) pat('as many bad lines in each language');
   }
-  for (const s of strings(a)) if (PRICEY.test(s)) { at(`says a price: “${s.slice(0, 60)}”`); break; }
+  const words = { ...a, products: ps.map(p => (p && typeof p === 'object' ? { ...p, price: undefined } : p)) };
+  for (const s of strings(words)) if (PRICEY.test(s)) { at(`says a price: “${s.slice(0, 60)}”`); break; }
   return out;
 }
-/* The products whose Amazon listing nobody has checked yet: the build says so, and neither the app nor kobo.design links them. */
+/* The products whose Amazon listing nobody has checked yet: the build counts them (every product is linked either way). */
 export const uncheckedListings = (a) => (a.products || []).filter(p => !listingChecked(p)).map(p => `${a.id}/${p.id} (${p.asin})`);

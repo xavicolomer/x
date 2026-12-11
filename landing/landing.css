@@ -406,6 +406,8 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .cmp-card h3 { font-size: 20px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; }
 .cmp-for, .cmp-kit { color: var(--muted); font-size: 15px; }
 .cmp-kit b { color: var(--fg); font-weight: 600; }
+.cmp-price { margin-top: -6px; }
+.cmp-price a { color: inherit; text-underline-offset: 2px; }
 .cmp-lines h4 { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
 .cmp-lines li { position: relative; padding-left: 20px; font-size: 15px; }
 .cmp-lines li + li { margin-top: 4px; }
@@ -432,7 +434,6 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .cmp-more b { font-weight: 700; }
 .cmp-more span { color: var(--muted); font-size: 14px; }
 .cmp .fine { max-width: 52em; }
-.cmp .cmp-said { margin: -6px 0 18px; }
 /* A product's photo: the maker's, on white, whole (contain), with whose it is under it. */
 .cmp-photo { margin: 0; display: grid; gap: 4px; }
 .cmp-photo span { position: relative; aspect-ratio: 4 / 3; background: var(--surface); }

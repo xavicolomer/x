@@ -1,19 +1,21 @@
 /* The tool comparisons (src/data/compare, src/compare/format.js, tools/compare-pages.mjs): every article passes its check, the check
-   catches what it must (a price, a search for a source, two picks, a missing spec), the specs read right in both languages, and
-   kobo.design's pages come out whole: each with its other language, every product's Amazon link tagged and said, nothing unescaped, and
-   a maker's photo, credited, only where it has been fetched. */
+   catches what it must (a price in the words, a price without its seller, a search for a source, two picks, a missing spec), the specs
+   and prices read right in both languages, and kobo.design's pages come out whole: each with its other language, every product's
+   Amazon link plain (never tagged while the pages show prices), each price with its seller and month, nothing unescaped, and a maker's
+   photo, credited, only where it has been fetched. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, mkdtempSync, copyFileSync, existsSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { checkArticle, specText, rowLabel, amazonUrl, listingChecked, ordered, COMPARE_ORDER, MAX_PRODUCTS, AMAZON_TAG, tagsHere, WORDS } from '../../src/compare/format.js';
+import { checkArticle, specText, rowLabel, amazonUrl, listingChecked, ordered, COMPARE_ORDER, MAX_PRODUCTS, WORDS, roundPrice, priceText, priceMonth } from '../../src/compare/format.js';
 import { comparePages } from '../../tools/compare-pages.mjs';
 
 const SRC = new URL('../../src/', import.meta.url), LANDING = new URL('../../landing/', import.meta.url);
 const read = (f) => JSON.parse(readFileSync(new URL(`data/compare/${f}`, SRC), 'utf8'));
 const ARTICLES = COMPARE_ORDER.map(id => read(`${id}.json`));
 const copy = (o) => JSON.parse(JSON.stringify(o));
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 test('every article file is listed, and every listed one passes its check', () => {
   const files = readdirSync(new URL('data/compare/', SRC)).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort();
@@ -27,10 +29,21 @@ test('slugs are unique in each language, and a tool named is one of kits.js’s 
   for (const a of ARTICLES.filter(x => x.tool)) assert.match(tools, new RegExp(`\\n  ${a.tool}: \\[`), a.id);
 });
 
-test('the check catches a price, a search, two picks, a spec missing and a listing without its date', () => {
+test('the check catches a price in the words, a bad price, a search, two picks, a spec missing and a listing without its date', () => {
   const a = ARTICLES[0];
   const price = copy(a); price.en.verdict += ' It costs €99.';
-  assert.ok(checkArticle(price).some(s => /price/.test(s)));
+  assert.ok(checkArticle(price).some(s => /says a price/.test(s)));
+  // a price is a number with its day, its seller's own page and the seller's name; never Amazon's, never a search
+  const ok = { eur: 89.9, date: '2026-12-11', url: 'https://www.leroymerlin.es/productos/x-82246351.html', at: 'Leroy Merlin' };
+  const priced = (pr) => { const b = copy(a); b.products[0].price = pr; return checkArticle(b).filter(s => /price/.test(s)); };
+  assert.deepEqual(priced(ok), []);
+  assert.deepEqual(priced(null), []);
+  assert.deepEqual(priced({ ...ok, for: { en: 'with two batteries', es: 'con dos baterías' } }), []);
+  for (const bad of [undefined, { ...ok, at: '' }, { ...ok, eur: '89' }, { ...ok, eur: 0 }, { ...ok, date: 'December' }, { ...ok, url: 'https://www.amazon.es/dp/B09PLLDCG4/' },
+    { ...ok, url: 'https://www.manomano.es/busqueda?q=drill' }, { ...ok, url: 'http://example.es/x' }, { ...ok, for: { en: 'with two batteries' } }])
+    assert.ok(priced(bad).length > 0, JSON.stringify(bad));
+  // the seller's name and the page's address may say what they like: only the article's words are read for prices
+  assert.deepEqual(priced({ ...ok, url: 'https://example.es/precio/taladro-price-list' }), []);
   const search = copy(a); search.products[0].source = 'https://www.amazon.es/s?k=drill';
   assert.ok(checkArticle(search).some(s => /maker’s own page/.test(s)));
   const picks = copy(a); picks.products[1].role = 'pick';
@@ -62,17 +75,30 @@ test('specs read as each language writes them', () => {
   assert.equal(specText('153.36 × 77.76 × 165', 'es'), '153,36 × 77,76 × 165');
   assert.equal(rowLabel({ en: 'Weight', es: 'Peso', unit: 'kg' }, 'es'), 'Peso (kg)');
   assert.equal(amazonUrl('B09PLLDCG4'), 'https://www.amazon.es/dp/B09PLLDCG4/');
-  assert.equal(amazonUrl('B09PLLDCG4', 'kobo-21'), 'https://www.amazon.es/dp/B09PLLDCG4/?tag=kobo-21');
+  assert.equal(amazonUrl('B09PLLDCG4', 'kobo-21'), 'https://www.amazon.es/dp/B09PLLDCG4/', 'never tagged');
   assert.deepEqual(ordered(ARTICLES[0]).slice(0, 2).map(p => p.role), ['pick', 'value']);
   assert.equal(listingChecked({ listing: null }), false);
   assert.equal(listingChecked({ listing: { date: '2026-12-10', title: 'Bosch EasyDrill' } }), true);
-  // the tag is an Associates id, used only on the sites the account lists
-  assert.match(AMAZON_TAG, /^[a-z0-9-]+-2[01]$/);
-  for (const h of ['kobo.design', 'app.kobo.design']) assert.equal(tagsHere(h), true, h);
-  for (const h of ['localhost', '127.0.0.1', 'claude.ai', 'notkobo.design', 'kobo.design.example.com', '']) assert.equal(tagsHere(h), false, h);
 });
 
-test('kobo.design’s pages: each language, each with its pair, and every product’s Amazon link tagged and said', () => {
+test('prices read as a guide, in each language’s way, with their seller and month', () => {
+  // the default rounding (the owner's to change): whole euros under 100, fives under 1,000, tens above; never down to nothing
+  assert.deepEqual([8.8, 89.99, 99.6, 141.16, 249, 1349, 2799].map(roundPrice), [9, 90, 100, 140, 250, 1350, 2800]);
+  assert.equal(roundPrice(0.4), 1);
+  const p = { price: { eur: 1349, date: '2026-12-11', url: 'https://www.prusa3d.com/p/core-one-plus/', at: 'Prusa Research', for: { en: 'assembled', es: 'montada' } } };
+  assert.equal(priceText(p, 'en'), 'about €1,350 (assembled)');
+  assert.equal(priceText(p, 'en', true), 'about €1,350 at Prusa Research (assembled)');
+  assert.equal(priceText(p, 'es', true).replace(/\u00a0/g, ' '), 'unos 1350 € en Prusa Research (montada)');
+  assert.equal(priceText({ price: { ...p.price, eur: 12345.4, for: undefined } }, 'es').replace(/\u00a0/g, ' '), 'unos 12.350 €');
+  assert.equal(priceText({ price: null }, 'en'), WORDS.en.noPrice);
+  assert.equal(priceMonth(p, 'en'), 'December 2026');
+  assert.equal(priceMonth(p, 'es'), 'diciembre de 2026');
+  assert.equal(priceMonth({ price: null }, 'en'), '');
+  // every product has been looked for: a price or null, never left out
+  for (const a of ARTICLES) for (const x of a.products) assert.ok('price' in x, `${a.id}/${x.id}`);
+});
+
+test('kobo.design’s pages: each language, each with its pair, every product’s Amazon link plain, and its price with where and when', () => {
   const root = mkdtempSync(join(tmpdir(), 'kobo-compare-'));
   try {
     for (const f of ['sitemap.xml', 'llms.txt']) copyFileSync(new URL(f, LANDING), join(root, f));
@@ -89,14 +115,19 @@ test('kobo.design’s pages: each language, each with its pair, and every produc
       assert.match(html, new RegExp(`<html lang="${l}">`));
       // hreflang pairs point at pages that exist
       for (const m of html.matchAll(/hreflang="(en|es)" href="https:\/\/kobo\.design([^"]+)"/g)) assert.ok(existsSync(at(m[2])), `${a.id} ${l} → ${m[2]}`);
-      assert.doesNotMatch(html, /€/);
       assert.doesNotMatch(html, /<script(?! type="application\/ld\+json")/, 'no scripts but the structured data');
-      // one link a product, checked or not, with Kobo's tag, marked sponsored, and Amazon's sentence before the first
+      // one plain link a product, checked or not: no tag, nothing sponsored, no Associates sentence (Amazon's agreement lets a site
+      // that tags its links show prices only from its product API)
       const links = [...html.matchAll(/<a [^>]*href="https:\/\/www\.amazon\.es\/dp\/([^"]*)"[^>]*>/g)];
-      assert.deepEqual(links.map(m => m[1]).sort(), a.products.map(p => `${p.asin}/?tag=${AMAZON_TAG}`).sort(), `${a.id} ${l}`);
-      for (const m of links) assert.match(m[0], /rel="sponsored noopener"/);
-      const said = html.indexOf(WORDS[l].disclosure);
-      assert.ok(said > 0 && said < links[0].index, `${a.id} ${l}: the disclosure comes before the links`);
+      assert.deepEqual(links.map(m => m[1]).sort(), a.products.map(p => `${p.asin}/`).sort(), `${a.id} ${l}`);
+      for (const m of links) assert.match(m[0], /rel="noopener"/);
+      assert.doesNotMatch(html, /tag=|sponsored|Amazon Associate|Afiliado de Amazon/);
+      // each product's price, with its seller and month linked to the page it was read on, and the table's row of them
+      for (const p of a.products) {
+        assert.ok(html.includes(`<b>${esc(WORDS[l].price)}:</b> ${esc(priceText(p, l, true))}`), `${a.id}/${p.id} ${l}: its price`);
+        if (p.price) assert.ok(html.includes(`<a href="${esc(p.price.url)}" target="_blank" rel="noopener"><time datetime="${p.price.date.slice(0, 7)}">${priceMonth(p, l)}</time></a>`), `${a.id}/${p.id} ${l}: its month`);
+      }
+      assert.ok(html.includes(`<tr><th scope="row">${WORDS[l].price}</th>`), `${a.id} ${l}: the table's price row`);
       amazon += links.length;
       JSON.parse(html.slice(html.indexOf('<script type="application/ld+json">') + 35, html.indexOf('</script>')));
     }

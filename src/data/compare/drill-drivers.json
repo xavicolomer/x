@@ -96,6 +96,16 @@
       "model": "06039D8072",
       "asin": "B09PLLDCG4",
       "listing": null,
+      "price": {
+        "eur": 102.02,
+        "date": "2026-12-11",
+        "url": "https://www.leroymerlin.es/productos/taladro-a-bateria-bosch-18v-1-bateria-easydrill-18v-40-1-bat-2ah-83518463.html",
+        "at": "Leroy Merlin",
+        "for": {
+          "en": "with one 2 Ah battery",
+          "es": "con una batería de 2 Ah"
+        }
+      },
       "source": "https://www.bosch-diy.com/ie/en/p/easydrill-18v-40-06039d8000",
       "photo": {
         "src": "https://www.bosch-diy.com/imagestorage/en-ie/easydrill-18v-40-53207-hires-png-rgb-oneux-368938_w_800_h_418.png?imgWidth=800&imgHeight=418",
@@ -148,6 +158,16 @@
       "model": "4513995",
       "asin": "B09QT9MRQV",
       "listing": null,
+      "price": {
+        "eur": 61.32,
+        "date": "2026-12-11",
+        "url": "https://www.leroymerlin.es/productos/taladro-a-bateria-einhell-18v-brushless-sin-bateria-te-cd-18-40-bl-solo-83713888.html",
+        "at": "Leroy Merlin",
+        "for": {
+          "en": "the tool only, no battery or charger",
+          "es": "solo la herramienta, sin batería ni cargador"
+        }
+      },
       "source": "https://www.einhell.de/en/p/4513995-te-cd-18-40-li-bl-2x2-0ah",
       "photo": {
         "src": "https://d2c5rvsfjg2eub.cloudfront.net/image/208244749100/image_cpo2m57pep60tbkb2degvrcg04/-FJPG-FWEBP-B800",
@@ -200,6 +220,12 @@
       "model": "06019H5209",
       "asin": "B08221SD6W",
       "listing": null,
+      "price": {
+        "eur": 487.93,
+        "date": "2026-12-11",
+        "url": "https://www.leroymerlin.es/productos/taladro-de-bateria-18v-gsr-18v-55-2x-4-0ah-conjunto-de-accesorios-l-case-85336569.html",
+        "at": "Leroy Merlin"
+      },
       "source": "https://www.bosch-professional.com/se/sv/products/gsr-18v-55-06019H5209",
       "photo": {
         "src": "https://www.bosch-professional.com/binary/ocsmedia/optimized/750x422/o393929v54_GSR_18V-55_sos_F4_06019h5209.png",
@@ -255,6 +281,12 @@
       "model": "DDF485Z",
       "asin": "B07JF84GC6",
       "listing": null,
+      "price": {
+        "eur": 129.0,
+        "date": "2026-12-11",
+        "url": "https://www.bauhaus.es/taladros-y-atornilladores-de-bateria/makita-lxt-18v-taladro-atornillador-de-bateria-ddf485/p/26630342",
+        "at": "Bauhaus"
+      },
       "source": "https://www.makita.co.nz/products/model/DDF485Z",
       "photo": {
         "src": "https://fi.makitamedia.com/images/3_Makita/301_machines/3011_a_GS1/30118_PNG_web/DDF485_C2L0.png",
@@ -312,6 +344,7 @@
       "model": "M12 FDD2-0",
       "asin": "B0BNC5J3MR",
       "listing": null,
+      "price": null,
       "source": "https://www.milwaukeetool.eu/en-eu/m12-fuel-sub-compact-drill-driver/m12-fdd2/",
       "photo": {
         "src": "https://static.milwaukeetool.eu/remote.axd/milwaukee-media-images.s3.amazonaws.com/hi/M12_FDD2-0--Hero_1.png?v=328F1A9A65A553DDA07413E7458FE1C6",
@@ -370,6 +403,16 @@
       "model": "DCD800NT-XJ",
       "asin": "B09ZB6938S",
       "listing": null,
+      "price": {
+        "eur": 141.66,
+        "date": "2026-12-11",
+        "url": "https://www.leroymerlin.es/productos/destornillador-de-perforacion-inalambrico-18v-sin-bateria-y-cargador-86616514.html",
+        "at": "Leroy Merlin",
+        "for": {
+          "en": "the tool only, without the TSTAK case",
+          "es": "solo la herramienta, sin el maletín TSTAK"
+        }
+      },
       "source": "https://www.dewalt.es/es-es/producto/dcd800e2t-qw/taladro-atornillador-compacto-sin-escobillas-xr-18v-powerstack",
       "photo": {
         "src": "https://assets.dewalt.es/EMEA/PRODUCT/IMAGES/HIRES/WHITEBG/DCD800E2T_2_1280.webp",
@@ -429,6 +472,16 @@
       "model": "613155800",
       "asin": "B0F2Y73W4S",
       "listing": null,
+      "price": {
+        "eur": 164.32,
+        "date": "2026-12-11",
+        "url": "https://www.leroymerlin.es/productos/perceuse-visseuse-metabo-bs-18-l-bl-sans-batterie-ni-chargeur-avec-coffret-613155840-78059622.html",
+        "at": "Leroy Merlin",
+        "for": {
+          "en": "the tool in a metaBOX case, no battery or charger",
+          "es": "la herramienta en maletín metaBOX, sin batería ni cargador"
+        }
+      },
       "source": "https://www.metabo.com/com/es/maquinas/aparatos-con-acumulador/atornillar-perforar-cincelar-mezclar/atornilladores-de-bateria-taladros-atornilladores-de-bateria/bs-18-l-bl-taladro-atornillador-de-bateria/613155850",
       "photo": {
         "src": "https://be.prod.metabo.com/product/products/1315584S_51_website.png",
@@ -489,6 +542,16 @@
       "model": "R18DD3-252S",
       "asin": "B078YR29HW",
       "listing": null,
+      "price": {
+        "eur": 165.17,
+        "date": "2026-12-11",
+        "url": "https://www.leroymerlin.es/productos/ryobi-5133003348-r18dd3-220s-grigio-75896303.html",
+        "at": "Leroy Merlin",
+        "for": {
+          "en": "the R18DD3-220S kit, with two 2 Ah batteries",
+          "es": "el kit R18DD3-220S, con dos baterías de 2 Ah"
+        }
+      },
       "source": "https://es.ryobitools.eu/herramientas-de-bricolaje/perforacion-y-fijacion/taladros-atornilladores-a-bateria/r18dd3/r18dd3-0/",
       "photo": {
         "src": "https://static.ryobitools.eu/remote.axd/ryobi-media-images.s3.amazonaws.com/hi/R18DD3-0--Hero_1.jpg?v=28971317242EF851A52D2FA7BCEAB0FC",
@@ -545,6 +608,12 @@
       "model": "576882",
       "asin": "B0C1CFSKK1",
       "listing": null,
+      "price": {
+        "eur": 256.14,
+        "date": "2026-12-11",
+        "url": "https://www.leroymerlin.es/productos/taladro-atornillador-a-bateria-cxs-18-basic-576882-festool-88741579.html",
+        "at": "Leroy Merlin"
+      },
       "source": "https://www.festool.es/productos/herramientas-a-bater%C3%ADa/taladro-atornillador-a-bater%C3%ADa/576882---cxs-18-basic",
       "photo": {
         "src": "https://media.cdn.festool.io/productmedia/Images/jpg_large/b8eb989a-c07a-11ec-8125-005056b31774_800_600.webp",
@@ -611,6 +680,7 @@
       "model": "DS18DD",
       "asin": "B08P22TWPY",
       "listing": null,
+      "price": null,
       "source": "https://hikoki-powertools.eu/es/es/machines-accessories/taladro-atornillador-de-bateria-ds18ddw2z/",
       "photo": {
         "src": "https://hikoki-powertools.eu/fileadmin/_processed_/4/f/csm_ds18dd-side_804a263eb0.jpg",

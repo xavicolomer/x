@@ -50,7 +50,7 @@ Each works today. The comment above each function sets out the options.
 | Which faces of a bought piece its paint or film covers | `productFaces`, `src/processes.js` | From the shop's width, depth and height only: a cupboard's front, sides and top; open shelves' sides and top; a table's top. Nothing for a chair, a cover or legs (Shopping says to ask) |
 | Whether a board's parts keep its grain along their length | `keepGrain`, `src/kits.js` | Never: the cut plan lays parts along or across the sheet, whichever takes fewer sheets (the plans Kobo always made). Pine and plywood have a grain that shows and that a shelf's stiffness follows; MDF and hardboard have none; a melamine printed with a wood has one that only shows. Keeping it can cost a sheet. The owner's rule to write |
 | Which pictures of a piece are refused | `pictureVerdict`, `infra/lambda/pictures.mjs` | Strict: any moderation label at 50% or more, any face Rekognition is 90% sure of covering over 1% of the picture. The owner's call (4 December 2026): ship it strict, then tune it from the `picture check` log lines and the Feedback about wrong refusals |
-| Whether `kobodesign-20` earns on amazon.es | `AMAZON_TAG`, `src/compare/format.js` | Every comparison link carries it since 10 December 2026 (the owner's "All products in the page should have links with affiliate"). Open amazon.es's SiteStripe signed in and see that it's offered; on 29 November only a closed store's id was. Until then the links work but may not earn |
+| How a comparison's prices are rounded | `roundPrice`, `src/compare/format.js` | Whole euros under 100, the nearest 5 under 1,000, the nearest 10 above ("about €240", "about €1,350"), from no source. Rounding says the price is a guide; too coarse and two machines €30 apart read the same. The owner's rule to write |
 
 ## 4. Built, not yet checked for real
 
@@ -64,11 +64,13 @@ Each works today. The comment above each function sets out the options.
   the Spanish laser cutters' page checked at 375 px (ten photos, the table scrolling in its own box). The text was gone over the same
   evening for AI-writing tells (92 edits in both languages; docs/CATALOG.md, "How they're written"), and the app's seven comparisons
   checked on a `dist-check` build at 1280 and 375 px (ten products and an 11-column table each, the photos from the local landing
-  server, BLACK+DECKER's left out rather than broken). Since the owner's "All products in the page should have links with
-  affiliate" (10 December), every product links to its listing with `kobodesign-20`, marked sponsored, with Amazon's sentence before
-  the links: kobo.design's 140 links regenerated and checked; the app's on a `dist-check` build the same night (all 70 linked, plain
-  on localhost as `tagsHere` means, and the built page's tagged branch read and run for app.kobo.design). Not checked: **every Amazon
-  listing**: all 70 are linked, none confirmed to be the right product. The owner checks them in a private gallery (a claude.ai artifact that saves his
+  server, BLACK+DECKER's left out rather than broken). On 11 December the owner asked for approximate prices ("We need to add
+  approximate prices"), and chose them over the Associates tag (Amazon lets a site that tags its links show prices only from its
+  product API): every product now links to its plain listing, and carries the price a named seller's page asked that day (docs/CATALOG.md,
+  "Prices"). 62 of the 70 have one, each read on its seller's page in the browser on 11 December (the printers and lasers on
+  their makers' stores, the tools mostly on Leroy Merlin's marketplace); kobo.design's pages regenerated and looked at, English
+  and Spanish, at 1280 and 375 px, and the app's on a `dist-check` build the same day (prices in the body font, links plain, no
+  console errors). Not checked: **every Amazon listing**: all 70 are linked, none confirmed to be the right product. The owner checks them in a private gallery (a claude.ai artifact that saves his
   answers for Claude to read), with eight doubts to settle (docs/CATALOG.md, "Comparisons"); each one right gets `listing: {date,
   title}` and its `kit` in both languages. The photos aren't in the repo: run `python -I tools/compare_photos.py` on the machine
   that deploys the landing, or the pages go out without them.

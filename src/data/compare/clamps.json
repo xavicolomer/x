@@ -78,6 +78,12 @@
       "model": "EZ360-SET",
       "asin": "B0CCYB5PF2",
       "listing": null,
+      "price": {
+        "eur": 145.81,
+        "date": "2026-12-11",
+        "url": "https://www.leroymerlin.es/productos/bessey-ez360-set-juego-de-2-tornillos-de-apriete-monomanual-con-mango-giratorio-360-de-300mm-de-apertura-89973963.html",
+        "at": "Leroy Merlin"
+      },
       "source": "https://bessey.de/en-gb/bessey-tool/ez360",
       "photo": {
         "src": "https://besseyhotstorage.blob.core.windows.net/bessey-website-storage-production-2024-09/media/bmecat/clamping%20tools/one-handed%20clamps/one-handed%20clamp%20set%20with%20rotating%20handle%20ez360m-ez360-set/ez360m-ez360-set.jpg",
@@ -125,6 +131,7 @@
       "model": "GS25",
       "asin": "B0072599M6",
       "listing": null,
+      "price": null,
       "source": "https://bessey.de/en-gb/bessey-tool/products/clamping-tools/all-steel-screw-clamps/all-steel-screw-clamp-with-wooden-handle-classix-gs",
       "photo": {
         "src": "https://besseyhotstorage.blob.core.windows.net/bessey-website-storage-production-2024-09/media/bmecat/clamping%20tools/all-steel%20screw%20clamps/all-steel%20screw%20clamp%20with%20wooden%20handle%20classix%20gs/gs.jpg",
@@ -174,6 +181,12 @@
       "model": "EZ360-45",
       "asin": "B0CCDC5HJJ",
       "listing": null,
+      "price": {
+        "eur": 56.11,
+        "date": "2026-12-11",
+        "url": "https://www.leroymerlin.es/productos/bessey-ez360-tornillo-de-apriete-monomanual-con-mango-giratorio-360-89973876.html",
+        "at": "Leroy Merlin"
+      },
       "source": "https://bessey.de/en-gb/bessey-tool/ez360",
       "photo": {
         "src": "https://besseyhotstorage.blob.core.windows.net/bessey-website-storage-production-2024-09/media/bmecat/clamping%20tools/one-handed%20clamps/one-handed%20clamp%20ez360/ez360.jpg",
@@ -223,6 +236,12 @@
       "model": "BAN700",
       "asin": "B000JLSNGI",
       "listing": null,
+      "price": {
+        "eur": 48.75,
+        "date": "2026-12-11",
+        "url": "https://www.leroymerlin.es/productos/tensor-de-cinta-ban700-83077737.html",
+        "at": "Leroy Merlin"
+      },
       "source": "https://bessey.de/en-gb/bessey-tool/products/clamping-tools/band-clamps/band-clamp-ban700",
       "photo": {
         "src": "https://besseyhotstorage.blob.core.windows.net/bessey-website-storage-production-2024-09/media/bmecat/clamping%20tools/band%20clamps/band%20clamp%20ban700/ban700.jpg",
@@ -274,6 +293,7 @@
       "model": "WS3",
       "asin": "B000JLSMZ0",
       "listing": null,
+      "price": null,
       "source": "https://bessey.de/en-gb/bessey-tool/products/clamping-tools/angle-and-mitre-clamps/angle-clamp-ws3ws6",
       "photo": {
         "src": "https://besseyhotstorage.blob.core.windows.net/bessey-website-storage-production-2024-09/media/bmecat/clamping%20tools/angle%20and%20mitre%20clamps/angle%20clamp%20ws3ws6/ws3.jpg",
@@ -323,6 +343,12 @@
       "model": "KRE100-2K",
       "asin": "B075CTBCRL",
       "listing": null,
+      "price": {
+        "eur": 93.25,
+        "date": "2026-12-11",
+        "url": "https://www.leroymerlin.es/productos/prensa-bessey-ser-korpus-revo-kre-1000-95-1000-mm-kre100-2k-85610826.html",
+        "at": "Leroy Merlin"
+      },
       "source": "https://bessey.de/en-gb/bessey-tool/products/clamping-tools/parallel-clamps-and-area-pressure-clamps/k-body-revo-kre",
       "photo": {
         "src": "https://besseyhotstorage.blob.core.windows.net/bessey-website-storage-production-2024-09/media/bmecat/clamping%20tools/parallel%20clamps%20and%20area%20pressure%20clamps/k%20body%20revo%20kre/kre.jpg",
@@ -376,6 +402,7 @@
       "model": "52690",
       "asin": "B00X80MUTS",
       "listing": null,
+      "price": null,
       "source": "https://www.piher.com/en/quick-piher/141-quick-piher.html",
       "photo": {
         "src": "https://www.piher.com/553-thickbox_default/quick-piher.jpg",
@@ -427,6 +454,12 @@
       "model": "04080",
       "asin": "B00JKRTWCQ",
       "listing": null,
+      "price": {
+        "eur": 45.22,
+        "date": "2026-12-11",
+        "url": "https://www.leroymerlin.es/productos/torniqueta-f80-35x8-080cm-prensa-embolo-83162813.html",
+        "at": "Leroy Merlin"
+      },
       "source": "https://www.piher.com/en/aprietos-clasicos-piher/13-mod-f---alcance-12-cm---llanta-35x8mm.html",
       "photo": {
         "src": "https://www.piher.com/19-thickbox_default/mod-f---alcance-12-cm---llanta-35x8mm.jpg",
@@ -480,6 +513,7 @@
       "model": "KHC-PREMIUM",
       "asin": "B001DC9UR8",
       "listing": null,
+      "price": null,
       "source": "https://www.kregtool.com/es/productos/solucion-de-sujecion/pinza/abrazadera-de-cara-clasica/KHC-PREMIUM.html",
       "photo": {
         "src": "https://cdn-content.kregtool.com/root/es_ES/hi-res/KHC-PREMIUM-01.jpg",
@@ -531,6 +565,12 @@
       "model": "30008",
       "asin": "B00BQHWGPS",
       "listing": null,
+      "price": {
+        "eur": 4.51,
+        "date": "2026-12-11",
+        "url": "https://www.leroymerlin.es/productos/pinza-sujecion-multiuso-piher-2-mediana-88137617.html",
+        "at": "Leroy Merlin"
+      },
       "source": "https://www.piher.com/en/pinzas/96-pinza-profesional-metalica.html",
       "photo": {
         "src": "https://www.piher.com/280-thickbox_default/pinza-profesional-metalica.jpg",

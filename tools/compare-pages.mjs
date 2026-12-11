@@ -8,7 +8,7 @@
 import { writeFileSync, mkdirSync, rmSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { WORDS, LANGS, rowLabel, specText, roleText, ordered, amazonUrl, photoPath, AMAZON_TAG } from '../src/compare/format.js';
+import { WORDS, LANGS, rowLabel, specText, roleText, ordered, amazonUrl, photoPath, priceText, priceMonth } from '../src/compare/format.js';
 
 const LANDING = fileURLToPath(new URL('../landing/', import.meta.url));
 const SITE = 'https://kobo.design';
@@ -110,17 +110,21 @@ const crumbsHtml = (lang, items) => `<nav class="crumbs" aria-label="${L[lang].c
 const hasPhoto = (root, p) => existsSync(join(root, ...photoPath(p).split('/').filter(Boolean)));
 const photo = (p, lang, root) => !hasPhoto(root, p) ? '' : `
         <figure class="cmp-photo"><span><img src="${photoPath(p)}" alt="${esc(p.name)}" loading="lazy" decoding="async"></span><figcaption>${esc(WORDS[lang].photo)}: ${esc(p.photo.credit)}</figcaption></figure>`;
-// A product's card: its photo, role, name, who it's for, what's in the box, the good and the not so good, and its links.
+// A product's card: its photo, role, name, who it's for, what's in the box, its price, the good and the not so good, and
+// its links.
 function card(a, p, lang, root) {
   const W = WORDS[lang], t = p[lang], pick = p.role === 'pick';
-  // every product's Amazon listing, with Kobo's Associates tag (format.js, AMAZON_TAG), marked sponsored
-  const buy = `<a class="btn${pick ? ' primary' : ''}" href="${esc(amazonUrl(p.asin, AMAZON_TAG))}" target="_blank" rel="sponsored noopener">${esc(W.amazon)} ↗</a>`;
+  // every product's plain Amazon listing, never tagged while the pages show prices (format.js, at the top)
+  const buy = `<a class="btn${pick ? ' primary' : ''}" href="${esc(amazonUrl(p.asin))}" target="_blank" rel="noopener">${esc(W.amazon)} ↗</a>`;
+  // its price and who asked it, the month linked to the page it was read on
+  const when = p.price ? `, <a href="${esc(p.price.url)}" target="_blank" rel="noopener"><time datetime="${p.price.date.slice(0, 7)}">${esc(priceMonth(p, lang))}</time></a>` : '';
   const lines = (k, cls) => `<div class="cmp-lines${cls}"><h4>${esc(W[k])}</h4><ul>${t[k].map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>`;
   return `      <article class="cmp-card${pick ? ' pick' : ''}" id="${esc(p.id)}">${photo(p, lang, root)}
         <span class="cmp-role">${esc(roleText(p, lang))}</span>
         <h3>${esc(p.name)}</h3>
         <p class="cmp-for">${esc(t.for)}</p>
         <p class="cmp-kit"><b>${esc(W.kit)}:</b> ${esc(t.kit || W.kitUnknown)}</p>
+        <p class="cmp-kit cmp-price"><b>${esc(W.price)}:</b> ${esc(priceText(p, lang, true))}${when}</p>
         ${lines('good', '')}
         ${lines('bad', ' bad')}
         <p class="cmp-links">${buy} <a class="maker" href="${esc(p.source)}" target="_blank" rel="noopener">${esc(W.maker)} ↗</a></p>
@@ -137,6 +141,7 @@ function table(a, lang) {
       <table class="cmp-table">
         <thead><tr><td></td>${head}</tr></thead>
         <tbody>
+        <tr><th scope="row">${esc(WORDS[lang].price)}</th>${list.map(p => `<td>${esc(p.price ? priceText(p, lang) : WORDS[lang].none)}</td>`).join('')}</tr>
 ${rows}
         </tbody>
       </table>
@@ -158,7 +163,6 @@ function articlePage(a, all, lang, root) {
     </section>
     <section aria-labelledby="tools-t">
       <h2 class="cmp-h" id="tools-t">${esc(W.products)}</h2>
-      <p class="fine cmp-said">${esc(W.disclosure)}</p>
       <div class="cmp-cards">
 ${list.map(p => card(a, p, lang, root)).join('\n')}
       </div>

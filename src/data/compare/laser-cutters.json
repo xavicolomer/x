@@ -90,6 +90,12 @@
       "model": "Falcon A1 Pro 20W",
       "asin": "B0GFS7MF9W",
       "listing": null,
+      "price": {
+        "eur": 849,
+        "date": "2026-12-11",
+        "url": "https://eu.crealityfalcon.com/products/falcon-a1-pro-20w-dual-laser-engraver",
+        "at": "Creality"
+      },
       "source": "https://www.creality.com/products/falcon-a1-pro-20w",
       "photo": {
         "src": "https://cdn.shopify.com/s/files/1/0799/8714/7049/files/1_1.png?v=1754388094",
@@ -147,6 +153,12 @@
       "model": "S30 Pro Max",
       "asin": "B0D72878J6",
       "listing": null,
+      "price": {
+        "eur": 409,
+        "date": "2026-12-11",
+        "url": "https://eu.sculpfun.com/es-es/products/sculpfun-s30-pro-max-20w-maquina-de-grabado-con-laser-y-corte",
+        "at": "Sculpfun"
+      },
       "source": "https://www.sculpfun.com/products/sculpfun-s30-pro-max-laser-engraver-machine",
       "photo": {
         "src": "https://www.sculpfun.com/cdn/shop/files/S30-Pro-Max.jpg?v=1751342420",
@@ -202,6 +214,7 @@
       "model": "P2S",
       "asin": "B0DDXZYX3T",
       "listing": null,
+      "price": null,
       "source": "https://www.xtool.com/products/xtool-p2-55w-co2-laser-cutter",
       "photo": {
         "src": "https://www.xtool.com/cdn/shop/files/mk-baidituyingyong_us_pc_p-black-standalone_8871-5776_1200x1200.webp?v=1790145559",
@@ -259,6 +272,16 @@
       "model": "M2",
       "asin": "B0GX5N9KXX",
       "listing": null,
+      "price": {
+        "eur": 886.9,
+        "date": "2026-12-11",
+        "url": "https://www.xtool.eu/es-es/products/xtool-m2-color-craft-laser-cutter-engraver?variant=67841881931989",
+        "at": "xTool",
+        "for": {
+          "en": "20 W, the machine alone",
+          "es": "20 W, solo la máquina"
+        }
+      },
       "source": "https://www.xtool.com/products/xtool-m2-color-craft-laser-cutter-engraver",
       "photo": {
         "src": "https://www.xtool.com/cdn/shop/files/mk-m2_us_pc_10w-20wdanji_4582-159_8d4acad4-1832-4fb8-8fde-14eebd9d1446.webp?v=1779863675",
@@ -320,6 +343,16 @@
       "model": "Kraft",
       "asin": "B0DQL829H3",
       "listing": null,
+      "price": {
+        "eur": 1659,
+        "date": "2026-12-11",
+        "url": "https://atomstack.com/en-eu/products/atomstack-kraft",
+        "at": "Atomstack",
+        "for": {
+          "en": "its Basic bundle",
+          "es": "su pack Basic"
+        }
+      },
       "source": "https://atomstack.com/en-eu/products/atomstack-kraft",
       "photo": {
         "src": "https://atomstack.com/cdn/shop/files/2_776ca7fb-46d2-4109-b877-7fdba9fcd0fc.jpg?v=1787213447",
@@ -381,6 +414,16 @@
       "model": "E1",
       "asin": "B0HC7DVYSQ",
       "listing": null,
+      "price": {
+        "eur": 469,
+        "date": "2026-12-11",
+        "url": "https://eu.sculpfun.com/products/sculpfun-e1-enclosed-dual-laser-engraving-machine",
+        "at": "Sculpfun",
+        "for": {
+          "en": "12 W, without the infrared laser",
+          "es": "12 W, sin el láser infrarrojo"
+        }
+      },
       "source": "https://www.sculpfun.com/products/sculpfun-e1-enclosed-dual-laser-engraving-machine",
       "photo": {
         "src": "https://www.sculpfun.com/cdn/shop/files/e1_20260507.png?v=1778142604",
@@ -442,6 +485,16 @@
       "model": "iCube Ultra",
       "asin": "B0FRSDCQTP",
       "listing": null,
+      "price": {
+        "eur": 269,
+        "date": "2026-12-11",
+        "url": "https://eu.sculpfun.com/products/icube-ultra-portable-laser-engraving-machine",
+        "at": "Sculpfun",
+        "for": {
+          "en": "12 W, without the infrared laser",
+          "es": "12 W, sin el láser infrarrojo"
+        }
+      },
       "source": "https://www.sculpfun.com/products/icube-ultra-portable-laser-engraving-machine",
       "photo": {
         "src": "https://www.sculpfun.com/cdn/shop/files/icube_392d32fc-98cf-4a19-9bef-866b62b92afd.jpg?v=1760598895",
@@ -503,6 +556,16 @@
       "model": "Ray5 40W",
       "asin": "B0FVF2TZNV",
       "listing": null,
+      "price": {
+        "eur": 699.99,
+        "date": "2026-12-11",
+        "url": "https://eu.longer.net/products/longer-ray5-40w-laser-engraver",
+        "at": "Longer",
+        "for": {
+          "en": "its Basic pack",
+          "es": "su pack Basic"
+        }
+      },
       "source": "https://www.longer.net/products/longer-ray5-40w-laser-engraver",
       "photo": {
         "src": "https://www.longer.net/cdn/shop/files/longer-ray5-40w-laser-engraver.png?v=1783671096",
@@ -564,6 +627,7 @@
       "model": "Laser Master 3 (OLM3)",
       "asin": "B0BGP434W1",
       "listing": null,
+      "price": null,
       "source": "https://ortur.net/products/ortur-laser-master-3-engraver-cutter-machine",
       "photo": {
         "src": "https://cdn.shopify.com/s/files/1/0503/4734/4056/files/ortur-laser-master-3-10w-main-pic-product.webp?v=1787131199",
@@ -623,6 +687,12 @@
       "model": "Hurricane",
       "asin": "B0F2YYSN2W",
       "listing": null,
+      "price": {
+        "eur": 2799,
+        "date": "2026-12-11",
+        "url": "https://atomstack.com/en-eu/products/atomstack-hurricane",
+        "at": "Atomstack"
+      },
       "source": "https://atomstack.com/en-eu/products/atomstack-hurricane",
       "photo": {
         "src": "https://atomstack.com/cdn/shop/files/2c7d3aa0f7d7d338fcd955d266c941b8_bb021499-e6c4-4056-bba4-16c034f12975.jpg?v=1750405657",

@@ -4,9 +4,9 @@
    puts in the page), a tool's card links to its own (cmpForTool), and each opens at #compare=<id> (ComparePage), the article
    loaded the first time one is opened (compare/articles.js, import()). The app shows them in English; kobo.design has them in
    English and Spanish, built from the same files (tools/compare-pages.mjs).
-   What's compared is what makers publish, never our own tests; no prices. Every product links to its Amazon listing (cmpBuy):
-   through Settings' programme for amazon.es when there is one, else with Kobo's own tag (AMAZON_TAG) on kobo.design's sites only,
-   and the page says so before the links.
+   What's compared is what makers publish, never our own tests, and each product's price is a named seller's (format.js, priceText).
+   Every product links to its plain Amazon listing, never tagged, not even through Settings' programmes: Amazon's agreement lets a
+   site that tags its links show prices only from its product API (format.js, at the top).
    ===================================================================== */
 /* The articles' icons (each article names one): the Catalogue's tool icons, and the machines'. */
 const CMP_ICONS = { printer: PrinterIcon, 'flask-conical': FlaskConicalIcon, zap: ZapIcon };
@@ -59,14 +59,6 @@ function CompareList({ except }) {
 }
 
 /* ---------- An article ---------- */
-/* Its Amazon link: Settings' programme for amazon.es when it tags it, else Kobo's own tag where Amazon pays for it (tagsHere:
-   app.kobo.design; the offline file and claude.ai get the plain listing). */
-function cmpBuy(a, p, M) {
-  const url = M.amazonUrl(p.asin), b = buyLink(url, `compare:${a.id}:${p.id}`);
-  if (b.sponsored) return { href: b.href, rel: 'sponsored noopener', sponsored: true };
-  const ours = M.tagsHere(location.hostname);
-  return { href: ours ? M.amazonUrl(p.asin, M.AMAZON_TAG) : url, rel: ours ? 'sponsored noopener' : 'noopener', sponsored: ours };
-}
 const CmpH2 = ({ id, children }) => <Typography id={id} variant="h2" sx={{ mb: 4 }}>{children}</Typography>;
 function CmpLines({ title, lines, good }) {
   return (
@@ -101,7 +93,7 @@ function CmpPhoto({ p, M }) {
   );
 }
 function CmpProduct({ a, p, M }) {
-  const t = p.en, W = M.WORDS.en, buy = cmpBuy(a, p, M), lead = p.role === 'pick';
+  const t = p.en, W = M.WORDS.en, lead = p.role === 'pick';
   return (
     <Card component="article" variant="outlined" sx={{ display: 'flex', flexDirection: 'column', borderColor: lead ? 'primary.main' : 'divider', borderWidth: lead ? 2 : 1 }}>
       <CardContent sx={{ display: 'flex', flexDirection: 'column', gap: 3, p: 5, '&:last-child': { pb: 5 }, flex: 1 }}>
@@ -112,10 +104,11 @@ function CmpProduct({ a, p, M }) {
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{t.for}</Typography>
         </Box>
         <MetaRow><span><b>{W.kit}:</b> {t.kit || W.kitUnknown}</span></MetaRow>
+        <MetaRow><span><b>{W.price}:</b> {M.priceText(p, 'en', true)}{p.price && <>, <Link href={p.price.url} target="_blank" rel="noopener" underline="hover" color="inherit" data-ga="compare-price">{M.priceMonth(p, 'en')}</Link></>}</span></MetaRow>
         <CmpLines title={W.good} lines={t.good} good />
         <CmpLines title={W.bad} lines={t.bad} />
         <Stack direction="row" sx={{ mt: 'auto', pt: 2, gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
-          <Button component="a" variant={lead ? 'contained' : 'outlined'} size="small" href={buy.href} target="_blank" rel={buy.rel} data-ga="compare-buy" data-compare={a.id}>{W.amazon} ↗</Button>
+          <Button component="a" variant={lead ? 'contained' : 'outlined'} size="small" href={M.amazonUrl(p.asin)} target="_blank" rel="noopener" data-ga="compare-buy" data-compare={a.id}>{W.amazon} ↗</Button>
           <Link href={p.source} target="_blank" rel="noopener" variant="body2" underline="hover" data-ga="compare-maker">{W.maker} ↗</Link>
         </Stack>
       </CardContent>
@@ -138,6 +131,10 @@ function CmpTable({ a, M, list }) {
           </TableRow>
         </TableHead>
         <TableBody>
+          <TableRow>
+            <TableCell component="th" scope="row" sx={{ ...first, color: 'text.secondary', fontWeight: 500 }}>{M.WORDS.en.price}</TableCell>
+            {list.map(p => <TableCell key={p.id}>{p.price ? M.priceText(p, 'en') : M.WORDS.en.none}</TableCell>)}
+          </TableRow>
           {a.rows.map(r => (
             <TableRow key={r.key}>
               <TableCell component="th" scope="row" sx={{ ...first, color: 'text.secondary', fontWeight: 500 }}>{M.rowLabel(r, 'en')}</TableCell>
@@ -156,8 +153,7 @@ function ComparePage({ route }) {
   if (!M || !a) {
     return <PageBody area="compare">{back}<EmptyState title={M ? 'There’s no such comparison' : 'Couldn’t load the comparison'}>{M ? 'It may have been renamed. The Catalogue lists them all.' : 'Check your connection and try again.'}</EmptyState></PageBody>;
   }
-  // Amazon's own sentence whenever a link is tagged (never a programme's wording: every link here is Amazon's), before the links
-  const W = M.WORDS.en, list = M.ordered(a), tagged = list.some(p => cmpBuy(a, p, M).sponsored);
+  const W = M.WORDS.en, list = M.ordered(a);
   return (
     <PageBody area="compare">
       {back}
@@ -168,7 +164,6 @@ function ComparePage({ route }) {
       </Paper>
       <Box component="section" aria-labelledby="cmp-tools-t" sx={{ mb: 8 }}>
         <CmpH2 id="cmp-tools-t">{W.products}</CmpH2>
-        {tagged && <Typography variant="body2" color="text.secondary" sx={{ mt: -2, mb: 4, maxWidth: 820 }}>{W.disclosure}</Typography>}
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(280px, 100%), 1fr))', gap: 4 }}>
           {list.map(p => <CmpProduct key={p.id} a={a} p={p} M={M} />)}
         </Box>

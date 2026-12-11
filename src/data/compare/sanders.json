@@ -102,6 +102,12 @@
       "model": "0603378000",
       "asin": "B0007VHJD8",
       "listing": null,
+      "price": {
+        "eur": 71.47,
+        "date": "2026-12-11",
+        "url": "https://www.mediamarkt.es/es/product/_lijadora-pex-220-a-bosch-blackgreen-146468633.html",
+        "at": "MediaMarkt"
+      },
       "source": "https://www.bosch-diy.com/es/es/p/pex-220-a-0603378000",
       "photo": {
         "src": "https://www.bosch-diy.com/imagestorage/es-es/pex-220-a-100008530-hires-png-rgb-oneux-328620_w_800_h_418.png?imgWidth=800&imgHeight=418",
@@ -156,6 +162,12 @@
       "model": "2608601218",
       "asin": "B00LPGL9IU",
       "listing": null,
+      "price": {
+        "eur": 10.64,
+        "date": "2026-12-11",
+        "url": "https://www.bosch-diy.com/es/es/p/lijado-a-mano-de-bloque-de-plastico-2763086",
+        "at": "Bosch"
+      },
       "source": "https://www.bosch-professional.com/gb/en/plastic-sanding-blocks-clamping-device-2868192-ocs-ac",
       "photo": {
         "src": "https://www.bosch-professional.com/binary/ocsmedia/optimized/full/o190809v82_2608601218_bo_pro_u_f_1.png",
@@ -212,6 +224,12 @@
       "model": "0603340100",
       "asin": "B0078GBGVG",
       "listing": null,
+      "price": {
+        "eur": 78.88,
+        "date": "2026-12-11",
+        "url": "https://www.mediamarkt.es/es/product/_lijadora-pss-200-ac-bosch-negro-verde-146468426.html",
+        "at": "MediaMarkt"
+      },
       "source": "https://www.bosch-diy.com/ae/en/p/pss-200-ac-0603340100",
       "photo": {
         "src": "https://www.bosch-diy.com/imagestorage/en-ae/pss-200-ac-100009495-hires-png-rgb-oneux-6085_w_800_h_418.png?imgWidth=800&imgHeight=418",
@@ -275,6 +293,16 @@
       "model": "06033B7000",
       "asin": "B00IPIYLO0",
       "listing": null,
+      "price": {
+        "eur": 46.99,
+        "date": "2026-12-11",
+        "url": "https://www.leroymerlin.es/productos/multilijadora-con-cable-bosch-psm-100-a-set-de-lijas-17544212.html",
+        "at": "Leroy Merlin",
+        "for": {
+          "en": "with an extra set of sanding sheets",
+          "es": "con un juego extra de lijas"
+        }
+      },
       "source": "https://www.bosch-diy.com/za/en/p/psm-100-a-06033b7000",
       "photo": {
         "src": "https://www.bosch-diy.com/imagestorage/en-za/psm-100-a-100035549-hires-png-rgb-oneux-332913_w_800_h_418.png?imgWidth=800&imgHeight=418",
@@ -338,6 +366,12 @@
       "model": "BO5031",
       "asin": "B00C4XBR4O",
       "listing": null,
+      "price": {
+        "eur": 94.79,
+        "date": "2026-12-11",
+        "url": "https://www.leroymerlin.es/productos/lijadora-excentrica-makita-bo5031-300w-125mm-82488786.html",
+        "at": "Leroy Merlin"
+      },
       "source": "https://www.makita.es/product/bo5031.html",
       "photo": {
         "src": "https://fi.makitamedia.com/images/3_Makita/301_machines/3011_a_GS1/30120_JPG_zoom/BO5031_C2L0.jpg",
@@ -404,6 +438,12 @@
       "model": "4462005",
       "asin": "B0BV25ZGP6",
       "listing": null,
+      "price": {
+        "eur": 59.9,
+        "date": "2026-12-11",
+        "url": "https://www.leroymerlin.es/productos/lijadora-excentrica-con-cable-einhell-tc-rs-425-e-88402280.html",
+        "at": "Leroy Merlin"
+      },
       "source": "https://www.einhell.es/p/4462005-tc-rs-425-e/",
       "photo": {
         "src": "https://d2c5rvsfjg2eub.cloudfront.net/image/208244749100/image_kp4n7j2n6t5gle0d2nnobft27h/-FJPG-FWEBP-B800",
@@ -472,6 +512,12 @@
       "model": "615025000",
       "asin": "B075VLMW5R",
       "listing": null,
+      "price": {
+        "eur": 499.54,
+        "date": "2026-12-11",
+        "url": "https://www.leroymerlin.es/productos/lijadora-excentrica-metabo-sxe-150-2-5-bl-615025000-83980408.html",
+        "at": "Leroy Merlin"
+      },
       "source": "https://www.metabo.com/com/es/maquinas/cortar-rectificar-fresar/tratamiento-de-la-madera/lijadora-excentrica/sxe-150-2-5-bl-lijadora-excentrica/615025000",
       "photo": {
         "src": "https://be.prod.metabo.com/product/products/1502500S_51_website.png",
@@ -538,6 +584,12 @@
       "model": "576341",
       "asin": "B081PJW2DN",
       "listing": null,
+      "price": {
+        "eur": 757.49,
+        "date": "2026-12-11",
+        "url": "https://www.leroymerlin.es/productos/lijadora-excentrica-ets-ec-125-3-eq-plus-576341-festool-82811169.html",
+        "at": "Leroy Merlin"
+      },
       "source": "https://www.festool.es/productos/lijadoras/lijadoras-exc%C3%A9ntricas/576341---ets-ec-1253-eq-plus",
       "photo": {
         "src": "https://media.cdn.festool.io/productmedia/Images/jpg_large/5b373ead-b1e1-11e9-80fe-005056b31774_800_600.webp",
@@ -599,6 +651,16 @@
       "model": "BO4556",
       "asin": "B00134477O",
       "listing": null,
+      "price": {
+        "eur": 103.72,
+        "date": "2026-12-11",
+        "url": "https://www.leroymerlin.es/productos/lijadora-orbital-makita-bo4556k-200w-112x102mm-82488784.html",
+        "at": "Leroy Merlin",
+        "for": {
+          "en": "the BO4556K, in a carry case",
+          "es": "la BO4556K, con maletín"
+        }
+      },
       "source": "https://www.makita.es/product/bo4556.html",
       "photo": {
         "src": "https://fi.makitamedia.com/images/3_Makita/301_machines/3011_a_GS1/30120_JPG_zoom/BO4556_C2L0.jpg",
@@ -657,6 +719,12 @@
       "model": "9911",
       "asin": "B0000223IV",
       "listing": null,
+      "price": {
+        "eur": 145.28,
+        "date": "2026-12-11",
+        "url": "https://www.leroymerlin.es/productos/makita-9911-lijadora-de-banda-76x457mm-650w-75-250-m-min-2-7-kg-82752033.html",
+        "at": "Leroy Merlin"
+      },
       "source": "https://www.makita.es/product/9911.html",
       "photo": {
         "src": "https://fi.makitamedia.com/images/3_Makita/301_machines/3011_a_GS1/30120_JPG_zoom/9911_C2L0.jpg",

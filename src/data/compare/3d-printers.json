@@ -90,6 +90,12 @@
       "model": "A1",
       "asin": "B0GQMN8VLS",
       "listing": null,
+      "price": {
+        "eur": 239,
+        "date": "2026-12-11",
+        "url": "https://eu.store.bambulab.com/es/products/a1",
+        "at": "Bambu Lab"
+      },
       "source": "https://bambulab.com/en/a1/tech-specs",
       "photo": {
         "src": "https://portal.bblmw.com/nav/product/A1.png",
@@ -144,6 +150,12 @@
       "model": "A1 mini",
       "asin": "B0CZ9JXF9L",
       "listing": null,
+      "price": {
+        "eur": 179,
+        "date": "2026-12-11",
+        "url": "https://eu.store.bambulab.com/es/products/a1-mini",
+        "at": "Bambu Lab"
+      },
       "source": "https://bambulab.com/en/a1-mini/tech-specs",
       "photo": {
         "src": "https://portal.bblmw.com/nav/product/A1mini.png",
@@ -198,6 +210,12 @@
       "model": "P2S",
       "asin": "B0G87M7V8Z",
       "listing": null,
+      "price": {
+        "eur": 449,
+        "date": "2026-12-11",
+        "url": "https://eu.store.bambulab.com/es/products/p2s",
+        "at": "Bambu Lab"
+      },
       "source": "https://bambulab.com/en/p2s/specs",
       "photo": {
         "src": "https://portal.bblmw.com/nav/product/P2S-qw75b7il1t.png",
@@ -252,6 +270,12 @@
       "model": "Centauri Carbon 2",
       "asin": "B0G528LGVQ",
       "listing": null,
+      "price": {
+        "eur": 309,
+        "date": "2026-12-11",
+        "url": "https://eu.elegoo.com/products/centauri-carbon-2",
+        "at": "Elegoo"
+      },
       "source": "https://www.elegoo.com/products/centauri-carbon-2",
       "photo": {
         "src": "https://www.elegoo.com/cdn/shop/files/CC2-_-260811.jpg?v=1786594529",
@@ -308,6 +332,16 @@
       "model": "CORE One+",
       "asin": "B0G65QTG7W",
       "listing": null,
+      "price": {
+        "eur": 1349,
+        "date": "2026-12-11",
+        "url": "https://www.prusa3d.com/p/core-one-plus/",
+        "at": "Prusa Research",
+        "for": {
+          "en": "assembled",
+          "es": "montada"
+        }
+      },
       "source": "https://www.prusa3d.com/product/prusa-core-one/",
       "photo": {
         "src": "https://www.prusa3d.com/content/images/product/7ee28239-d63e-4ae7-b0a4-f099c2594a37.jpg",
@@ -368,6 +402,12 @@
       "model": "K2 Plus",
       "asin": "B0DWXD8412",
       "listing": null,
+      "price": {
+        "eur": 999,
+        "date": "2026-12-11",
+        "url": "https://store.creality.com/eu/products/creality-k2-plus-combo-3d-printer",
+        "at": "Creality"
+      },
       "source": "https://www.creality.com/products/creality-k2-plus-cfs-combo",
       "photo": {
         "src": "https://cdn.creality.com/ow/product-info/468eca76-0947-4537-9795-1e9c0a6f4469.png",
@@ -426,6 +466,12 @@
       "model": "Plus4",
       "asin": "B0D9CZXBSK",
       "listing": null,
+      "price": {
+        "eur": 699,
+        "date": "2026-12-11",
+        "url": "https://eu.qidi3d.com/es/products/plus4-impresora-3d",
+        "at": "QIDI"
+      },
       "source": "https://qidi3d.com/pages/qidi-plus-4-techspecs",
       "photo": {
         "src": "https://qidi3d.com/cdn/shop/files/PLUS4_a838191a-7fc5-49d6-a245-4fb88c793490.png?v=1773372605",
@@ -484,6 +530,12 @@
       "model": "Kobra S1",
       "asin": "B0DQPL3M3V",
       "listing": null,
+      "price": {
+        "eur": 349,
+        "date": "2026-12-11",
+        "url": "https://eu.anycubic3d.com/products/kobra-s1",
+        "at": "Anycubic"
+      },
       "source": "https://store.anycubic.com/products/kobra-s1-ace-2-pro-combo-3d-printer",
       "photo": {
         "src": "https://store.anycubic.com/cdn/shop/files/b8c62fa8906a43dcba0d82215f1a6ce7.jpg?v=1776927969",
@@ -544,6 +596,12 @@
       "model": "AD5X",
       "asin": "B0DN1J9284",
       "listing": null,
+      "price": {
+        "eur": 349,
+        "date": "2026-12-11",
+        "url": "https://eu.flashforge.com/en-eu/products/ad5x-3d-printer",
+        "at": "Flashforge"
+      },
       "source": "https://www.flashforge.com/products/flashforge-ad5x-3d-printer",
       "photo": {
         "src": "https://www.flashforge.com/cdn/shop/files/20260509-093938.png?v=1778291961",
@@ -606,6 +664,12 @@
       "model": "Neptune 4 Pro",
       "asin": "B0DLNGLHDD",
       "listing": null,
+      "price": {
+        "eur": 199,
+        "date": "2026-12-11",
+        "url": "https://eu.elegoo.com/products/elegoo-neptune-4-pro-fdm-3d-printer",
+        "at": "Elegoo"
+      },
       "source": "https://www.elegoo.com/products/elegoo-neptune-4-pro-fdm-3d-printer",
       "photo": {
         "src": "https://www.elegoo.com/cdn/shop/files/N4P-1_1.jpg?v=1750730577",

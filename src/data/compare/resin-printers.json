@@ -90,6 +90,12 @@
       "model": "Mars 5 Ultra",
       "asin": "B0D2R2ZB43",
       "listing": null,
+      "price": {
+        "eur": 249,
+        "date": "2026-12-11",
+        "url": "https://eu.elegoo.com/products/mars-5-ultra-9k-7inch-monochrome-lcd-resin-3d-printer",
+        "at": "Elegoo"
+      },
       "source": "https://www.elegoo.com/en-gb/pages/elegoo-mars-5-series",
       "photo": {
         "src": "https://cdn.shopify.com/s/files/1/0296/9026/5648/files/f91c887f39b07095c6453b328b4b84cd_89b6a8ea-eb64-49b7-a161-96c53389bb6d.jpg?v=1748253800",
@@ -147,6 +153,12 @@
       "model": "Mars 5",
       "asin": "B0D2R45QGD",
       "listing": null,
+      "price": {
+        "eur": 189,
+        "date": "2026-12-11",
+        "url": "https://eu.elegoo.com/products/mars-5-4k-6-6inch-monochrome-lcd-resin-3d-printer",
+        "at": "Elegoo"
+      },
       "source": "https://www.elegoo.com/en-gb/pages/elegoo-mars-5-series",
       "photo": {
         "src": "https://cdn.shopify.com/s/files/1/0296/9026/5648/files/Mars_5.jpg?v=1743670551",
@@ -202,6 +214,12 @@
       "model": "Saturn 4 Ultra 16K",
       "asin": "B0DT8V7CV8",
       "listing": null,
+      "price": {
+        "eur": 419,
+        "date": "2026-12-11",
+        "url": "https://eu.elegoo.com/products/saturn-4-ultra-16k-10inch-monochrome-lcd-resin-3d-printer",
+        "at": "Elegoo"
+      },
       "source": "https://www.elegoo.com/en-gb/products/saturn-4-ultra-16k-10inch-monochrome-lcd-resin-3d-printer",
       "photo": {
         "src": "https://www.elegoo.com/cdn/shop/files/S4U16K-_01.jpg?v=1792580753",
@@ -260,6 +278,12 @@
       "model": "Photon Mono M7 Pro",
       "asin": "B0CX1WR6ZS",
       "listing": null,
+      "price": {
+        "eur": 429,
+        "date": "2026-12-11",
+        "url": "https://eu.anycubic3d.com/products/photon-mono-m7-pro",
+        "at": "Anycubic"
+      },
       "source": "https://uk.anycubic3d.com/products/photon-mono-m7-pro",
       "photo": {
         "src": "https://uk.anycubic3d.com/cdn/shop/files/Photon_Mono_M7_Pro_4.jpg?v=1788772450",
@@ -324,6 +348,12 @@
       "model": "HALOT-X1 Neo",
       "asin": "B0HB48BN3V",
       "listing": null,
+      "price": {
+        "eur": 206,
+        "date": "2026-12-11",
+        "url": "https://store.creality.com/eu/products/halot-x1-neo-resin-3d-printer",
+        "at": "Creality"
+      },
       "source": "https://www.creality.com/products/halot-x1-neo",
       "photo": {
         "src": "https://compress-file.creality.com/images/bulongjian/e05f1c4a-a8b3-49f4-80d1-6b888c9d2aa6.webp",
@@ -386,6 +416,12 @@
       "model": "Sonic Mini 8K S",
       "asin": "B0B1CY8GP5",
       "listing": null,
+      "price": {
+        "eur": 363,
+        "date": "2026-12-11",
+        "url": "https://eu.phrozen3d.com/products/sonic-mini-8k-s",
+        "at": "Phrozen"
+      },
       "source": "https://phrozen3d.com/en/products/sonic-mini-8k-s",
       "photo": {
         "src": "https://phrozen3d.com/uploads/Products/products_1400X1600_Printers/Sonic-mini-8K-S_1400x1600.webp",
@@ -444,6 +480,12 @@
       "model": "Photon Mono 4",
       "asin": "B0DB82S6WK",
       "listing": null,
+      "price": {
+        "eur": 209,
+        "date": "2026-12-11",
+        "url": "https://eu.anycubic3d.com/products/photon-mono-4",
+        "at": "Anycubic"
+      },
       "source": "https://eu.anycubic3d.com/products/photon-mono-4",
       "photo": {
         "src": "https://eu.anycubic3d.com/cdn/shop/files/Mono4_898b0d74-2d56-4979-a97c-79ecba67d498.jpg?v=1788763072",
@@ -505,6 +547,12 @@
       "model": "Photon P1",
       "asin": "B0GCYVZNVH",
       "listing": null,
+      "price": {
+        "eur": 449,
+        "date": "2026-12-11",
+        "url": "https://eu.anycubic3d.com/products/photon-p1-resin-3d-printer",
+        "at": "Anycubic"
+      },
       "source": "https://eu.anycubic3d.com/products/photon-p1-resin-3d-printer",
       "photo": {
         "src": "https://eu.anycubic3d.com/cdn/shop/files/74b96dbb2d19db9758ba306fc55ad040.jpg?v=1788763325",
@@ -572,6 +620,12 @@
       "model": "Sonic Mighty Revo 14K",
       "asin": "B0CQ51NZH5",
       "listing": null,
+      "price": {
+        "eur": 895.4,
+        "date": "2026-12-11",
+        "url": "https://eu.phrozen3d.com/products/sonic-mighty-revo",
+        "at": "Phrozen"
+      },
       "source": "https://phrozen3d.com/en/products/sonic-mighty-revo",
       "photo": {
         "src": "https://phrozen3d.com/uploads/Products/products_1400X1600_Printers/Sonic-Mighty-14K-Revo_1400x1600.webp",
@@ -638,6 +692,12 @@
       "model": "GK3 Ultra",
       "asin": "B0DDX74P1Q",
       "listing": null,
+      "price": {
+        "eur": 1451.99,
+        "date": "2026-12-11",
+        "url": "https://filament2print.com/es/resina-lcddlpsla/4799-uniformation-gk3-ultra-impresora-3d-lcd.html",
+        "at": "Filament2Print"
+      },
       "source": "https://uniformation3d.com/products/uniformation-resin-3d-printer-gk3-ultra",
       "photo": {
         "src": "https://uniformation3d.com/cdn/shop/files/1_c9059925-ccf7-47ca-af15-a5d7e33a0e4c.jpg?v=1785814520",
