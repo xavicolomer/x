@@ -8,9 +8,11 @@
    What's sent is how the app is used, never who or what's theirs: pages by their kind (/explore, /piece/<id>, /make/<shop>/<product>,
    /studio/edit; invites, shared lists and your own lists without their tokens or ids), clicks by the control's own name in the code
    (a data-* attribute, with its value only when it's a plain word or a small number; an id without digits), never its text, so no
-   home's or person's name goes out, and no account id. Advertising features are off.
+   home's or person's name goes out, and no account id; and a few named events (track): signing in (login, sign_up), a home started
+   (home_start), a product or project opened (view_item, select_item, in GA4's ecommerce shape), placing, publishing, the shop
+   list's PDF and failures by their kind (app_error). Advertising features are off.
    ===================================================================== */
-const CONSENT_KEY = 'kobo-consent', PRIVACY_VERSION = '2026-12-04', CONSENT_MONTHS = 12;
+const CONSENT_KEY = 'kobo-consent', PRIVACY_VERSION = '2026-12-12', CONSENT_MONTHS = 12;
 let gaId = null, gtagFn = null;
 function consentRead() {
   try {
@@ -24,16 +26,26 @@ function consentRead() {
 function consentWrite(v) { try { localStorage.setItem(CONSENT_KEY, JSON.stringify({ analytics: v, at: new Date().toISOString(), version: PRIVACY_VERSION })); } catch (e) { /* this visit only */ } }
 const analyticsOn = () => !!gtagFn && !!gaId && !window['ga-disable-' + gaId];
 const analyticsAsks = () => !!gaId;                                  // on the web with a measurement id: there's a choice to make
-/* Start, once the app knows whether it's on the web with a measurement id: after an earlier yes, load Google's script; with no choice
-   yet (or one too old, or for another version of the privacy page), ask. */
+/* Kobo's own devices aren't counted (the owner, 12 December 2026), so building and testing it don't show up as visitors. A device
+   where an admin has signed in is marked for good (INTERNAL_KEY): on it Google's script never loads and the bar never asks, signed in
+   or not. Clearing the site's data in the browser undoes it. */
+const INTERNAL_KEY = 'kobo-internal';
+function internalDevice() {
+  try {
+    if (S.isAdmin) localStorage.setItem(INTERNAL_KEY, '1');
+    return localStorage.getItem(INTERNAL_KEY) === '1';
+  } catch (e) { return !!S.isAdmin; }
+}
+/* Start, once the app knows whether it's on the web with a measurement id (and who's signed in): after an earlier yes, load Google's
+   script; with no choice yet (or one too old, or for another version of the privacy page), ask; on Kobo's own devices, neither. */
 function analyticsStart(id) {
   gaId = typeof id === 'string' && /^G-[A-Z0-9]{4,16}$/.test(id) ? id : null;
-  if (!gaId) return;
+  if (!gaId || internalDevice()) return;
   const c = consentRead();
   if (c === 'granted') gaLoad(); else if (!c) consentBar(true);
 }
 function gaLoad() {
-  if (!gaId) return;
+  if (!gaId || internalDevice()) return;
   window['ga-disable-' + gaId] = false;
   if (!gtagFn) {
     window.dataLayer = window.dataLayer || [];
@@ -46,9 +58,11 @@ function gaLoad() {
     document.head.appendChild(s);
   } else gtagFn('consent', 'update', { analytics_storage: 'granted' });
   trackPage();
+  for (const [n, p] of gaHeld.splice(0)) track(n, p);
 }
 /* A no, or a yes taken back: nothing more is sent, and the _ga and _ga_<id> cookies go, on every domain they can carry. */
 function gaStop() {
+  gaHeld.length = 0;
   if (!gaId) return;
   window['ga-disable-' + gaId] = true;
   if (gtagFn) gtagFn('consent', 'update', { analytics_storage: 'denied' });
@@ -57,11 +71,16 @@ function gaStop() {
   for (let i = 0; i < labels.length - 1; i++) { const d = labels.slice(i).join('.'); domains.push(d, '.' + d); }
   for (const n of names) for (const d of domains) document.cookie = `${n}=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/${d ? '; Domain=' + d : ''}`;
 }
-function setConsent(v) { consentWrite(v); consentBar(false); if (v === 'granted') gaLoad(); else gaStop(); }
+function setConsent(v) {
+  const again = v === 'granted' && analyticsOn();          // a yes while counting already: nothing to load, no second page view
+  consentWrite(v); consentBar(false);
+  if (again) return;
+  if (v === 'granted') gaLoad(); else gaStop();
+}
 /* The consent bar is the UI's (ConsentBar, src/ui): it shows while consentAsk is true. */
 let consentAsk = false;
 function consentBar(show) { consentAsk = !!show; render(); }
-document.addEventListener('click', (e) => { const b = e.target.closest('[data-consent]'); if (b) setConsent(b.dataset.consent === 'granted' ? 'granted' : 'denied'); });
+// the bar's buttons call setConsent themselves (shell.jsx); a listener here as well sent a yes twice, and its page view with it
 
 /* The page as analytics sees it: its kind, and only ids that are public anyway (a published piece's, a catalogue product's). */
 function pagePath(hash = location.hash) {
@@ -107,6 +126,38 @@ function track(name, params = {}) {
 }
 /* A catalogue product's ref, when it's public (a built-in shop's, or Kobo's basics); a vendor's shop is keyed by its account. */
 const gaRef = (ref) => (/^(basic:|shop:(ikea-es|servei-estacio|kobo-paint|bruguer|titanlux|proa):)/.test(String(ref || '')) ? String(ref).slice(0, 100) : 'vendor');
+/* Events that come before Google's script can load (coming back from signing in happens as the page starts): kept for this page
+   only, sent once it loads (now, or after a yes on the bar), dropped with a no. */
+const gaHeld = [];
+function trackSoon(name, params) { if (analyticsOn()) track(name, params); else if (gaHeld.length < 5) gaHeld.push([name, params]); }
+/* A catalogue product as GA4's ecommerce reports read it (view_item, select_item: Reports → Monetisation → E-commerce purchases
+   lists items by name with their views and clicks, no setup needed): a built-in shop's product or one of Kobo's basics by its ref,
+   name, shop, variant and price, all on its public page anyway; a vendor's only as 'vendor' and its kind. */
+function gaItem(p) {
+  const id = gaRef(p && p.ref), it = { item_id: id, item_category: String((p && p.kind) || '').slice(0, 40) || undefined };
+  if (id === 'vendor') return it;
+  const m = /^shop:([\w-]+):/.exec(id);
+  it.item_name = String(p.name || '').slice(0, 100); it.item_brand = m ? m[1] : 'kobo';
+  if (p.variant) it.item_variant = String(p.variant).slice(0, 40);
+  if (Number.isFinite(p.price) && p.price >= 0) it.price = p.price;
+  return it;
+}
+/* A published project as an item: a piece by its id, which its page's address carries anyway; a home only when it's Kobo's own (its
+   example rooms), else just 'home'. Never its name: that's its author's words. */
+function gaProject(x) {
+  const id = /^[\w-]{1,60}$/.test(String((x && x.id) || '')) ? x.id : null, kind = x && x.type === 'piece' ? 'piece' : 'home';
+  return { item_id: id && (kind === 'piece' || x.house) ? `${kind}:${id}` : kind, item_category: kind, item_brand: x && x.house ? 'kobo' : 'people' };
+}
+function trackView(it) { track('view_item', { currency: 'EUR', value: it.price, items: [it] }); }
+function trackSelect(list, it) { track('select_item', { item_list_id: list, items: [{ ...it, item_list_id: list }] }); }
+/* Something that failed, counted by its kind (save_failed, save_conflict, publish_failed, upload_failed, guide_missing, script,
+   promise), never its message, which can carry what someone typed; at most GA_FAILS a page, so a loop can't flood the count. Kobo's
+   own scripts' errors only: an extension's carry another address. */
+const GA_FAILS = 5;
+let gaFails = 0;
+function trackFail(kind) { if (!analyticsOn() || gaFails >= GA_FAILS) return; gaFails++; track('app_error', { kind }); }
+window.addEventListener('error', (e) => { if (e && typeof e.filename === 'string' && e.filename.startsWith(location.origin + '/')) trackFail('script'); });
+window.addEventListener('unhandledrejection', () => trackFail('promise'));
 
 /* Every click on something that does something: what it is by its name in the code, where it is, and which screen. */
 const GA_PLAIN = /^[a-z][a-z-]{0,24}$/i, GA_SKIP = new Set(['af', 'fill', 'tex', 'pv', 'id', 'owner', 'key', 'rateKey']);

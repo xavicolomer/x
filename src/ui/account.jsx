@@ -75,10 +75,17 @@ function PrivacyPanel({ close }) {
   };
   return (
     <KoboDialog title="Privacy and cookies" area="privacy" onClose={close} width={480}>
-      <FormControlLabel control={<Switch id="pv-ga" checked={on} onChange={change} />} label="Count my visits and clicks with Google Analytics" sx={{ mx: 0, gap: 3 }} />
-      <Typography variant="body2" color="text.secondary">
-        It shows us what people use, so we know what to make better: the kinds of page you open and the controls you click, never your homes, your name or what you type. Off, nothing from Google loads, and its cookies are deleted.
-      </Typography>
+      {internalDevice() ? (
+        /* an admin has signed in on this device: it's never counted (analytics.js), so there's nothing to switch */
+        <Typography variant="body2">
+          Kobo doesn’t count visits from this device: someone from Kobo has signed in on it, and nothing from Google loads here. Clear this site’s data in your browser to have it counted again.
+        </Typography>
+      ) : (<>
+        <FormControlLabel control={<Switch id="pv-ga" checked={on} onChange={change} />} label="Count my visits and clicks with Google Analytics" sx={{ mx: 0, gap: 3 }} />
+        <Typography variant="body2" color="text.secondary">
+          It shows us what people use, so we know what to make better: the kinds of page you open and the controls you click, never your homes, your name or what you type. Off, nothing from Google loads, and its cookies are deleted.
+        </Typography>
+      </>)}
       <Typography variant="body2"><Link href="privacy.html" target="_blank" rel="noopener" data-ga="privacy-page">What Kobo keeps, and why ↗</Link></Typography>
     </KoboDialog>
   );

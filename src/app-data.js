@@ -785,11 +785,12 @@ async function connect() {
   // inside claude.ai the platform provides these; on a site with a config.json naming an API, the AWS runtime;
   // anywhere else (opened from disk, no API), the offline runtime keeps everything in this browser
   let rt = window.claude && window.claude.use ? window.claude : null;
+  let signedIn = null;                   // coming back from signing in: how (runtime-aws.js, signInKind)
   if (!rt && typeof awsRuntime !== 'undefined' && /^https?:$/.test(location.protocol)) {
     try {
       const r = await fetch('config.json', { cache: 'no-store' });
       const cfg = r.ok ? await r.json() : null;
-      if (cfg && cfg.apiBase) { rt = awsRuntime(cfg); await rt.ready(); S.cloud = rt; S.gaId = typeof cfg.gaId === 'string' ? cfg.gaId : null; }
+      if (cfg && cfg.apiBase) { rt = awsRuntime(cfg); signedIn = await rt.ready(); S.cloud = rt; S.gaId = typeof cfg.gaId === 'string' ? cfg.gaId : null; }
     } catch (e) {}
   }
   if (!rt && typeof localRuntime !== 'undefined') rt = localRuntime;
@@ -802,6 +803,7 @@ async function connect() {
     S.uid = me.id; S.isAdmin = !!me.canEdit; S.isVendor = !!(me.vendor || me.canEdit); S.me = me;
     S.canWrite = await S.user.can('data.write');
   }
+  if (signedIn && S.uid) trackSoon(signedIn.fresh ? 'sign_up' : 'login', { method: signedIn.method });   // sent once analytics may (analytics.js)
   S.local = !S.db || !S.uid || S.canWrite === false;
   if (S.local) { for (const [k, v] of Object.entries(localDrafts())) S.drafts.set(k, cleanHome(v)); S.ready.drafts = true; }
   else if (S.cloud) {                    // homes made in this browser before signing in move into the account
@@ -858,7 +860,8 @@ function saveDraft(id, room) {
     while (j) {
       try { await S.db.collection('data/users/' + S.uid).doc(id).set(JSON.parse(JSON.stringify(j.room))); }
       catch (e) {
-        if (e && e.code === 'conflict') { conflicted.set(id, e.body || {}); if (onSaveConflict) onSaveConflict(id, e.body || {}); break; }
+        if (e && e.code === 'conflict') { trackFail('save_conflict'); conflicted.set(id, e.body || {}); if (onSaveConflict) onSaveConflict(id, e.body || {}); break; }
+        if (e && e.code !== 'invalid_argument') trackFail('save_failed');
         if (e && e.code === 'invalid_argument') { S.local = true; saveLocalDrafts(); toast('Saving in this browser only: your access here is view-only.'); } else toast('Couldn’t save just now. Your changes are kept on this page; they’ll save with the next change.');
       }
       j = j.next;

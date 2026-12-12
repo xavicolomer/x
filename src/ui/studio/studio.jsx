@@ -175,8 +175,9 @@ function saveShared(st, edited) {
     const e = S.shared.get(key); if (e) { e.home = doc; e.rev = r.rev; }
     if (studio === st && !st.again) { st.saveText = 'Saved'; render(); }
   }, (e) => {
-    if (e && e.code === 'conflict') { st.conflict = e.body || {}; notSaved(st); if (studio === st) showConflict(st, st.conflict); return; }
+    if (e && e.code === 'conflict') { trackFail('save_conflict'); st.conflict = e.body || {}; notSaved(st); if (studio === st) showConflict(st, st.conflict); return; }
     if (e && (e.status === 403 || e.status === 404)) { lostAccess(st, e.status); return; }
+    trackFail('save_failed');
     if (studio === st) { st.saveText = 'Not saved yet'; render(); }
     toast('Couldn’t save just now. Your changes are kept on this page; they’ll save with the next change.');
   }).finally(() => { st.saving = false; if (st.again && !st.conflict && !st.lost) saveShared(st); });
@@ -226,7 +227,7 @@ async function keepMine(st) {
     toast('Kept yours. The other one is in Versions.');
   } catch (e) {
     if (e && e.code === 'conflict') { if (st.share) st.conflict = e.body || {}; else conflicted.set(st.id, e.body || {}); showConflict(st, e.body || {}); return; }
-    toast('Couldn’t save just now. Try again.');
+    trackFail('save_failed'); toast('Couldn’t save just now. Try again.');
   }
 }
 /* An own home's refused save (saveDraft, app-data.js): ask, if it's the one open; otherwise its newer version simply wins. */
@@ -506,7 +507,7 @@ function StudioActions() {
       track('publish', { content_type: 'home', rooms: h.rooms.length });
       const lk = h.looks && h.looks.find(l => l.id === h.look);        // one look goes to Explore: the one you're in
       toast(`${lk ? `Published as the look ${lk.name}; the others stay with you.` : 'Published.'} ${picked ? 'It’s in Explore with the picture you chose.' : 'It’s in Explore with a picture of this view.'}`);
-    } catch (er) { toast('Couldn’t publish. Check your access and try again.'); }
+    } catch (er) { trackFail('publish_failed'); toast('Couldn’t publish. Check your access and try again.'); }
     st.saveText = null; setBusy(false); render();
   };
   const pub = h.published ? 'Update in Explore' : 'Publish';
@@ -547,7 +548,7 @@ async function copyToMine() {
   const id = newId('r'), copy = cleanHome(JSON.parse(JSON.stringify(st.home)));
   copy.name = ('Copy of ' + st.home.name).slice(0, 60); copy.published = false; copy.cover = null; delete copy.coverPicked; delete copy.asKobo; unlinkPieces(copy); copy.recent = [];
   copy.from = { owner: st.owner || S.uid, id: st.id, name: st.home.name };
-  await saveDraft(id, copy); toast('Copied to My homes. Change the sizes to match yours.'); openEditor(id);
+  await saveDraft(id, copy); track('home_start', { method: 'copy' }); toast('Copied to My homes. Change the sizes to match yours.'); openEditor(id);
 }
 /* This view, as the home's picture: in My homes now, in Explore from its next publish. */
 async function useViewAsCover() {

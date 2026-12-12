@@ -290,7 +290,7 @@ function SdPiece({ it, was, house, pics, close }) {
     const offers = vendor ? ['made', 'kit'].filter(t => url(t)).map(t => ({ type: t, url: url(t), price: f[t + '-price'].trim() === '' ? null : +f[t + '-price'], currency: 'EUR' })) : [];
     setBusy(true);
     try { await publishPiece(it, { name: f.name.trim(), notes: f.notes, offers, asKobo: !!S.isAdmin && f.kobo }); close(); toast(was ? 'Updated in Explore.' : 'Published. It’s in Explore under Furniture.'); }
-    catch (er) { setBusy(false); toast(er && er.code === 'invalid_argument' ? 'Selling it needs a vendor account.' : 'Couldn’t publish it. Try again.'); }
+    catch (er) { setBusy(false); if (!er || er.code !== 'invalid_argument') trackFail('publish_failed'); toast(er && er.code === 'invalid_argument' ? 'Selling it needs a vendor account.' : 'Couldn’t publish it. Try again.'); }
   };
   const takeOut = async () => {
     if (!armed) { setArmed(true); return; }

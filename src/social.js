@@ -212,8 +212,9 @@ async function uploadFile(file, type) {
   if (!S.assets) throw { code: 'not_granted' };
   return S.assets.upload(file, type ? { type } : undefined);
 }
-const uploadError = (e) => e && e.code === 'too_large' ? 'That file is too big (20 MB at most).' : e && e.code === 'unsupported_type' ? 'That file type isn’t supported.'
-  : e && e.code === 'not_granted' ? 'Uploading isn’t available for your account here.' : 'The upload didn’t work. Try again in a moment.';
+// every failed upload's message comes from here, so it's also where they're counted (analytics.js, trackFail)
+const uploadError = (e) => (trackFail('upload_failed'), e && e.code === 'too_large' ? 'That file is too big (20 MB at most).' : e && e.code === 'unsupported_type' ? 'That file type isn’t supported.'
+  : e && e.code === 'not_granted' ? 'Uploading isn’t available for your account here.' : 'The upload didn’t work. Try again in a moment.');
 function imageAspect(file) {
   return new Promise((res) => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => { res(i.naturalHeight / i.naturalWidth); URL.revokeObjectURL(u); }; i.onerror = () => res(1); i.src = u; });
 }
@@ -241,13 +242,13 @@ async function openHomeFile(file) {
     }
     const h = cleanHome(JSON.parse(s));
     h.published = false;
-    const id = newId('r'); await saveDraft(id, h);
+    const id = newId('r'); await saveDraft(id, h); track('home_start', { method: 'file' });
     toast(missing ? `Opened ${h.name}. ${plural(missing, 'picture')} couldn’t be stored here.` : `Opened ${h.name} from ${file.name}.`);
     return id;
   }
   const r = fromPlannerFile(text);
   if (!r) { toast(`${file.name} isn’t a room file from the planner.`); return null; }
   r.name = file.name.replace(/\.json$/i, '').slice(0, 60) || r.name;
-  const id = newId('r'); saveDraft(id, r); toast('Room imported. Wallpapers from the planner come in as paint.');
+  const id = newId('r'); saveDraft(id, r); track('home_start', { method: 'planner' }); toast('Room imported. Wallpapers from the planner come in as paint.');
   return id;
 }

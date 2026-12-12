@@ -897,7 +897,7 @@ function closeAssembly(fromRoute = false) {
 }
 /* A guide that can't open: say why and take the address back to where it came from (replacing it, so Back isn't trapped). */
 function guideLeave(msg) {
-  toast(msg);
+  trackFail('guide_missing'); toast(msg);
   history.replaceState(null, '', location.pathname + '#' + guideFrom);
   window.dispatchEvent(new HashChangeEvent('hashchange'));
 }
@@ -988,7 +988,11 @@ function GuideHost({ route }) {
 
     if (asmNow && asmNow.kit.route === (g.kind === 'piece' ? `piece=${g.owner}/${g.id}` : `make=${g.shop}/${g.product}`)) return undefined;     // already open
     let dead = false;
-    Promise.resolve(g.kind === 'piece' ? guideLoadPiece(g) : guideLoadMake(g)).then(kit => { if (!dead && kit) openAssembly(kit); });
+    Promise.resolve(g.kind === 'piece' ? guideLoadPiece(g) : guideLoadMake(g)).then(kit => {
+      if (dead || !kit) return;
+      openAssembly(kit);
+      trackView(g.kind === 'piece' ? gaProject({ type: 'piece', id: g.id, house: kit.piece.house }) : gaItem(kit.piece.pc.p));
+    });
     return () => { dead = true; };
   }, [route, connected, ready]);
   return <>{asmNow && <AsmView now={asmNow} />}{pj && <PjView />}</>;

@@ -5,6 +5,17 @@
    To keep costs per use, nothing polls fast: shared lists refresh on load, after your own changes,
    when you come back to the tab, and every five minutes while it's open.
    ===================================================================== */
+/* How someone came back from signing in, for analytics (login, or sign_up for a new account): the way they signed in (google, or
+   email for a Kobo password) and whether the account is new. A Google account's token says when it was first linked to Kobo (its
+   identities claim's dateCreated, which stays the same on every later sign-in); one with an email and a password says nothing of
+   the kind, so it always counts as a login. */
+const SIGN_UP_WINDOW = 10 * 60e3;
+function signInKind(claims, now = Date.now()) {
+  const id = claims && Array.isArray(claims.identities) ? claims.identities[0] : null;
+  const prov = String((id && id.providerName) || '');
+  const made = id ? Number(id.dateCreated) : NaN, at = claims && claims.auth_time > 0 ? claims.auth_time * 1000 : now;
+  return { method: /^[A-Za-z0-9_-]{1,20}$/.test(prov) ? prov.toLowerCase() : 'email', fresh: made > 0 && Math.abs(at - made) < SIGN_UP_WINDOW };
+}
 function awsRuntime(cfg) {
   const base = cfg.apiBase || '/api';
   const AUTH_KEY = 'kobo-auth', PKCE_KEY = 'kobo-pkce';
@@ -29,8 +40,10 @@ function awsRuntime(cfg) {
     if (cfg.dev) {                       // local development: no Cognito, just a name
       const name = (window.prompt ? window.prompt('Your name (local test sign-in)', 'Tester') : null) || 'Tester';
       const sub = 'dev-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40);
-      auth = { id: `dev:${sub}:${encodeURIComponent(name)}`, refresh: null, exp: Date.now() + 864e5 * 30, claims: { sub, name } };
-      store.set(AUTH_KEY, auth); location.reload(); return;
+      const now = Date.now();               // as a new account each time: what a Google sign-up's token says (signInKind)
+      auth = { id: `dev:${sub}:${encodeURIComponent(name)}`, refresh: null, exp: now + 864e5 * 30,
+        claims: { sub, name, auth_time: Math.floor(now / 1000), identities: [{ providerName: 'dev', dateCreated: String(now) }] } };
+      store.set(AUTH_KEY, auth); sessionStorage.setItem(PKCE_KEY, 'dev'); location.reload(); return;
     }
     const verifier = b64url(crypto.getRandomValues(new Uint8Array(48))), state = b64url(crypto.getRandomValues(new Uint8Array(16)));
     const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
@@ -43,15 +56,21 @@ function awsRuntime(cfg) {
     if (cfg.dev) { location.reload(); return; }
     location.assign(`${cfg.authDomain}/logout?` + new URLSearchParams({ client_id: cfg.clientId, logout_uri: redirectUri }));
   }
-  async function finishSignIn() {        // back from the sign-in page with ?code=…&state=…
+  // back from the sign-in page with ?code=…&state=…; gives how they signed in (signInKind), for analytics, or null
+  async function finishSignIn() {
+    if (cfg.dev) {                       // the local test sign-in leaves a mark before it reloads
+      const d = sessionStorage.getItem(PKCE_KEY); sessionStorage.removeItem(PKCE_KEY);
+      return d === 'dev' && auth ? signInKind(auth.claims) : null;
+    }
     const q = new URLSearchParams(location.search);
-    if (!q.get('code')) return;
-    let saved = null; try { saved = JSON.parse(sessionStorage.getItem(PKCE_KEY)); } catch (e) {}
+    if (!q.get('code')) return null;
+    let saved = null, back = null; try { saved = JSON.parse(sessionStorage.getItem(PKCE_KEY)); } catch (e) {}
     sessionStorage.removeItem(PKCE_KEY);
     if (saved && saved.state === q.get('state')) {
-      try { keep(await tokenCall({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: redirectUri, code_verifier: saved.verifier })); } catch (e) {}
+      try { keep(await tokenCall({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: redirectUri, code_verifier: saved.verifier })); back = signInKind(auth.claims); } catch (e) {}
     }
     history.replaceState(null, '', location.pathname + ((saved && saved.hash) || location.hash));
+    return back;
   }
   async function token() {
     if (!auth) return null;

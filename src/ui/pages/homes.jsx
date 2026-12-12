@@ -46,7 +46,7 @@ async function homesDuplicate(id) {
   const copy = cleanHome(JSON.parse(JSON.stringify(src)));       // a private copy: pictures are shared, they never change
   copy.name = copyName(src.name, [...S.drafts.values()].map(h => h.name)); copy.published = false; copy.cover = null; delete copy.coverPicked; unlinkPieces(copy);
   if (copy.rooms.length === 1) copy.rooms[0].name = copy.name;
-  await saveDraft(newId('r'), copy);
+  await saveDraft(newId('r'), copy); track('home_start', { method: 'duplicate' });
   render();
   toast(`Made ${copy.name}. The original is unchanged.`);
 }
@@ -214,7 +214,7 @@ function HomesNewDialog({ after, close }) {
       setProblem(`Walls are ${uLen(1)} to ${uLen(15)} long, and ceilings ${uLen(2)} to ${uLen(5)} high.${imperial() ? ' ' + HOMES_LEN_HINT : ''}`); return;
     }
     const id = newId('r'), r = makeHome(tpl, name.trim() || 'My room', mw, ml, mh);
-    saveDraft(id, r);
+    saveDraft(id, r); track('home_start', { method: tpl });      // a template's key: Kobo's own words
     close();
     openEditor(id);
     after && after(id);

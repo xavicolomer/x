@@ -107,7 +107,10 @@ export function devApp({ dataFile = join(here, '.data.json'), blobDir = dataFile
       return send(204, '');
     }
     if (path.startsWith('/_blob/')) { const b = blobs.get(path.slice(7)); return b ? send(200, b.data, b.type) : send(404, ''); }
-    if (path === '/config.json') return send(200, JSON.stringify({ apiBase: '/api', dev: true, ...(llm ? { design: true } : {}) }));
+    // KOBO_GA names a measurement id here, to try the consent bar and who's counted (analytics.js); use a made-up one, never the live
+    // property's, or local tests count as visits
+    const ga = /^G-[A-Z0-9]{4,16}$/.test(String(process.env.KOBO_GA || '')) ? { gaId: process.env.KOBO_GA } : {};
+    if (path === '/config.json') return send(200, JSON.stringify({ apiBase: '/api', dev: true, ...(llm ? { design: true } : {}), ...ga }));
     // the parts the page fetches only when they're used (build.mjs: dist/web/assets): plain names only, nothing else from the folder
     const asset = /^\/assets\/([\w-]+\.js)$/.exec(path);
     if (asset) { try { return send(200, await readFile(join(WEB, 'assets', asset[1])), 'text/javascript; charset=utf-8'); } catch (e) { return send(404, ''); } }

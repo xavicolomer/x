@@ -191,6 +191,7 @@ function RateBox({ type, owner, id }) {
 /* ---------- Cards ---------- */
 /* Opening a project from its card: a piece's page, or a published home in the studio, looking. */
 function openProject(x) {
+  trackSelect(gaScreen(), gaProject(x));                // which list it was picked from: Explore, an author's page, Saved
   if (x.type === 'piece') go(`piece=${x.owner}/${x.id}`);
   else openViewer(x.owner, x.id);
 }

@@ -247,7 +247,7 @@ const catViewRoute = (p) => (KINDS[p.kind] ? catMakeRoute(p) : '');
 function CatCard({ p }) {
   // a piece of furniture opens in 3D from its picture (the mouse's: the name is the one in the tab order) and its name, as Explore's
   // cards open a project; materials keep their picture's views
-  const can = placeable(p), route = catViewRoute(p), open = route ? () => go(`make=${route}`) : null;
+  const can = placeable(p), route = catViewRoute(p), open = route ? () => { trackSelect('catalogue', gaItem(p)); go(`make=${route}`); } : null;
   const cmp = p.kind === 'tool' ? cmpForTool(p.id.slice(5)) : null;      // a tool with a comparison of its own (pages/compare.jsx)
   return (
     <Card component="article" sx={{ display: 'flex', flexDirection: 'column' }}>

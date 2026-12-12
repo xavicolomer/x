@@ -152,7 +152,7 @@ async function propsView(it) {
   try { kit = await viewKit(p); } catch (e) { kit = null; }
   if (!kit) { toast('Kobo can’t show that one in 3D.'); return; }
   kit.piece = { pc: { p, name: p.name }, url: null, made: [], inRoom: true };
-  openAssembly(kit);
+  openAssembly(kit); trackView(gaItem(p));
 }
 
 function PropsPiece({ it, room }) {
