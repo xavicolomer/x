@@ -295,7 +295,7 @@ dragging).
   not the repo: record again through `designAsk` and `cabinetKit`, never write the answers by hand).
 
 - Scan a printed shopping list's QR code with a phone, and see the visit arrive in GA4 with `utm_source=shop-list`.
-- **Analytics' new events** (12 December 2026, built, not deployed): once they're live, sign up with a new Google account on a device
+- **Analytics' new events** (live 12 December 2026 as 5801cbc, build 75661ed): sign up with a new Google account on a device
   no admin has used and check GA4's Realtime shows `sign_up` with `method` google, not `login` (it trusts Cognito's `identities` claim's
   `dateCreated`, never seen on a real new account), then star `sign_up`, `home_start`, `add_to_room` and `publish` as key events
   (Admin → Events, Recent events: GA4 lets you star only what it has seen). A new account with an email and a password always
