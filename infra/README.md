@@ -165,7 +165,7 @@ npm run dev        # http://localhost:8080, or the next free port if 8080 is tak
 npm test           # API tests
 ```
 
-The dev server runs the real API code against an in-memory table (saved in `dev/.data.json`), stores uploads in memory, and replaces Cognito with a name prompt. Sign in as `dev-admin` to act as an admin. A piece's pictures pass their check here, unless `KOBO_MODERATE` makes every one fail (`face`, a category such as `Alcohol`, or `refuse`; see [A piece's pictures](#a-pieces-pictures)).
+The dev server runs the real API code against an in-memory table (saved in `dev/.data.json`), stores uploads in memory, and replaces Cognito with a name prompt. Sign in as `dev-admin` to act as an admin. A piece's pictures pass their check here, unless `KOBO_MODERATE` makes every one fail (`face`, a category such as `Alcohol`, or `refuse`; see [A piece's pictures](#a-pieces-pictures)). Its `config.json` names no measurement id, so the consent bar never shows; `KOBO_GA` names one to try it (a made-up id such as `G-KOBOTEST00`, never the live property's, or local tests count as visits). Signing in as `dev-admin` marks the browser as Kobo's own, which turns analytics off in it for good (`kobo-internal` in localStorage; delete it to be asked again).
 
 Describe it is off in the dev server unless your shell names a model (`devLlm` in `dev/server.mjs`): `DEEPSEEK_API_KEY` asks DeepSeek's API as the live app does (`DEEPSEEK_MODEL` to pick another model), or `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY` ask any OpenAI-style endpoint, such as a gateway on your PC, with no time limit (`LLM_THINKING=on` leaves the model's thinking on). Never put a key in a file in this repository.
 
