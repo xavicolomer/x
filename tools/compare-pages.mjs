@@ -12,6 +12,8 @@ import { WORDS, LANGS, rowLabel, specText, roleText, ordered, amazonUrl, photoPa
 
 const LANDING = fileURLToPath(new URL('../landing/', import.meta.url));
 const SITE = 'https://kobo.design';
+// Kobo's Instagram, in every footer and the Organization's sameAs, as on kobo.design's own two pages.
+const INSTAGRAM = 'https://www.instagram.com/app.kobo.design/';
 
 // Each language's folder, words for the pages around the articles, and its header's switch to the other.
 const L = {
@@ -93,6 +95,7 @@ ${body}
     </a>
     <p>${esc(l.tagline)}</p>
     <a href="${indexOf(lang)}">${esc(l.index)}</a>
+    <a href="${INSTAGRAM}" rel="me">Instagram</a>
     <a href="${other}" hreflang="${l.other}" lang="${l.other}">${l.switch}</a>
     <a href="https://app.kobo.design/">${esc(l.open)}</a>
   </div>
@@ -101,7 +104,7 @@ ${body}
 </html>
 `;
 }
-const org = { '@type': 'Organization', '@id': `${SITE}/#org`, name: 'Kobo', url: `${SITE}/`, logo: `${SITE}/favicon.svg` };
+const org = { '@type': 'Organization', '@id': `${SITE}/#org`, name: 'Kobo', url: `${SITE}/`, logo: `${SITE}/favicon.svg`, sameAs: [INSTAGRAM] };
 const crumbsLd = (items) => ({ '@type': 'BreadcrumbList', itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE + path })) });
 const crumbsHtml = (lang, items) => `<nav class="crumbs" aria-label="${L[lang].crumbs}">${items.map(([name, path], i) =>
   i < items.length - 1 ? `<a href="${path}">${esc(name)}</a><span aria-hidden="true">/</span>` : `<span aria-current="page">${esc(name)}</span>`).join('')}</nav>`;

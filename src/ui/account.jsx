@@ -26,6 +26,9 @@ const acctSaveFailed = 'Couldn’t save. Check that you’re signed in as an adm
    What someone writes goes with its kind and where they are: the page's kind, never a home's name. Signed in, with their account,
    so Kobo can answer; signed out, without a name. */
 const FB_KINDS = { idea: 'An idea', problem: 'Something’s wrong', praise: 'Something I like', privacy: 'My data' };
+/* Kobo's Instagram (a Business account since 13 December 2026, open to messages): in Feedback's way to reach us and the account
+   menu here, and in kobo.design's footers (landing/, tools/compare-pages.mjs). */
+const KOBO_INSTAGRAM = 'https://www.instagram.com/app.kobo.design/';
 function fbWhere() {
   const r = parseRoute(location.hash);
   return '/' + r.page + (r.guide ? ' · How it’s made' : '');
@@ -57,7 +60,7 @@ function FeedbackForm({ close, start = 'idea' }) {
         placeholder="What you were doing, what you expected, what would make Kobo better" slotProps={{ htmlInput: { maxLength: 2000 } }} />
       <Typography variant="body2" color="text.secondary">
         {S.uid ? 'Sent with your account, so we can answer you.' : 'Sent without your name. Sign in first if you’d like an answer.'} It says which page you’re on, never what’s in your homes.
-        {contact && <> Or write to <Link href={`mailto:${contact}`}>{contact}</Link>.</>}
+        {' '}Or {contact && <>write to <Link href={`mailto:${contact}`}>{contact}</Link>, or </>}message <Link href={KOBO_INSTAGRAM} target="_blank" rel="noopener" data-ga="feedback-instagram">Kobo on Instagram ↗</Link>.
         {analyticsAsks() && <> <Link component="button" type="button" variant="body2" data-fb-privacy data-ga="feedback-privacy" onClick={() => privacyDialog()} sx={{ verticalAlign: 'baseline' }}>Privacy and cookies</Link></>}
       </Typography>
     </KoboDialog>

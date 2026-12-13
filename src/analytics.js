@@ -53,6 +53,9 @@ function gaLoad() {
     gtagFn('js', new Date());
     gtagFn('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
     gaSetPage(pagePath());
+    // gtag.js?id= loads the stream's Google tag, a Tag Manager container since Google upgraded it, whose GA4 tag ignores this
+    // config ("Ignore duplicate instances of on-page configuration"): what counts is the same four in that tag's Configuration
+    // settings (GA4 → the Kobo app stream → Configure tag settings → Tags). Change both together (CLAUDE.md, Analytics).
     gtagFn('config', gaId, { send_page_view: false, cookie_expires: 34128000, allow_google_signals: false, allow_ad_personalization_signals: false });
     const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(gaId);
     document.head.appendChild(s);

@@ -128,6 +128,7 @@ function Account() {
         {item('open-units', 'Units…', () => unitsDialog())}
         {designOn() && item('open-credits', 'AI credits…', () => creditsDialog())}
         {analyticsAsks() && item('open-privacy', 'Privacy and cookies…', () => privacyDialog())}
+        <MenuItem component="a" href={KOBO_INSTAGRAM} target="_blank" rel="noopener" data-ga="open-instagram" onClick={close}>Kobo on Instagram ↗</MenuItem>
         {item('sign-out', 'Sign out', () => S.cloud.signOut())}
       </Menu>
     </>

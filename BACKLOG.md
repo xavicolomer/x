@@ -19,6 +19,8 @@ New home's starters are checked for pieces in a door's swing, against a radiator
   draws it up" section, whose Spanish was written into `landing/es/index.html` by hand, so running it now puts that section back
   in English (found 11 December 2026). Add that section's pairs to `PAIRS`, then check the script gives back today's page. The
   tool comparisons' footer link has its pair.
+- landing/llms.txt's comparisons paragraph (written by `tools/compare-pages.mjs`) says Kobo "lists no prices", which stopped being
+  true on 11 December 2026, when the comparisons got their dated prices.
 
 The `kobo-mui` worktree is gone (4 December 2026); its branch, `mui-rewrite`, is merged (76762e6) and kept locally.
 
