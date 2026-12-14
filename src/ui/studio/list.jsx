@@ -177,11 +177,14 @@ function PickFurnitureDialog({ opts, close }) {
   const [sel, setSel] = useState({ group: 'all', kind: 'all' }), [q, setQ] = useState(''), [filt, setFilt] = useState({ colour: 'all', price: 0, shop: '' }), [limit, setLimit] = useState(PICKF_PAGE);
   const placed = useMemo(() => GROUPS.filter(([, , ks]) => ks.every(k => KINDS[k])), []);       // what goes in a room: furniture, lights, decoration
   const pool = useMemo(() => allProducts().filter(p => placeable(p) && (!space || fitsIn(p, space))), [space]);
+  const filtered = useMemo(() => pool.filter(p => inGroup(p, sel) && furnMatch(p, filt)), [pool, sel, filt]);
+  const found = useSearch(filtered, q);
+  // for a space: what the words found, then what's only near their meaning, each by how much of the space it fills
   const list = useMemo(() => {
-    const out = keywordSearch(pool.filter(p => inGroup(p, sel) && furnMatch(p, filt)), q);
-    if (space) out.sort((a, b) => spaceUse(b, space) - spaceUse(a, space));
-    return out;
-  }, [pool, sel, q, filt, space]);
+    if (!space) return found.list;
+    const said = new Set(found.words);
+    return [...found.list].sort((a, b) => (said.has(b) - said.has(a)) || spaceUse(b, space) - spaceUse(a, space));
+  }, [found, space]);
   const { families, shops } = useMemo(() => furnOptions(pool), [pool]);
   const shown = useMemo(() => list.slice(0, limit), [list, limit]), disclosure = useMemo(() => catDisclosure(shown), [shown]);
   const g = placed.find(([id]) => id === sel.group);

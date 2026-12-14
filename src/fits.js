@@ -423,6 +423,32 @@ function keywordSearch(pool, q) {
   pool.forEach((p, i) => { const s = keywordScore(p, words); if (s) hits.push([s, i, p]); });
   return hits.sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(x => x[2]);
 }
+/* ---------- Search by meaning, with the keywords (the site's GET /api/search, infra/lambda/search.mjs; useSearch in ui/parts.jsx) ----------
+   meaningText: the words as that search takes them, and CloudFront keys its answers on (searchNorm in search.mjs, held equal by a
+   test): lower case, composed, spaces collapsed, accents kept (folding them would make other Spanish words: año, ano). It's asked
+   for SEARCH_MIN to SEARCH_MAX characters. */
+const meaningText = (q) => String(q ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+const SEARCH_MIN = 3, SEARCH_MAX = 100;
+/* An answer's hits ([[ref, score]], nearest first) as the products of pool they name, each [p, score]: what the pool doesn't have
+   (filtered out, or not sold here) and anything misshapen left out. */
+function meaningHits(pool, hits) {
+  if (!Array.isArray(hits) || !hits.length) return [];
+  const byRef = new Map(pool.map(p => [p.ref, p]));
+  return hits.filter(h => Array.isArray(h) && typeof h[0] === 'string' && typeof h[1] === 'number' && isFinite(h[1]) && byRef.has(h[0]))
+    .map(([ref, s]) => [byRef.get(ref), s]);
+}
+/* TODO(owner): how the two lists become one, which decides how search feels. words: the keyword hits, best first (keywordSearch);
+   meaning: [p, score] for the products nearest the words' meaning, nearest first (meaningHits; the score a cosine, from the
+   server's floor up to 1). Gives one list of products, each once.
+   - What ships: the keyword hits first, in their order, then what only the meaning found, nearest first. What's on screen never
+     moves when the meaning arrives, a third of a second after the keywords; it only grows underneath.
+   - The alternative: reciprocal rank fusion (Cormack, Clarke and Büttcher, SIGIR 2009, k = 60): each product scores the sum of
+     1 / (60 + its rank) over the lists it's in. One ranking, better when the keywords are weak (another language, a typo), but the
+     cards reorder as the meaning arrives. */
+function searchBlend(words, meaning) {
+  const seen = new Set(words);
+  return [...words, ...meaning.map(([p]) => p).filter(p => !seen.has(p) && seen.add(p))];
+}
 /* A bed's or a cot's mattress, as its shop names it ("140x200 cm", "Double bed 160 × 200"): { w, l } in cm, or null. */
 function mattressOf(p) {
   const m = /(\d{2,3})\s*[x×]\s*(\d{2,3})/.exec(`${p.about || ''} ${p.name || ''}`);

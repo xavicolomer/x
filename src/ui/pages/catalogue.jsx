@@ -415,14 +415,15 @@ function CataloguePage({ route }) {
   const filtersOn = furnFilterOn(catSel.group), filtSet = filtersOn && furnFilterSet(f);
   const everything = useMemo(() => allProducts(), [v]);
   const pool = useMemo(() => everything.filter(p => placeable(p) && inGroup(p, sel)), [everything, catSel.group, catSel.kind]);
-  /* The search's words, best first (keywordSearch, fits.js). One that names a RAL code ("ral 7016") lists the paints that are that
-     RAL first, then the ones only near it. */
+  const filtered = useMemo(() => everything.filter(p => inGroup(p, sel) && (catSel.group !== 'paint' || catSel.fam === 'all' || (p.kind === 'paint' && paintFam(p) === catSel.fam))
+    && furnFilterOk(p, catSel.group, f)), [everything, catSel.group, catSel.kind, catSel.fam, catSel.filt.make, catSel.filt.colour, catSel.filt.price, catSel.filt.shop, catSel.filt.fit.w, catSel.filt.fit.d, catSel.filt.fit.h]);
+  /* The search, best first: its words, then what's near their meaning (useSearch). One that names a RAL code ("ral 7016") lists the
+     paints that are that RAL first, then the ones only near it. */
+  const found = useSearch(filtered, catSel.q).list;
   const all = useMemo(() => {
-    const list = keywordSearch(everything.filter(p => inGroup(p, sel) && (catSel.group !== 'paint' || catSel.fam === 'all' || (p.kind === 'paint' && paintFam(p) === catSel.fam))
-      && furnFilterOk(p, catSel.group, f)), q);
     const code = (q.match(/\bral\s*(\d{4})\b/) || [])[1], is = (p) => (p.ral && p.ral.exact && p.ral.code === code ? 1 : 0);
-    return code ? list.sort((x, y) => is(y) - is(x)) : list;
-  }, [everything, catSel.group, catSel.kind, catSel.fam, q, catSel.filt.make, catSel.filt.colour, catSel.filt.price, catSel.filt.shop, catSel.filt.fit.w, catSel.filt.fit.d, catSel.filt.fit.h]);
+    return code ? [...found].sort((x, y) => is(y) - is(x)) : found;
+  }, [found, q]);
   const shown = all.slice(0, catSel.limit || CAT_PAGE), rest = all.length - shown.length, disclosure = useMemo(() => catDisclosure(shown), [shown]);
   // the tool comparisons, above the products, where tools are shown and nothing is searched for
   const compare = !q && (catSel.group === 'all' || (catSel.group === 'wood' && (catSel.kind === 'all' || catSel.kind === 'tool')));

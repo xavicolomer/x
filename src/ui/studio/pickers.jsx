@@ -118,7 +118,9 @@ function PickMaterialDialog({ o, close }) {
   const wood = o.kind === 'moulding' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   const [facet, setFacet] = useState('all'), [q, setQ] = useState(''), [limit, setLimit] = useState(PICK_PAGE), fileRef = useRef(null);
   const query = searchText(q.trim());
-  const found = useMemo(() => keywordSearch(all.filter(p => facet === 'all' || facetOf(p)[0] === facet), query), [all, facet, query]);
+  // by meaning too only for paint, the one list too long to scroll (every brand's chart); the others hold a few dozen
+  const inFacet = useMemo(() => all.filter(p => facet === 'all' || facetOf(p)[0] === facet), [all, facet]);
+  const found = useSearch(inFacet, q, { meaning: o.kind === 'paint' }).list;
   const list = found.slice(0, limit), recent = facet === 'all' && !query ? here : [];
   const pick = (p) => { close(); if (p) pickNoteUsed(p.ref); o.onPick(p); };
   const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 3 };

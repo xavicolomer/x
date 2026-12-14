@@ -242,3 +242,11 @@ test('the dev server: search only when asked, the route\'s own headers kept', as
   assert.ok((await r.json()).hits.length > 0);
   await on.close();
 });
+
+test('the browser sends the words as the server takes them (meaningText in src/fits.js and searchNorm), so CloudFront keys them alike', async () => {
+  const { logic } = await import('./logic-vm.mjs');
+  const meaningText = logic().get('meaningText');
+  for (const q of ['  Cómoda   BLANCA \n', 'cómoda', 'AÑO', 'sofá\tgris', 'ＫＡＬＬＡＸ', 'ß', 'İstanbul', '', null, undefined, 42, 'x'.repeat(120)]) {
+    assert.equal(meaningText(q), searchNorm(q), JSON.stringify(q));
+  }
+});

@@ -219,3 +219,20 @@ test('keywordSearch: with no words, a copy of the list in its own order', () => 
   assert.notEqual(out, some);
   assert.deepEqual(out.map(p => p.ref), some.map(p => p.ref));
 });
+
+/* Search by meaning joins the keywords (meaningHits, searchBlend; the hook is useSearch in ui/parts.jsx). */
+const [meaningHits, searchBlend] = ['meaningHits', 'searchBlend'].map(L.get);
+test('meaningHits: an answer\'s refs as the pool\'s own products, nearest first; what the pool hasn\'t got and anything misshapen left out', () => {
+  const some = pool.slice(0, 5), [a, b, c] = some;
+  const got = meaningHits(some, [[b.ref, 0.61], ['shop:nowhere:x', 0.6], [a.ref, 0.52], [c.ref, 'high'], [c.ref], 'shop:x:y', null, [a.ref, Infinity]]);
+  assert.deepEqual(got.map(([p, s]) => [p.ref, s]), [[b.ref, 0.61], [a.ref, 0.52]]);
+  assert.equal(got[0][0], b, 'the pool\'s own object, its variant and all');
+  for (const bad of [undefined, null, {}, 'x', []]) assert.deepEqual([...meaningHits(some, bad)], []);
+});
+test('searchBlend (what ships until the owner writes theirs): the keyword hits as they were, then what only the meaning found, each once', () => {
+  const [a, b, c, d, e] = pool, refs = (xs) => [...xs].map(p => p.ref);   // the vm's arrays, copied
+  const out = searchBlend([c, a, b], [[d, 0.7], [a, 0.65], [e, 0.4], [d, 0.3]]);
+  assert.deepEqual(refs(out), [c, a, b, d, e].map(p => p.ref));
+  assert.deepEqual(refs(searchBlend([], [[e, 0.5], [d, 0.4]])), [e, d].map(p => p.ref), 'nothing by keywords: the meaning alone');
+  assert.deepEqual(refs(searchBlend([b, a], [])), [b, a].map(p => p.ref));
+});

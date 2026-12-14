@@ -61,3 +61,33 @@ function PageBody({ children, area }) {
 function NotYet({ what }) {
   return <EmptyState title={`${what} is being rebuilt`}>This part of Kobo is moving to the new screens. It isn't finished on this branch yet.</EmptyState>;
 }
+
+/* ---------- Search: the keywords at once, the meaning after a pause ----------
+   useSearch(pool, q, { meaning }): the products of pool that answer the typed words q, best first, as one list (searchBlend in
+   fits.js). The keyword hits come at once (keywordSearch: offline and in claude.ai too). When the site has search on
+   (S.cloud.search), `meaning` isn't false and the browser is online, the products nearest the words' meaning (GET /api/search) are
+   asked for SEARCH_WAIT ms after the typing stops, for SEARCH_MIN to SEARCH_MAX characters, and join the list when they come.
+   Answers are kept for the session (the last SEARCH_KEEP asked), so typing back and forth asks nothing; one that fails isn't kept,
+   and the keywords stand alone with no message. Gives { list, words } (words: the keyword hits alone). Pass a memoised pool. */
+const SEARCH_WAIT = 300, SEARCH_KEEP = 100, searchAnswers = new Map();
+function useSearch(pool, q, { meaning = true } = {}) {
+  const words = useMemo(() => keywordSearch(pool, q), [pool, q]);
+  const key = meaningText(q), on = meaning && !!(S.cloud && S.cloud.search) && key.length >= SEARCH_MIN && key.length <= SEARCH_MAX;
+  const [, answered] = useState(0);
+  useEffect(() => {
+    if (!on || searchAnswers.has(key)) return undefined;
+    let gone = false;
+    const t = setTimeout(() => {
+      if (navigator.onLine === false) return;
+      S.cloud.search(key).then((r) => {
+        searchAnswers.set(key, r && Array.isArray(r.hits) ? r.hits : []);
+        if (searchAnswers.size > SEARCH_KEEP) searchAnswers.delete(searchAnswers.keys().next().value);
+        if (!gone) answered(n => n + 1);
+      }, () => {});
+    }, SEARCH_WAIT);
+    return () => { gone = true; clearTimeout(t); };
+  }, [on, key]);
+  const hits = on ? searchAnswers.get(key) : null;
+  const list = useMemo(() => { const near = meaningHits(pool, hits); return near.length ? searchBlend(words, near) : words; }, [words, hits, pool]);
+  return useMemo(() => ({ list, words }), [list, words]);
+}
