@@ -281,7 +281,8 @@ dragging).
   Quadro drawer without a notch in its back (Kobo's reading of Hettich's drawing: its back stands on the bottom), the 3.5 × 16
   screws in KA and Quadro runners, whose sheets ask for 4 mm, and the PDF's drawings with the new holes. At 375 px live on 11
   December: the tall plywood cabinet's left side with its runners' holes (The screws' holes in the parts they go into, above).
-- **Ask Kobo** (14 December 2026; not committed, built into `dist/` or deployed): the studio's chat with its five skills (CLAUDE.md,
+- **Ask Kobo** (14 December 2026; committed as 55dce59, built as 9573266, pushed and deployed the same day switched off: the live
+  `config.json` has no `design`, and there was still no `/kobo/deepseek-key`): the studio's chat with its five skills (CLAUDE.md,
   "Ask Kobo"). It's on Describe it's switch, so it goes live with it: the owner's DeepSeek key in Parameter Store, then
   `design: true` at deploy (infra/README.md, "Describe it" and "Ask Kobo"). Then one real message for each skill on the live site,
   with its time and the model id DeepSeek gives back, and the landing page's "Coming" rewritten from answers recorded for real,
@@ -293,7 +294,12 @@ dragging).
   nursery's changing table and toy storage not placed, each with Kobo's numbers; €492.96). No console errors of its own. Not
   tried in a browser: Open it on a furnish card, three ideas, a budget gone over, and the budget rule the owner chose later that
   day ("Their words decide": a ceiling unless the words say to spend it; the €898 above was the rule before it, which spent every
-  budget).
+  budget). The deployed build on the dev server that evening: "Spend €900 on the bedroom: a bed for two and a desk" in the same
+  furnished bedroom. The model kept its double bed (`keep: all`, a desk only, `spend: true`) and Kobo placed MICKE at €79.99,
+  €820.01 unspent, cheaper than the desk it picks with no budget (ALEX, €99). TONSTAD (€169), the dearest of the four it tried,
+  fits only on the right wall, where it cuts the way to the window (−1); of the three that fit the front wall the price barely
+  counts when the share is far above them all (2 × 19/900, against MICKE's more typical size). Proposed, not built: when a
+  piece's share is more than anything of its role costs, aim at the dearest of its role instead.
   Evals (`tests/ask-evals.mjs`, 51 cases, the same day after the budget rule, deepseek-flash): answers read 50 of 51
   (paint-no-room's reply came back with no JSON and Kobo's own line stood in), all 51 did what was asked, every number held;
   median 4.6 s, slowest 29.6 s (three rounds). A bare "€900" kept under it (€536.98 for a bed, two bedside tables, a wardrobe

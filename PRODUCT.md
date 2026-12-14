@@ -121,7 +121,7 @@ Live since 2026-12-09 (c83b9a3, built as ae6b657; the owner: "Yes, all of it"):
 - A piece shown in 3D only keeps the surfaces the room draws from both sides: a paper lamp's shade no longer vanishes from one side.
 - Every cot is drawn from its official measures only (9951f5e, built as fe78685; the owner: "Use the official dimensions only"): IKEA's six from their own pages (the bed they take, the clear height under them, the mattress IKEA pairs each with, and the gap between the bars where IKEA gives it), the depth from the mattress to the top of the sides from the EN 716 safety standard, and the rails, bars and base worked out from those. They're rectangular, with bars on all four sides; MYLLRA stands on its drawer. Kobo's own cot is 124 × 66 × 80 cm, the size IKEA's SNIGLAR and GULLIVER share, with no mattress, since none is published for it. A shop gives its own cots' measures in For shops.
 
-Built on 2026-12-14, not committed or deployed, and switched off with Describe it until Kobo has its key (the owner: "we have to make our promise of building ai furniture or filling a room or flat true", then "Plan all five"):
+Deployed on 2026-12-14 (55dce59, built as 9573266; the owner: "we have to make our promise of building ai furniture or filling a room or flat true", then "Plan all five", then "Commit push deploy"), switched off with Describe it until Kobo has its key:
 
 - Ask Kobo, a chat in the studio's panel that knows the home open, with five skills. The model only chooses what to do; Kobo's code does every sum, search and placement, checks the result, and keeps any number in a reply that Kobo didn't give or the person didn't write from reaching them.
   - Ask about your home: a wall's length, a room's floor, walls net of their windows and doors, paint, paper, flooring and mouldings in tins and rolls, the shopping list, a wall's free stretches, and whether a sofa goes through a door (the leaf, the stops and a turn in a hall not counted, and said so). Not the ceiling, a perimeter or anything about a picture.
@@ -130,6 +130,12 @@ Built on 2026-12-14, not committed or deployed, and switched off with Describe i
   - Decorate: walls, rails, mouldings and floors from the catalogue, a colour as the nearest real wall paint, in a new look for each idea (up to three) or on the look open for one change.
   - Furnish a room or the whole flat: real products placed clear of the doors, radiators and windows, each with the room it needs to be used and a way to it from the door (Approved Document M's 750 mm), within a budget (spent only when they say so: "about €900"), in a new look for each idea; bedside tables, chests and bookcases made by Kobo to fit when asked.
 - One AI credit a message, from the wallet Describe it uses; the chat is kept only while the studio is open.
+
+Live for everyone since that deploy, switch or no switch:
+
+- Searching without accents: "comoda" finds the cómodas, in the Catalogue, Add furniture and the pickers.
+- Fill the gap stops at a neighbour's door in a shared wall, and its swing, as it does at the room's own.
+- The privacy page says what Ask Kobo and Describe it send to the AI service; its new version asks the analytics question once more.
 
 Not built on 2026-11-29, and never to be described as working:
 
