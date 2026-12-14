@@ -57,6 +57,7 @@ import venilia from '../../src/data/venilia.json' with { type: 'json' };
 import { designPrompt, readDesign, readFit, readSpace, chatLlm } from './design.mjs';
 import { askPrompt, readAsk, MAX_FACTS, MAX_RESULTS, ASK_HISTORY, ASK_TOKENS } from './ask.mjs';
 import { MAX_PIECE_PICTURES, PICTURE_DAY, PICTURE_BYTES, pictureVerdict, readCheck, refusalFor } from './pictures.mjs';
+import { listShops } from './catalogue.mjs';
 
 const MAX_DOC = 350 * 1024;              // DynamoDB items are at most 400 KB
 const MAX_SUMMARY = 4 * 1024;
@@ -496,11 +497,8 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
           const [it, pics] = await Promise.all([get(pieceKey(p.owner, p.id)), get(picsKey(p.owner, p.id))]);
           return it ? json(200, { doc: it.doc, ownerName: it.ownerName, house: !!it.house, pictures: picsOf(pics) }) : fail(404, 'Not published');
         }
-        case 'GET /api/shops': {
-          const items = await queryAll({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :p', ExpressionAttributeValues: { ':p': 'SHOPS' } });
-          const shops = items.map(i => ({ id: i.id, doc: i.doc }));
-          return json(200, { shops: [...builtinShops.filter(b => !shops.some(x => x.id === b.id)), ...shops] });
-        }
+        case 'GET /api/shops':                    // the list the search index is made from too (catalogue.mjs)
+          return json(200, { shops: await listShops(queryAll, builtinShops) });
         case 'GET /api/lists/{token}': {          // a shared list, by its link
           const l = await get(linkKey(p.token)), it = l && await get(listKey(l.owner, l.id));
           if (!it || it.token !== p.token) return fail(404, 'This list isn’t shared any more');
