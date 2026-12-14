@@ -46,18 +46,11 @@ import { DynamoDBDocumentClient, GetCommand, PutCommand, DeleteCommand, QueryCom
 import { S3Client, CopyObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
 import { randomBytes, createHash } from 'node:crypto';
-import ikea from '../../src/data/ikea-es.json' with { type: 'json' };
-import serveiEstacio from '../../src/data/servei-estacio.json' with { type: 'json' };
-import koboPaint from '../../src/data/kobo-paint.json' with { type: 'json' };
-import bruguer from '../../src/data/bruguer.json' with { type: 'json' };
-import titanlux from '../../src/data/titanlux.json' with { type: 'json' };
-import proa from '../../src/data/proa.json' with { type: 'json' };
-import dcFix from '../../src/data/dc-fix.json' with { type: 'json' };
-import venilia from '../../src/data/venilia.json' with { type: 'json' };
 import { designPrompt, readDesign, readFit, readSpace, chatLlm } from './design.mjs';
 import { askPrompt, readAsk, MAX_FACTS, MAX_RESULTS, ASK_HISTORY, ASK_TOKENS } from './ask.mjs';
 import { MAX_PIECE_PICTURES, PICTURE_DAY, PICTURE_BYTES, pictureVerdict, readCheck, refusalFor } from './pictures.mjs';
-import { listShops } from './catalogue.mjs';
+import { BUILTIN_SHOPS, listShops } from './catalogue.mjs';
+export { BUILTIN_SHOPS };           // the catalogues that ship with the app (catalogue.mjs), which GET /api/shops lists
 
 const MAX_DOC = 350 * 1024;              // DynamoDB items are at most 400 KB
 const MAX_SUMMARY = 4 * 1024;
@@ -83,12 +76,6 @@ const ASK_MINUTES = 30, LEDGER_DAYS = 400, ASK_ID = /^[0-9a-f]{16}$/;
 export const DESIGN_PICTURES = 3, MAX_PICTURE = 700 * 1024;
 const PICTURE_URL = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
 
-/* Catalogues that ship with the app (read-only, so they cost nothing to store). Kobo Paint is provisional: a stand-in
-   brand for wall paint, linking to Amazon. Bruguer and Titanlux are the brands' colour charts, PROA its enamels in RAL
-   colours, and d-c-fix and Vénilia their adhesive films, kept compact as ranges of colours (docs/CATALOG.md); the app turns each
-   colour into a product. */
-export const BUILTIN_SHOPS = [['ikea-es', ikea], ['servei-estacio', serveiEstacio], ['kobo-paint', koboPaint], ['bruguer', bruguer], ['titanlux', titanlux], ['proa', proa], ['dc-fix', dcFix], ['venilia', venilia]]
-  .map(([id, doc]) => ({ id, doc: JSON.stringify(doc) }));
 /* Kobo's own settings, one document each, which everyone reads and only admins write. affiliates: the affiliate programmes
    whose tracking the app adds to links to each shop's website (Settings, in the app). structures: how the products of catalogues
    Kobo copied in (IKEA's) open, by product ref (src/catalog.js, cleanStructures), set from a product's 3D view. */
@@ -174,9 +161,10 @@ export function cleanMaker(d, allowed) {
    mail({ to, subject, text }): sends one plain-text email (none: Kobo sends none); adminEmail: where admins are told a maker waits;
    site: the app's address, for the links in emails. llm(messages) -> { text, model }: asks the model behind Describe it (design.mjs;
    none: the route says it's off). A piece's pictures (pictures.mjs; either missing: adding one says it's off): moderate(key) ->
-   { labels, faces } as readCheck gives them, for the upload at key; store: { copy(from, to), del(key) } on the uploads' keys. */
+   { labels, faces } as readCheck gives them, for the upload at key; store: { copy(from, to), del(key) } on the uploads' keys.
+   reindex(): starts the search index's run after a shop is saved (search.mjs; none: search is off), without waiting for it. */
 export function makeHandler({ db, presign, table, now = () => Date.now(), builtinShops = BUILTIN_SHOPS, mail = null, adminEmail = '', site = '', llm = null,
-  moderate = null, store = null }) {
+  moderate = null, store = null, reindex = null }) {
   const json = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }, body: JSON.stringify(body) });
   const fail = (statusCode, message) => json(statusCode, { error: message });
   const who = (ev) => {
@@ -805,6 +793,8 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
           const b = readBody(ev), doc = b && docString(b.doc);
           if (!doc) return fail(400, 'The shop is missing or too big');
           await db.send(new PutCommand({ TableName: table, Item: { PK: `SHOP#${id}`, SK: 'SHOP', GSI1PK: 'SHOPS', GSI1SK: id, id, owner: id === u.sub ? u.sub : 'kobo', editedBy: u.sub, doc, updatedAt: now() } }));
+          // the search index catches up on its own (search.mjs); if it can't be told, the daily run does
+          if (reindex) await Promise.resolve().then(reindex).catch((e) => console.log(JSON.stringify({ reindex: { error: String((e && e.name) || 'Error').slice(0, 60) } })));
           return json(200, { ok: true });
         }
         case 'PUT /api/settings/{id}': {
@@ -1061,9 +1051,10 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
   };
 }
 
-/* Every route the API answers: the stack adds them to the HTTP API (signed-in ones behind Cognito), and the dev server matches them. */
+/* Every route the API answers: the stack adds them to the HTTP API (signed-in ones behind Cognito), and the dev server matches them.
+   A fourth field names another function that answers it (search: search.mjs, only on the `search` switch). */
 export const ROUTES = [
-  ['GET', '/api/homes'], ['GET', '/api/homes/{owner}/{id}'], ['GET', '/api/shops'], ['GET', '/api/settings/{id}'],
+  ['GET', '/api/homes'], ['GET', '/api/homes/{owner}/{id}'], ['GET', '/api/shops'], ['GET', '/api/settings/{id}'], ['GET', '/api/search', false, 'search'],
   ['GET', '/api/pieces'], ['GET', '/api/pieces/{owner}/{id}'],
   ['PUT', '/api/homes/{id}', true], ['DELETE', '/api/homes/{owner}/{id}', true],
   ['PUT', '/api/pieces/{id}', true], ['DELETE', '/api/pieces/{owner}/{id}', true],
@@ -1088,7 +1079,15 @@ export const ROUTES = [
 
 /* In Lambda: the real clients, configured from the environment. Email goes through SES when the stack set MAIL_FROM (infra/README.md,
    "Email"); its client is the Lambda runtime's own copy of the SDK, loaded on the first email (the bundle leaves it out). */
-let real = null, sesv2 = null, designKey = null, rekognition = null;
+let real = null, sesv2 = null, designKey = null, rekognition = null, lambdaApi = null;
+/* The search index's run (search.mjs, IndexFn, which the stack names in INDEX_FN when search is on), started and not waited for:
+   Lambda queues the event and answers at once. Its client is the runtime's copy, like SES's, loaded on the first shop saved. The
+   SDK sets no time limit, so this sets one, short: the shop is already saved, and the daily run catches up. */
+const reindex = async () => {
+  if (!lambdaApi) { const sdk = await import('@aws-sdk/client-lambda'); lambdaApi = { client: new sdk.LambdaClient({}), Invoke: sdk.InvokeCommand }; }
+  await lambdaApi.client.send(new lambdaApi.Invoke({ FunctionName: process.env.INDEX_FN, InvocationType: 'Event', Payload: new TextEncoder().encode('{"source":"shop"}') }),
+    { abortSignal: AbortSignal.timeout(3000) });
+};
 // Describe it's DeepSeek key, read once from Parameter Store (a SecureString the stack names; infra/README.md, "Describe it")
 const ssmKey = async () => {
   if (!designKey) {
@@ -1122,6 +1121,7 @@ export const handler = async (ev) => {
       },
       mail: process.env.MAIL_FROM ? sendMail : null, adminEmail: process.env.ADMIN_EMAIL || '', site: process.env.SITE_URL || '',
       llm: process.env.DESIGN_KEY_PARAM ? chatLlm({ key: ssmKey, model: process.env.DESIGN_MODEL || 'deepseek-flash' }) : null,
+      reindex: process.env.INDEX_FN ? reindex : null,
       db: DynamoDBDocumentClient.from(new DynamoDBClient({})),
       table: process.env.TABLE,
       presign: ({ key, type, max = MAX_UPLOAD }) => createPresignedPost(s3, {

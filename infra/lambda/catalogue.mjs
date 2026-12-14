@@ -4,6 +4,21 @@
    only what a product's ref and the words it's found by need. A product the app would give a random id (its own isn't a plain
    one) is left out: no ref from here could ever match it. infra/test/catalogue.test.mjs holds this equal to the app's own list
    for every built-in catalogue. */
+import ikea from '../../src/data/ikea-es.json' with { type: 'json' };
+import serveiEstacio from '../../src/data/servei-estacio.json' with { type: 'json' };
+import koboPaint from '../../src/data/kobo-paint.json' with { type: 'json' };
+import bruguer from '../../src/data/bruguer.json' with { type: 'json' };
+import titanlux from '../../src/data/titanlux.json' with { type: 'json' };
+import proa from '../../src/data/proa.json' with { type: 'json' };
+import dcFix from '../../src/data/dc-fix.json' with { type: 'json' };
+import venilia from '../../src/data/venilia.json' with { type: 'json' };
+
+/* Catalogues that ship with the app (read-only, so they cost nothing to store). Kobo Paint is provisional: a stand-in
+   brand for wall paint, linking to Amazon. Bruguer and Titanlux are the brands' colour charts, PROA its enamels in RAL
+   colours, and d-c-fix and Vénilia their adhesive films, kept compact as ranges of colours (docs/CATALOG.md); the app turns each
+   colour into a product. */
+export const BUILTIN_SHOPS = [['ikea-es', ikea], ['servei-estacio', serveiEstacio], ['kobo-paint', koboPaint], ['bruguer', bruguer], ['titanlux', titanlux], ['proa', proa], ['dc-fix', dcFix], ['venilia', venilia]]
+  .map(([id, doc]) => ({ id, doc: JSON.stringify(doc) }));
 
 /* The shops, as GET /api/shops sends them: the built-in catalogues, unless a stored shop has the same id, then every stored one.
    query(input, max): the API's paged Query (queryAll), so this reads what the route reads. */
@@ -18,9 +33,12 @@ const str = (v, max, d = '') => (typeof v === 'string' ? v.slice(0, max) : d);
 const num = (v, lo, hi, d) => (typeof v === 'number' && isFinite(v) && v >= lo && v <= hi ? v : d);
 const HEX = /^#[0-9a-f]{6}$/i, ID = /^[\w-]{1,40}$/, RANGE_ID = /^[a-z][\w-]{0,15}$/, COLOUR_ID = /^[\w-]{1,30}$/, SPEC_KEY = /^[a-z][\w-]{0,30}$/;
 const MAX_CHARTED = 4000, VARIANTS_MAX = 60, RANGE_TYPES = ['paint', 'fabric', 'film'];
-/* What can be placed in a room (engine.js, KINDS) and the materials (app-data.js, MATERIALS): the app's product types (TYPES). */
-export const PLACED = ['sofa', 'bed', 'cot', 'wardrobe', 'dresser', 'bookcase', 'table', 'chair', 'lamp', 'rug', 'plant', 'box'];
-export const MATERIAL_TYPES = ['wallpaper', 'paint', 'moulding', 'flooring', 'board', 'fabric', 'film'];
+/* What can be placed in a room (engine.js, KINDS) and the materials (app-data.js, MATERIALS), by their English names: the app's
+   product types (TYPES). infra/test/catalogue.test.mjs holds them equal to the app's. */
+export const KIND_NAMES = { sofa: 'Sofa or armchair', bed: 'Bed', cot: 'Cot', wardrobe: 'Wardrobe', dresser: 'Chest of drawers',
+  bookcase: 'Shelves or bookcase', table: 'Table or desk', chair: 'Chair', lamp: 'Floor lamp', rug: 'Rug', plant: 'Plant', box: 'Other (box shape)' };
+export const MATERIAL_NAMES = { wallpaper: 'Wallpaper', paint: 'Paint', moulding: 'Moulding', flooring: 'Flooring', board: 'Boards', fabric: 'Fabric', film: 'Adhesive film' };
+export const PLACED = Object.keys(KIND_NAMES), MATERIAL_TYPES = Object.keys(MATERIAL_NAMES);
 const TYPE_IDS = new Set([...PLACED, ...MATERIAL_TYPES]), STYLES = new Set(['cover', 'colour', 'frame', 'finish']);
 const has = (set, k) => typeof k === 'string' && set.has(k);
 

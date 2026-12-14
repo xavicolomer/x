@@ -22,10 +22,16 @@ import * as budgets from 'aws-cdk-lib/aws-budgets';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as ses from 'aws-cdk-lib/aws-ses';
 import * as sesActions from 'aws-cdk-lib/aws-ses-actions';
+import * as events from 'aws-cdk-lib/aws-events';
+import * as eventTargets from 'aws-cdk-lib/aws-events-targets';
 import { AwsCustomResource, AwsCustomResourcePolicy, PhysicalResourceId } from 'aws-cdk-lib/custom-resources';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { ROUTES } from '../lambda/api.mjs';
+import { BUILTIN_SHOPS } from '../lambda/catalogue.mjs';
+import { TITAN, SEARCH_DIMS } from '../lambda/search.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -79,9 +85,10 @@ export class KoboStack extends Stack {
       // 29 s: Describe it waits up to 25 s for DeepSeek (lambda/design.mjs); the HTTP API gives up at 30 s, CloudFront too
       timeout: Duration.seconds(29),
       environment: { TABLE: table.tableName, BUCKET: uploads.bucketName },
-      // bundle the SDK too: no surprises from the runtime's copy. SES's and SSM's clients are the exceptions: only emails use the
-      // first (api.mjs, sendMail), only Describe it's key the second (api.mjs, ssmKey), only a piece's pictures the third (api.mjs, moderate)
-      bundling: { minify: true, target: 'node22', sourceMap: false, externalModules: ['@aws-sdk/client-sesv2', '@aws-sdk/client-ssm', '@aws-sdk/client-rekognition'] },
+      // bundle the SDK too: no surprises from the runtime's copy. SES's, SSM's, Rekognition's and Lambda's clients are the exceptions:
+      // only emails use the first (api.mjs, sendMail), only Describe it's key the second (api.mjs, ssmKey), only a piece's pictures the
+      // third (api.mjs, moderate), only a saved shop the fourth (api.mjs, reindex: the search index's run)
+      bundling: { minify: true, target: 'node22', sourceMap: false, externalModules: ['@aws-sdk/client-sesv2', '@aws-sdk/client-ssm', '@aws-sdk/client-rekognition', '@aws-sdk/client-lambda'] },
       logGroup: new logs.LogGroup(this, 'ApiLogs', { retention: logs.RetentionDays.ONE_WEEK, removalPolicy: RemovalPolicy.DESTROY }),
     });
     table.grantReadWriteData(fn);
@@ -105,8 +112,49 @@ export class KoboStack extends Stack {
         conditions: { StringEquals: { 'kms:ViaService': `ssm.${this.region}.amazonaws.com` } } }));
     }
 
+    // ----- search by meaning (optional, `search` in cdk.json; lambda/search.mjs): Amazon's embeddings model on Bedrock in this region,
+    // paid per word embedded, and two small Lambdas: SearchFn answers GET /api/search, IndexFn keeps the index (the uploads bucket's
+    // private search/) up to date. Off, the app searches by keywords only, as it does offline. infra/README.md, "Search". -----
+    const searchOn = String(ctx('search', 'false')) === 'true';
+    let searchFn = null;
+    if (searchOn) {
+      const model = String(ctx('searchModel', TITAN)), dims = Number(ctx('searchDims', SEARCH_DIMS));
+      const searchProps = (name, handler, more) => ({ entry: join(here, '..', 'lambda', 'search.mjs'), handler,
+        runtime: lambda.Runtime.NODEJS_22_X, architecture: lambda.Architecture.ARM_64,
+        environment: { TABLE: table.tableName, BUCKET: uploads.bucketName, SEARCH_MODEL: model, SEARCH_DIMS: String(dims) },
+        bundling: { minify: true, target: 'node22', sourceMap: false, externalModules: [] },     // the SDK bundled, as ApiFn's is
+        logGroup: new logs.LogGroup(this, `${name}Logs`, { retention: logs.RetentionDays.ONE_WEEK, removalPolicy: RemovalPolicy.DESTROY }), ...more });
+      // a search holds the index in memory (about 3.5 MB at 512 numbers a product) and weighs every product; memory buys CPU too
+      searchFn = new NodejsFunction(this, 'SearchFn', searchProps('Search', 'handler', { memorySize: 512, timeout: Duration.seconds(10) }));
+      // the index run: one at a time (more runs queue), patient with the model's throttling
+      const indexFn = new NodejsFunction(this, 'IndexFn', searchProps('Index', 'indexHandler', { memorySize: 512, timeout: Duration.minutes(10), reservedConcurrentExecutions: 1 }));
+      const invokeModel = new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: [`arn:aws:bedrock:${this.region}::foundation-model/${model}`] });
+      searchFn.addToRolePolicy(invokeModel);
+      indexFn.addToRolePolicy(invokeModel);
+      searchFn.addToRolePolicy(new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: [uploads.arnForObjects('search/*')] }));
+      indexFn.addToRolePolicy(new iam.PolicyStatement({ actions: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject'], resources: [uploads.arnForObjects('search/*')] }));
+      indexFn.addToRolePolicy(new iam.PolicyStatement({ actions: ['s3:ListBucket'], resources: [uploads.bucketArn], conditions: { StringLike: { 's3:prefix': ['search/*'] } } }));
+      // the words' numbers (QVEC#) and nothing else of the table's; the index run reads the shops as GET /api/shops does
+      searchFn.addToRolePolicy(new iam.PolicyStatement({ actions: ['dynamodb:GetItem', 'dynamodb:PutItem'], resources: [table.tableArn],
+        conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['QVEC#*'] } } }));
+      indexFn.addToRolePolicy(new iam.PolicyStatement({ actions: ['dynamodb:Query'], resources: [`${table.tableArn}/index/GSI1`] }));
+      // the index runs after a shop is saved (api.mjs, reindex), once a day, and on a deploy that changes what it's made from: the
+      // built-in catalogues, the code that reads them and turns them into text, the model or its size (the fingerprint)
+      indexFn.grantInvoke(fn);
+      fn.addEnvironment('INDEX_FN', indexFn.functionName);
+      new events.Rule(this, 'SearchDaily', { description: 'Kobo search: the index catches up once a day', schedule: events.Schedule.rate(Duration.days(1)),
+        targets: [new eventTargets.LambdaFunction(indexFn, { retryAttempts: 2 })] });
+      const fingerprint = createHash('sha256').update([model, dims, ...BUILTIN_SHOPS.map(s => `${s.id}\n${s.doc}`),
+        ...['search.mjs', 'catalogue.mjs'].map(f => readFileSync(join(here, '..', 'lambda', f), 'utf8').replace(/\r\n/g, '\n'))].join('\n')).digest('hex').slice(0, 16);
+      const runIndex = { service: 'Lambda', action: 'invoke', physicalResourceId: PhysicalResourceId.of('kobo-search-index'),
+        parameters: { FunctionName: indexFn.functionName, InvocationType: 'Event', Payload: JSON.stringify({ source: 'deploy', fingerprint }) } };
+      new AwsCustomResource(this, 'SearchIndexOnDeploy', { onCreate: runIndex, onUpdate: runIndex, installLatestAwsSdk: false,
+        policy: AwsCustomResourcePolicy.fromStatements([new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [indexFn.functionArn] })]),
+        logGroup: new logs.LogGroup(this, 'SearchIndexOnDeployLogs', { retention: logs.RetentionDays.ONE_WEEK, removalPolicy: RemovalPolicy.DESTROY }) });
+    }
+
     const api = new apigw.HttpApi(this, 'Api', { createDefaultStage: false });
-    new apigw.HttpStage(this, 'Stage', { httpApi: api, stageName: '$default', autoDeploy: true,
+    const stage = new apigw.HttpStage(this, 'Stage', { httpApi: api, stageName: '$default', autoDeploy: true,
       throttle: { rateLimit: Number(ctx('rateLimit', 10)), burstLimit: Number(ctx('burstLimit', 20)) } });   // caps runaway costs
 
     // ----- delivery: CloudFront in front of everything (cheapest price class: Europe and North America) -----
@@ -114,6 +162,7 @@ export class KoboStack extends Stack {
     // working, sign-in included; browsers keep sign-ins and saved data per address, so the two don't share them.
     const siteDomain = props.domain || '';
     const apiDomain = Fn.select(2, Fn.split('/', api.apiEndpoint));
+    const toApi = { origin: new origins.HttpOrigin(apiDomain), viewerProtocolPolicy: cf.ViewerProtocolPolicy.REDIRECT_TO_HTTPS };
     const dist = new cf.Distribution(this, 'Cdn', {
       ...(siteDomain ? { domainNames: [siteDomain], certificate: props.certificate } : {}),
       priceClass: cf.PriceClass.PRICE_CLASS_100,
@@ -124,8 +173,13 @@ export class KoboStack extends Stack {
       additionalBehaviors: {
         '/_blob/*': { origin: origins.S3BucketOrigin.withOriginAccessControl(uploads), viewerProtocolPolicy: cf.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
           cachePolicy: cf.CachePolicy.CACHING_OPTIMIZED },          // uploads never change: their names are random ids
-        '/api/*': { origin: new origins.HttpOrigin(apiDomain), viewerProtocolPolicy: cf.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-          allowedMethods: cf.AllowedMethods.ALLOW_ALL, cachePolicy: cf.CachePolicy.CACHING_DISABLED,
+        // search (before /api/*, which it would otherwise match): the same words from anyone answered here for 10 minutes, keyed on the
+        // words alone, with no cookies or headers, so nothing of who asked reaches the function or the key
+        ...(searchOn ? { '/api/search': { ...toApi, allowedMethods: cf.AllowedMethods.ALLOW_GET_HEAD, compress: true,
+          cachePolicy: new cf.CachePolicy(this, 'SearchCache', { comment: 'Kobo search: the same words, 10 minutes',
+            queryStringBehavior: cf.CacheQueryStringBehavior.allowList('q'), headerBehavior: cf.CacheHeaderBehavior.none(), cookieBehavior: cf.CacheCookieBehavior.none(),
+            minTtl: Duration.seconds(0), defaultTtl: Duration.minutes(10), maxTtl: Duration.minutes(10), enableAcceptEncodingGzip: true, enableAcceptEncodingBrotli: true }) } } : {}),
+        '/api/*': { ...toApi, allowedMethods: cf.AllowedMethods.ALLOW_ALL, cachePolicy: cf.CachePolicy.CACHING_DISABLED,
           originRequestPolicy: cf.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER },
       },
     });
@@ -174,8 +228,19 @@ export class KoboStack extends Stack {
     // policy limit at about 50 routes
     const integration = new HttpLambdaIntegration('ApiIntegration', fn, { scopePermissionToRoute: false });
     const authorizer = new HttpJwtAuthorizer('Jwt', `https://cognito-idp.${this.region}.amazonaws.com/${pool.userPoolId}`, { jwtAudience: [client.userPoolClientId] });
-    // the API's own list (lambda/api.mjs, ROUTES), so the two can't drift apart; signed-in ones go through Cognito
-    for (const [method, path, auth] of ROUTES) api.addRoutes({ path, methods: [apigw.HttpMethod[method]], integration, ...(auth ? { authorizer } : {}) });
+    // the API's own list (lambda/api.mjs, ROUTES), so the two can't drift apart; signed-in ones go through Cognito. A route another
+    // function answers (its fourth field) is added only when that function is on.
+    const others = { search: searchFn && new HttpLambdaIntegration('SearchIntegration', searchFn) };
+    for (const [method, path, auth, other] of ROUTES) {
+      if (other && !others[other]) continue;
+      const routes = api.addRoutes({ path, methods: [apigw.HttpMethod[method]], integration: other ? others[other] : integration, ...(auth ? { authorizer } : {}) });
+      if (other === 'search') {
+        // its own rate, so typing in a search box can't use up the rest of the API's (saves'); the stage needs the route first
+        stage.node.defaultChild.addPropertyOverride('RouteSettings', { [`${method} ${path}`]: {
+          ThrottlingRateLimit: Number(ctx('searchRate', 10)), ThrottlingBurstLimit: Number(ctx('searchBurst', 20)) } });
+        stage.node.addDependency(...routes);
+      }
+    }
 
     // ----- email (optional): `email` in cdk.json, an address at the zone, is Kobo's own. The API sends from it through SES (makers
     // hear about their applications, admins about makers waiting), and with `emailForward`, passed at deploy like budgetEmail so it
@@ -244,8 +309,9 @@ export class KoboStack extends Stack {
         s3deploy.Source.jsonData('config.json', { apiBase: '/api', region: this.region, userPoolId: pool.userPoolId, clientId: client.userPoolClientId, authDomain: domain.baseUrl(),
           // Google Analytics 4's measurement id (gaId in cdk.json): the app asks before loading it, and without one it never does
           ...(/^G-[A-Z0-9]{4,16}$/.test(String(ctx('gaId', ''))) ? { gaId: String(ctx('gaId', '')) } : {}),
-          ...(email ? { contact: email } : {}),
-          ...(String(ctx('design', 'false')) === 'true' ? { design: true } : {}) })],     // Describe it is on: the app shows it              // Kobo's address, where the app says to write
+          ...(email ? { contact: email } : {}),                                       // Kobo's address, where the app says to write
+          ...(String(ctx('design', 'false')) === 'true' ? { design: true } : {}),     // Describe it is on: the app shows it
+          ...(searchOn ? { search: true } : {}) })],                                  // search by meaning is on: the app asks GET /api/search too
       distribution: dist, distributionPaths: ['/*'],
     });
     siteDeploy.node.addDependency(assets);                   // the new page only once the files it fetches are there

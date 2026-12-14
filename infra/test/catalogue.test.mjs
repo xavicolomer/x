@@ -3,7 +3,7 @@
    by the same refs, in the same order, with the same words to be found by. The search index (search.mjs) is made from it. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { listShops, catalogueItems } from '../lambda/catalogue.mjs';
+import { listShops, catalogueItems, KIND_NAMES, MATERIAL_NAMES } from '../lambda/catalogue.mjs';
 import { BUILTIN_SHOPS } from '../lambda/api.mjs';
 import { logic } from './logic-vm.mjs';
 
@@ -84,6 +84,11 @@ test('vendors\' shops in both formats give what the app lists, odd entries inclu
   // the built-in catalogues back, for the tests after this one
   S.shops.clear();
   L.shops();
+});
+
+test('the kinds and materials are the app\'s, by the same English names', () => {
+  assert.deepEqual(KIND_NAMES, { ...L.get('KINDS') });
+  assert.deepEqual(MATERIAL_NAMES, { ...L.get('MATERIALS') });
 });
 
 test('a shop that won\'t read is left out, the others kept', () => {
