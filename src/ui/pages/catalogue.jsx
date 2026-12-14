@@ -237,8 +237,6 @@ function RalStandIn({ s, same = false }) {
     </Typography>
   );
 }
-/* What search reads of a paint's RAL: "RAL 7035" and "RAL7035", so either finds it. */
-const ralWords = (p) => (p.ral ? `RAL ${p.ral.code} RAL${p.ral.code}` : '');
 /* A product's 3D view address (#make=…: GuideHost, guide/assembly.jsx): basic:<id> is basic/<id>, shop:<shop>:<id> is <shop>/<id>. Every
    piece of furniture has one: How it's made for the ones Kobo takes apart, a view to look at (and open) for the others. */
 const catMakeRoute = (p) => (p.ref.startsWith('basic:') ? 'basic/' + p.ref.slice(6) : p.ref.startsWith('shop:') ? p.ref.slice(5).replace(':', '/') : '');
@@ -417,10 +415,11 @@ function CataloguePage({ route }) {
   const filtersOn = furnFilterOn(catSel.group), filtSet = filtersOn && furnFilterSet(f);
   const everything = useMemo(() => allProducts(), [v]);
   const pool = useMemo(() => everything.filter(p => placeable(p) && inGroup(p, sel)), [everything, catSel.group, catSel.kind]);
-  /* A search that names a RAL code ("ral 7016") lists the paints that are that RAL first, then the ones only near it. */
+  /* The search's words, best first (keywordSearch, fits.js). One that names a RAL code ("ral 7016") lists the paints that are that
+     RAL first, then the ones only near it. */
   const all = useMemo(() => {
-    const list = everything.filter(p => inGroup(p, sel) && (catSel.group !== 'paint' || catSel.fam === 'all' || (p.kind === 'paint' && paintFam(p) === catSel.fam))
-      && (!q || searchText([p.name, p.shop, p.line, p.paint && p.paint.code, ralWords(p)].join(' ')).includes(q)) && furnFilterOk(p, catSel.group, f));
+    const list = keywordSearch(everything.filter(p => inGroup(p, sel) && (catSel.group !== 'paint' || catSel.fam === 'all' || (p.kind === 'paint' && paintFam(p) === catSel.fam))
+      && furnFilterOk(p, catSel.group, f)), q);
     const code = (q.match(/\bral\s*(\d{4})\b/) || [])[1], is = (p) => (p.ral && p.ral.exact && p.ral.code === code ? 1 : 0);
     return code ? list.sort((x, y) => is(y) - is(x)) : list;
   }, [everything, catSel.group, catSel.kind, catSel.fam, q, catSel.filt.make, catSel.filt.colour, catSel.filt.price, catSel.filt.shop, catSel.filt.fit.w, catSel.filt.fit.d, catSel.filt.fit.h]);

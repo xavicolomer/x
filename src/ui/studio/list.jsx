@@ -178,7 +178,7 @@ function PickFurnitureDialog({ opts, close }) {
   const placed = useMemo(() => GROUPS.filter(([, , ks]) => ks.every(k => KINDS[k])), []);       // what goes in a room: furniture, lights, decoration
   const pool = useMemo(() => allProducts().filter(p => placeable(p) && (!space || fitsIn(p, space))), [space]);
   const list = useMemo(() => {
-    const t = searchText(q.trim()), out = pool.filter(p => inGroup(p, sel) && furnMatch(p, filt) && (!t || searchText(p.name + ' ' + p.shop).includes(t)));
+    const out = keywordSearch(pool.filter(p => inGroup(p, sel) && furnMatch(p, filt)), q);
     if (space) out.sort((a, b) => spaceUse(b, space) - spaceUse(a, space));
     return out;
   }, [pool, sel, q, filt, space]);

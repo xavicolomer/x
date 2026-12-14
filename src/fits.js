@@ -349,6 +349,80 @@ function pieceRole(p) {
   const n = searchText(p.name), r = FIND_ROLES.find(x => x.kinds.includes(p.kind) && x.re.test(n));
   return r ? r.id : null;
 }
+
+/* ---------- Searching by keywords ----------
+   What the search boxes (the Catalogue, Add furniture, the pickers) match, with no AI (the owner, 14 December 2026: "search should
+   not require ai"): each word on its own, as searchText leaves it, and every word somewhere in what the product is. A word matches a
+   whole word or the start of one ("comod" finds "cómoda"), with a final s, or es after a consonant, also tried off ("drawers",
+   "sillones"); inside a word of the name too ("lax" finds KALLAX), as the boxes always matched. Letters and numbers side by side are
+   words apart ("RAL7016", "140x200"). Little words (SEARCH_STOP) are left out unless they're all there is. Beyond its own words, a
+   product is what it's for in English (its role's name, FIND_ROLES, else its kind's, kindName), its colour family in English and
+   Spanish (FAMILY_WORDS, from its colour: furnFam, paintFam), its RAL, the numbers of its description (IKEA's is its size,
+   "140x200 cm": its words would make a colour chart's whole range match "matt"); more broadly its kind (a bedside table is a dresser,
+   whose kind is called Chest of drawers) and group; and what else it comes in (its other variants' names and colours). A word scores
+   in each of those it's found in, the name most, then what it's for, its kind, what it comes in (SEARCH_SCORE: "table" is a dining
+   table's role and kind, a bedside table's role only); ties keep the list's order. */
+const SEARCH_STOP = new Set(['a', 'an', 'the', 'of', 'for', 'to', 'in', 'on', 'and', 'or', 'with', 'x', 'de', 'del', 'el', 'la', 'los', 'las', 'un', 'una', 'y', 'o', 'en', 'con', 'para']);
+const FAMILY_WORDS = { white: 'white blanco blanca', grey: 'grey gray black gris negro negra', neutral: 'beige beis brown marron', yellow: 'yellow amarillo amarilla',
+  orange: 'orange naranja', red: 'red rojo roja', pink: 'pink rosa', purple: 'purple violet lilac morado morada lila violeta', blue: 'blue azul', green: 'green verde' };
+/* A word's score in each part: a whole word, or the start of one, in the name, in what it's for and its own facts, in its kind, in
+   what else it comes in; and inside a word of the name. A name's whole word outscores the rest together (a word is never in a kind
+   and what a product comes in both), so what the cards say comes first. */
+const SEARCH_SCORE = [['name', 12, 8], ['own', 6, 5], ['kind', 4, 3], ['comes', 3, 2]], SEARCH_INSIDE = 2;
+const searchTokens = (s) => searchText(s).replace(/(\p{L})(?=\p{N})/gu, '$1 ').replace(/(\p{N})(?=\p{L})/gu, '$1 ').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+/* A product's words, each part as one string with a space either side (so " word " is a whole word, " wo" the start of one). Kept
+   per product: the shops' products stay the same objects until a shop changes (allProducts), and the boxes search on every key. */
+const searchHays = new WeakMap();
+function searchHay(p) {
+  if (searchHays.has(p)) return searchHays.get(p);
+  const k = p.kind, placed = placeable(p), hex = HEX.test(p.color || '');
+  const role = placed ? FIND_ROLES.find(r => r.id === pieceRole(p)) : null;
+  const fam = !hex ? null : placed ? furnFam(p) : ['paint', 'fabric', 'film'].includes(k) ? paintFam(p) : null;
+  const words = (xs) => ` ${xs.filter(Boolean).flatMap(searchTokens).join(' ')} `;
+  const h = {
+    name: words([p.name]),
+    own: words([role ? role.name : kindName(k), p.shop, p.line, p.material, ...['paint', 'film', 'fabric'].map(t => p[t] && p[t].code),
+      p.ral && `RAL ${p.ral.code} ${p.ral.name}`, FAMILY_WORDS[fam], ...(String(p.about || '').match(/\d+/g) || [])]),
+    kind: words([k, role && kindName(k), GROUPS.find(([id]) => id === groupOf(k))[1]]),
+    comes: words(Array.isArray(p.variants) && p.variants.length ? p.variants.filter(v => v !== variantNow(p))
+      .flatMap(v => [...(v.pick || []), v.design, placed && HEX.test(v.color || '') ? FAMILY_WORDS[furnFam({ color: v.color })] : '']) : []),
+  };
+  h.all = h.name + h.own + h.kind + h.comes;
+  searchHays.set(p, h);
+  return h;
+}
+/* A search's words, each with the forms it may take (as typed, and without a plural's s or es). */
+function searchQuery(q) {
+  const all = searchTokens(q), kept = all.filter(w => !SEARCH_STOP.has(w));
+  return (kept.length ? kept : all).map(w => [w, ...(w.length >= 4 && w.endsWith('s') ? [w.slice(0, -1)] : []), ...(w.length >= 5 && /[^aeiou]es$/.test(w) ? [w.slice(0, -2)] : [])]);
+}
+/* How well one word (its forms) matches a product's words: what it scores in each part it's in, for its best form; 0 when nowhere. */
+function searchScore(h, forms) {
+  let best = 0;
+  for (const w of forms) {
+    if (!h.all.includes(w)) continue;
+    let s = 0;
+    for (const [part, whole, start] of SEARCH_SCORE) s += h[part].includes(` ${w} `) ? whole : h[part].includes(` ${w}`) ? start : 0;
+    if (!h.name.includes(` ${w}`) && w.length >= 3 && h.name.includes(w)) s += SEARCH_INSIDE;
+    best = Math.max(best, s);
+  }
+  return best;
+}
+/* How well a product answers a search's words (searchQuery): every word must match somewhere, or 0. */
+function keywordScore(p, words) {
+  const h = searchHay(p);
+  let score = 0;
+  for (const forms of words) { const s = searchScore(h, forms); if (!s) return 0; score += s; }
+  return score;
+}
+/* The products of pool that answer q, best first: always a new list, the pool's own order when q has no words. */
+function keywordSearch(pool, q) {
+  const words = searchQuery(q);
+  if (!words.length) return pool.slice();
+  const hits = [];
+  pool.forEach((p, i) => { const s = keywordScore(p, words); if (s) hits.push([s, i, p]); });
+  return hits.sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(x => x[2]);
+}
 /* A bed's or a cot's mattress, as its shop names it ("140x200 cm", "Double bed 160 × 200"): { w, l } in cm, or null. */
 function mattressOf(p) {
   const m = /(\d{2,3})\s*[x×]\s*(\d{2,3})/.exec(`${p.about || ''} ${p.name || ''}`);

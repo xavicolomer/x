@@ -154,3 +154,68 @@ test('findProducts: with several spaces (a stretch of wall and its parts) each p
   }
   assert.ok(findProducts(pool, { role: 'sofa', space: deep }).items.every(x => x.box === 0), 'one space is box 0');
 });
+
+/* The search boxes' keywords (keywordSearch): each word on its own, with what Kobo knows a product is in English. Until 14 December
+   2026 the boxes matched the whole query as one piece of text, so "white chest of drawers" found none of IKEA España's (Spanish
+   names) and "sofa gris" no "sofá …, beis/gris". */
+const [keywordSearch] = ['keywordSearch'].map(L.get);
+const names = (q) => keywordSearch(pool, q).map(p => p.ref + '|' + (p.variant || ''));
+const hasFam = (p, fam) => furnFam(p) === fam || (p.variants || []).some(v => /^#[0-9a-f]{6}$/i.test(v.color || '') && furnFam({ color: v.color }) === fam);
+
+test('keywordSearch: “white chest of drawers” finds dressers white or coming in white: chests of drawers before any other dresser, white ones first', () => {
+  const hits = keywordSearch(pool, 'white chest of drawers'), chest = (p) => pieceRole(p) === 'chest';
+  assert.ok(hits.filter(p => p.shop === 'IKEA España').length >= 10, `IKEA’s, by their Spanish names (${hits.length})`);
+  assert.ok(hits.every(p => p.kind === 'dresser' && hasFam(p, 'white')));
+  const other = hits.findIndex(p => !chest(p)), white = hits.filter(p => chest(p) && furnFam(p) === 'white').length;
+  assert.ok(other >= 10 && hits.slice(other).every(p => !chest(p)), 'a bedside table or a TV bench, also a dresser (called Chest of drawers), after every chest');
+  assert.ok(white > 0 && hits.slice(0, white).every(p => chest(p) && furnFam(p) === 'white'), 'white ones before those that only come in white');
+});
+
+test('keywordSearch: “sofa gris” finds KIVIK in its beige and grey cover; “green sofa” only sofas that are green or come in green, a green one first', () => {
+  const gris = keywordSearch(pool, 'sofa gris');
+  assert.ok(gris.some(p => p.name === 'KIVIK sofá de 3 plazas, Tibbleby beis/gris'));
+  assert.ok(gris.every(p => p.kind === 'sofa'));
+  const green = keywordSearch(pool, 'green sofa');
+  assert.ok(green.length >= 3 && green.every(p => p.kind === 'sofa' && hasFam(p, 'green')));
+  assert.equal(furnFam(green[0]), 'green');
+});
+
+test('keywordSearch: a name comes first (“kallax”), and a word inside a name still finds it (“lax”), as the boxes always matched', () => {
+  const kallax = keywordSearch(pool, 'kallax');
+  assert.ok(kallax.length >= 5 && kallax.every(p => /^KALLAX\b/.test(p.name)));
+  const lax = new Set(names('lax'));
+  assert.ok(kallax.every(p => lax.has(p.ref + '|' + (p.variant || ''))));
+  const blanco = keywordSearch(pool, 'blanco').map(p => searchText(p.name).includes('blanco'));
+  assert.ok(blanco.indexOf(false) > blanco.lastIndexOf(true), 'every product named blanco before one that only comes in Blanco');
+});
+
+test('keywordSearch: accents, plurals, little words and letters beside numbers don’t matter', () => {
+  assert.deepEqual(names('cómodas'), names('comoda'));
+  assert.deepEqual(names('drawers'), names('drawer'));
+  assert.deepEqual(names('mesita de noche'), names('MESITA NOCHE'));
+  assert.deepEqual(names('ral7016'), names('RAL 7016'));
+  assert.deepEqual(names('140x200'), names('140 x 200'));
+  const sillon = pool.filter(p => searchText(p.name).includes('sillon')).map(p => p.ref), sillones = new Set(keywordSearch(pool, 'sillones').map(p => p.ref));
+  assert.ok(sillon.length > 2 && sillon.every(r => sillones.has(r)), 'sillones finds every sillón');
+  const beds = keywordSearch(pool, '140x200');
+  assert.ok(beds.length >= 5 && beds.every(p => p.kind === 'bed' && /140\s*[x×]\s*200/.test(`${p.name} ${p.about}`)), 'a size as the shop gives it');
+  assert.ok(keywordSearch(pool, 'de').length > 0, 'a little word alone is still searched');
+});
+
+test('keywordSearch: every product the boxes found by a word of its name, it finds too (each word of three letters or more in the catalogue)', () => {
+  const words = new Set();
+  for (const p of pool) for (const w of searchText(p.name).split(/[^\p{L}\p{N}]+/u)) if (w.length >= 3) words.add(w);
+  const missed = [];
+  for (const w of words) {
+    const found = new Set(keywordSearch(pool, w));
+    for (const p of pool) if (searchText(p.name).includes(w) && !found.has(p)) missed.push(`${w}: ${p.name}`);
+  }
+  assert.ok(words.size > 1000);
+  assert.deepEqual(missed, []);
+});
+
+test('keywordSearch: with no words, a copy of the list in its own order', () => {
+  const some = pool.slice(0, 50), out = keywordSearch(some, '  ');
+  assert.notEqual(out, some);
+  assert.deepEqual(out.map(p => p.ref), some.map(p => p.ref));
+});
