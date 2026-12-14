@@ -111,6 +111,17 @@ test('searchText: accents and case don’t matter, so “comoda” finds a cómo
   assert.ok(r.total > 5 && r.items.every(i => searchText(i.p.name).includes('comoda')));
 });
 
+test('findProducts: words match as the search boxes match them, so an English colour finds IKEA España\'s Spanish names, best first; among looks through what it\'s given, in its order', () => {
+  // no chest is named white, but the white ones answer "white": their own colour first, then those that come in white
+  assert.ok(!pool.some(p => pieceRole(p) === 'chest' && searchText(p.name).includes('white')));
+  const white = findProducts(pool, { role: 'chest', words: 'white', n: 6 });
+  assert.ok(white.total >= 6 && white.items.every(i => furnFam(i.p) === 'white'), plain(white.items.map(i => i.p.name)).join(', '));
+  // among: only those, in their order, through the same filters
+  const sofas = pool.filter(p => pieceRole(p) === 'sofa' && p.shop !== 'Kobo basics').slice(0, 5).reverse();      // basics come only when asked
+  assert.deepEqual(plain(findProducts(pool, { role: 'sofa', among: sofas }).items.map(i => i.p.ref)), plain(sofas.map(p => p.ref)));
+  assert.equal(findProducts(pool, { role: 'bed', among: sofas }).matched, 0);
+});
+
 test('findProducts: what it gives is that role, colour and price, fits the space back to the wall, fullest first, and never the same article twice', () => {
   const space = { w: 2.2, d: 1.0, h: 2.6, wall: true };
   const r = findProducts(pool, { role: 'sofa', colour: 'grey', maxPrice: 600, space });

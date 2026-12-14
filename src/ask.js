@@ -504,10 +504,21 @@ function askSpace(ctx, sp) {
   }
   return { space, spaceSaid, runs, short, limit: designLimit(limit) };
 }
-function askFind(ctx, a) {
-  const L = (m) => uLen(m, 'in'), { space, spaceSaid, runs } = askSpace(ctx, a.space);
-  const res = findProducts(allProducts(), { role: a.role, kind: a.kind, words: a.words, colour: a.colour, maxPrice: a.maxPrice, shop: a.shop, mattress: a.mattress,
-    space, spaces: runs && runs.map(x => ({ w: x.u1 - x.u0, d: x.dMax, h: x.hMax, wall: true })), sort: a.sort || (space ? 'fills' : undefined), n: a.n || 6 });
+/* A find (findProducts on the words as the search boxes match them). When no product has the words (another language, a word the
+   shop doesn't use: "oak" for IKEA España's "roble"), the products nearest them in meaning, with what's looked for (the site's
+   search, meaningSearch: no AI credit, and answered from the session's or CloudFront's copy when asked before), go through the same
+   role, colour, price, shop and space; offline, or with search off, nothing found is nothing found. */
+async function askFind(ctx, a) {
+  const L = (m) => uLen(m, 'in'), { space, spaceSaid, runs } = askSpace(ctx, a.space), pool = allProducts();
+  const q = { role: a.role, kind: a.kind, words: a.words, colour: a.colour, maxPrice: a.maxPrice, shop: a.shop, mattress: a.mattress,
+    space, spaces: runs && runs.map(x => ({ w: x.u1 - x.u0, d: x.dMax, h: x.hMax, wall: true })), sort: a.sort || (space ? 'fills' : undefined), n: a.n || 6 };
+  let res = findProducts(pool, q), byMeaning = false;
+  if (a.words && !res.matched) {
+    const role = a.role && FIND_ROLES.find(x => x.id === a.role), what = role ? role.name : a.kind ? kindName(a.kind) : '';
+    const among = meaningHits(pool, await meaningSearch(`${a.words} ${what}`.slice(0, SEARCH_MAX))).map(([p]) => p);
+    const alt = among.length ? findProducts(pool, { ...q, words: '', among }) : null;
+    if (alt && alt.matched) { res = alt; byMeaning = true; }
+  }
   // where along the wall a piece goes, when the stretch has parts: the part it was measured in
   const along = (x) => (runs && runs.length > 1 ? { along: `${L(runs[x.box].u0)} to ${L(runs[x.box].u1)} from the wall’s left end` } : {});
   const base = ctx.found.length;
@@ -515,14 +526,16 @@ function askFind(ctx, a) {
   const spare = (s) => (s ? ['w', 'd', 'h'].filter(k => isFinite(s[k])).map(k => `${L(Math.max(0, s[k]))} ${{ w: 'across', d: 'deep', h: 'up' }[k]}`).join(', ') : undefined);
   const over = (o) => ['w', 'd', 'h'].filter(k => o[k] > FIT_E).map(k => `${L(o[k])} too ${{ w: 'wide', d: 'deep', h: 'tall' }[k]}`).join(' and ');
   const price = (p) => (typeof p.price === 'number' ? euro(p.price) : 'no price');
-  const results = { act: 'find', for: askFor(a), ...(space ? { space: spaceSaid } : {}), found: res.total, items: res.items.map((x, i) => ({ n: base + i + 1, name: x.p.name,
+  const results = { act: 'find', for: askFor(a), ...(byMeaning ? { note: 'No product has those words: these are the nearest by what they mean' } : {}),
+    ...(space ? { space: spaceSaid } : {}), found: res.total, items: res.items.map((x, i) => ({ n: base + i + 1, name: x.p.name,
     shop: x.p.shop, size: uDims(x.p.w, x.p.d, x.p.h), price: price(x.p), ...(x.turned ? { turned: true } : {}), ...(space ? { spare: spare(x.spare) } : {}), ...along(x) })),
     ...(res.near.length ? { near: res.near.map(x => ({ name: x.p.name, shop: x.p.shop, size: uDims(x.p.w, x.p.d, x.p.h), price: price(x.p), over: over(x.over), ...along(x) })) } : {}) };
   // Kobo's own line stands in for a reply that didn't come, over the card that lists them: how many, and the nearest miss when none fit
   const said = res.items.length
-    ? `${askFor(a)}${space ? ` for ${spaceSaid}` : ''}: ${res.total} ${space ? 'fit' : 'found'}${res.total > res.items.length ? `, the first ${res.items.length} below` : ', below'}.`
+    ? `${askFor(a)}${space ? ` for ${spaceSaid}` : ''}: ${byMeaning ? 'no product has those words; by what they mean, ' : ''}${res.total} ${space ? 'fit' : 'found'}${res.total > res.items.length ? `, the first ${res.items.length} below` : ', below'}.`
     : `Nothing in the catalogue that’s ${askFor(a).toLowerCase()}${space ? ` fits ${spaceSaid}` : ' was found'}.${res.near.length ? ` The nearest, ${res.near[0].p.name}, is ${over(res.near[0].over)}.` : ''}`;
-  return { results, card: { kind: 'find', base, items: res.items.map(x => ({ ...x, run: runs ? runs[x.box] : null })), near: res.near, space: a.space || null, total: res.total }, said };
+  return { results, card: { kind: 'find', base, items: res.items.map(x => ({ ...x, run: runs ? runs[x.box] : null })), near: res.near, space: a.space || null, total: res.total,
+    ...(byMeaning ? { meaning: true } : {}) }, said };
 }
 /* Draws one of Kobo's cabinets for a space (Describe it's loop, designAsk) on this message's ask id and words, so it costs nothing
    more, in the rounds the message has left (ctx.most()); it ends the message: the draft's card says the rest. change: the draft this

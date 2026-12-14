@@ -162,14 +162,14 @@ test('ASK_RUN: a shop’s paint on the room’s walls is counted as the Shopping
   assert.ok(Math.abs(plan.area - (wallPartArea(bed, 'back', 0, bed.h, h.rooms) + wallPartArea(bed, 'left', 0, bed.h, h.rooms))) < 1e-9);
 });
 
-test('ASK_RUN: find gives what findProducts gives, numbered across one message, and pass takes a product by its number', () => {
+test('ASK_RUN: find gives what findProducts gives, numbered across one message, and pass takes a product by its number', async () => {
   const h = flat(), { ctx, facts } = setup(h), living = facts.rooms.find(r => r.name === 'Living room');
   const s = living.free.flatMap(x => [x, ...(x.within || [])]).filter(x => !x.within).sort((a, b) => (b.at[1] - b.at[0]) * b.d - (a.at[1] - a.at[0]) * a.d)[0];
-  const out = run(ctx, { act: 'find', role: 'sofa', colour: 'grey', maxPrice: 600, space: { stretch: s.id } });
+  const out = await run(ctx, { act: 'find', role: 'sofa', colour: 'grey', maxPrice: 600, space: { stretch: s.id } });
   const run0 = ctx.ids.get(s.id).run, want = findProducts(allProducts(), { role: 'sofa', colour: 'grey', maxPrice: 600, space: { w: run0.u1 - run0.u0, d: run0.dMax, h: run0.hMax, wall: true }, sort: 'fills', n: 6 });
   assert.deepEqual(plain(out.results.items.map(x => x.name)), plain(want.items.map(x => x.p.name)));
   assert.deepEqual(plain(out.results.items.map(x => x.n)), plain(want.items.map((_, i) => i + 1)));
-  const more = run(ctx, { act: 'find', role: 'bedside', n: 2 });
+  const more = await run(ctx, { act: 'find', role: 'bedside', n: 2 });
   assert.deepEqual(plain(more.results.items.map(x => x.n)), [want.items.length + 1, want.items.length + 2]);
   const p = run(ctx, { act: 'pass', opening: living.openings.find(o => o.kind === 'door').id, piece: { product: 1 } });
   assert.equal(p.results.piece, want.items[0].p.name);
@@ -181,16 +181,43 @@ test('ASK_RUN: find gives what findProducts gives, numbered across one message, 
   // card item with the part it was measured in (Place it puts it there)
   const front = living.free.find(x => x.wall === `${living.id}/front` && x.within), main = ctx.ids.get(front.id);
   assert.ok(main.parts.length === front.within.length);
-  const sofas = run(ctx, { act: 'find', role: 'sofa', space: { stretch: front.id } });
+  const sofas = await run(ctx, { act: 'find', role: 'sofa', space: { stretch: front.id } });
   assert.ok(sofas.card.items.length > 0, 'sofas in the deeper parts');
   for (const x of sofas.card.items) {
     assert.ok(x.run.dMax >= x.p.d - 1e-9 && x.run.u1 - x.run.u0 >= x.p.w - 1e-9, `${x.p.name} fits its part`);
     assert.ok(main.parts.includes(x.run) || x.run === main.run);
   }
   assert.ok(sofas.results.items.every(x => /from the wall’s left end$/.test(x.along)));
-  const none = run(ctx, { act: 'find', role: 'wardrobe', space: { w: 40, d: 30, h: 100 } });
+  const none = await run(ctx, { act: 'find', role: 'wardrobe', space: { w: 40, d: 30, h: 100 } });
   assert.equal(none.results.items.length, 0);
   assert.equal(none.results.near.length, 3);
+});
+
+test('ASK_RUN: words no product has are looked for by meaning (the site\'s search, asked once), through the same filters', async () => {
+  const h = flat(), { ctx } = setup(h), S = L.S, sent = [];
+  const roble = allProducts().filter(p => p.kind === 'wardrobe' && /roble/i.test(p.name)), cheapest = Math.min(...roble.map(p => p.price));
+  assert.ok(roble.length >= 2, 'IKEA has oak wardrobes');
+  // the nearest by meaning, as the site answers: a film and a paint first (no wardrobes), then the wardrobes, dearest first
+  const film = allProducts().find(p => p.kind === 'film' && /oak/i.test(p.name)), byPrice = [...roble].sort((a, b) => b.price - a.price);
+  S.cloud = { search: async (q) => { sent.push(q); return { v: 'v1', hits: [[film.ref, 0.6], ...byPrice.map((p, i) => [p.ref, 0.5 - i / 100])] }; } };
+  try {
+    const out = await run(ctx, { act: 'find', role: 'wardrobe', words: 'oak' });
+    assert.deepEqual(sent, ['oak wardrobe'], 'the words with what is looked for, as the search takes them');
+    assert.deepEqual(plain(out.results.items.map(x => x.name)), plain(byPrice.slice(0, 6).map(p => p.name)), 'the wardrobes only, in the search\'s order');
+    assert.match(out.results.note, /No product has those words/);
+    assert.ok(out.card.meaning && /by what they mean/.test(out.said), out.said);
+    // the same filters: only the cheapest pass a price no dearer; asked again, from the session's answer
+    const cheap = await run(ctx, { act: 'find', role: 'wardrobe', words: 'oak', maxPrice: cheapest });
+    assert.ok(cheap.results.items.length >= 1 && cheap.results.items.every(x => roble.find(p => p.name === x.name).price <= cheapest));
+    assert.equal(sent.length, 1, 'asked once');
+    // words a product has: no search
+    const white = await run(ctx, { act: 'find', role: 'wardrobe', words: 'blanco' });
+    assert.ok(white.results.items.length > 0 && !white.results.note && sent.length === 1);
+  } finally { delete S.cloud; }
+  // with search off: nothing found is nothing found
+  const off = await run(ctx, { act: 'find', role: 'wardrobe', words: 'oak' });
+  assert.equal(off.results.items.length, 0);
+  assert.ok(!off.results.note && /^Nothing in the catalogue/.test(off.said), off.said);
 });
 
 /* askKobo against a stand-in for the API: each answer in turn (an error is thrown; a function is given the body), and every body

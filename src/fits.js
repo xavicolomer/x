@@ -449,6 +449,29 @@ function searchBlend(words, meaning) {
   const seen = new Set(words);
   return [...words, ...meaning.map(([p]) => p).filter(p => !seen.has(p) && seen.add(p))];
 }
+/* The meaning search's answers this session, by the words as it takes them (meaningText): the last SEARCH_KEEP asked, the oldest
+   out first, so typing back and forth in a box, or Ask Kobo looking for what a box looked for, asks nothing. One that fails isn't
+   kept, so the next try asks again. */
+const SEARCH_KEEP = 100, searchAnswers = new Map();
+/* Whether words, as meaningText leaves them, may be searched by meaning: the site has search on (config.json's `search`,
+   S.cloud.search) and they're SEARCH_MIN to SEARCH_MAX characters. */
+const meaningCan = (key) => !!(S.cloud && S.cloud.search) && key.length >= SEARCH_MIN && key.length <= SEARCH_MAX;
+/* The meaning search's hits for the words ([[ref, score]], nearest first), when they can be searched so (meaningCan): the session's
+   answer, else the site's when the device is online; [] when they can't be, or the asking fails. */
+async function meaningSearch(q) {
+  const key = meaningText(q);
+  if (!meaningCan(key)) return [];
+  if (searchAnswers.has(key)) return searchAnswers.get(key);
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return [];
+  try {
+    const r = await S.cloud.search(key), hits = r && Array.isArray(r.hits) ? r.hits : [];
+    searchAnswers.set(key, hits);
+    if (searchAnswers.size > SEARCH_KEEP) searchAnswers.delete(searchAnswers.keys().next().value);
+    return hits;
+  } catch (e) {
+    return [];
+  }
+}
 /* A bed's or a cot's mattress, as its shop names it ("140x200 cm", "Double bed 160 × 200"): { w, l } in cm, or null. */
 function mattressOf(p) {
   const m = /(\d{2,3})\s*[x×]\s*(\d{2,3})/.exec(`${p.about || ''} ${p.name || ''}`);
@@ -475,15 +498,17 @@ function fitIn(p, s) {
   }
   return best;
 }
-/* Products that answer "a grey sofa under €500 for that wall". q: role (FIND_ROLES) or kind; words (all of them in its name, shop
-   or line, as searchText leaves them); colour (a family of PAINT_FAMILIES: a product with a variant in it comes as that variant);
-   maxPrice (€; a product with no price doesn't pass); shop (part of its shop's name); mattress (a bed's mattress width in cm, as
-   its shop gives it); space ({ w, d, h, wall }, wall true for a stretch it backs onto), or spaces (several such boxes, a stretch of
-   wall and its parts: each product is measured in the one it fills fullest, else the one it misses least, fitBest); sort: 'fills'
-   (fills its space most; with no space, the catalogue's own order) or 'price'; n (1 to 6); basics: Kobo's basics too (they're to
-   make, not to buy); all: every match, not n (furnish.js picks among them). Gives `items` (each { p, turned, spare, box }: box, the index of its space in spaces, 0 with one), `total`
-   (how many fit), `matched` (how many pass the rest, space aside) and, when none fits, `near`: the three that miss by least, each
-   with `over`, how much too big it is each way, and its box. */
+/* Products that answer "a grey sofa under €500 for that wall". q: role (FIND_ROLES) or kind; words (matched as the search boxes
+   match them, keywordSearch: each somewhere in what the product is, its name and line, what it's for in English, its colour's
+   family; the best matches first), or among (products to look through instead, in their order: the nearest by meaning, askFind);
+   colour (a family of PAINT_FAMILIES: a product with a variant in it comes as that variant); maxPrice (€; a product with no price
+   doesn't pass); shop (part of its shop's name); mattress (a bed's mattress width in cm, as its shop gives it); space ({ w, d, h,
+   wall }, wall true for a stretch it backs onto), or spaces (several such boxes, a stretch of wall and its parts: each product is
+   measured in the one it fills fullest, else the one it misses least, fitBest); sort: 'fills' (fills its space most; with no
+   space, the order of the words' matches, else the catalogue's own) or 'price'; n (1 to 6); basics: Kobo's basics too (they're to
+   make, not to buy); all: every match, not n (furnish.js picks among them). Gives `items` (each { p, turned, spare, box }: box,
+   the index of its space in spaces, 0 with one), `total` (how many fit), `matched` (how many pass the rest, space aside) and, when
+   none fits, `near`: the three that miss by least, each with `over`, how much too big it is each way, and its box. */
 function fitBest(p, boxes) {
   let best = null;
   boxes.forEach((s, box) => {
@@ -495,12 +520,13 @@ function fitBest(p, boxes) {
 function findProducts(pool, q) {
   const role = q.role ? FIND_ROLES.find(r => r.id === q.role) : null, kinds = role ? role.kinds : q.kind ? [q.kind] : null;
   const boxes = q.spaces && q.spaces.length ? q.spaces : q.space ? [q.space] : null;
-  const words = searchText(q.words).split(/\s+/).filter(Boolean), shop = searchText(q.shop).trim(), n = q.all ? Infinity : Math.max(1, Math.min(6, q.n || 6));
+  const shop = searchText(q.shop).trim(), n = q.all ? Infinity : Math.max(1, Math.min(6, q.n || 6));
   const all = [], own = new Set(pool.map(p => `${p.shopId}|${p.id}`));     // a variant that's also a product of its own comes as that product
-  pool.forEach((p0, order) => {
+  // what to look through, in its order: what the words match (best first), what a search by meaning gave, or the whole pool
+  const list = q.among || (q.words ? keywordSearch(pool, q.words) : pool);
+  list.forEach((p0, order) => {
     if (!placeable(p0) || p0.kind === SPACE_KIND || (!q.basics && p0.shop === 'Kobo basics') || (kinds && !kinds.includes(p0.kind)) || (role && pieceRole(p0) !== role.id)) return;
-    const text = searchText(`${p0.name} ${p0.shop || ''} ${p0.line || ''}`);
-    if (words.some(w => !text.includes(w)) || (shop && !searchText(p0.shop).includes(shop))) return;
+    if (shop && !searchText(p0.shop).includes(shop)) return;
     if (q.mattress) { const m = mattressOf(p0); if (!m || Math.abs(m.w - q.mattress) > 1) return; }
     const p = inFamily(p0, q.colour);
     if (!p || (p !== p0 && own.has(`${p0.shopId}|${p.variant}`)) || (q.maxPrice && !(p.price !== null && p.price !== undefined && p.price <= q.maxPrice))) return;

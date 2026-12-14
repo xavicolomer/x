@@ -141,6 +141,7 @@ function ChatFind({ c }) {
   const over = (o) => ['w', 'd', 'h'].filter(k => o[k] > FIT_E).map(k => `${L(o[k])} too ${{ w: 'wide', d: 'deep', h: 'tall' }[k]}`).join(' and ');
   return (
     <ChatBox title={c.items.length ? (c.total > c.items.length ? `${c.items.length} of ${c.total} that fit` : `${plural(c.items.length, 'that fits', 'that fit')}`) : 'Nothing fits'}>
+      {c.meaning && <Typography variant="caption" color="text.secondary">No product has those words: these are the nearest by what they mean</Typography>}
       {c.items.length > 0 && (
         <List disablePadding>
           {c.items.map((x, i) => <ChatProduct key={x.p.ref} n={c.base + i + 1} p={x.p} c={c} run={x.run} sub={x.spare && (c.space ? `Room to spare: ${spare(x.spare)}${x.turned ? ', turned' : ''}` : '')} />)}
