@@ -317,7 +317,7 @@ function awsRuntime(cfg) {
     // Describe it (src/design.js, designAsk) and Ask Kobo (src/ask.js, askKobo, chat): one round with the model through the API,
     // signed in, paid from the AI wallet (wallet: what's left this month and the last moves); only when the site has it on
     design: cfg.design === true ? { ask: (body) => api('POST', '/me/design', body), chat: (body) => api('POST', '/me/ask', body), wallet: () => api('GET', '/me/wallet') } : null,
-    // Search by meaning (infra/lambda/search.mjs; useSearch in ui/parts.jsx): the products nearest the words, { v, hits: [[ref,
+    // Search by meaning (infra/lambda/search.mjs; meaningSearch in fits.js): the products nearest the words, { v, hits: [[ref,
     // score]] }. The same for everyone, so it goes without the account, and CloudFront keeps each answer; only when the site has it on
     search: cfg.search === true ? async (words) => {
       const r = await fetch(`${base}/search?q=${encodeURIComponent(words)}`);

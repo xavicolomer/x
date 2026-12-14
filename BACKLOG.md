@@ -407,13 +407,13 @@ Roughly in the order the product needs them:
 - Ceilings: a room has a height but no ceiling finish, so Ask Kobo can't sum a ceiling's paint and says so.
 - Ask Kobo's own lines in the person's language: the model answers in theirs, Kobo's own lines in English (§4, "Ask Kobo").
 - **Search without the AI** (the owner, 14 December 2026: "search should not require ai but embeddings and maybe keyword
-  search"; the embeddings on AWS as a function, kept up to date and fast, with caching). Plan approved the same night.
-  Keywords are done: the boxes match each word on its own, in English or Spanish, with what Kobo knows a product is (its role,
-  kind, group and colour family; `keywordSearch` in fits.js), so "white chest of drawers" finds IKEA España's white chests.
-  Left, in order: the products' vectors on AWS (Bedrock's Titan Text Embeddings V2 in eu-west-1; a function that searches
-  and one that keeps the vectors up to date, with caches in the browser, CloudFront, the function and the table, on a `search`
-  switch); the boxes blending keywords and meaning (`searchBlend`, the owner's rule); evals choosing the model, its size and
-  the floor; Ask Kobo's `find` through it; the privacy page.
+  search"; the embeddings on AWS as a function, kept up to date and fast, with caching). Built on 15 December 2026 and switched
+  off (CLAUDE.md and infra/README.md, "Search"). Left: `searchBlend`, the owner's rule (TODO(owner) in fits.js). In the evals at
+  the floor, the shipped default and reciprocal rank fusion both find a right product in the first 10 for 88 of 98 queries;
+  fusion puts one first for 79, the default for 76, the meaning alone for 81. Then turning it on (`search` in `cdk.json` and a
+  deploy) and timing a cold, a warm and a cached search. Nothing finds "crib", "settee", "a bed for the baby", "birch cot" or
+  "chair rail"; Cohere's multilingual model might, but its first call subscribes the account through AWS Marketplace, the
+  owner's call.
 
 ## 7. The studio
 

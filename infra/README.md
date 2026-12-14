@@ -148,6 +148,48 @@ both on, and without the key neither works.
 Evals: `tests/ask-evals.mjs` with `tests/ask-cases.json`, by hand through a gateway (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`)
 before changing the prompt or the model. It costs money.
 
+## Search
+
+Finding products by what their words mean, with no call to the AI model (CLAUDE.md, "Search"). It ships off: `search` in `cdk.json`
+(or `-c search=true`) adds it, and without it the search boxes use their keywords alone, as offline.
+
+- `GET /api/search?q=` (SearchFn, `lambda/search.mjs`; public, as `GET /api/pieces` is) takes the words, 2 to 100 characters once
+  normalised (`searchNorm`: lower case, spaces collapsed, accents kept), and answers `{v, hits: [[ref, score]]}`: the 100 products
+  nearest them, each at least `SEARCH_FLOOR` (0.25), with `Cache-Control: public, max-age=300, s-maxage=600`. It answers 400 for
+  words too short or too long, 503 until the first index exists and 502 when the model fails, those three `no-store`. Its route
+  has its own throttle (10 a second, bursts of 20), so typing can't use up the rate that saves need.
+- The model is Amazon Titan Text Embeddings V2 (`amazon.titan-embed-text-v2:0`) on Bedrock in the stack's region, at 1,024
+  numbers, normalised: AWS's own, with no Marketplace subscription. `searchModel` and `searchDims` in `cdk.json` change it; a
+  deploy after either builds a new index, as both are in the fingerprint below.
+- The index is `search/<version>.bin` (the vectors as Float32: 7 MB for the 1,714 built-in products) and `search/<version>.json`
+  (the model, the size, the refs and each text's hash) in the uploads bucket, private (no CloudFront behaviour reaches
+  `search/`), with `search/current.json` naming the one in use; the last 3 are kept. IndexFn (reserved concurrency 1, so runs
+  queue) lists the shops as `GET /api/shops` does, embeds only the texts whose hash (SHA-256 of the model, the size and the text)
+  the current index hasn't got, and writes nothing when nothing changed. It runs on a deploy that changes the built-in catalogues
+  or the code that turns them into text (`SearchIndexOnDeploy`, keyed on their fingerprint), after a shop is saved (ApiFn invokes
+  it without waiting, and gives up after 3 seconds), and once a day (`SearchDaily`).
+- The caches: SearchFn holds the index in memory while it's warm and reads `current.json` again in the background at most once a
+  minute, so a search never waits for it once an index is held. A query's numbers come from memory (the last 1,000), else the
+  table (`QVEC#`, 30 days), else the model. CloudFront keeps each answer 10 minutes, keyed on `q` alone; the browser keeps it for
+  the session (the last 100) and 5 minutes in its HTTP cache.
+- A new or changed product is found by its keywords as soon as the browser reads the shops again (at once after a save, else
+  within 5 minutes), and by meaning within about 11 minutes (the index run, the minute's check and CloudFront's ten).
+- Logs: a search's time, where its numbers came from and how many hits it found, and an index run's counts; never the words.
+  There are no CloudFront or API access logs.
+- Cost: Titan costs $0.000026004 per 1,000 input tokens in eu-west-1 (AWS Price List, 14 December 2026). The built-in catalogue
+  is about 26,000 tokens, so a whole index costs under a tenth of a cent, and a search the model hasn't seen a few tokens. The
+  rest is Lambda, S3, DynamoDB and CloudFront requests, paid per use.
+- Switching it off (`search` false, then a deploy) removes the functions, the route, the schedule and the behaviour. The `search/`
+  objects stay in the uploads bucket until deleted by hand, and the `QVEC#` items expire on their own within 30 days.
+
+Evals: `tests/search-evals.mjs` with `tests/search-cases.json` (98 queries with an answer, 17 without), by hand with the PC's AWS
+credentials, before changing the model, its size, `SEARCH_FLOOR`, `searchDoc` or the blend: under a tenth of a cent and about a
+minute a model. Cohere's multilingual model is in it, but runs only when named: its first call subscribes the account through
+AWS Marketplace.
+
+The dev server (`npm run dev`) has search on with a stand-in that hashes words, so no AWS is needed; `KOBO_EMBED=bedrock` uses
+the real model with the PC's credentials, and `KOBO_EMBED=off` turns it off.
+
 ## A piece's pictures
 
 A published piece's maker adds up to six photos of it (`lambda/pictures.mjs`; tests in `test/pictures.test.mjs`). How it's made shows them under Photos and in the piece's About tab. Nothing is shown before an automatic check:
@@ -225,6 +267,7 @@ One table, keys `PK` and `SK`, and one index `GSI1`:
 | `MAKER#<sub>` | `MAKER` | A maker, one per account: their own version (`doc`) and the copy an admin checked (`pub`, what the Makers page shows), each service's last decision (`svc`), their code, their account's email (only to write to them), `queued`, `hidden` (`reports` or `admin`), the last check's ticks and note, and `rev`, so a maker's change and an admin's check can't overwrite each other | `MAKERS` / `<sub>`, only while listed |
 | `MAKER#<sub>` | `REPORT#<reporter>` | Someone's report of a listed maker (one each): kind, text, their name. Two of them hide the profile; a check deletes them | |
 | `MAKERQ` | `MAKER#<sub>` | A maker in Admin's list: `why` is `new`, `changed`, `reports` or `hidden`. Makers checked more than a year ago join the list as `recheck` without an item | |
+| `QVEC#<hash>` | `QVEC` | The numbers for a search's words (`v`, Float32 in base64), found by the SHA-256 of the model, its size and the words; nothing about who searched. Gone after 30 days (`expiresAt`) | |
 
 Homes, shops and settings are stored as JSON text. The app checks and cleans everything it reads, and the API limits each document to 350 KB.
 
