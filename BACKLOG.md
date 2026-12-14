@@ -56,6 +56,9 @@ Each works today. The comment above each function sets out the options.
 | Which faces of a bought piece its paint or film covers | `productFaces`, `src/processes.js` | From the shop's width, depth and height only: a cupboard's front, sides and top; open shelves' sides and top; a table's top. Nothing for a chair, a cover or legs (Shopping says to ask) |
 | Whether a board's parts keep its grain along their length | `keepGrain`, `src/kits.js` | Never: the cut plan lays parts along or across the sheet, whichever takes fewer sheets (the plans Kobo always made). Pine and plywood have a grain that shows and that a shelf's stiffness follows; MDF and hardboard have none; a melamine printed with a wood has one that only shows. Keeping it can cost a sheet. The owner's rule to write |
 | Which pictures of a piece are refused | `pictureVerdict`, `infra/lambda/pictures.mjs` | Strict: any moderation label at 50% or more, any face Rekognition is 90% sure of covering over 1% of the picture. The owner's call (4 December 2026): ship it strict, then tune it from the `picture check` log lines and the Feedback about wrong refusals |
+| How much room a piece needs to be used, and how wide the way to it must be | `clearFor`, `WALKWAY`, `src/furnish.js` | Approved Document M, M4(2): a 750 mm way from the door, 750 mm beside and at the foot of a double bed and beside a single one; 45 cm in front of a sofa or an armchair (IKEA's sofa guide); docs/CATALOG.md, "Clearances" |
+| What may stand in front of a window or a radiator | `mayFront`, `src/furnish.js` | Under a window only when it's no taller than the sill; never in front of a radiator or of a window down to the floor |
+| When Ask Kobo asks before it acts | `ASK_POLICY`, `infra/lambda/ask.mjs` | Which room, when none is named or open in a home of several; what words that read several ways mean; the sizes of something to fit or carry when nobody gave them; what to make and where, when neither is said. Never what the home's facts answer, or what has a default (a search with its sizes given needs no room) |
 | How a comparison's prices are rounded | `roundPrice`, `src/compare/format.js` | Whole euros under 100, the nearest 5 under 1,000, the nearest 10 above ("about €240", "about €1,350"), from no source. Rounding says the price is a guide; too coarse and two machines €30 apart read the same. The owner's rule to write |
 
 ## 4. Built, not yet checked for real
@@ -278,6 +281,26 @@ dragging).
   Quadro drawer without a notch in its back (Kobo's reading of Hettich's drawing: its back stands on the bottom), the 3.5 × 16
   screws in KA and Quadro runners, whose sheets ask for 4 mm, and the PDF's drawings with the new holes. At 375 px live on 11
   December: the tall plywood cabinet's left side with its runners' holes (The screws' holes in the parts they go into, above).
+- **Ask Kobo** (14 December 2026; not committed, built into `dist/` or deployed): the studio's chat with its five skills (CLAUDE.md,
+  "Ask Kobo"). It's on Describe it's switch, so it goes live with it: the owner's DeepSeek key in Parameter Store, then
+  `design: true` at deploy (infra/README.md, "Describe it" and "Ask Kobo"). Then one real message for each skill on the live site,
+  with its time and the model id DeepSeek gives back, and the landing page's "Coming" rewritten from answers recorded for real,
+  never by hand. Before that, the owner's calls: the credits (one a message, the day's 30 shared with Describe it, 50 free a
+  month), and whether Ask Kobo answers in someone else's published home (view mode; it doesn't).
+  Tried on the dev server (a `dist-check` build, the PC gateway, deepseek-flash) on 14 December at 1280 and 375 px: "Furnish the
+  bedroom for two, with a desk, €900" in the test flat's furnished bedroom (a new look, its card, €898.00 of €900.00; Delete it,
+  then "Delete it for good", and the room as it was; one credit taken, 38 to 37) and "Furnish every room" (a new look; the
+  nursery's changing table and toy storage not placed, each with Kobo's numbers; €492.96). No console errors of its own. Not
+  tried in a browser: Open it on a furnish card, three ideas, a budget gone over, and the budget rule the owner chose later that
+  day ("Their words decide": a ceiling unless the words say to spend it; the €898 above was the rule before it, which spent every
+  budget).
+  Evals (`tests/ask-evals.mjs`, 51 cases, the same day after the budget rule, deepseek-flash): answers read 50 of 51
+  (paint-no-room's reply came back with no JSON and Kobo's own line stood in), all 51 did what was asked, every number held;
+  median 4.6 s, slowest 29.6 s (three rounds). A bare "€900" kept under it (€536.98 for a bed, two bedside tables, a wardrobe
+  and a desk), "Spend €900 on the bedroom" spent €868.00 on a bed and a desk, "por unos 900 €" €761.98. Known: Kobo's own lines
+  (a design's, and any that stands in for a reply) are in English, the app's language, while the model answers in the person's;
+  the model once asked for a chest of drawers for the kitchen, and once left the kitchen empty for want of kitchen units (Kobo
+  has none; it has tables and chairs).
 - **Describe it** (3 December 2026; deployed 4 December 2026, switched off: the live `config.json` has no `design`). Before it goes
   live: the owner creates a DeepSeek key for Kobo and stores it in Parameter Store from their own shell (`infra/README.md`,
   "Describe it"; on 4 December there was no `/kobo/deepseek-key`); then a look at the dialog on the dev server
@@ -365,6 +388,9 @@ Roughly in the order the product needs them:
 - Ideas: salvaged parts, a project builder, search for "what's made from…".
 - Selling inside Kobo (checkout, orders, shipping) isn't built: a maker's offer links out to their own shop, and Kobo takes no
   part in the sale.
+- Ask Kobo's furnish stands every piece against a wall: a dining table in the middle of a room with chairs round it isn't done.
+- Ceilings: a room has a height but no ceiling finish, so Ask Kobo can't sum a ceiling's paint and says so.
+- Ask Kobo's own lines in the person's language: the model answers in theirs, Kobo's own lines in English (§4, "Ask Kobo").
 
 ## 7. The studio
 

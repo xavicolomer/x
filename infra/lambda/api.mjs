@@ -54,7 +54,8 @@ import titanlux from '../../src/data/titanlux.json' with { type: 'json' };
 import proa from '../../src/data/proa.json' with { type: 'json' };
 import dcFix from '../../src/data/dc-fix.json' with { type: 'json' };
 import venilia from '../../src/data/venilia.json' with { type: 'json' };
-import { designPrompt, readDesign, readFit, chatLlm } from './design.mjs';
+import { designPrompt, readDesign, readFit, readSpace, chatLlm } from './design.mjs';
+import { askPrompt, readAsk, MAX_FACTS, MAX_RESULTS, ASK_HISTORY, ASK_TOKENS } from './ask.mjs';
 import { MAX_PIECE_PICTURES, PICTURE_DAY, PICTURE_BYTES, pictureVerdict, readCheck, refusalFor } from './pictures.mjs';
 
 const MAX_DOC = 350 * 1024;              // DynamoDB items are at most 400 KB
@@ -66,11 +67,11 @@ const DAY = 864e5;
 export const INVITE_DAYS = 7, VERSION_DAYS = 30, VERSION_GAP = 15 * 60e3, MAX_MEMBERS = 50, MAX_PENDING = 20, MAX_LISTS = 100;
 const MAX_LIST = 64 * 1024;
 const ROLES = new Set(['view', 'edit']);
-export const DESIGN_DAY = 30;            // Describe it: requests a person may send DeepSeek a day (admins: no limit)
+export const DESIGN_DAY = 30;            // Describe it and Ask Kobo: Sends and messages a person may make a day, together (each takes a credit; their later rounds are free and not counted; admins: no limit)
 const MAX_DESIGN = 8 * 1024;
-/* The AI wallet: credits on each account, one per Send of Describe it, its later rounds free: the answers to what the model asked
-   first, and the fixes of what didn't fit (at most ASK_ROUNDS answers in all, within ASK_MINUTES, for the same words: asking, the
-   answer, and two fixes). FREE_MONTH free credits a calendar month (UTC), refilled on the first move of a new month and not
+/* The AI wallet: credits on each account, one per Send of Describe it or message to Ask Kobo, its later rounds free: the answers to
+   what the model asked first, the fixes of what didn't fit and Ask Kobo's actions' results (at most ASK_ROUNDS answers in all,
+   within ASK_MINUTES, for the same words: asking, the answer, and two more). FREE_MONTH free credits a calendar month (UTC), refilled on the first move of a new month and not
    carried over; bought credits (none yet: payments come later) never run out by date, and are spent after the free ones. Credits
    only buy Kobo's own AI: never cash, never passed on. A failed answer gives its credit back. Admins have no wallet and no limit. */
 export const FREE_MONTH = 50, ASK_ROUNDS = 4;
@@ -265,17 +266,30 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
     }
     return { busy: true };
   };
-  // a Send's credit, the free ones first; the Send's id and its words' hash go in with it, for its fix rounds
-  const spendCredit = (sub, ask, h) => walletMove(sub, (w) => {
+  // a Send's credit, the free ones first; the Send's id and its words' hash go in with it, for its later rounds. what: 'design'
+  // (Describe it) or 'ask' (Ask Kobo), for the history
+  const spendCredit = (sub, ask, h, what = 'design') => walletMove(sub, (w) => {
     if (w.free + w.bought < 1) return false;
     const from = w.free > 0 ? 'free' : 'bought';
     return { from, free: w.free - (from === 'free' ? 1 : 0), bought: w.bought - (from === 'bought' ? 1 : 0),
-      moves: [{ kind: 'spend', n: -1, what: 'design', from, ask }],
+      moves: [{ kind: 'spend', n: -1, what, from, ask }],
       items: [{ ...askKey(sub, ask), h, rounds: 1, expiresAt: secs(now() + ASK_MINUTES * 60e3) }] };
   });
   // the credit back, to where it came from, when the answer never came or couldn't be read
-  const refundCredit = (sub, from, ask) => walletMove(sub, (w) => ({ free: w.free + (from === 'free' ? 1 : 0), bought: w.bought + (from === 'bought' ? 1 : 0),
-    moves: [{ kind: 'refund', n: 1, what: 'design', from, ask }] }));
+  const refundCredit = (sub, from, ask, what = 'design') => walletMove(sub, (w) => ({ free: w.free + (from === 'free' ? 1 : 0), bought: w.bought + (from === 'bought' ? 1 : 0),
+    moves: [{ kind: 'refund', n: 1, what, from, ask }] }));
+  /* What a Send or a message costs: nothing for an admin; nothing for a later round of one that already took its credit (fixRound);
+     else one of the day's DESIGN_DAY and a credit. Gives { ask, from } (from: where the credit came from, for giving it back), or
+     { out } with the answer to send when there's none to take. */
+  const takeCredit = async (u, b, h, what) => {
+    if (u.admin) return { ask: null, from: null };
+    if (typeof b.ask === 'string' && ASK_ID.test(b.ask) && await fixRound(u.sub, b.ask, h)) return { ask: b.ask, from: null };
+    if (!(await countDesign(u.sub))) return { out: fail(429, `That’s today’s ${DESIGN_DAY}; try again tomorrow`) };
+    const ask = randomBytes(8).toString('hex'), paid = await spendCredit(u.sub, ask, h, what);
+    if (paid.refused) return { out: json(402, { error: `You’ve used this month’s ${FREE_MONTH} free credits; more come on ${dayWords(renewsOn())}`, credits: credits(paid.wallet) }) };
+    if (paid.busy) return { out: fail(503, 'Couldn’t take a credit just now; try again') };
+    return { ask, from: paid.from };
+  };
   // a fix round of a Send that already took its credit: the same words, within ASK_MINUTES, at most ASK_ROUNDS answers in all
   const fixRound = async (sub, id, h) => {
     const it = await get(askKey(sub, id));
@@ -953,25 +967,19 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
           const answers = b.answers === undefined ? [] : b.answers;
           if (!Array.isArray(answers) || answers.length > 3 || answers.some(a => !a || typeof a.ask !== 'string' || a.ask.length > 200
             || typeof a.answer !== 'string' || !a.answer.trim() || a.answer.length > 120)) return fail(400, 'Answer up to 3 questions, each in up to 120 characters');
-          if (!u.admin && !(await countDesign(u.sub))) return fail(429, `That’s today’s ${DESIGN_DAY}; try again tomorrow`);
-          // a credit from their wallet, unless this is a fix round of a Send that already took one (admins: none)
-          const h = sha(text);
-          let ask = null, from = null;
-          if (!u.admin) {
-            if (typeof b.ask === 'string' && ASK_ID.test(b.ask) && await fixRound(u.sub, b.ask, h)) ask = b.ask;
-            else {
-              ask = randomBytes(8).toString('hex');
-              const paid = await spendCredit(u.sub, ask, h);
-              if (paid.refused) return json(402, { error: `You’ve used this month’s ${FREE_MONTH} free credits; more come on ${dayWords(renewsOn())}`, credits: credits(paid.wallet) });
-              if (paid.busy) return fail(503, 'Couldn’t take a credit just now; try again');
-              from = paid.from;
-            }
-          }
+          // the space it must fit (each size 5 cm to 20 m), and what Ask Kobo's chat says to make (its message's ask id keeps it free)
+          if (b.space !== undefined && !readSpace(b.space)) return fail(400, 'The space’s sizes must be numbers of metres');
+          if (b.brief !== undefined && (typeof b.brief !== 'string' || !b.brief.trim() || b.brief.length > 160)) return fail(400, 'Say what to make in up to 160 characters');
+          // a credit from their wallet and one of the day's, unless this is a fix round of a Send that already took one (admins: none)
+          const h = sha(text), paid = await takeCredit(u, b, h, 'design');
+          if (paid.out) return paid.out;
+          const { ask, from } = paid;
           // the credit goes back when the answer never comes or can't be read (a failed refund is logged, never shown over the error)
           const giveBack = async () => { if (from) try { await refundCredit(u.sub, from, ask); } catch (e) { console.error('refund', e && e.message); } };
           const t0 = Date.now();
           let out;
-          try { out = await llm(designPrompt({ text, spec, boards, errors, images, answers, fit: readFit(b.fit), mode: b.mode === 'new' ? 'new' : 'change' })); } catch (e) {
+          try { out = await llm(designPrompt({ text, spec, boards, errors, images, answers, fit: readFit(b.fit), mode: b.mode === 'new' ? 'new' : 'change',
+            space: readSpace(b.space), brief: typeof b.brief === 'string' ? b.brief.trim() : '' })); } catch (e) {
             await giveBack();
             if (e && e.timeout) return fail(504, 'That took too long; try again');
             console.error('design', e && e.message);                  // never what the person wrote
@@ -987,6 +995,42 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
             await giveBack();
             return json(422, { error: 'The AI service couldn’t see your pictures. Write their sizes in words, or send it again without them', credits: u.admin ? null : credits(walletNow(await get(walletKey(u.sub)))) });
           }
+          return json(200, { ...r, ms, ask, credits: u.admin ? null : credits(walletNow(await get(walletKey(u.sub)))) });
+        }
+        // ----- Ask Kobo: one round with the model, counted (ask.mjs); the app runs the action it picks and sends the results back -----
+        case 'POST /api/me/ask': {
+          if (!llm) return fail(503, 'Asking Kobo isn’t switched on here');
+          const b = readBody(ev), text = b && typeof b.text === 'string' ? b.text.trim() : '';
+          if (!text || text.length > 600) return fail(400, 'Write what you want to know in 1 to 600 characters');
+          const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+          const facts = plain(b.facts) && Buffer.byteLength(JSON.stringify(b.facts)) <= MAX_FACTS ? b.facts : null;
+          if (!facts) return fail(400, 'The home’s measurements are missing or too big');
+          const history = b.history === undefined ? [] : b.history;
+          if (!Array.isArray(history) || history.length > ASK_HISTORY || history.some(x => !plain(x) || typeof x.q !== 'string' || typeof x.a !== 'string'))
+            return fail(400, `Send at most the chat’s last ${ASK_HISTORY} exchanges`);
+          const results = b.results === undefined ? [] : b.results;
+          if (!Array.isArray(results) || results.some(x => !plain(x)) || Buffer.byteLength(JSON.stringify(results)) > MAX_RESULTS) return fail(400, 'What Kobo worked out is too big');
+          const answers = b.answers === undefined ? [] : b.answers;
+          if (!Array.isArray(answers) || answers.length > 3 || answers.some(a => !a || typeof a.ask !== 'string' || a.ask.length > 200
+            || typeof a.answer !== 'string' || !a.answer.trim() || a.answer.length > 120)) return fail(400, 'Answer up to 3 questions, each in up to 120 characters');
+          const paid = await takeCredit(u, b, sha(text), 'ask');
+          if (paid.out) return paid.out;
+          const { ask, from } = paid;
+          const giveBack = async () => { if (from) try { await refundCredit(u.sub, from, ask, 'ask'); } catch (e) { console.error('refund', e && e.message); } };
+          const t0 = Date.now();
+          let out;
+          try { out = await llm(askPrompt({ text, facts, history, results, answers }), { maxTokens: ASK_TOKENS }); } catch (e) {
+            await giveBack();
+            if (e && e.timeout) return fail(504, 'That took too long; try again');
+            console.error('ask', e && e.message);                     // never what the person wrote or their home
+            return fail(502, 'Couldn’t answer just now; try again');
+          }
+          let r;
+          try { r = readAsk(out && out.text); } catch (e) { r = null; }
+          if (!r || (!r.do && !r.say && !r.askFirst)) { await giveBack(); return fail(502, 'Couldn’t read the answer; try again'); }
+          const ms = Date.now() - t0;
+          // the model's id, how long it took, the action's kind and what was dropped: never the words, the home or the reply
+          console.log(JSON.stringify({ ask: { model: out && out.model, ms, act: r.do ? r.do.act : r.askFirst ? 'ask-first' : 'reply', dropped: r.dropped, fix: !!ask && !from, round: results.length } }));
           return json(200, { ...r, ms, ask, credits: u.admin ? null : credits(walletNow(await get(walletKey(u.sub)))) });
         }
         // ----- the AI wallet: what's left this month, and the last moves -----
@@ -1041,7 +1085,7 @@ export const ROUTES = [
   ['GET', '/api/services'], ['GET', '/api/makers'], ['GET', '/api/makers/{id}'],
   ['GET', '/api/me/maker', true], ['PUT', '/api/me/maker', true], ['DELETE', '/api/me/maker', true], ['POST', '/api/makers/{id}/report', true],
   ['GET', '/api/admin/makers', true], ['PUT', '/api/admin/makers/{id}', true],
-  ['POST', '/api/me/design', true], ['GET', '/api/me/wallet', true],
+  ['POST', '/api/me/design', true], ['POST', '/api/me/ask', true], ['GET', '/api/me/wallet', true],
 ];
 
 /* In Lambda: the real clients, configured from the environment. Email goes through SES when the stack set MAIL_FROM (infra/README.md,

@@ -68,7 +68,8 @@ const TYPES = {
       { key: 'code', label: 'Colour code', unit: '' }, { key: 'finish', label: 'Finish', unit: '' },
       { key: 'mix', label: 'Colours', options: { no: 'One colour', yes: 'Any colour, mixed in the shop' } },
       // an enamel for wood (and metal) is what a piece of furniture's finish offers (How it's made, kits.js); a wall paint isn't
-      { key: 'surfaces', label: 'For', options: { walls: 'Walls and ceilings', wood: 'Wood and furniture' } },
+      // an enamel for tiles renews a kitchen's or a bathroom's tiles: a wall paint is for plaster (Ask Kobo's decorate keeps to those)
+      { key: 'surfaces', label: 'For', options: { walls: 'Walls and ceilings', wood: 'Wood and furniture', tiles: 'Tiles' } },
       // for a finish's steps: the hours before the next coat, and a synthetic enamel's week's wait over a water-based primer
       { key: 'recoat', label: 'Next coat after', unit: 'h' },
       { key: 'base', label: 'Base', options: { water: 'Water', solvent: 'Solvent (a synthetic enamel)' } }],
@@ -77,7 +78,7 @@ const TYPES = {
       return { price: per('tin') ?? (perL !== null ? perL * tinL : null),
         paint: { tinL, coverage: num(specOf(p, 'coverage', 'm2/L', 10), 2, 25, 10), coats: num(Math.round(specOf(p, 'coats', '', 2)), 1, 4, 2),
           code: str(String(specOf(p, 'code', undefined, '')), 40), finish: str(String(specOf(p, 'finish', undefined, '')), 30), mix: specOf(p, 'mix') === 'yes',
-          wood: specOf(p, 'surfaces') === 'wood', recoat: num(specOf(p, 'recoat', 'h', null), 0.5, 336, null), solvent: specOf(p, 'base') === 'solvent' } };
+          wood: specOf(p, 'surfaces') === 'wood', tiles: specOf(p, 'surfaces') === 'tiles', recoat: num(specOf(p, 'recoat', 'h', null), 0.5, 336, null), solvent: specOf(p, 'base') === 'solvent' } };
     } },
   moulding: { label: 'Moulding', group: 'wall', sold: ['strip', 'm'],
     specs: [{ key: 'width', label: 'Face width', unit: 'mm', need: true }, { key: 'thickness', label: 'Thickness', unit: 'mm', need: true }, { key: 'length', label: 'Strip length', unit: 'm', need: true },
@@ -303,6 +304,7 @@ function cleanRange(r) {
   return { id: r.id, line: str(r.line, 60), about: str(r.about, 600), finish: str(r.finish, 30), tin: num(r.tin, 0.1, 30, 4), coverage: num(r.coverage, 2, 25, 10),
     coats: num(Math.round(r.coats), 1, 4, 2), link: okLink(r.link) ? r.link : null, links, colours,
     ...(r.wood === true ? { wood: true } : {}),             // its maker sells it for wood (an enamel), not for walls
+    ...(r.tiles === true && r.wood !== true ? { tiles: true } : {}),   // or for tiles (a kitchen's, a bathroom's), not plain walls
     ...(num(r.recoat, 0.5, 336, null) ? { recoat: num(r.recoat, 0.5, 336, null) } : {}),   // hours before the next coat, from its maker's page
     ...(r.solvent === true ? { solvent: true } : {}) };     // a synthetic (solvent) enamel, not a water-based one
 }
@@ -327,7 +329,7 @@ function rangeProducts(ranges) {
     products.push({ id, type: 'paint', name: c[1] || c[2] || 'Colour', about: r.about, material: '', unit: 'tin', price: null, currency: 'EUR', color: c[3],
       image: null, imageAspect: 1, model: null, line: r.line, range: r.id,
       specs: [row('tin', 'Tin size', c[4] || r.tin, 'L'), row('coverage', 'Covers', r.coverage, 'm2/L'), row('coats', 'Coats', r.coats, ''), row('code', 'Colour code', c[2], ''), row('finish', 'Finish', r.finish, ''),
-        ...(r.wood ? [row('surfaces', 'For', 'wood', '')] : []), ...(r.recoat ? [row('recoat', 'Next coat after', r.recoat, 'h')] : []),
+        ...(r.wood ? [row('surfaces', 'For', 'wood', '')] : r.tiles ? [row('surfaces', 'For', 'tiles', '')] : []), ...(r.recoat ? [row('recoat', 'Next coat after', r.recoat, 'h')] : []),
         ...(r.solvent ? [row('base', 'Base', 'solvent', '')] : [])] });
     offers.push({ id: 'o-' + id, productId: id, url: rangeLink(r, c), sku: '', price: null, currency: null, unit: null });
   }
@@ -517,6 +519,36 @@ async function saveAffiliates(list) {
   await S.db.doc('settings/affiliates').set(JSON.parse(JSON.stringify(doc)));
   S.affiliates = doc; catalogueChanged();
 }
+
+/* ---------- A product put on a wall or a floor ----------
+   What a pick writes, whoever picks: the studio's pickers (ui/studio/walls.jsx, room.jsx) and Ask Kobo's decorate (ask.js) both go
+   through these, so a look Kobo made is kept exactly as one picked by hand. f: a wall part's finish (cleanFinish); r: a room. */
+/* A paint for a painted or panelled finish: a ready-made colour sets the finish's colour; one mixed in the shop keeps the colour and
+   the code typed for it. null: the person's own colour, not from a shop. */
+function setFinishPaint(f, p) {
+  if (!p) f.paint = null;
+  else if (p.paint.mix) f.paint = cleanPaint({ ref: p.ref, name: p.name, shop: shopName(p), url: p.url, price: p.price, ...p.paint, mix: true, color: f.color, code: f.paint && f.paint.mix ? f.paint.code : '' });
+  else { f.color = p.color; f.paint = shopPaint(p); }
+}
+/* A shop's wallpaper (a product with its tile), at its own width. Whether the finish is papered is the caller's (its type). */
+function setFinishPaper(f, p) {
+  const wp = p.wallpaper;
+  f.img = cleanImg({ src: '/_blob/' + wp.tile, aspect: wp.aspect, width: wp.width, mural: wp.mural, name: p.name, ref: p.ref, shop: p.shop, url: p.url, price: p.price, unit: wp.unit, rollW: wp.rollW, rollL: wp.rollL });
+  f.imgW = wp.width;
+}
+/* An adhesive film: the finish becomes it, keeping its own colour for when it's painted again. false: no film Kobo can use. */
+function setFinishFilm(f, p) {
+  const film = p && coverFromProduct(p, 'film');
+  if (!film) return false;
+  f.film = film; f.type = 'film';
+  return true;
+}
+/* A floor: one of Kobo's own (a pick with kobo, a key of FLOORS) or a shop's flooring, keeping the room's extra for cuts. */
+function setRoomFloor(r, p) {
+  if (p.kobo) { r.floor = p.kobo; r.flooring = null; } else r.flooring = shopFlooring(p, r.flooring);
+}
+/* A shop's moulding as a frame or a rail keeps it; null: any moulding, which Kobo draws plain and leaves off the shopping list. */
+const shopMoulding = (p) => (p ? cleanMoulding({ ref: p.ref, name: p.name, shop: p.shop, url: p.url, price: p.price, ...p.moulding }) : null);
 
 /* ---------- Products in words: who sells one, and a moulding's or a board's size as shops label it (screens and How it's made) ---------- */
 /* Who sells a product, with its line when it has one ("Bruguer Dux enamel, gloss"): on cards, and what a paint's copy keeps as its shop. */

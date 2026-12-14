@@ -608,7 +608,7 @@
 "gris-niebla":"https://www.amazon.es/dp/B07RJC4212",
 "gris-ceniza":"https://www.amazon.es/dp/B07RKGNJYX",
 "grafito":"https://www.amazon.es/dp/B07RLK5XP1",
-"negro":"https://www.amazon.es/dp/B00W9MCAD2"},"about":"Bruguer’s water-based enamel, matt, with no smell: for wood, metal, plastic and more. Sold in 250 ml and 750 ml tins (white also in 2.5 and 4 L). Each colour links to its own tin on Amazon."},{"id":"tiles","line":"tile paint","finish":"Gloss","tin":0.75,"coverage":8,"coats":1,"link":"https://www.bruguer.es/es/productos/pintura-azulejos","colours":[["gris-pizarra","Gris Pizarra","","#2f2f2f"],
+"negro":"https://www.amazon.es/dp/B00W9MCAD2"},"about":"Bruguer’s water-based enamel, matt, with no smell: for wood, metal, plastic and more. Sold in 250 ml and 750 ml tins (white also in 2.5 and 4 L). Each colour links to its own tin on Amazon."},{"id":"tiles","line":"tile paint","finish":"Gloss","tiles":true,"tin":0.75,"coverage":8,"coats":1,"link":"https://www.bruguer.es/es/productos/pintura-azulejos","colours":[["gris-pizarra","Gris Pizarra","","#2f2f2f"],
 ["gris-cemento","Gris Cemento","","#686c6d"],
 ["gris-artico","Gris Ártico","","#a6afb5"],
 ["gris-perla","Gris Perla","","#e1e2e1"],

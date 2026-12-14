@@ -125,6 +125,29 @@ To turn it on:
    A standard parameter with AWS's own key costs nothing. To change the key later, add `--overwrite`; a running Lambda keeps the old one until it next starts cold.
 3. Set `design` to `true` in `cdk.json` (or pass `-c design=true`) and deploy. The Lambda may read that one parameter, and decrypt it only through Parameter Store; `config.json` tells the app to show Describe it.
 
+## Ask Kobo
+
+A chat in the studio, the panel's Ask Kobo tab, that answers questions about the home open, finds what fits, drafts a piece for a
+space, decorates and furnishes (CLAUDE.md, "Ask Kobo"). It uses Describe it's model, key and switch: `design` on in `cdk.json` turns
+both on, and without the key neither works.
+
+- `POST /api/me/ask` (`lambda/api.mjs`; the prompt and the reader in `lambda/ask.mjs`) takes the words (1 to 600 characters), the
+  home as Kobo describes it (at most 24 KB, `MAX_FACTS`), the chat's last 4 exchanges, the results of what Kobo ran for this
+  message so far (at most 12 KB, `MAX_RESULTS`) and up to 3 answers to its questions. The model answers with one JSON object on one
+  line: an action, questions, or a reply. Kobo's code runs the action in the browser and sends the results back for the reply.
+- Each message costs one AI credit from the same wallet as Describe it. The first answer gives an ask id; the rounds after it carry
+  it with the same words and cost nothing, up to 4 in all. The day's limit (30, `DESIGN_DAY`, shared with Describe it) counts only
+  a request that takes a credit. A failed answer gives its credit back. The ledger names it `ask`.
+- An answer may run to 2,400 tokens (`ASK_TOKENS`): a whole flat furnished in three ideas is the longest, and an answer cut short
+  can't be read (the 502 "Couldn’t read the answer"). Describe it's cap stays 1,200.
+- What goes to the AI service: the home's measurements, its rooms' names, the names of its products, paints and papers, and the
+  chat's last exchanges. Never the person's name, email or account, the home's name, or a picture. The API logs only the model's id,
+  the time, the action, how many fields it dropped and which round it was; never the words, the home or the reply.
+- The Lambda's 29 seconds are per round, not per message: each round is its own request.
+
+Evals: `tests/ask-evals.mjs` with `tests/ask-cases.json`, by hand through a gateway (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`)
+before changing the prompt or the model. It costs money.
+
 ## A piece's pictures
 
 A published piece's maker adds up to six photos of it (`lambda/pictures.mjs`; tests in `test/pictures.test.mjs`). How it's made shows them under Photos and in the piece's About tab. Nothing is shown before an automatic check:

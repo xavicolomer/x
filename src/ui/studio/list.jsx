@@ -178,7 +178,7 @@ function PickFurnitureDialog({ opts, close }) {
   const placed = useMemo(() => GROUPS.filter(([, , ks]) => ks.every(k => KINDS[k])), []);       // what goes in a room: furniture, lights, decoration
   const pool = useMemo(() => allProducts().filter(p => placeable(p) && (!space || fitsIn(p, space))), [space]);
   const list = useMemo(() => {
-    const t = q.trim().toLowerCase(), out = pool.filter(p => inGroup(p, sel) && furnMatch(p, filt) && (!t || (p.name + ' ' + p.shop).toLowerCase().includes(t)));
+    const t = searchText(q.trim()), out = pool.filter(p => inGroup(p, sel) && furnMatch(p, filt) && (!t || searchText(p.name + ' ' + p.shop).includes(t)));
     if (space) out.sort((a, b) => spaceUse(b, space) - spaceUse(a, space));
     return out;
   }, [pool, sel, q, filt, space]);
@@ -187,8 +187,16 @@ function PickFurnitureDialog({ opts, close }) {
   const g = placed.find(([id]) => id === sel.group);
   const pick = (patch) => { setSel(s => ({ ...s, ...patch })); setLimit(PICKF_PAGE); };
   const setF = (patch) => { setFilt(f => ({ ...f, ...patch })); setLimit(PICKF_PAGE); };
+  // for a space: one of Kobo's cabinets drawn to fit it (Describe it with the space as its limit), first when nothing does
+  const make = space && designOn() && (
+    <Stack direction="row" spacing={3} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+      <Button variant="outlined" startIcon={<MessageSquareTextIcon size={18} />} onClick={() => describeDialog(null, close, opts.space)} data-ga="make-to-fit">Make one to fit</Button>
+      <Typography variant="body2" color="text.secondary">Describe it, and Kobo draws one of its cabinets inside this space.</Typography>
+    </Stack>
+  );
   const top = (
     <Stack spacing={3}>
+      {!pool.length && make}
       <TextField type="search" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PICKF_PAGE); }} placeholder="Search products or shops" fullWidth
         slotProps={{ htmlInput: { 'aria-label': 'Search products or shops', 'data-ga': 'pick-q' }, input: { startAdornment: <InputAdornment position="start"><SearchIcon size={18} /></InputAdornment> } }} />
       {!space && designOn() && (
@@ -197,6 +205,7 @@ function PickFurnitureDialog({ opts, close }) {
           <Typography variant="body2" color="text.secondary">Drawers, shelves and holes, cut from boards to your sizes.</Typography>
         </Stack>
       )}
+      {pool.length > 0 && make}
       <Box role="group" aria-label="Show" sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
         <CatChip label="Everything" icon={<LayoutGridIcon size={16} />} on={sel.group === 'all'} onClick={() => pick({ group: 'all', kind: 'all' })} data-ga="pk-group" />
         {placed.map(([id, name, , ic]) => {
@@ -259,7 +268,7 @@ function PickFurnitureDialog({ opts, close }) {
           {disclosure && <Typography variant="caption" color="text.secondary">{disclosure}</Typography>}
         </>
       ) : (
-        <Typography color="text.secondary">{space ? (pool.length ? 'Nothing that fits matches these filters.' : 'Nothing in the catalogue fits in this space. Make it bigger, or try Fill the gap.') : 'No products match.'}</Typography>
+        <Typography color="text.secondary">{space ? (pool.length ? 'Nothing that fits matches these filters.' : `Nothing in the catalogue fits in this space. ${designOn() ? 'Make one to fit, make the space bigger,' : 'Make it bigger,'} or try Fill the gap.`) : 'No products match.'}</Typography>
       )}
     </KoboDialog>
   );

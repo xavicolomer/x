@@ -413,14 +413,14 @@ function CatEmpty({ filtered }) {
 }
 function CataloguePage({ route }) {
   const v = useKobo();
-  const sel = { group: catSel.group, kind: catSel.kind }, f = catSel.filt, q = catSel.q.trim().toLowerCase();
+  const sel = { group: catSel.group, kind: catSel.kind }, f = catSel.filt, q = searchText(catSel.q.trim());
   const filtersOn = furnFilterOn(catSel.group), filtSet = filtersOn && furnFilterSet(f);
   const everything = useMemo(() => allProducts(), [v]);
   const pool = useMemo(() => everything.filter(p => placeable(p) && inGroup(p, sel)), [everything, catSel.group, catSel.kind]);
   /* A search that names a RAL code ("ral 7016") lists the paints that are that RAL first, then the ones only near it. */
   const all = useMemo(() => {
     const list = everything.filter(p => inGroup(p, sel) && (catSel.group !== 'paint' || catSel.fam === 'all' || (p.kind === 'paint' && paintFam(p) === catSel.fam))
-      && (!q || [p.name, p.shop, p.line, p.paint && p.paint.code, ralWords(p)].join(' ').toLowerCase().includes(q)) && furnFilterOk(p, catSel.group, f));
+      && (!q || searchText([p.name, p.shop, p.line, p.paint && p.paint.code, ralWords(p)].join(' ')).includes(q)) && furnFilterOk(p, catSel.group, f));
     const code = (q.match(/\bral\s*(\d{4})\b/) || [])[1], is = (p) => (p.ral && p.ral.exact && p.ral.code === code ? 1 : 0);
     return code ? list.sort((x, y) => is(y) - is(x)) : list;
   }, [everything, catSel.group, catSel.kind, catSel.fam, q, catSel.filt.make, catSel.filt.colour, catSel.filt.price, catSel.filt.shop, catSel.filt.fit.w, catSel.filt.fit.d, catSel.filt.fit.h]);

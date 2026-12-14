@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeHandler, DESIGN_DAY, FREE_MONTH, ASK_ROUNDS } from '../lambda/api.mjs';
-import { designPrompt, readDesign, chatLlm } from '../lambda/design.mjs';
+import { designPrompt, readDesign, readSpace, chatLlm } from '../lambda/design.mjs';
 import { FakeDb } from '../dev/fake-db.mjs';
 
 /* Describe it's route (POST /api/me/design) with a pretend model: llm(messages) answers with what the test gives it, and keeps the
@@ -281,6 +281,18 @@ test('readDesign: lists are trimmed and capped; questions keep their default', (
   assert.equal(r.questions[1].default, '');
   assert.throws(() => readDesign('[1, 2]'));
   assert.throws(() => readDesign(''));
+});
+
+test('readSpace: a space’s sizes in range, and the depth drawers need only with a d it’s more than; the prompt says it', () => {
+  assert.deepEqual(readSpace({ w: 0.4, d: 0.24, h: 2, drawers: 0.276, x: 1 }), { w: 0.4, d: 0.24, h: 2, drawers: 0.276 });
+  assert.deepEqual(readSpace({ w: 0.4, drawers: 0.276 }), { w: 0.4 }, 'no depth, nothing to be shallower than');
+  assert.deepEqual(readSpace({ d: 0.3, drawers: 0.25 }), { d: 0.3 }, 'deep enough: nothing to say');
+  assert.deepEqual(readSpace({ d: 0.24, drawers: 'deep' }), { d: 0.24 });
+  assert.equal(readSpace({ drawers: 0.3 }), null);
+  const user = (space) => designPrompt({ text: 'a chest of drawers', spec: {}, space })[1].content;
+  assert.match(user({ d: 0.24, drawers: 0.276 }), /THE SPACE it goes in: at most 24 cm deep \(size\.d\)\. Too shallow for drawers: Kobo's shortest runners need a piece at least 27\.6 cm deep\./);
+  assert.doesNotMatch(user({ d: 0.3 }), /Too shallow/);
+  assert.match(designPrompt({ text: 'x', spec: {} })[0].content, /drawers, when it says it's too shallow for them/, 'the policy says to ask what instead');
 });
 
 test('designPrompt: without boards the model is told to keep Kobo’s defaults', () => {

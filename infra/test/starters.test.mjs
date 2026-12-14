@@ -61,7 +61,7 @@ test('starters: no piece stands in a door’s swing, against a radiator or on an
   for (const [key, home] of starters()) for (const r of home.rooms) for (const it of r.items) {
     if (it.p.kind === 'rug') continue;
     const others = new Map(r.items.map(o => [cm(box(o)), o]));
-    for (const b of spaceBlockers(r, it)) {
+    for (const b of spaceBlockers(r, it, home)) {
       if (!meet(box(it), b)) continue;
       const o = others.get(cm(b));
       if (o && [it.p.kind, o.p.kind].sort().join() === 'chair,table') continue;      // chairs tuck under a table

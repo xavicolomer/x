@@ -124,7 +124,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const first = Number(process.env.PORT || 8080);
   const data = process.env.KOBO_DATA ? join(here, process.env.KOBO_DATA) : undefined;
   const llm = devLlm();
-  if (llm) console.log('Describe it is on (' + (process.env.DEEPSEEK_API_KEY ? 'DeepSeek’s API' : process.env.LLM_BASE_URL) + ')');
+  if (llm) console.log('Describe it and Ask Kobo are on (' + (process.env.DEEPSEEK_API_KEY ? 'DeepSeek’s API' : process.env.LLM_BASE_URL) + ')');
   const refuse = String(process.env.KOBO_MODERATE || '').slice(0, 80);
   if (refuse) console.log(`Every picture added to a piece is refused (KOBO_MODERATE=${refuse})`);
   const handler = devApp({ ...(data ? { dataFile: data, blobDir: data + '.blobs' } : {}), llm, refuse });

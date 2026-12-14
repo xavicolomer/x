@@ -4,15 +4,15 @@
    shows the piece, what the model assumed, asked and couldn't do, and anything that still doesn't fit. Writing again changes the
    draft, which is also how a question gets answered. Web only and signed in (S.cloud.design); never sent to analytics: the text.
    The model is never named to people (the owner, 2026-12-03): the screens say Kobo, and "an AI service" where it's about their data. */
-const DESIGN_START = 'basic:dresser';           // a new piece starts as Kobo's chest of drawers, and the model changes it from there
 const DESIGN_FACE_WORDS = { top: 'the top', bottom: 'the bottom', back: 'the back', left: 'the left side', right: 'the right side' };
 const designOn = () => !!(S.cloud && S.cloud.design);
 
 /* target: { it, room } to change a piece in the studio, or null for a new one. done(): also closes what opened it (Add furniture). */
-function describeDialog(target = null, done = null) {
+/* space: a marked space's item id (Spaces' Make one to fit): the piece is drawn inside it and Put it here takes its place. */
+function describeDialog(target = null, done = null, space = null) {
   if (!designOn()) return;
   if (!S.uid) { toast('Sign in to describe a piece.'); return; }
-  showDialog(({ close }) => <DescribeDialog target={target} close={close} done={done} />);
+  showDialog(({ close }) => <DescribeDialog target={target} close={close} done={done} space={space} />);
 }
 
 /* A design onto the piece in the room, as a size change is (props.jsx, propsSetSize). */
@@ -82,20 +82,22 @@ function DesignPreview({ p }) {
   );
 }
 
-/* ---------- The AI wallet (api.mjs, FREE_MONTH): credits on the account, one per Send, its fix rounds free ---------- */
+/* ---------- The AI wallet (api.mjs, FREE_MONTH): credits on the account, one per Send or message, its later rounds free ---------- */
 const creditDay = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const creditWhen = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const creditsOut = (w) => !!w && !w.unlimited && w.free + w.bought < 1;
 const CREDIT_KINDS = { allowance: 'This month’s free credits', spend: 'Describe it', refund: 'Given back: no answer came' };
+// a move in the history: a spend names what it paid for (Describe it or Ask Kobo)
+const creditKind = (x) => (x.kind === 'spend' && x.what === 'ask' ? 'Ask Kobo' : CREDIT_KINDS[x.kind] || 'Credits');
 function creditsDialog() { if (designOn()) showDialog(({ close }) => <CreditsDialog close={close} />); }
 
 /* Under Send: what's left, and when there's none, when more come. Admins have no wallet, so nothing shows. */
-function CreditsLine({ wallet }) {
+function CreditsLine({ wallet, note = 'A Send uses one; answering Kobo’s questions and fixing what didn’t fit are free.' }) {
   if (!wallet || wallet.unlimited || wallet.free === undefined) return null;
   const bought = wallet.bought > 0 ? `, and ${wallet.bought} bought` : '';
   return (
     <Typography variant="body2" color={creditsOut(wallet) ? 'error' : 'text.secondary'}>
-      {creditsOut(wallet) ? `You’ve used this month’s free credits; more come on ${creditDay(wallet.renews)}. ` : `${wallet.free} of ${wallet.allowance} free credits left this month${bought}. A Send uses one; answering Kobo’s questions and fixing what didn’t fit are free. `}
+      {creditsOut(wallet) ? `You’ve used this month’s free credits; more come on ${creditDay(wallet.renews)}. ` : `${wallet.free} of ${wallet.allowance} free credits left this month${bought}. ${note} `}
       <Link component="button" type="button" onClick={creditsDialog} data-ga="design-credits" sx={{ verticalAlign: 'baseline' }}>Your credits</Link>
     </Typography>
   );
@@ -121,14 +123,15 @@ function CreditsDialog({ close }) {
             <PropsRow label="Free credits again on">{creditDay(w.renews)}</PropsRow>
           </Stack>
           <Typography variant="body2" color="text.secondary">
-            One credit is one Send in Describe it; answering Kobo’s questions and fixing what didn’t fit are free. When no answer
-            comes, or the AI service can’t see your pictures, the credit goes back.
+            One credit is one Send in Describe it or one message to Ask Kobo; answering Kobo’s questions, fixing what didn’t fit
+            and the sums Kobo runs for a message are free. When no answer comes, or the AI service can’t see your pictures, the
+            credit goes back.
             Free credits don’t carry over to the next month.
           </Typography>
           {w.history.length > 0 && (
             <Stack spacing={1}>
               <Typography variant="subtitle2" component="h3">History</Typography>
-              {w.history.map((x, i) => <PropsRow key={i} label={`${creditWhen(x.at)} · ${CREDIT_KINDS[x.kind] || 'Credits'}`}><Num>{x.n > 0 ? `+${x.n}` : `−${Math.abs(x.n)}`}</Num></PropsRow>)}
+              {w.history.map((x, i) => <PropsRow key={i} label={`${creditWhen(x.at)} · ${creditKind(x)}`}><Num>{x.n > 0 ? `+${x.n}` : `−${Math.abs(x.n)}`}</Num></PropsRow>)}
             </Stack>
           )}
         </>
@@ -171,49 +174,55 @@ function DesignList({ items }) {
   return <Box component="ul" sx={{ m: 0, pl: 5, '& li + li': { mt: 1 } }}>{items.map((x, i) => <Typography key={i} component="li" variant="body2">{x}</Typography>)}</Box>;
 }
 
-/* ---------- Asking first: what the model needs before it draws (design.mjs, ASK_FIRST) ----------
+/* ---------- Asking first: what the model needs before it draws (design.mjs, ASK_FIRST) or answers (Ask Kobo, ask.jsx) ----------
    Each question's options as chips (an input: UI_CONTROLS.md), its default picked, and Other for an answer in their own words. The
    answers go back with the same words and cost nothing. */
 const DESIGN_OTHER = '\u0000other';
-const askPicks = (qs) => qs.map(q => {
-  const opts = designOptions(q);
+const askPicks = (qs, most = 4) => qs.map(q => {
+  const opts = designOptions(q, most);
   return { choice: opts.length ? (opts.includes(q.default) ? q.default : opts[0]) : DESIGN_OTHER, other: '' };
 });
-// the model's options, with its default first when it isn't one of them
-const designOptions = (q) => (q.default && !q.options.includes(q.default) ? [q.default, ...q.options] : q.options).slice(0, 4);
+// the model's options, with its default first when it isn't one of them; most: how many show (Describe it's 4, Ask Kobo's ASK_OPTIONS)
+const designOptions = (q, most = 4) => (q.default && !q.options.includes(q.default) ? [q.default, ...q.options] : q.options).slice(0, most);
 const askAnswer = (pick) => (pick.choice === DESIGN_OTHER ? pick.other.trim() : pick.choice);
 
-function DesignQuestions({ asking, picks, setPicks, busy }) {
+function DesignQuestions({ asking, picks, setPicks, busy, title = 'Before Kobo draws it', note = 'A few things that change the piece a lot. Answering is free.', ga = 'design', most = 4 }) {
   const set = (i, v) => setPicks(ps => ps.map((p, j) => (j === i ? { ...p, ...v } : p)));
   return (
     <Stack spacing={4}>
       <Stack spacing={1}>
-        <Typography variant="subtitle1" component="h3">Before Kobo draws it</Typography>
-        <Typography variant="body2" color="text.secondary">A few things that change the piece a lot. Answering is free.</Typography>
+        <Typography variant="subtitle1" component="h3">{title}</Typography>
+        <Typography variant="body2" color="text.secondary">{note}</Typography>
       </Stack>
       {asking.questions.map((q, i) => (
         <Stack key={i} spacing={1.5}>
           <Typography variant="body2" id={`dz-q${i}`} sx={{ fontWeight: 600 }}>{q.ask}</Typography>
           <Stack direction="row" spacing={1} useFlexGap role="radiogroup" aria-labelledby={`dz-q${i}`} sx={{ flexWrap: 'wrap' }}>
-            {[...designOptions(q), DESIGN_OTHER].map(o => {
+            {[...designOptions(q, most), DESIGN_OTHER].map(o => {
               const on = picks[i] && picks[i].choice === o;
               return <Chip key={o} label={o === DESIGN_OTHER ? 'Other…' : o} role="radio" aria-checked={on} disabled={!!busy}
-                color={on ? 'primary' : 'default'} variant={on ? 'filled' : 'outlined'} onClick={() => set(i, { choice: o })} data-ga="design-option" />;
+                color={on ? 'primary' : 'default'} variant={on ? 'filled' : 'outlined'} onClick={() => set(i, { choice: o })} data-ga={`${ga}-option`} />;
             })}
           </Stack>
           {picks[i] && picks[i].choice === DESIGN_OTHER && (
             <TextField size="small" label="Your answer" value={picks[i].other} onChange={(e) => set(i, { other: e.target.value })} disabled={!!busy}
-              autoFocus slotProps={{ htmlInput: { maxLength: 120, 'aria-describedby': `dz-q${i}`, 'data-ga': 'design-answer' } }} />
+              autoFocus slotProps={{ htmlInput: { maxLength: 120, 'aria-describedby': `dz-q${i}`, 'data-ga': `${ga}-answer` } }} />
           )}
         </Stack>
       ))}
-      {asking.unsupported.length > 0 && <Alert severity="info"><AlertTitle>What Kobo can’t make yet</AlertTitle><DesignList items={asking.unsupported} /></Alert>}
+      {asking.unsupported && asking.unsupported.length > 0 && <Alert severity="info"><AlertTitle>What Kobo can’t make yet</AlertTitle><DesignList items={asking.unsupported} /></Alert>}
     </Stack>
   );
 }
 
-function DescribeDialog({ target, close, done }) {
+function DescribeDialog({ target, close, done, space = null }) {
   const base = useMemo(() => (target ? JSON.parse(JSON.stringify(target.it.p)) : cleanProduct(allProducts().find(p => p.ref === DESIGN_START))), []);
+  // the space it's made for, as placeInSpace would stand it there (spaceLimit): the most it may be each way
+  // (wall: whether it touches one, so its back goes there)
+  const fit = useMemo(() => {
+    const f = space && findItem(space);
+    return f && f.it.p.kind === SPACE_KIND ? { id: space, limit: designLimit(spaceLimit(f.r, f.it)), wall: spaceSides(f.r, f.it).walls.length > 0 } : null;
+  }, []);
   const [text, setText] = useState(''), [busy, setBusy] = useState(null), [res, setRes] = useState(null), [err, setErr] = useState('');
   const [wallet, setWallet] = useState(null), [pics, setPics] = useState([]), fileRef = useRef(null);
   // asking: the model's questions before it draws, with what to send again ({ questions, unsupported, ask, text, mode, from, pics })
@@ -244,7 +253,7 @@ function DescribeDialog({ target, close, done }) {
   const run = async ({ t, mode, from, images, answers = [], ask = null }) => {
     setBusy('asking'); setErr('');
     try {
-      const r = await designAsk(t, from, { mode, images, answers, ask, step });
+      const r = await designAsk(t, from, { mode, images, answers, ask, step, limit: fit && fit.limit });
       track('design', { mode, rounds: r.rounds, ok: !r.checks.some(c => c.level === 'error'), pictures: images.length, asked: r.askFirst ? 1 : 0, answered: answers.length ? 1 : 0 });
       credit(r.credits);
       if (gone.current) return;
@@ -276,14 +285,16 @@ function DescribeDialog({ target, close, done }) {
     if (!piece || errors.length) return;
     close();
     if (target) { designApply(target.it, target.room, res.design); toast('Changed. Undo takes it back.'); }
+    else if (fit && findItem(fit.id)) { if (done) done(); spacePut(piece.ref, fit.id, piece); }
     else { if (done) done(); addProduct(piece.ref, piece); toast('Added to the room. Drag it into place.'); }
   };
   const working = busy && <Stack spacing={2} role="status"><LinearProgress /><Typography variant="body2" color="text.secondary">
     {busy === 'fixing' ? 'Fixing what didn’t fit…' : res ? 'Changing the draft…' : target ? 'Working out the change…' : 'Drafting it…'}</Typography></Stack>;
   return (
-    <KoboDialog title={target ? `Change ${base.name} by describing it` : 'Describe a piece to make'} area="describe" onClose={close} width={760}
+    <KoboDialog title={target ? `Change ${base.name} by describing it` : fit ? 'Make a piece to fit this space' : 'Describe a piece to make'} area="describe" onClose={close} width={760}
       primary={asking ? <Button variant="contained" onClick={answer} disabled={!!busy || !answered} data-ga="design-answer-send">Draw it</Button>
-        : res && <Button variant="contained" onClick={use} disabled={!!busy || errors.length > 0} data-ga="design-use">{target ? 'Use this' : 'Add to the room'}</Button>}>
+        : res && <Button variant="contained" onClick={use} disabled={!!busy || errors.length > 0} data-ga="design-use">{target ? 'Use this' : fit ? 'Put it here' : 'Add to the room'}</Button>}>
+      {fit && !res && !asking && <Typography variant="body2" color="text.secondary">Kobo draws it inside the space you marked, at most {uDims(fit.limit.w, fit.limit.d, fit.limit.h)}{fit.wall ? ', with its back to the wall' : ''}.</Typography>}
       {asking && <DesignQuestions asking={asking} picks={picks} setPicks={setPicks} busy={busy} />}
       {asking && (
         <Stack direction="row" spacing={3} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
@@ -323,7 +334,7 @@ function DescribeDialog({ target, close, done }) {
         onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send(); }}
         onPaste={(e) => { const fs = [...((e.clipboardData && e.clipboardData.files) || [])].filter(f => /^image\//.test(f.type)); if (fs.length) { e.preventDefault(); addPics(fs); } }}
         placeholder={target || res ? 'Bottom drawer twice as tall, push to open with no knobs, and a 6 cm cable hole in the top at the back'
-          : 'A bedside table 45 × 35 × 55 cm in birch plywood, with two drawers and a cable hole in the top'}
+          : fit ? 'A cupboard with a door and two shelves inside, in birch plywood' : 'A bedside table 45 × 35 × 55 cm in birch plywood, with two drawers and a cable hole in the top'}
         helperText={text.length > 500 ? `${600 - text.length} characters left` : ' '} slotProps={{ htmlInput: { maxLength: 600, 'data-ga': 'design-text' } }} />
       <DesignPictures pics={pics} setPics={setPics} busy={busy} />
       <Stack direction="row" spacing={3} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', mt: -3 }}>

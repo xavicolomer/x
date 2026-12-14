@@ -133,6 +133,7 @@ A brand's whole colour chart would be thousands of products, too many to send as
 - `link`: where each colour's link goes, a pattern with `{id}`, `{code}`, `{slug}` (the name as a page address: "Rojo Inglés" is `rojo-ingles`) and `{q}` (the name as search words).
 - `links` (optional): a colour's own link, by colour id, the page of that very product (Bruguer's ready-made colours: their Amazon listings). It wins over `link`, which is then the fallback for the colours without one.
 - `colours`: rows of `[id, name, code, hex]`, and a tin size (L) fifth when that colour comes in another (Acrylic's white in 4 L).
+- For tiles (optional): `tiles: true` on a line its maker sells for a kitchen's or a bathroom's tiles (Bruguer's tile paint), shown as "For tiles"; Ask Kobo never decorates a wall with one.
 - For a piece's finish (optional): `wood: true` when its maker sells it for wood (an enamel; How it's made's paint picker offers only these), `recoat`, the hours before the next coat from the maker's own page, and `solvent: true` for a synthetic enamel, which goes on a week after the water-based primer. A shop's own paint says the same with its specs For (walls and ceilings, or wood and furniture), Next coat after (h) and Base (water, or solvent).
 
 A fabric range has the same `id`, `line`, `about`, `link`, `links` and `colours` (`[id, name, code, hex]`), then `width` (cm, the bolt's), `surface` (`FABRIC_SURFACES`: weave, linen, textured, velvet, leather), `price` (€ a metre, for the whole line), `composition` and `rubs` (Martindale). A film range has `rollW` (cm) and `rollL` (m), `surface` (`FILM_SURFACES`: print for wood, stone and patterns, foil for a plain satin, matte, gloss, metal), `price` (€ a roll) and colours whose fifth cell, when there is one, is that colour's own surface. Either can have a photo per colour (`images`: by colour id, `{src, aspect}`, a vendor's own upload, never a link to someone else's picture) and `imageW`, the width in cm one photo shows, so the room tiles it at its real size; with no photo, the room draws Kobo's own texture for the surface in the colour. Fabrics go on a soft part (a sofa's cover, a bed), typed in metres on the step; films go on a hard face, counted in rolls from the faces (a Kobo cabinet's parts, a bought piece's front, sides and top) or a wall's strips. Shops add and edit a chart in For shops ("Colour charts", `ShopChartDialog`): its type, line and numbers, and its colours typed or pasted from a spreadsheet, a row a colour (name, code, `#rrggbb`, its own link; tabs, semicolons or commas between them; a row with no colour is skipped and counted).
@@ -330,6 +331,46 @@ Seven articles that compare the tools Kobo's guides use and the machines makers 
 - **Prices** (the owner, 11 December 2026: "We need to add approximate prices"; then "Spanish shops for tools"). Each product's `price` is `{eur, date, url, at, for?}`: what a named seller's own product page asked that day, VAT included, the sale price when one was running, or null when no seller in Spain was found. Hand tools and clamps are priced at a big Spanish DIY shop (Leroy Merlin first, then Bauhaus, Obramat (Bricomart's shop now), MediaMarkt, then any shop based in Spain; ManoMano refuses scripts and wasn't used), because their makers sell only through shops and the few that publish a price give a recommended one, above what shops charge. Most of Leroy Merlin's are its marketplace sellers' offers on its own pages; `at` names the shop, and the page names the seller. Printers and lasers are priced at the maker's own European store, where they're sold; one whose maker sells only in dollars gets a Spanish shop's (UniFormation's GK3 Ultra, at Filament2Print), and a dollar price is never converted. When the only Spanish offer asks several times what the maker's own store does, it isn't a guide and the price stays null (Kreg's face clamp: €130 on Leroy Merlin's marketplace, $29.99 at Kreg); when a shop's offer is the outlier and the maker's own Spanish store sells the article, that store's price is used (Bosch's hand sanding block, €10.64 at Bosch against €42 on a marketplace). On 11 December 2026, 62 of the 70 had a price; the eight without are the Milwaukee M12 FDD2, the HiKOKI DS18DD, Bessey's classiX GS 250 and WS3, Piher's Quick 90 cm, Kreg's face clamp, the xTool P2S and the Ortur Laser Master 3 (the last two seem no longer sold in Spain). `at` names the seller, `url` is its product page (never a search, never Amazon), and `for` says, in both languages, what that price buys when it isn't exactly the article (Prusa's assembled CORE One+, Sculpfun's 12 W without infrared, Longer's and Atomstack's cheapest packs). A card shows "Price: about €240 at Bambu Lab, December 2026", the month linked to the page it was read on, and the table has a row of them; `roundPrice` makes it a guide (whole euros under 100, fives under 1,000, tens above: the owner's rule to change, TODO(owner)). Every price was read on its page in the browser, not taken from a search summary: on 11 December, 19 of the 25 printer and laser prices that agents brought back from search snippets differed from what the store's own page asked, most by a sale still running, a struck-through price or another version. Prices go stale: read them again before each landing deploy that's more than a month after their `date`.
 - **Amazon links**: every product links to its own amazon.es listing (`/dp/<ASIN>`, never a search), plain: no Associates tag, `rel="noopener"`, no Associates sentence. Amazon's Associates Program Policies (Participation Requirements, 2(b), as updated 14 April 2026) let a site that uses Amazon's links show prices only through Amazon's own product API (Creators API or PA API), which an account can use only after sales Kobo hasn't made; so on 11 December 2026 the owner chose the prices over the tag ("Maker's prices, untagged links"), reversing the 10 December "All products in the page should have links with affiliate". The tag `kobodesign-20` still exists in his account, unused. The app links the same plain listing everywhere, and ignores a programme for amazon.es in Settings on these pages (a tagged link beside a price is the same breach). `listing` records that a person opened the listing and saw it's that product (`{date, title}`, null until then); it doesn't decide whether a link shows, and the build counts those still waiting. On 11 December 2026 none of the 70 had been checked.
 - **Doubts to settle on the listings** (they're linked as they are until then), from the makers' pages on 10 December 2026: whether the Makita DSP600ZJ and the UniFormation GK3 Ultra are still sold (the maker's store shows the GK3 Ultra sold out); which Prusa CORE One+ (Gen 1 or Gen 2, assembled or a kit), Creality K2 Plus (with the CFS colour feeder or alone) and Anycubic Kobra S1 (ACE Pro or ACE 2 Pro) a listing sells; whether the Sonic Mini 8K S listing is the older Mini 8K; whether the Atomstack Hurricane listed as "K60" is the 55 W; and the Quick Piher 90 cm, whose amazon.es part number (PI-52590) isn't Piher's own (52690) and whose photo shows the 15 cm size.
+
+## Roles (what Ask Kobo looks for)
+
+The kinds (`KINDS`) are broad: IKEA España's `dresser` holds chests of drawers, bedside tables and changing tables, and its `table`
+desks, coffee tables, dining tables and dressing tables. Ask Kobo searches by role, a kind narrowed by a pattern on IKEA's Spanish
+names, as Describe it's TYPICAL SIZES does (`FIND_ROLES` in `src/fits.js`, 26 of them): changing table, bedside table, shoe cabinet,
+TV bench, chest of drawers, desk, coffee table, side table, dressing table, dining table, sofa bed, armchair, sofa, desk chair, chair,
+day bed, bed, cot, wardrobe, toy storage, display cabinet, bookcase, lamp, rug, plant and box. A vendor's products match by their
+kind and words. `infra/test/fits.test.mjs` holds that every role finds at least one product and that every piece of furniture in
+the catalogue takes a role. Searches ignore accents and case (`searchText`): "comoda" finds "cómoda".
+
+Within a role, `small`, `medium` and `large` are the catalogue's own thirds by footprint (`furnishSizes` in `src/furnish.js`), and a
+furnish picks by default from the middle third, nearest the role's median price. A bed is a double when its mattress is at least
+135 cm wide (`furnishDouble`; Approved Document M, Appendix D, takes a double bed other than the main one as 1350 mm), else when
+the bed is. There's no data on what sells best, so "typical" means size and price, nothing more.
+
+## Clearances (what Furnish leaves free)
+
+What a piece needs in front of it and beside it to be used, and how wide a way to it must be, are the owner's rules (`WALKWAY`,
+`clearFor` and `mayFront` in `src/furnish.js`). Until they're changed they follow England's Approved Document M, volume 1:
+dwellings, 2015 edition incorporating 2016 amendments, category M4(2), accessible and adaptable dwellings:
+
+| Rule | Kobo | Source |
+| --- | --- | --- |
+| A way to each piece, from the door | 750 mm (`WALKWAY`), through a 5 cm grid (`reachCheck`); a way that only touches a piece's room counts | AD M 2.25 a: "a clear access route at least 750 mm wide" |
+| Beside a double bed | 750 mm on one side at least; the layout prefers both, as for a main bedroom | AD M 2.25 c (both sides: 2.25 b) |
+| At the foot of a double bed | 750 mm | AD M 2.25 b and c |
+| Beside a single bed | 750 mm on one side | AD M 2.25 d |
+| Bedside tables | May stand in the first 600 mm from the bedhead wall beside the bed, and need nothing of their own | AD M Diagram 2.4, zone a |
+| Chairs | Need nothing of their own: a chair may stand in an access zone | AD M Diagram 3.9 |
+| A sofa, a sofa bed or an armchair | 45 cm in front | IKEA España's sofa guide: about 45 cm between the sofa and the coffee table |
+
+For wheelchair users, category M4(3) asks for more (1000 mm beside and at the foot of the main bed); Kobo doesn't use it.
+
+Kobo's own, from no source: the walkway in front of a cot, a day bed, storage, a desk or a table (to reach in, or sit at it);
+nothing for a coffee or side table, a lamp, a plant, a rug or a box; a piece only under a window no taller than its sill, never in
+front of a radiator or of a window down to the floor (`mayFront`); a bedroom's window that can't be reached counts against a layout
+(a warning, not a block), reached over anything lower than its sill. The rest of the layout's taste is Kobo's own weights too, not a
+standard: which wall a piece prefers, centred or in a corner (`FURNISH_CENTRED`, `FURNISH_CORNER`), what goes near what
+(`FURNISH_NEAR`, `FURNISH_WITH`), how big a rug is and where it goes, and the score that ranks the layouts (`furnishScore`).
 
 ## Old shop documents
 

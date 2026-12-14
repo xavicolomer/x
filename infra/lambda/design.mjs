@@ -97,6 +97,15 @@ const TYPICAL_TEXT = typicalSizes(Array.isArray(ikea.products) ? ikea.products :
 
 /* KOBO'S NUMBERS: what the app worked out for the design as it is (src/hardware.js, designFit), kept only as numbers in range. */
 const FIT = { runnerLen: [0.1, 1.5], reach: [0, 1.5], behind: [0, 1.5], legH: [0, 0.5], castorH: [0, 0.3], pullCentres: [0.01, 1], kg: [0, 500] };
+/* The space a piece must fit, as the API takes it: { w, d, h } in metres, each 5 cm to 20 m, only the sizes given; null for none.
+   drawers: the least depth Kobo's runners let drawers have (src/design.js, drawersNeed), kept only with a d it's more than. */
+export function readSpace(sp) {
+  if (!sp || typeof sp !== 'object' || Array.isArray(sp)) return null;
+  const num = (v, lo, hi) => typeof v === 'number' && isFinite(v) && v >= lo && v <= hi;
+  const out = Object.fromEntries(['w', 'd', 'h'].filter(k => num(sp[k], 0.05, 20)).map(k => [k, sp[k]]));
+  if (out.d !== undefined && num(sp.drawers, 0.05, 2) && sp.drawers > out.d) out.drawers = sp.drawers;
+  return Object.keys(out).length ? out : null;
+}
 export function readFit(f) {
   if (!f || typeof f !== 'object' || Array.isArray(f)) return {};
   return Object.fromEntries(Object.entries(FIT).filter(([k, [lo, hi]]) => typeof f[k] === 'number' && isFinite(f[k]) && f[k] >= lo && f[k] <= hi).map(([k]) => [k, f[k]]));
@@ -119,7 +128,8 @@ function fitText(f) {
 export const ASK_FIRST = `ASK FIRST, drawing nothing, only when a wrong guess would waste the person's time: set "ask_first": true, leave the patch empty, and ask (at most 3 questions, each with 2 to 4 short options and the one you'd pick as its default):
 - a NEW piece whose width, depth or height they didn't write or show on a picture: one question for the missing sizes, with typical sizes for that kind of piece as options. A new piece's starting design is only Kobo's placeholder: its sizes are never theirs;
 - a change that can only be made by changing something they didn't ask to change (the piece's size, the other rows, the base): the ways it can be done, as options ("Make it 5 cm taller", "Make the top drawers shorter");
-- a request you can't tell how to read ("make it nicer"): what they mean, with a few likely readings.
+- a request you can't tell how to read ("make it nicer"): what they mean, with a few likely readings;
+- what they asked for that THE SPACE can't take (drawers, when it says it's too shallow for them): what to have instead, as options, with any other questions in the same round.
 Never ask about what has a sensible default (the board, the runners, the hinges, the knobs, the legs, the lights' white): choose it and say so in assumptions. When ANSWERS are given, never ask first again: draw it with them.`;
 
 const RULES = `You turn what a person writes about a piece of furniture into changes to a DESIGN for Kobo, a home planner that makes furniture from boards. Kobo, not you, works out every part, cut, hole position, drawer box and price from the design. Never compute those.
@@ -163,6 +173,7 @@ RULES
 - "Wood" with no kind: keep the board as it is and say so. A wood or material not in BOARDS: the nearest board in BOARDS, and say in unsupported what you couldn't do.
 - Drawers need openings at least 9 cm high, boxes at least 15 cm wide (with side runners, a piece about 21 cm wide or more: the checks say exactly), and runners as long as HARDWARE has. A low piece suits short legs or a plinth.
 - A new piece's sizes they didn't give: TYPICAL SIZES for its kind ("usually"), and their ranges for the options you offer.
+- THE SPACE, when it's given, is where the piece goes: keep size.w, size.d and size.h within it, whatever else changes (Kobo's checks refuse a piece that sticks out). It's the most the piece may be, not a size to fill: make it as wide, deep or high as the space only when the words ask for that ("the alcove", "wall to wall", "the whole wall", "fill it", "as wide as"); for the other sizes they didn't give, TYPICAL SIZES for its kind that fit in it. When it says it's too shallow for drawers, draw none (doors, open or closed rows instead), and if they asked for drawers say so in unsupported.
 - "No legs" or "on the floor": base type "none", unless they ask for a plinth. "On wheels", "castors", "rolling": base type "castors".
 - "Handles" or "a bar": pull "handle"; "knobs": "knob".
 - "Doors", "a cupboard", "closed storage", "behind doors": a row with fill "door"; it needs at least 20 cm of height. Kobo's doors sit inside the box's front on concealed hinges. Doors that close gently: hinges "soft"; doors with no knobs that open with a push: hinges "push" (and pull "none" when nothing else needs a knob).
@@ -186,7 +197,7 @@ ${ASK_FIRST}`;
    questions the model asked first, and the errors of the last round if any. boards: at most 40 { ref, name, material, thick_mm, for }.
    answers: at most 3 { ask, answer } (the API has checked them). images: the person's pictures as data URLs (the API has checked
    them), sent as OpenAI-style image parts after the words; with the first round of a Send and of its answer. */
-export function designPrompt({ text, spec, boards = [], errors = [], mode = 'change', images = [], answers = [], fit = {} }) {
+export function designPrompt({ text, spec, boards = [], errors = [], mode = 'change', images = [], answers = [], fit = {}, space = null, brief = '' }) {
   const list = boards.slice(0, 40).map(b => `- ${clip(b.ref, 140)}: ${clip(b.name, 80)} (${clip(b.material, 20)}, ${Number(b.thick_mm) || '?'} mm, for the ${b.for === 'back' ? 'back' : 'box'})`);
   const runners = RUNNER_KEYS.map(k => `- ${k}: ${RUNNER_WORDS[k]}`), hinges = HINGE_KEYS.map(k => `- ${k}: ${HINGE_WORDS[k]}`), numbers = fitText(readFit(fit));
   const system = `${RULES}\n\nRUNNERS\n${runners.join('\n')}\n\nHINGES\n${hinges.join('\n')}\n\nHARDWARE (what Kobo buys; it picks the part, you choose only the kind)\n${HARDWARE_TEXT}`
@@ -195,7 +206,12 @@ export function designPrompt({ text, spec, boards = [], errors = [], mode = 'cha
   const user = [`${mode === 'new' ? 'A NEW PIECE, starting from this design' : 'THE DESIGN NOW'}:`, JSON.stringify(spec),
     // a new piece's design is Kobo's placeholder until the model's first patch: its numbers go with the fix rounds only
     ...(numbers && (mode !== 'new' || errors.length) ? ['', "KOBO'S NUMBERS for it:", numbers] : []),
+    // the space it goes in (Ask Kobo's free stretch or space, Spaces' Make one to fit), each size it has: the checks hold it to them
+    ...(space ? ['', `THE SPACE it goes in: ${['w', 'd', 'h'].filter(k => space[k] !== undefined).map(k => `at most ${cm(space[k])} ${{ w: 'wide (size.w)', d: 'deep (size.d)', h: 'high (size.h)' }[k]}`).join(', ')}.`
+      + (space.drawers ? ` Too shallow for drawers: Kobo's shortest runners need a piece at least ${cm(space.drawers)} deep.` : '')] : []),
     '', 'WHAT THE PERSON WROTE:', clip(text, 600),
+    // from Ask Kobo: what its chat says to make, after asking what it needed, so this draws at once
+    ...(brief ? ['', `FROM KOBO'S CHAT, what to make: ${clip(brief, 160)}. The chat has asked what it needed: draw it now, never ask first, and say in assumptions what you chose.`] : []),
     ...(images.length ? ['', `PICTURES: ${images.length}, after these words.`] : []),
     ...(answers.length ? ['', 'ANSWERS to the questions you asked first:', ...answers.slice(0, 3).map(a => `- ${clip(a.ask, 200)} → ${clip(a.answer, 120)}`)] : []),
     ...(errors.length ? ['', 'ERRORS from Kobo’s checks of your last change:', ...errors.slice(0, 2).map(e => `- ${clip(e, 300)}`)] : [])].join('\n');
@@ -230,14 +246,15 @@ export function readDesign(answer) {
 
 /* An OpenAI-style chat endpoint (DeepSeek's, or in development any gateway): llm(messages) -> { text, model }. Thinking is off:
    reading a request needs none, and with it on DeepSeek took minutes. Gives up after timeoutMs (the HTTP API stops at 30 s; 0: never).
-   maxTokens: the answer's budget, which a model that thinks spends on its thinking too. */
+   maxTokens: the answer's budget, which a model that thinks spends on its thinking too; a call may ask for more ({ maxTokens }: Ask
+   Kobo's ASK_TOKENS), never less. */
 export function chatLlm({ base = 'https://api.deepseek.com', key, model, timeoutMs = 25000, thinkingOff = true, maxTokens = 1200 }) {
-  return async (messages) => {
+  return async (messages, opts = {}) => {
     const ctl = new AbortController(), timer = timeoutMs ? setTimeout(() => ctl.abort(), timeoutMs) : null;
     try {
       const r = await fetch(`${base.replace(/\/$/, '')}/chat/completions`, { method: 'POST', signal: ctl.signal,
         headers: { 'content-type': 'application/json', authorization: `Bearer ${await (typeof key === 'function' ? key() : key)}` },
-        body: JSON.stringify({ model, messages, temperature: 0.1, max_tokens: maxTokens, response_format: { type: 'json_object' },
+        body: JSON.stringify({ model, messages, temperature: 0.1, max_tokens: Math.max(maxTokens, opts.maxTokens || 0), response_format: { type: 'json_object' },
           ...(thinkingOff ? { thinking: { type: 'disabled' } } : {}) }) });
       if (!r.ok) { const e = new Error(`model ${r.status}`); e.status = r.status; throw e; }
       const j = await r.json();

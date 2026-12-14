@@ -12,7 +12,7 @@
    (home_start), a product or project opened (view_item, select_item, in GA4's ecommerce shape), placing, publishing, the shop
    list's PDF and failures by their kind (app_error). Advertising features are off.
    ===================================================================== */
-const CONSENT_KEY = 'kobo-consent', PRIVACY_VERSION = '2026-12-12', CONSENT_MONTHS = 12;
+const CONSENT_KEY = 'kobo-consent', PRIVACY_VERSION = '2026-12-14', CONSENT_MONTHS = 12;
 let gaId = null, gtagFn = null;
 function consentRead() {
   try {

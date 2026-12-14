@@ -1,6 +1,8 @@
 /* Describe it's evals: what people write (tests/design-cases.json) through the same prompt, reader and checks the app uses
    (infra/lambda/design.mjs, src/design.js's designAsk), against a real model, scored on four things per case: the model's answer
-   could be read, the piece passes Kobo's checks, it does what was asked (the case's expect), and how long it took.
+   could be read, the piece passes Kobo's checks, it does what was asked (the case's expect), and how long it took. A case with a
+   space (metres, any of w, d, h) is drawn inside it as Spaces' Make one to fit and Ask Kobo draw (its checks include space-fit),
+   and one with a brief as Ask Kobo sends it (what its chat says to make).
    Not part of npm test: it costs money and takes minutes. Run it before changing the prompt or the model.
 
    The model is the dev server's (infra/dev/server.mjs, devLlm), from your shell: DEEPSEEK_API_KEY for DeepSeek's API, or
@@ -62,11 +64,12 @@ const cases = spec.cases.filter(c => !only || only.includes(c.id));
 async function run(c) {
   const s = c.start ? copy(fn('cleanDesign')(spec.starts[c.start])) : chest, t0 = Date.now();
   try {
-    let r = copy(await fn('designAsk')(c.text, s, { mode: c.mode })), asked = null;
+    const opts = { mode: c.mode, limit: c.space || null, brief: c.brief || '' };
+    let r = copy(await fn('designAsk')(c.text, s, opts)), asked = null;
     if (r.askFirst) {
       asked = r.questions;
       const answers = asked.map(q => ({ ask: q.ask, answer: (q.default || q.options[0] || 'whatever you think best').slice(0, 120) }));
-      r = copy(await fn('designAsk')(c.text, s, { mode: c.mode, answers }));
+      r = copy(await fn('designAsk')(c.text, s, { ...opts, answers }));
     }
     r.asked = asked;
     const want = c.asks === undefined ? false : c.asks;

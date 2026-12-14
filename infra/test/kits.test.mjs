@@ -21,7 +21,7 @@ const ctx = vm.createContext({ THREE, S: { shops: new Map(), units: 'metric' }, 
 const data = ['SHOP_SEEDS', 'HARDWARE', 'RAL'].map(n => n === 'SHOP_SEEDS'
   ? `const SHOP_SEEDS = { ${['ikea-es', 'servei-estacio', 'kobo-paint', 'bruguer', 'titanlux', 'proa'].map(id => `'${id}': ${src(`data/${id}.json`)}`).join(', ')} };`
   : `const ${n} = ${src(`data/${n === 'HARDWARE' ? 'hardware' : 'ral'}.json`)};`).join('\n');
-vm.runInContext(`${data}\n${src('engine.js').replace('/*@@FINISH@@*/', src('finish.js'))}\n${['app-data.js', 'hardware.js', 'design.js', 'catalog.js', 'plans.js', 'kits.js', 'processes.js'].map(src).join('\n')}
+vm.runInContext(`${data}\n${src('engine.js').replace('/*@@FINISH@@*/', src('finish.js'))}\n${['app-data.js', 'hardware.js', 'design.js', 'catalog.js', 'plans.js', 'kits.js', 'processes.js', 'fits.js'].map(src).join('\n')}
 this.__k = { productView, coverFromProduct, FABRIC_SURFACES, FILM_SURFACES, cleanCover, kitStacks, finishStack, stackState, STACK_STATS, STACK_MEMO, mergeStacks, cleanStacks, workLines, stackFor, kitWork,
   cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose, shopLines,
   cleanFinishLayers, finishPreset, finishPresetOf, finishColor, cleanMake, tinsFor, cleanRange, rangeProducts, TYPES, SHOP_SEEDS, finishLines,

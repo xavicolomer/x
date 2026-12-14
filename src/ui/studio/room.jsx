@@ -478,7 +478,7 @@ function RoomSize() {
 function roomPickFloor() {
   const r = studio.room;
   pickMaterial({ kind: 'flooring', title: 'Floor', list: [...pickKoboFloors(), ...allProducts().filter(p => p.kind === 'flooring')], cur: r.flooring ? r.flooring.ref : 'kobo:floor:' + r.floor,
-    onPick: (p) => { if (p.kobo) { r.floor = p.kobo; r.flooring = null; } else r.flooring = shopFlooring(p, r.flooring); ctx(r); changed(true); } });
+    onPick: (p) => { setRoomFloor(r, p); ctx(r); changed(true); } });
 }
 function RoomFloor() {
   const r = studio.room, fl = r.flooring, rooms = studio.home.rooms, many = rooms.length > 1;

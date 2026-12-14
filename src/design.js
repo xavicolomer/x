@@ -31,6 +31,7 @@
    ===================================================================== */
 const DESIGN_FILLS = ['drawer', 'open', 'door', 'closed'], DESIGN_OPENS = ['down', 'fold'], DESIGN_LED_TONES = ['warm', 'neutral', 'cool'], DESIGN_BASES = ['legs', 'plinth', 'castors', 'none'], DESIGN_FACES = ['top', 'bottom', 'back', 'left', 'right'];
 const DESIGN_PULLS = ['knob', 'handle', 'none'], DESIGN_ROWS = 8, DESIGN_HOLES = 6;
+const DESIGN_START = 'basic:dresser';           // a new piece starts as Kobo's chest of drawers, and the model changes it from there (Describe it, Ask Kobo)
 /* The kinds of furniture a structure fits: a box with fronts. Kobo's own cabinets are chests of drawers and bookcases; a product you
    buy can be any of these (catalog.js, productMake), and the room and its 3D view open it from its structure. */
 const SPEC_KINDS = new Set(['dresser', 'bookcase', 'wardrobe', 'box']);
@@ -317,10 +318,17 @@ const runnerWords = (keys) => {
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 /* What's wrong with a design, for boards t and tb thick and sheets of the given sizes: [{ code, level, path, msg }]. Errors go back
-   to the model to fix; warnings are only shown. ctx: { t, tb, sheet: {len, wid}, backSheet: {len, wid}, material }. */
+   to the model to fix; warnings are only shown. ctx: { t, tb, sheet: {len, wid}, backSheet: {len, wid}, material, limit? }, limit
+   the space it must fit ({ w, d, h } in metres, any of them; designLimit). */
 function designChecks(s, ctx) {
   const t = ctx.t, tb = ctx.tb, { w, d, h } = s.size, out = [];
   const add = (level, code, path, msg) => out.push({ level, code, path, msg });
+  // the space it's made for (Ask Kobo's free stretch or space, Spaces' Make one to fit): each size that's over, by how much
+  const lim = ctx.limit, over = lim ? ['w', 'd', 'h'].filter(k => isFinite(lim[k]) && s.size[k] > lim[k] + 0.0005) : [];
+  if (over.length) {
+    const said = { w: ['wide', 'wide'], d: ['deep', 'deep'], h: ['tall', 'high'] };
+    add('error', 'space-fit', 'size', `It’s ${over.map(k => `${uLen(s.size[k] - lim[k], 'in')} too ${said[k][0]}`).join(' and ')} for its space: make it at most ${over.map(k => `${uLen(lim[k], 'in')} ${said[k][1]}`).join(' and ')}.`);
+  }
   const lay = solveRows(s, t), cells = layCells(lay), drawers = cells.filter(c => c.fill === 'drawer'), baseH = lay.baseH, sideH = h - baseH - t;
   const cw = (c) => c.x1 - c.x0, split = (i) => lay.rows[i].fill === 'cells';
   // a drawer in words: by its row from the top, or, in a split row, as one of that row's
@@ -654,12 +662,27 @@ function applyDesignPatch(s, ops) {
   }
   return { design: cleanDesign(doc), skipped };
 }
-/* The numbers the checks need, from the boards a design names (kits.js: boardOf, Kobo's basics when it names none). */
-function designCtx(s) {
+/* The numbers the checks need, from the boards a design names (kits.js: boardOf, Kobo's basics when it names none), and the space
+   it must fit when there is one (limit). */
+function designCtx(s, limit = null) {
   const main = boardOf('main', s.board.main), back = boardOf('back', s.board.back);
   const sheet = (b) => (b ? { len: b.board.len, wid: b.board.wid } : { len: 2.44, wid: 1.22 });
   return { t: main ? main.board.thick : 0.018, tb: back ? back.board.thick : 0.003, sheet: sheet(main), backSheet: sheet(back), material: main ? main.board.material : 'pine',
-    backMaterial: back ? back.board.material : 'hardboard' };
+    backMaterial: back ? back.board.material : 'hardboard', ...(limit ? { limit } : {}) };
+}
+/* A space as a limit for designChecks and the API: { w, d, h } in metres, only the sizes it has (a free stretch is as deep as the room
+   in front of it: cleanDesign's ranges cap a piece anyway); null for none. */
+function designLimit(sp) {
+  if (!sp) return null;
+  const out = {};
+  for (const k of ['w', 'd', 'h']) if (typeof sp[k] === 'number' && isFinite(sp[k]) && sp[k] > 0) out[k] = Math.round(sp[k] * 1000) / 1000;
+  return Object.keys(out).length ? out : null;
+}
+/* The least depth a piece with drawers can have with its boards: the shortest runners of any kind Kobo has (hwRunner), behind the
+   front board and in front of the back, as drawer-depth reckons it. A space shallower than it goes to the model with it (the API's
+   space.drawers), so it knows before it draws rather than from a fix round. */
+function drawersNeed(s, { t, tb }) {
+  return Math.min(...Object.keys(RUNNERS).map(k => hwRunner({ ...s, runners: k, drawerLen: null }, t, tb).shortestNeed)) + tb + t;
 }
 /* The boards and runners the model may choose from: the catalogue's, by ref, as few words as tell them apart. */
 const designBoards = () => [...boardList('main'), ...boardList('back')].slice(0, 40)
@@ -671,14 +694,28 @@ const designBoards = () => [...boardList('main'), ...boardList('back')].slice(0,
    takes a credit; the fix rounds carry its ask id and the same words, so the API doesn't take another. images: the person's pictures
    as JPEG data URLs (designPicture), sent with the first round only: a fix round works on the design they already shaped. */
 /* answers + ask: the answers to what the model asked first (askFirst), sent with the same words and the Send's ask id, so they cost
-   nothing; with them the model draws. An answer that asks first returns at once: nothing applied, nothing checked, only questions. */
-async function designAsk(text, design, { mode = 'change', step = () => {}, images = [], answers = [], ask: askIn = null } = {}) {
+   nothing; with them the model draws. An answer that asks first returns at once: nothing applied, nothing checked, only questions.
+   limit: the space it must fit (designLimit), sent as the API's space and checked here (space-fit); a new piece starts inside it.
+   brief: what Ask Kobo's chat says to make (its own words, with the chat's ask id: the same words keep the rounds free). most: how
+   many rounds it may have, 3 (Ask Kobo gives what its message has left). A fix round that fails keeps the last draft (fixLost). */
+async function designAsk(text, design, { mode = 'change', step = () => {}, images = [], answers = [], ask: askIn = null, limit = null, brief = '', most = 3 } = {}) {
   const t0 = Date.now(), notes = { assumptions: [], questions: [], unsupported: [] };
-  let cur = design, checks = [], rounds = 0, name = null, model = null, skipped = 0, ask = askIn, credits = null, koboLegs = null;
-  for (let errors = []; rounds < 3; rounds++) {
+  let cur = design, checks = [], rounds = 0, name = null, model = null, skipped = 0, ask = askIn, credits = null, koboLegs = null, fixLost = false;
+  // a new piece starts as the placeholder cut down to its space: an alcove's 40 cm, a sill's 90 (the model sees it, and the space)
+  if (limit && mode === 'new') cur = cleanDesign({ ...cur, size: { w: Math.min(cur.size.w, limit.w ?? Infinity), d: Math.min(cur.size.d, limit.d ?? Infinity), h: Math.min(cur.size.h, limit.h ?? Infinity) } });
+  // a space too shallow for any drawers says so with the depth they'd need (drawersNeed)
+  const need = limit && limit.d !== undefined ? drawersNeed(cur, designCtx(cur)) : 0;
+  const space = limit && need > limit.d + 1e-9 ? { ...limit, drawers: Math.round(need * 1000) / 1000 } : limit;
+  for (let errors = []; rounds < most; rounds++) {
     step(rounds ? 'fixing' : 'asking');
-    const res = await S.cloud.design.ask({ text, mode, spec: cur, fit: designFit(cur, designCtx(cur)), boards: designBoards(), errors, ...(ask ? { ask } : {}),
-      ...(!rounds && images.length ? { images } : {}), ...(answers.length ? { answers } : {}) });
+    let res;
+    try {
+      res = await S.cloud.design.ask({ text, mode, spec: cur, fit: designFit(cur, designCtx(cur)), boards: designBoards(), errors, ...(ask ? { ask } : {}),
+        ...(!rounds && images.length ? { images } : {}), ...(answers.length ? { answers } : {}), ...(space ? { space } : {}), ...(brief ? { brief } : {}) });
+    } catch (e) {
+      if (!rounds) throw e;                      // nothing drawn yet: the screen says why (the API gave the credit back)
+      fixLost = true; break;                     // the draft so far stays, with the checks it failed
+    }
     ask = res.ask || ask; credits = res.credits === undefined ? credits : res.credits; model = res.model || model;
     if (res.askFirst) return { design: cur, name: res.name || name, assumptions: res.assumptions || [], questions: res.questions || [], unsupported: res.unsupported || [],
       askFirst: true, checks: [], rounds: rounds + 1, skipped, model, credits, ask, ms: Date.now() - t0 };
@@ -700,7 +737,7 @@ async function designAsk(text, design, { mode = 'change', step = () => {}, image
     if (rounds && (res.assumptions || []).length) notes.assumptions = [];
     for (const k of ['assumptions', 'unsupported']) for (const x of res[k] || []) if (!notes[k].includes(x)) notes[k].push(x);
     if (res.questions && res.questions.length) notes.questions = res.questions;
-    checks = designChecks(cur, designCtx(cur));
+    checks = designChecks(cur, designCtx(cur, limit));
     errors = checks.filter(c => c.level === 'error').slice(0, 2).map(c => c.msg);
     if (!errors.length) { rounds++; break; }
   }
@@ -712,5 +749,5 @@ async function designAsk(text, design, { mode = 'change', step = () => {}, image
       ? `Legs ${uLen(koboLegs.h, 'in')} tall: Kobo’s cabinets stand on legs about 15% of their height, at most ${uLen(0.14, 'in')}, and these are the nearest it can buy.`
       : `Legs ${uLen(koboLegs.h, 'in')} tall: on Kobo’s cabinets they’re 15% of the height, at most ${uLen(0.14, 'in')}.`,
     ...notes.assumptions.filter(a => !/\b(legs?|patas?)\b/i.test(a))];
-  return { design: cur, name, ...notes, askFirst: false, checks, rounds, skipped, model, credits, ask, ms: Date.now() - t0 };
+  return { design: cur, name, ...notes, askFirst: false, checks, rounds, skipped, model, credits, ask, fixLost, ms: Date.now() - t0 };
 }

@@ -71,32 +71,25 @@ function wallPapers() {
 }
 const wallMyPapers = () => wallPapers().mine.map(m => ({ ref: 'mine:' + m.src, kind: 'wallpaper', mine: m, name: m.name, shop: 'Your image', price: null, url: null,
   wallpaper: { tile: m.src.slice(7), mural: m.mural, width: m.width } }));
-function wallApplyShopPaper(f, p) {
-  const wp = p.wallpaper;
-  f.img = cleanImg({ src: '/_blob/' + wp.tile, aspect: wp.aspect, width: wp.width, mural: wp.mural, name: p.name, ref: p.ref, shop: p.shop, url: p.url, price: p.price, unit: wp.unit, rollW: wp.rollW, rollL: wp.rollL });
-  f.imgW = wp.width;
-}
 function wallSetType(f, t) {
   if (t === 'film' && !f.film) { wallPickFilm(f); return; }        // a film is chosen first: there's no plain one to start from
   f.type = t;
   if (t === 'image' && !f.img) {
     const { shopWp, mine } = wallPapers();
-    if (shopWp[0]) wallApplyShopPaper(f, shopWp[0]); else if (mine[0]) f.img = { ...mine[0] };
+    if (shopWp[0]) setFinishPaper(f, shopWp[0]); else if (mine[0]) f.img = { ...mine[0] };
   }
   changed(true);
 }
 /* An adhesive film for the wall, from the shops' films (catalog.js). The wall keeps its own colour, for when it's painted again. */
 function wallPickFilm(f) {
   pickMaterial({ kind: 'film', title: 'Adhesive film', cur: f.film && f.film.ref,
-    onPick: (p) => { const film = p && coverFromProduct(p, 'film'); if (!film) return; f.film = film; f.type = 'film'; changed(true); } });
+    onPick: (p) => { if (setFinishFilm(f, p)) changed(true); } });
 }
 /* A ready-made colour sets the wall's colour; one mixed in the shop keeps it and asks for the code. */
 function wallPickPaint(f) {
   pickMaterial({ kind: 'paint', title: 'Paint', cur: f.paint && f.paint.ref, none: ['Your own colour', 'Not from a shop: type any colour code in the panel'],
     onPick: (p) => {
-      if (!p) f.paint = null;
-      else if (p.paint.mix) f.paint = cleanPaint({ ref: p.ref, name: p.name, shop: shopName(p), url: p.url, price: p.price, ...p.paint, mix: true, color: f.color, code: f.paint && f.paint.mix ? f.paint.code : '' });
-      else { f.color = p.color; f.paint = cleanPaint({ ref: p.ref, name: p.name, shop: shopName(p), url: p.url, price: p.price, color: p.color, ...p.paint }); }
+      setFinishPaint(f, p);
       changed(true);
       if (p && p.paint.mix) requestAnimationFrame(() => requestAnimationFrame(() => { const c = document.querySelector('input[data-ga="fcode"]'); if (c && !c.value) c.focus(); }));
     } });
@@ -105,7 +98,7 @@ function wallPickPaint(f) {
 function wallPickPaper(f) {
   pickMaterial({ kind: 'wallpaper', title: 'Wallpaper', list: [...wallPapers().shopWp, ...wallMyPapers()], cur: f.img && (f.img.ref || 'mine:' + f.img.src),
     onPick: (p) => {
-      if (p.mine) { f.img = { ...p.mine }; f.imgW = p.mine.width; } else wallApplyShopPaper(f, p);
+      if (p.mine) { f.img = { ...p.mine }; f.imgW = p.mine.width; } else setFinishPaper(f, p);
       f.type = 'image'; changed(true);
     },
     upload: async (file) => {
@@ -291,7 +284,7 @@ function wallPickMould(which) {
   pickMaterial({ kind: 'moulding', title: which === 'fmould' ? (fr && fr.style === 'arch' ? 'Moulding for the arch' : 'Moulding for the frame') : 'Rail moulding', cur: was && was.ref,
     none: ['Any moulding, not from a shop', 'Kobo draws a plain one and leaves it out of the shopping list'],
     onPick: (p) => {
-      const m = p ? cleanMoulding({ ref: p.ref, name: p.name, shop: p.shop, url: p.url, price: p.price, ...p.moulding }) : null;
+      const m = shopMoulding(p);
       if (which === 'fmould') { if (fr) fr.moulding = m; } else cfg.railM = m;
       changed(true);
     } });

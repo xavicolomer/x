@@ -306,7 +306,12 @@ import { FakeDb } from '../dev/fake-db.mjs';
 const loopWith = (answers) => {
   const seen = [];
   const h = makeHandler({ db: new FakeDb(), table: 't', presign: async () => ({}),
-    llm: async (messages) => { seen.push(messages[1].content); return { text: JSON.stringify(answers[Math.min(seen.length, answers.length) - 1]), model: 'scripted' }; } });
+    llm: async (messages) => {
+      seen.push(messages[1].content);
+      const a = answers[Math.min(seen.length, answers.length) - 1];
+      if (a instanceof Error) throw a;                // an answer that never comes (the route answers 502 and gives the credit back)
+      return { text: JSON.stringify(a), model: 'scripted' };
+    } });
   ctx.boardOf = () => null; ctx.boardList = () => [];
   ctx.S = { cloud: { design: { ask: async (body) => {
     const r = await h({ routeKey: 'POST /api/me/design', pathParameters: {}, body: JSON.stringify(body), requestContext: { authorizer: { jwt: { claims: { sub: 'ana', name: 'Ana' } } } } });
@@ -393,4 +398,74 @@ test('designAsk: a new piece’s legs follow its height unless the model chose t
   const c = await loopWith([{ patch: size, assumptions: said }]).ask('lower it', start, 'change');      // a change keeps the legs it has
   near(c.design.base.h, start.base.h);
   assert.deepEqual(c.assumptions, said);
+});
+
+/* The space a piece is made for (Ask Kobo's stretch or space, Spaces' Make one to fit): designChecks' space-fit, and designAsk
+   starting inside it, sending it, staying in the rounds it's given and keeping its draft when a fix doesn't come. */
+const open4 = Array.from({ length: 4 }, () => ({ h: '1fr', fill: 'open' }));
+const chest = () => pieceDesign({ kind: 'dresser', w: 0.96, d: 0.5, h: 0.9 });
+
+test('designChecks: a piece bigger than its space is an error saying by how much each way, and what to make it', () => {
+  const fit = (size, limit) => designChecks(cleanDesign({ ...night, size }), { ...boards, limit }).filter(c => c.code === 'space-fit');
+  assert.deepEqual(fit({ w: 0.8, d: 0.3, h: 0.4 }, { w: 0.8, d: 0.3, h: 0.4 }), [], 'as big as its space fits');
+  assert.deepEqual(fit({ w: 0.8, d: 0.3, h: 0.4 }, { w: 0.7996 }), [], 'under half a millimetre over is the same size');
+  const [c, more] = fit({ w: 0.8, d: 0.3, h: 0.4 }, { w: 0.7, h: 0.35 });
+  assert.equal(more, undefined, 'one error, every way it’s over');
+  assert.equal(c.level, 'error'); assert.equal(c.path, 'size');
+  assert.equal(c.msg, 'It’s 10.0 cm too wide and 5.0 cm too tall for its space: make it at most 70.0 cm wide and 35.0 cm high.');
+  assert.deepEqual(fit({ w: 0.8, d: 0.3, h: 0.4 }, { d: 0.5 }), [], 'only the sizes the space has');
+  assert.ok(!codes(night).includes('space-fit'), 'no space, no check');
+});
+
+test('designAsk with a space: a new piece starts inside it, the model is told it and the chat’s brief, and one that sticks out goes back', async () => {
+  const { seen, ask } = loopWith([
+    { patch: [{ op: 'replace', path: '/size/w', value: 0.45 }, { op: 'replace', path: '/size/h', value: 1.8 }, { op: 'replace', path: '/rows', value: open4 }], name: 'Alcove bookcase' },
+    { patch: [{ op: 'replace', path: '/size/w', value: 0.4 }] },
+  ]);
+  const r = await ask('a bookcase for the alcove', chest(), 'new', { limit: { w: 0.4, d: 0.3, h: 2 }, brief: 'a bookcase as wide as the alcove' });
+  assert.match(seen[0], /THE SPACE it goes in: at most 40 cm wide \(size\.w\), at most 30 cm deep \(size\.d\), at most 200 cm high \(size\.h\)\./);
+  assert.match(seen[0], /"size":\{"w":0\.4,"d":0\.3,"h":0\.9\}/, 'the chest it starts from, cut down to the space');
+  assert.match(seen[0], /FROM KOBO'S CHAT, what to make: a bookcase as wide as the alcove\. The chat has asked what it needed: draw it now/);
+  assert.match(seen[1], /It’s 5\.0 cm too wide for its space: make it at most 40\.0 cm wide\./);
+  assert.equal(r.rounds, 2);
+  assert.deepEqual(r.design.size, { w: 0.4, d: 0.3, h: 1.8 });
+  assert.deepEqual(r.checks.filter(c => c.level === 'error'), []);
+  assert.equal(r.fixLost, false);
+  assert.equal(r.credits.free, 49, 'its rounds took one credit');
+  // changing a piece never cuts it down first: the model is told the space and the checks hold it there
+  const { seen: seen2, ask: ask2 } = loopWith([{ patch: [] }]);
+  const big = await ask2('one more shelf', chest(), 'change', { limit: { w: 0.4 } });
+  assert.match(seen2[0], /"size":\{"w":0\.96,/);
+  assert.ok(big.checks.some(c => c.code === 'space-fit'));
+});
+
+test('drawersNeed: the least depth any of Kobo’s runners take drawers at, as drawer-depth reckons it; a shallower space is sent with it', async () => {
+  const need = vm.runInContext('drawersNeed', ctx)(night, boards);
+  const at = (d, runners) => codes(cleanDesign({ ...night, size: { ...night.size, d }, runners }));
+  assert.ok(Object.keys(RUNNERS).some(k => !at(need, k).includes('drawer-depth')), 'that deep, some runners take drawers');
+  for (const k of Object.keys(RUNNERS)) assert.ok(at(need - 0.001, k).includes('drawer-depth'), `a millimetre less, not even ${k}`);
+  const { seen, ask } = loopWith([{ ask_first: true, questions: [{ ask: 'Doors or open shelves instead?', options: ['Doors', 'Open shelves'], default: 'Doors' }] }]);
+  const r = await ask('a chest of drawers for the hall', chest(), 'new', { limit: { w: 0.8, d: 0.2, h: 1.1 } });
+  assert.equal(r.askFirst, true);
+  assert.match(seen[0], new RegExp(`at most 20 cm deep \\(size\\.d\\), at most 110 cm high \\(size\\.h\\)\\. Too shallow for drawers: Kobo's shortest runners need a piece at least ${Math.round(need * 1000) / 10} cm deep\\.`));
+  const { seen: deep, ask: ask2 } = loopWith([{ patch: [] }]);
+  await ask2('a chest of drawers', chest(), 'new', { limit: { d: 0.5 } });
+  assert.doesNotMatch(deep[0], /Too shallow/, 'deep enough: nothing said');
+});
+
+test('designAsk: a space it never fits stops at the rounds it’s given; a fix that doesn’t come keeps the draft; a first answer that doesn’t, throws', async () => {
+  const wide = { patch: [{ op: 'replace', path: '/size/w', value: 0.5 }, { op: 'replace', path: '/rows', value: open4 }] };
+  let { seen, ask } = loopWith([wide, wide, wide]);
+  let r = await ask('a bookcase', chest(), 'new', { limit: { w: 0.4 }, most: 2 });
+  assert.equal(seen.length, 2, 'Ask Kobo gives it only what its message has left');
+  assert.equal(r.rounds, 2);
+  assert.ok(r.checks.some(c => c.code === 'space-fit' && c.level === 'error'));
+  ({ seen, ask } = loopWith([wide, new Error('timeout')]));
+  r = await ask('a bookcase', chest(), 'new', { limit: { w: 0.4 } });
+  assert.equal(seen.length, 2);
+  assert.equal(r.fixLost, true);
+  assert.equal(r.design.size.w, 0.5, 'the draft that came is kept');
+  assert.ok(r.checks.some(c => c.code === 'space-fit'), 'with what it fails');
+  ({ ask } = loopWith([new Error('timeout')]));
+  await assert.rejects(ask('a bookcase', chest(), 'new', { limit: { w: 0.4 } }), (e) => e.status === 502);
 });

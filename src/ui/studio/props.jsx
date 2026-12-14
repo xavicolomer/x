@@ -319,7 +319,7 @@ function surfaceInfo(s) {
   const r = roomById(s.room); if (!r) return null;
   const cfg = r.walls[s.wid], sp = Math.min(cfg.split, r.h), part = cfg.layout === 'split' ? s.part : 'all';
   const [z0, z1] = part === 'lo' ? [0, sp] : part === 'hi' ? [sp, r.h] : [0, r.h];
-  return { name: WALL_NAMES[s.wid] + (part === 'hi' ? ', top part' : part === 'lo' ? ', bottom part' : ''), where: r.name, area: wallPartArea(r, s.wid, z0, z1), mark: { r, wid: s.wid, z0, z1 } };
+  return { name: WALL_NAMES[s.wid] + (part === 'hi' ? ', top part' : part === 'lo' ? ', bottom part' : ''), where: r.name, area: wallPartArea(r, s.wid, z0, z1, studio && studio.home.rooms), mark: { r, wid: s.wid, z0, z1 } };
 }
 /* How much of a piece of furniture you'd paint, in m². The model is the piece's box: p.w and p.d across, p.h high, in metres.
    TODO: this counts the top and all four sides. A back pushed against a wall never gets painted, and open shelves have

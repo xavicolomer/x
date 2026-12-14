@@ -1,7 +1,8 @@
 /* =====================================================================
    Spaces to fill: "I have room between the wall and the bed: what fits there?"
    "Find what fits a space" adds an item whose p.kind is SPACE_KIND (engine.js): a see-through box you drag into the gap. "Fill the
-   gap" stretches it to the walls and furniture around it (gapAround, fits.js), keeping clear of a door's swing and a radiator, and
+   gap" stretches it to the walls and furniture around it (gapAround, fits.js), keeping clear of a door's swing (the neighbours' doors
+   through its walls too) and a radiator, and
    stops under a window's sill. "Find what fits" opens Add furniture (list.jsx) showing only what fits in it, turned either way,
    and "Put it here" puts the piece in its place, its back to the wall it stands against (placeInSpace, fits.js).
    A space isn't bought, published or counted: the shopping list, publish() and roomSummary() leave it out.
@@ -18,15 +19,16 @@ function addSpace() {
   toast('Drag the green box into the gap, then Fill the gap.');
 }
 function spaceFillGap(r, it) {
-  const g = gapAround(r, it);
+  const g = gapAround(r, it, studio && studio.home);
   if (!g) { toast('It’s on furniture or in a door’s way. Drag it into the empty gap first.'); return; }
   Object.assign(it, { x: g.x, z: g.z }); Object.assign(it.p, { w: g.w, d: g.d, h: g.h });
   ctx(r); buildItem(it); showSelection(); changed(false);
   toast(`Filled: ${uDims(g.w, g.d, g.h)}${g.sill ? ', up to the window sill' : ''}. Lower it if something hangs above.`);
 }
 /* The piece picked in "Find what fits" takes the space's place (placeInSpace), then the space goes. */
-function spacePut(ref, spaceId) {
-  const f = findItem(spaceId), p = allProducts().find(x => x.ref === ref);
+// piece: one Kobo drew for it (Describe it's Make one to fit, Ask Kobo's draft), which no catalogue holds; else the catalogue's by ref
+function spacePut(ref, spaceId, piece = null) {
+  const f = findItem(spaceId), p = piece || allProducts().find(x => x.ref === ref);
   if (!f || !p || !studio || studio.mode !== 'edit') return;
   const r = f.r, s = f.it, it = { id: newId('i'), ...placeInSpace(r, s, cleanProduct(p)) };
   track('add_to_room', { item_id: gaRef(p.ref), item_category: p.kind });

@@ -100,24 +100,64 @@ const RADIATOR_DEPTH = 0.12;
 /* How much of the space it takes, 0 to 1: the list shows the ones that fill it most first. */
 const spaceUse = (p, s) => (p.w * p.d * p.h) / (s.w * s.d * s.h);
 
-/* What's in the way on the floor plan, as rectangles in the room's own coordinates (x across its width, z along its length, 0 in
-   the middle): the furniture (not rugs, not other spaces), each door's swing (as deep as the door is wide) and each radiator. */
-function spaceBlockers(r, it) {
-  const W = r.w / 2, L = r.l / 2, out = [];
-  for (const o of r.items) {
-    if (o === it || o.p.kind === 'rug' || o.p.kind === SPACE_KIND) continue;
-    const [w, d] = o.rot % 2 ? [o.p.d, o.p.w] : [o.p.w, o.p.d];
-    out.push({ x0: o.x - w / 2, x1: o.x + w / 2, z0: o.z - d / 2, z1: o.z + d / 2 });
-  }
-  for (const o of r.openings || []) {
-    if (o.kind === 'window') continue;
-    const deep = o.kind === 'door' ? o.w : RADIATOR_DEPTH, [a, b] = alongWall(r, o);
-    if (o.wall === 'back') out.push({ x0: a, x1: b, z0: -L, z1: -L + deep });
-    else if (o.wall === 'front') out.push({ x0: a, x1: b, z0: L - deep, z1: L });
-    else if (o.wall === 'left') out.push({ x0: -W, x1: -W + deep, z0: a, z1: b });
-    else out.push({ x0: W - deep, x1: W, z0: a, z1: b });
+/* ---------- Openings through a shared wall ----------
+   A door between two rooms is kept by one of them (doorBetween puts it in the new room's wall), and the 3D cuts it through both
+   (passOps in engine.js). sharedOpenings is that test on plain numbers, for the room that doesn't keep it: every other room's door
+   or window in a wall facing one of this room's within 26 cm and overlapping it by 10 cm or more, as an opening of this room's own
+   wall (`off` and `w` the stretch of this wall it covers), marked `shared` with `from`, the room that keeps it. Radiators stay in
+   their room. h: the home (none: no neighbours). */
+const WALL_DIRS = { back: [[-1, -1], [1, 0], [0, 1]], front: [[1, 1], [-1, 0], [0, -1]], left: [[-1, 1], [0, -1], [1, 0]], right: [[1, -1], [0, 1], [-1, 0]] };
+function wallFrame(r, wid) {                // engine.js's frameOf on the home's plan: where the wall starts, which way it runs, which way is in
+  const [[ox, oz], [ux, uz], [nx, nz]] = WALL_DIRS[wid];
+  return { x: r.x + ox * r.w / 2, z: r.z + oz * r.l / 2, ux, uz, nx, nz, len: frameLen(r, wid) };
+}
+function sharedOpenings(h, r) {
+  const out = [];
+  if (!h || !Array.isArray(h.rooms) || h.rooms.length < 2) return out;
+  for (const wid of WALL_IDS) {
+    const f = wallFrame(r, wid);
+    for (const q of h.rooms) {
+      if (q === r || q.id === r.id) continue;
+      for (const o of q.openings || []) {
+        if (o.kind === 'radiator') continue;
+        const g = wallFrame(q, o.wall);
+        if (Math.abs(g.nx * f.nx + g.nz * f.nz) < 0.99) continue;
+        const ax = g.x + g.ux * o.off, az = g.z + g.uz * o.off, bx = ax + g.ux * o.w, bz = az + g.uz * o.w;
+        if (Math.abs((ax - f.x) * f.nx + (az - f.z) * f.nz) > 0.26) continue;
+        const ua = (ax - f.x) * f.ux + (az - f.z) * f.uz, ub = (bx - f.x) * f.ux + (bz - f.z) * f.uz;
+        const u0 = Math.max(0, Math.min(ua, ub)), u1 = Math.min(f.len, Math.max(ua, ub));
+        if (u1 - u0 < 0.1) continue;
+        out.push({ ...o, wall: wid, off: u0, w: u1 - u0, shared: true, from: q.id });
+      }
+    }
   }
   return out;
+}
+const roomOpenings = (h, r) => [...(r.openings || []), ...sharedOpenings(h, r)];
+/* A way through: a door, or a window down to the floor (a balcony's), which needs the same room in front of it. */
+const isWay = (o) => o.kind === 'door' || (o.kind === 'window' && !(o.y > 0.05));
+
+/* What's in the way on the floor plan, as rectangles in the room's own coordinates (x across its width, z along its length, 0 in
+   the middle): the furniture (not rugs, not other spaces), each way through's swing (as deep as it is wide), its own and the
+   neighbours' through its walls, and each radiator. it: an item to leave out (the one being placed); h: the home. */
+function spaceBlockers(r, it, h) { return blockersOf(h, r, r.items, it); }
+function blockersOf(h, r, items, skip) {
+  const out = [];
+  for (const o of items || r.items) {
+    if (o === skip || o.p.kind === 'rug' || o.p.kind === SPACE_KIND) continue;
+    const f = fp(o);
+    out.push({ x0: o.x - f.w / 2, x1: o.x + f.w / 2, z0: o.z - f.d / 2, z1: o.z + f.d / 2 });
+  }
+  for (const o of roomOpenings(h, r)) if (o.kind !== 'window' || isWay(o)) out.push(openingRect(r, o));
+  return out;
+}
+/* A door's swing, or a radiator, as a rectangle on the room's plan. */
+function openingRect(r, o) {
+  const W = r.w / 2, L = r.l / 2, deep = isWay(o) ? o.w : RADIATOR_DEPTH, [a, b] = alongWall(r, o);
+  if (o.wall === 'back') return { x0: a, x1: b, z0: -L, z1: -L + deep };
+  if (o.wall === 'front') return { x0: a, x1: b, z0: L - deep, z1: L };
+  if (o.wall === 'left') return { x0: -W, x1: -W + deep, z0: a, z1: b };
+  return { x0: W - deep, x1: W, z0: a, z1: b };
 }
 /* Where an opening is along its wall, low end first: in x for the back and front walls, in z for the left and right ones. Its off is
    measured from the left as you face the wall from inside the room. */
@@ -131,9 +171,9 @@ function alongWall(r, o) {
 /* The empty box around a space, on the plan: first across the narrower way (the gap between the bed and the wall), then along it, up
    to whatever is in the way, then as high as the room, or a window's sill when the space stands against a wall under one. null when
    the space sits on furniture or in a door's way. Returns its middle, size (in the space's own width and depth) and whether a sill
-   capped it. Plain numbers in and out: no 3D. */
-function gapAround(r, it) {
-  const W = r.w / 2, L = r.l / 2, E = 0.002, T = 0.01, obs = spaceBlockers(r, it);
+   capped it. Plain numbers in and out: no 3D. h: the home, for the neighbours' doors through its walls. */
+function gapAround(r, it, h) {
+  const W = r.w / 2, L = r.l / 2, E = 0.002, T = 0.01, obs = spaceBlockers(r, it, h);
   const [fw, fd] = it.rot % 2 ? [it.p.d, it.p.w] : [it.p.w, it.p.d];
   const b = { x0: it.x - fw / 2, x1: it.x + fw / 2, z0: it.z - fd / 2, z1: it.z + fd / 2 };
   const reach = (ax) => {                // the free stretch along ax, for the box's band across it
@@ -153,27 +193,39 @@ function gapAround(r, it) {
   const other = first === 'x' ? 'z' : 'x', ro = reach(other);
   if (!ro) return null;
   set(other, ro);
-  let h = r.h, sill = false;
-  for (const o of r.openings || []) {
+  let top = r.h, sill = false;
+  for (const o of roomOpenings(h, r)) {
     if (o.kind !== 'window' || !(o.y > 0.05)) continue;
     const touches = o.wall === 'back' ? b.z0 <= -L + T : o.wall === 'front' ? b.z1 >= L - T : o.wall === 'left' ? b.x0 <= -W + T : b.x1 >= W - T;
     const [a, c] = alongWall(r, o), [s0, s1] = o.wall === 'back' || o.wall === 'front' ? [b.x0, b.x1] : [b.z0, b.z1];
-    if (touches && c > s0 + E && a < s1 - E && o.y < h) { h = o.y; sill = true; }
+    if (touches && c > s0 + E && a < s1 - E && o.y < top) { top = o.y; sill = true; }
   }
-  const mm = (v) => Math.floor(v * 1000 + 1e-6) / 1000, w = mm(b.x1 - b.x0), d = mm(b.z1 - b.z0);
+  const w = mmDown(b.x1 - b.x0), d = mmDown(b.z1 - b.z0);
   if (w < 0.05 || d < 0.05) return null;
-  return { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, w: it.rot % 2 ? d : w, d: it.rot % 2 ? w : d, h: mm(h), sill };
+  return { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, w: it.rot % 2 ? d : w, d: it.rot % 2 ? w : d, h: mmDown(top), sill };
 }
 /* Where a product goes in a space s, and which way round ({ x, z, rot, p }). The walls the space stands against, the one along its
    longer side first: its back goes to the first of them it fits against, facing into the room (unturned, a piece faces +z, its back
    to the back wall; each quarter turn swings it towards +x: left wall 1, front wall 2, right wall 3), and it's pushed into the
    corner when the space is in one. Against no wall, it stands in the middle, unturned if it fits that way. */
-function placeInSpace(r, s, p) {
+/* A space's sides on the plan (sw along x, sd along z, its box) and the room's walls it touches (0 back, 1 left, 2 front, 3 right),
+   the one along its longest side first: the walls placeInSpace tries a piece's back against, in order. */
+function spaceSides(r, s) {
   const [sw, sd] = s.rot % 2 ? [s.p.d, s.p.w] : [s.p.w, s.p.d], T = 0.01;
   const box = { x0: s.x - sw / 2, x1: s.x + sw / 2, z0: s.z - sd / 2, z1: s.z + sd / 2 };
-  const size = (rot) => (rot % 2 ? [p.d, p.w] : [p.w, p.d]), fits = (rot) => { const [w, d] = size(rot); return w <= sw + FIT_E && d <= sd + FIT_E; };
   const walls = [[0, box.z0 <= -r.l / 2 + T, sw], [2, box.z1 >= r.l / 2 - T, sw], [1, box.x0 <= -r.w / 2 + T, sd], [3, box.x1 >= r.w / 2 - T, sd]]
     .filter(t => t[1]).sort((a, b) => b[2] - a[2]).map(t => t[0]);
+  return { sw, sd, box, walls };
+}
+/* The most a piece made for space s may be, { w, d, h }: across the side placeInSpace puts its back to (the longest one on a wall,
+   else the longer side), as deep as the other side and as high as the space. Made to it, a piece stands just there. */
+function spaceLimit(r, s) {
+  const { sw, sd, walls } = spaceSides(r, s), alongX = walls.length ? walls[0] % 2 === 0 : sw >= sd;
+  return alongX ? { w: sw, d: sd, h: s.p.h } : { w: sd, d: sw, h: s.p.h };
+}
+function placeInSpace(r, s, p) {
+  const { sw, sd, box, walls } = spaceSides(r, s);
+  const size = (rot) => (rot % 2 ? [p.d, p.w] : [p.w, p.d]), fits = (rot) => { const [w, d] = size(rot); return w <= sw + FIT_E && d <= sd + FIT_E; };
   const back = walls.find(fits), rot = back !== undefined ? back : fits(0) ? 0 : 1, [w, d] = size(rot), out = { x: s.x, z: s.z, rot, p };
   const done = new Set([back === undefined ? -1 : back % 2]);
   for (const wall of back === undefined ? [] : [back, ...walls.filter(x => x % 2 !== back % 2)]) {
@@ -182,4 +234,182 @@ function placeInSpace(r, s, p) {
     if (wall === 0) out.z = box.z0 + d / 2; else if (wall === 2) out.z = box.z1 - d / 2; else if (wall === 1) out.x = box.x0 + w / 2; else out.x = box.x1 - w / 2;
   }
   return out;
+}
+const mmDown = (v) => Math.floor(v * 1000 + 1e-6) / 1000, mmRound = (v) => Math.round(v * 1000) / 1000;
+
+/* ---------- A wall's free stretches ----------
+   On a wall's own plan: u along it from its left end (facing it from inside, as an opening's `off`), t in from it. toWall turns a
+   rectangle on the room's plan into one on the wall's; fromWall turns it back. */
+function toWall(r, wid, b) {
+  const W = r.w / 2, L = r.l / 2;
+  if (wid === 'back') return { u0: b.x0 + W, u1: b.x1 + W, t0: b.z0 + L, t1: b.z1 + L };
+  if (wid === 'front') return { u0: W - b.x1, u1: W - b.x0, t0: L - b.z1, t1: L - b.z0 };
+  if (wid === 'left') return { u0: L - b.z1, u1: L - b.z0, t0: b.x0 + W, t1: b.x1 + W };
+  return { u0: b.z0 + L, u1: b.z1 + L, t0: W - b.x1, t1: W - b.x0 };
+}
+function fromWall(r, wid, u0, u1, t0, t1) {
+  const W = r.w / 2, L = r.l / 2;
+  if (wid === 'back') return { x0: u0 - W, x1: u1 - W, z0: t0 - L, z1: t1 - L };
+  if (wid === 'front') return { x0: W - u1, x1: W - u0, z0: L - t1, z1: L - t0 };
+  if (wid === 'left') return { x0: t0 - W, x1: t1 - W, z0: L - u1, z1: L - u0 };
+  return { x0: W - t1, x1: W - t0, z0: u0 - L, z1: u1 - L };
+}
+/* The free boxes against a wall: the largest ones that stand on the floor with their back to it, clear of the furniture, the
+   swings of the ways through (the room's own and the neighbours'), the radiators and the floor windows, as high as the ceiling or a
+   window's sill. Each is { wall, u0, u1, dMax, hMax }: from u0 to u1 along the wall, dMax deep into the room (up to the first thing
+   in front of it, or the opposite wall), hMax high. A box is listed only if it can't grow left or right without getting shallower
+   or lower, so a wall with a window has one box under the sill and one each side of it to the ceiling, and one with a door near
+   the corner a shallow box there beside a deep one. Narrower than 5 cm (snapWalls' distance) isn't free. opts.items: the pieces to
+   count (default the room's); opts.skip: one to leave out. Plain numbers in and out. */
+const RUN_MIN = 0.05;
+function freeRuns(h, r, wid, opts = {}) {
+  const len = frameLen(r, wid), deep = wid === 'back' || wid === 'front' ? r.l : r.w, E = 0.001;
+  const obs = blockersOf(h, r, opts.items || r.items, opts.skip).map(b => toWall(r, wid, b)).filter(b => b.u1 > E && b.u0 < len - E && b.t1 > E && b.t0 < deep);
+  const sills = roomOpenings(h, r).filter(o => o.wall === wid && o.kind === 'window' && o.y > 0.05);
+  const cuts = [0, len, ...obs.flatMap(b => [b.u0, b.u1]), ...sills.flatMap(o => [o.off, o.off + o.w])]
+    .map(v => Math.min(len, Math.max(0, v))).sort((a, b) => a - b).filter((v, i, a) => i === 0 || v - a[i - 1] > E);
+  const cells = [];
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const a = cuts[i], b = cuts[i + 1], m = (a + b) / 2;
+    let d = deep, top = r.h;
+    for (const o of obs) if (o.u0 < m && m < o.u1) d = Math.min(d, Math.max(0, o.t0));
+    for (const o of sills) if (o.off < m && m < o.off + o.w) top = Math.min(top, o.y);
+    cells.push({ a, b, d: d < RUN_MIN ? 0 : d, h: top });
+  }
+  const out = [];
+  for (let i = 0; i < cells.length; i++) {
+    if (!cells[i].d) continue;
+    let d = Infinity, top = Infinity;
+    for (let j = i; j < cells.length && cells[j].d; j++) {
+      d = Math.min(d, cells[j].d); top = Math.min(top, cells[j].h);
+      const next = cells[j + 1], prev = cells[i - 1];
+      if (next && next.d >= d && next.h >= top) continue;          // it grows right as it is
+      if (prev && prev.d >= d && prev.h >= top) continue;          // it grows left as it is: found from an earlier start
+      if (cells[j].b - cells[i].a >= RUN_MIN) out.push({ wall: wid, u0: mmRound(cells[i].a), u1: mmRound(cells[j].b), dMax: mmDown(d), hMax: mmDown(top) });
+    }
+  }
+  return out;
+}
+/* A free box as a rectangle on the room's plan, as deep as d (no more than it has). */
+const runRect = (r, run, d) => fromWall(r, run.wall, run.u0, run.u1, 0, Math.min(d ?? run.dMax, run.dMax));
+
+/* ---------- Does it go through the door? ----------
+   A box goes through an opening if two of its sizes, turned either way, fit the opening's width and height: it goes through along
+   the third. That's exact for a box carried straight through; a door's leaf and stops take some of its width, and a turn in a hall
+   isn't counted (Ask Kobo says both). dims: { w, d, h }; o: an opening's { w, h }. Gives the way round that leaves most to spare
+   (across, up, along, spareW, spareH), or, when none fits, the one that misses by least, with ok false. */
+function passesOpening(dims, o) {
+  const s = [dims.w, dims.d, dims.h], E = 0.0005;
+  let best = null;
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    if (i === j) continue;
+    const across = s[i], up = s[j], along = s[3 - i - j], spareW = o.w - across, spareH = o.h - up;
+    const ok = spareW >= -E && spareH >= -E, score = ok ? Math.min(spareW, spareH) : -(Math.max(0, -spareW) + Math.max(0, -spareH));
+    if (!best || (ok && !best.ok) || (ok === best.ok && score > best.score)) best = { ok, across, up, along, spareW, spareH, score };
+  }
+  const { score, ...out } = best;
+  return out;
+}
+
+/* ---------- Finding something that fits ----------
+   searchText: lower case with no accents, so "comoda" finds "cómoda" and "salon" finds "Salón". */
+const searchText = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+/* What a piece is for, finer than its kind: a chest of drawers and a bedside table are both dressers. Each role: its id, its name,
+   the kinds it's found in and a pattern on the name as searchText leaves it (IKEA España's Spanish names, and the English words a
+   vendor might use). A product takes the first role that matches, so the order matters, and each kind's last role takes the rest. */
+const FIND_ROLES = [
+  ['changing-table', 'Changing table', ['dresser', 'table'], /cambiador|changing/],
+  ['bedside', 'Bedside table', ['dresser', 'table'], /mesita de noche|bedside|nightstand/],
+  ['shoes', 'Shoe cabinet', ['dresser', 'bookcase', 'wardrobe'], /zapatero|shoe/],
+  ['tv', 'TV bench', ['dresser', 'bookcase', 'table'], /mueble tv|\btv\b/],
+  ['chest', 'Chest of drawers or other cabinet', ['dresser'], /./],
+  ['desk', 'Desk', ['table'], /escritorio|desk/],
+  ['coffee-table', 'Coffee table', ['table'], /mesa de centro|coffee/],
+  ['side-table', 'Side table', ['table'], /mesa auxiliar|side table/],
+  ['dressing-table', 'Dressing table', ['table'], /tocador|dressing/],
+  ['table', 'Dining or other table', ['table'], /./],
+  ['sofa-bed', 'Sofa bed', ['sofa'], /sofa cama|sofa bed/],
+  ['armchair', 'Armchair', ['sofa'], /sillon|armchair/],
+  ['sofa', 'Sofa', ['sofa'], /./],
+  ['desk-chair', 'Desk chair', ['chair'], /silla (de trabajo|giratoria|gaming)|office|desk chair|swivel/],
+  ['chair', 'Chair', ['chair'], /./],
+  ['day-bed', 'Day bed', ['bed'], /divan|day ?bed/],
+  ['bed', 'Bed', ['bed'], /./],
+  ['cot', 'Cot', ['cot'], /./],
+  ['wardrobe', 'Wardrobe', ['wardrobe'], /./],
+  ['toy-storage', 'Toy storage', ['bookcase'], /almacenaje con cajas|toy/],
+  ['display-cabinet', 'Display cabinet', ['bookcase'], /vitrina|display/],
+  ['bookcase', 'Bookcase or shelves', ['bookcase'], /./],
+  ['lamp', 'Floor lamp', ['lamp'], /./],
+  ['rug', 'Rug', ['rug'], /./],
+  ['plant', 'Plant', ['plant'], /./],
+  ['box', 'Other piece', ['box'], /./],
+].map(([id, name, kinds, re]) => ({ id, name, kinds, re }));
+function pieceRole(p) {
+  const n = searchText(p.name), r = FIND_ROLES.find(x => x.kinds.includes(p.kind) && x.re.test(n));
+  return r ? r.id : null;
+}
+/* A bed's or a cot's mattress, as its shop names it ("140x200 cm", "Double bed 160 × 200"): { w, l } in cm, or null. */
+function mattressOf(p) {
+  const m = /(\d{2,3})\s*[x×]\s*(\d{2,3})/.exec(`${p.about || ''} ${p.name || ''}`);
+  return m && ['bed', 'cot'].includes(p.kind) ? { w: +m[1], l: +m[2] } : null;
+}
+/* The product in a colour family, as itself or as one of its variants (a grey sofa: KIVIK in its grey cover); null when it comes
+   in none. */
+function inFamily(p, fam) {
+  if (!fam || fam === 'all' || furnFam(p) === fam) return p;
+  const v = Array.isArray(p.variants) && p.variants.find(x => x && x.id !== p.id && HEX.test(x.color || '') && furnFam({ color: x.color }) === fam);
+  return v ? withVariant(p, v.id) : null;
+}
+/* How a product stands in a space { w, d, h, wall }: the way round that fits (not turned when it fits both ways; never turned when
+   `wall`, a stretch it backs onto), with what's left each way; else the way that misses by least, with by how much. A rug only
+   needs the floor. */
+function fitIn(p, s) {
+  const ways = s.wall ? [false] : [false, true];
+  let best = null;
+  for (const turned of ways) {
+    const [a, b] = turned ? [p.d, p.w] : [p.w, p.d], spare = { w: s.w - a, d: s.d - b, h: p.kind === 'rug' ? 0 : s.h - p.h };
+    const over = { w: Math.max(0, -spare.w), d: Math.max(0, -spare.d), h: Math.max(0, -spare.h) }, miss = over.w + over.d + over.h;
+    const ok = over.w <= FIT_E && over.d <= FIT_E && over.h <= FIT_E, fill = (a * b) / (s.w * s.d) * (p.kind === 'rug' ? 1 : p.h / s.h);
+    if (!best || (ok && !best.ok) || (!ok && !best.ok && miss < best.miss)) best = { ok, turned, spare, over, miss, fill };
+  }
+  return best;
+}
+/* Products that answer "a grey sofa under €500 for that wall". q: role (FIND_ROLES) or kind; words (all of them in its name, shop
+   or line, as searchText leaves them); colour (a family of PAINT_FAMILIES: a product with a variant in it comes as that variant);
+   maxPrice (€; a product with no price doesn't pass); shop (part of its shop's name); mattress (a bed's mattress width in cm, as
+   its shop gives it); space ({ w, d, h, wall }, wall true for a stretch it backs onto), or spaces (several such boxes, a stretch of
+   wall and its parts: each product is measured in the one it fills fullest, else the one it misses least, fitBest); sort: 'fills'
+   (fills its space most; with no space, the catalogue's own order) or 'price'; n (1 to 6); basics: Kobo's basics too (they're to
+   make, not to buy); all: every match, not n (furnish.js picks among them). Gives `items` (each { p, turned, spare, box }: box, the index of its space in spaces, 0 with one), `total`
+   (how many fit), `matched` (how many pass the rest, space aside) and, when none fits, `near`: the three that miss by least, each
+   with `over`, how much too big it is each way, and its box. */
+function fitBest(p, boxes) {
+  let best = null;
+  boxes.forEach((s, box) => {
+    const f = fitIn(p, s);
+    if (!best || (f.ok && (!best.ok || f.fill > best.fill)) || (!f.ok && !best.ok && f.miss < best.miss)) best = { ...f, box };
+  });
+  return best;
+}
+function findProducts(pool, q) {
+  const role = q.role ? FIND_ROLES.find(r => r.id === q.role) : null, kinds = role ? role.kinds : q.kind ? [q.kind] : null;
+  const boxes = q.spaces && q.spaces.length ? q.spaces : q.space ? [q.space] : null;
+  const words = searchText(q.words).split(/\s+/).filter(Boolean), shop = searchText(q.shop).trim(), n = q.all ? Infinity : Math.max(1, Math.min(6, q.n || 6));
+  const all = [], own = new Set(pool.map(p => `${p.shopId}|${p.id}`));     // a variant that's also a product of its own comes as that product
+  pool.forEach((p0, order) => {
+    if (!placeable(p0) || p0.kind === SPACE_KIND || (!q.basics && p0.shop === 'Kobo basics') || (kinds && !kinds.includes(p0.kind)) || (role && pieceRole(p0) !== role.id)) return;
+    const text = searchText(`${p0.name} ${p0.shop || ''} ${p0.line || ''}`);
+    if (words.some(w => !text.includes(w)) || (shop && !searchText(p0.shop).includes(shop))) return;
+    if (q.mattress) { const m = mattressOf(p0); if (!m || Math.abs(m.w - q.mattress) > 1) return; }
+    const p = inFamily(p0, q.colour);
+    if (!p || (p !== p0 && own.has(`${p0.shopId}|${p.variant}`)) || (q.maxPrice && !(p.price !== null && p.price !== undefined && p.price <= q.maxPrice))) return;
+    all.push({ p, order, fit: boxes ? fitBest(p, boxes) : null });
+  });
+  const ok = all.filter(c => !c.fit || c.fit.ok);
+  const price = (c) => (typeof c.p.price === 'number' ? c.p.price : Infinity);
+  ok.sort(q.sort === 'price' ? (a, b) => price(a) - price(b) || a.order - b.order : boxes ? (a, b) => b.fit.fill - a.fit.fill || a.order - b.order : (a, b) => a.order - b.order);
+  const near = ok.length || !boxes ? [] : all.slice().sort((a, b) => a.fit.miss - b.fit.miss || a.order - b.order).slice(0, 3)
+    .map(c => ({ p: c.p, turned: c.fit.turned, over: c.fit.over, box: c.fit.box }));
+  return { items: ok.slice(0, n).map(c => ({ p: c.p, turned: !!(c.fit && c.fit.turned), spare: c.fit ? c.fit.spare : null, box: c.fit ? c.fit.box : 0 })), total: ok.length, matched: all.length, near };
 }

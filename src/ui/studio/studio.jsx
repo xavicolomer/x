@@ -275,7 +275,7 @@ engineHooks.onMode = () => render();
 /* Measure and Paint are toggles: tapping the one that's on goes back to selecting (as does its panel's ×). */
 function useTool(t) {
   studio.measure = [];                // before setTool: it clears the selection, which redraws the panel
-  if (!studio.paint) studio.paint = { surfaces: [], coats: 2, coverage: 10, tinL: 4 };
+  if (!studio.paint) studio.paint = { surfaces: [], ...PAINT_GUESS };
   setTool(t);
   if (t !== 'select' && studioPhone() && sheet.at !== 'low') sheetTo('low');      // the room free to tap; the sheet's line keeps the result
   render();
@@ -305,6 +305,7 @@ function endNames() {
 function studioTabs() {
   const r = studio.room, edit = studio.mode === 'edit';
   const tabs = !edit ? [['list', r ? 'In this room' : 'In this home']] : r ? [['room', 'Room'], ['list', 'Shopping']] : [['flat', 'Rooms'], ['list', 'Shopping']];
+  if (chatOn()) tabs.push(['ask', 'Ask Kobo']);                 // ask.jsx: in edit mode, when the AI is on
   if (!tabs.some(([k]) => k === studio.tab)) studio.tab = tabs[0][0];
   return tabs;
 }
@@ -319,6 +320,7 @@ function peekInfo() {
   const f = selId && findItem(selId);
   if (f) return [f.it.p.name, uDims(f.it.p.w, f.it.p.d, f.it.p.h)];
   if (st.tab === 'list') return [st.mode === 'edit' ? 'Shopping' : r ? 'In this room' : 'In this home', `${euro(shopping(h).total)} in all`];
+  if (st.tab === 'ask') { const A = chatState(), last = A.log[A.log.length - 1]; return ['Ask Kobo', A.busy ? 'Working it out…' : last ? last.say : 'Ask about this home']; }
   if (st.tab === 'flat' || !r) return ['Rooms', `${plural(h.rooms.length, 'room')} · ${uArea(homeArea(h), 0)}`];
   if (!st.node) return ['Room', `${sizeText(r)} · ${uLen(r.h)} high · ${plural(pieceCount(r), 'piece')}`];
   return [nodeName(st.node), nodeSummary(st.node)];
@@ -611,13 +613,13 @@ function StudioTabs({ tabs, onPointerDown }) {
     </Tabs>
   );
 }
-/* The panel's page: the home's rooms, the room (room.jsx) or the shopping list (list.jsx). */
+/* The panel's page: the home's rooms, the room (room.jsx), the shopping list (list.jsx) or Ask Kobo (ask.jsx). */
 function StudioPane() {
   const st = studio, ref = useRef(null);
   useEffect(() => { if (ref.current) ref.current.scrollTop = 0; }, [st.tab, st.node, st.paneTop, st.room && st.room.id]);
   return (
     <Box ref={ref} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', p: 5, display: 'flex', flexDirection: 'column', gap: 4 }}>
-      {st.tab === 'flat' ? <FlatPane /> : st.tab === 'room' ? <RoomPane /> : <ListPane />}
+      {st.tab === 'flat' ? <FlatPane /> : st.tab === 'room' ? <RoomPane /> : st.tab === 'ask' ? <ChatPane /> : <ListPane />}
     </Box>
   );
 }
