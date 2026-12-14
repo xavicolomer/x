@@ -39,6 +39,38 @@ export const KIND_NAMES = { sofa: 'Sofa or armchair', bed: 'Bed', cot: 'Cot', wa
   bookcase: 'Shelves or bookcase', table: 'Table or desk', chair: 'Chair', lamp: 'Floor lamp', rug: 'Rug', plant: 'Plant', box: 'Other (box shape)' };
 export const MATERIAL_NAMES = { wallpaper: 'Wallpaper', paint: 'Paint', moulding: 'Moulding', flooring: 'Flooring', board: 'Boards', fabric: 'Fabric', film: 'Adhesive film' };
 export const PLACED = Object.keys(KIND_NAMES), MATERIAL_TYPES = Object.keys(MATERIAL_NAMES);
+/* What a piece is for, finer than its kind (src/fits.js, FIND_ROLES and pieceRole, held equal by a test): the first role whose kinds
+   hold the piece's and whose pattern matches its name, accents folded and in lower case. Each kind's last role takes the rest. */
+export const ROLES = [
+  ['changing-table', 'Changing table', ['dresser', 'table'], /cambiador|changing/],
+  ['bedside', 'Bedside table', ['dresser', 'table'], /mesita de noche|bedside|nightstand/],
+  ['shoes', 'Shoe cabinet', ['dresser', 'bookcase', 'wardrobe'], /zapatero|shoe/],
+  ['tv', 'TV bench', ['dresser', 'bookcase', 'table'], /mueble tv|\btv\b/],
+  ['chest', 'Chest of drawers or other cabinet', ['dresser'], /./],
+  ['desk', 'Desk', ['table'], /escritorio|desk/],
+  ['coffee-table', 'Coffee table', ['table'], /mesa de centro|coffee/],
+  ['side-table', 'Side table', ['table'], /mesa auxiliar|side table/],
+  ['dressing-table', 'Dressing table', ['table'], /tocador|dressing/],
+  ['table', 'Dining or other table', ['table'], /./],
+  ['sofa-bed', 'Sofa bed', ['sofa'], /sofa cama|sofa bed/],
+  ['armchair', 'Armchair', ['sofa'], /sillon|armchair/],
+  ['sofa', 'Sofa', ['sofa'], /./],
+  ['desk-chair', 'Desk chair', ['chair'], /silla (de trabajo|giratoria|gaming)|office|desk chair|swivel/],
+  ['chair', 'Chair', ['chair'], /./],
+  ['day-bed', 'Day bed', ['bed'], /divan|day ?bed/],
+  ['bed', 'Bed', ['bed'], /./],
+  ['cot', 'Cot', ['cot'], /./],
+  ['wardrobe', 'Wardrobe', ['wardrobe'], /./],
+  ['toy-storage', 'Toy storage', ['bookcase'], /almacenaje con cajas|toy/],
+  ['display-cabinet', 'Display cabinet', ['bookcase'], /vitrina|display/],
+  ['bookcase', 'Bookcase or shelves', ['bookcase'], /./],
+  ['lamp', 'Floor lamp', ['lamp'], /./],
+  ['rug', 'Rug', ['rug'], /./],
+  ['plant', 'Plant', ['plant'], /./],
+  ['box', 'Other piece', ['box'], /./],
+].map(([id, name, kinds, re]) => ({ id, name, kinds, re }));
+const fold = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+export const roleOf = (it) => { const n = fold(it.name); return ROLES.find(r => r.kinds.includes(it.kind) && r.re.test(n)) || null; };
 const TYPE_IDS = new Set([...PLACED, ...MATERIAL_TYPES]), STYLES = new Set(['cover', 'colour', 'frame', 'finish']);
 const has = (set, k) => typeof k === 'string' && set.has(k);
 

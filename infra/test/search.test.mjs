@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { searchNorm, searchDoc, fakeEmbed, bedrockEmbed, memoryStore, makeSearch, makeIndexer, readIndex, SEARCH_HITS, CACHE_CONTROL, QVEC_DAYS,
+import { searchNorm, searchDoc, fakeEmbed, bedrockEmbed, memoryStore, makeSearch, makeIndexer, readIndex, SEARCH_HITS, SEARCH_DIMS, CACHE_CONTROL, QVEC_DAYS,
   QUERY_MAX, DOC_MAX } from '../lambda/search.mjs';
 import { BUILTIN_SHOPS, catalogueItems } from '../lambda/catalogue.mjs';
 import { makeHandler, ROUTES } from '../lambda/api.mjs';
@@ -32,12 +32,15 @@ test('the words searched for: lower case, composed, spaces collapsed, accents ke
   assert.equal(searchNorm(undefined), '');
 });
 
-test('a product\'s text: its name, line, what it is in English, its material and what else it comes in', () => {
+test('a product\'s text: its name, line, what it is for or is in English, its material and what else it comes in', () => {
   const kivik = item('shop:ikea-es:a1', 'KIVIK sofá de 3 plazas, Tibbleby beis/gris', 'sofa', { variants: [
     { id: 'a1', pick: ['Tibbleby beis/gris'], design: null }, { id: 'a2', pick: ['Kelinge gris turquesa'], design: null }, { id: 'a3', pick: ['Tresund antracita'], design: 'Tresund antracita' }] });
   assert.equal(searchDoc(kivik), 'KIVIK sofá de 3 plazas, Tibbleby beis/gris. Sofa or armchair. Kelinge gris turquesa, Tresund antracita');
   assert.equal(searchDoc(item('shop:b:x-1', 'Verde Salvia', 'paint', { line: 'Bruguer Colores' })), 'Verde Salvia. Bruguer Colores. Paint');
   assert.equal(searchDoc(item('shop:v:b', 'Crate', 'box', { material: 'Pine' })), 'Crate. Pine');     // "Other (box shape)" says nothing
+  // a role of its own says what the piece is for; a kind's catch-all role leaves the kind's name
+  assert.equal(searchDoc(item('shop:i:z', 'BRIMNES zapatero de 2 compartimentos, blanco', 'dresser')), 'BRIMNES zapatero de 2 compartimentos, blanco. Shoe cabinet');
+  assert.equal(searchDoc(item('shop:i:c', 'MALM cómoda de 3 cajones, blanco', 'dresser')), 'MALM cómoda de 3 cajones, blanco. Chest of drawers');
   const all = catalogueItems(BUILTIN_SHOPS).map(searchDoc);
   assert.ok(all.every(t => t.length > 0 && t.length <= DOC_MAX));
 });
@@ -180,12 +183,12 @@ test('what each model is sent: Titan one text a call, a few at a time; Cohere up
   const titan = { send: async (cmd) => {
     open++; most = Math.max(most, open); sent.push(cmd.input);
     await new Promise(r => setTimeout(r, 2)); open--;
-    return reply({ embedding: Array(512).fill(1) });
+    return reply({ embedding: Array(SEARCH_DIMS).fill(1) });
   } };
   const out = await bedrockEmbed({ client: titan, atOnce: 3 })(['a', 'b', 'c', 'd', 'e'], 'document');
   assert.equal(sent.length, 5);
   assert.equal(most, 3);
-  assert.deepEqual(JSON.parse(sent[0].body), { inputText: 'a', dimensions: 512, normalize: true });
+  assert.deepEqual(JSON.parse(sent[0].body), { inputText: 'a', dimensions: SEARCH_DIMS, normalize: true });
   assert.equal(sent[0].modelId, 'amazon.titan-embed-text-v2:0');
   assert.ok(Math.abs(out[4].reduce((s, x) => s + x * x, 0) - 1) < 1e-5, 'a unit vector');
   const cohereSent = [];
@@ -195,13 +198,13 @@ test('what each model is sent: Titan one text a call, a few at a time; Cohere up
   await embed(['green sofa'], 'query');
   assert.deepEqual(cohereSent.map(b => [b.texts.length, b.input_type]), [[96, 'search_document'], [4, 'search_document'], [1, 'search_query']]);
   const short = { send: async () => reply({ embedding: Array(256).fill(1) }) };
-  await assert.rejects(bedrockEmbed({ client: short })(['a']), /256 numbers, not 512/);
+  await assert.rejects(bedrockEmbed({ client: short })(['a']), new RegExp(`256 numbers, not ${SEARCH_DIMS}`));
 });
 
 // The stand-in knows shared words, not meaning ("cómoda blanca" finds the paint Roca blanca first): what the real model finds is
 // for the evals (tests/search-evals.mjs). This checks the pipe from the real catalogues to the hits.
 test('the built-in catalogues end to end: every product indexed, and a name finds its products', async () => {
-  const list = catalogueItems(BUILTIN_SHOPS), store = memoryStore(), embed = fakeEmbed();
+  const list = catalogueItems(BUILTIN_SHOPS), store = memoryStore(), embed = fakeEmbed({ dims: 512 });
   const r = await makeIndexer({ store, embed, model: 'fake', dims: 512, log: silent, items: async () => list })();
   assert.equal(r.items, list.length);
   const search = makeSearch({ store, embed, model: 'fake', dims: 512, log: silent });

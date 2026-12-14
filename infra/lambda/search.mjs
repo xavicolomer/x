@@ -17,14 +17,21 @@ import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
 import { S3Client, GetObjectCommand, PutObjectCommand, DeleteObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
 import { BedrockRuntimeClient, InvokeModelCommand } from '@aws-sdk/client-bedrock-runtime';
-import { BUILTIN_SHOPS, listShops, catalogueItems, KIND_NAMES, MATERIAL_NAMES } from './catalogue.mjs';
+import { BUILTIN_SHOPS, listShops, catalogueItems, KIND_NAMES, MATERIAL_NAMES, roleOf } from './catalogue.mjs';
 
-/* Amazon Titan Text Embeddings V2: 256, 512 or 1,024 numbers, Spanish among its languages, no Marketplace subscription.
-   The evals (tests/search-evals.mjs) compare it with Cohere's multilingual model and choose the model, the size and the floor. */
-export const TITAN = 'amazon.titan-embed-text-v2:0', SEARCH_DIMS = 512;
+/* Amazon Titan Text Embeddings V2: 256, 512 or 1,024 numbers, Spanish among its languages, no Marketplace subscription. Chosen by
+   the evals (tests/search-evals.mjs, 15 December 2026: 98 queries with a right answer among the built-in catalogues' 1,714 products,
+   17 with none), at 1,024: by meaning alone a right product came first for 85 queries and in the first 10 for 93 (at 512, 83 and
+   91; 256 trailed both in an earlier run and wasn't run again), and the queries with no answer score lower, so the floor can be
+   lower too. Every size costs the same per token; 1,024 numbers take 7 MB for the catalogue (4 bytes each). Cohere's multilingual
+   model wasn't tried: its first call subscribes the AWS account through Marketplace, the owner's decision. */
+export const TITAN = 'amazon.titan-embed-text-v2:0', SEARCH_DIMS = 1024;
 export const SEARCH_HITS = 100;
-// How near counts (a cosine, -1 to 1): provisional until the evals set it (tests/search-evals.mjs)
-export const SEARCH_FLOOR = 0.2;
+/* How near counts (a cosine, -1 to 1): the lowest of the evals' steps (0.025 apart) at which none of the 17 queries Kobo has no
+   answer for shows anything ("washing machine", "paella recipe", "asdfgh"; the nearest, "paella recipe" to the paint Papaya, 0.249).
+   There, blended with the keywords, 88 of the 98 others find a right product in the first 10 (60 by keywords alone); at 0.2, 91,
+   with 3 of the 17 showing a paint or two. */
+export const SEARCH_FLOOR = 0.25;
 export const QUERY_MIN = 2, QUERY_MAX = 100, DOC_MAX = 1000;
 export const QVEC_DAYS = 30, MEM_VECTORS = 1000, INDEX_CHECK = 60e3, INDEX_KEEP = 3, EMBED_AT_ONCE = 8;
 export const CACHE_CONTROL = 'public, max-age=300, s-maxage=600';
@@ -34,11 +41,13 @@ const PREFIX = 'search/', CURRENT = `${PREFIX}current.json`, VERSION = /^v[0-9a-
    spaces collapsed. Accents stay: folding them would turn Spanish words into others (año into ano, peña into pena). */
 export const searchNorm = (q) => String(q ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
 
-/* The text a product is embedded by: its name, its line, what it is in English (its kind's or material's name, as the app calls
-   them; a box says nothing), what it's made of, and what else it comes in (its other variants' names and picks). Not its shop
-   (keywords find shops) and not IKEA's `about`, which is only its size. */
+/* The text a product is embedded by: its name, its line, what it is in English (its role's name when it has one of its own, a shoe
+   cabinet or a desk, else its kind's or material's, as the app calls them; a box says nothing), what it's made of, and what else it
+   comes in (its other variants' names and picks). Not its shop (keywords find shops) and not IKEA's `about`, which is only its size.
+   The role was added after the first evals (15 December 2026), when "somewhere to keep my shoes" didn't reach IKEA's zapateros. */
 export function searchDoc(it) {
-  const kind = it.kind === 'box' ? '' : KIND_NAMES[it.kind] || MATERIAL_NAMES[it.kind] || '';
+  const role = roleOf(it);
+  const kind = role && role.re.source !== '.' ? role.name : it.kind === 'box' ? '' : KIND_NAMES[it.kind] || MATERIAL_NAMES[it.kind] || '';
   const own = it.variants ? it.variants.find(v => v.id === it.id) || it.variants[0] : null;
   const also = it.variants ? [...new Set(it.variants.filter(v => v !== own).flatMap(v => [v.design, ...v.pick]).filter(Boolean))] : [];
   return [it.name, it.line, kind, it.material, also.join(', ')].filter(Boolean).join('. ').slice(0, DOC_MAX);
@@ -54,6 +63,8 @@ const fromBytes = (b) => { const u = Buffer.from(b); return new Float32Array(u.b
 const readJson = (b) => { try { return b ? JSON.parse(Buffer.from(b).toString('utf8')) : null; } catch (e) { return null; } };
 const errName = (e) => String((e && e.name) || 'Error').slice(0, 60);
 
+/* A Bedrock client, for the dev server and the evals (tests/search-evals.mjs), which live where the SDK isn't installed. */
+export const bedrockClient = (opts = {}) => new BedrockRuntimeClient(opts);
 /* The model, on Bedrock: embed(texts, 'query' | 'document') gives a unit vector for each. Titan takes one text a call (EMBED_AT_ONCE
    calls at a time); Cohere up to 96, and embeds a query and a document each its own way. A vector of another size is an error. */
 export function bedrockEmbed({ client, model = TITAN, dims = SEARCH_DIMS, atOnce = EMBED_AT_ONCE }) {

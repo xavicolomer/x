@@ -3,7 +3,7 @@
    by the same refs, in the same order, with the same words to be found by. The search index (search.mjs) is made from it. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { listShops, catalogueItems, KIND_NAMES, MATERIAL_NAMES } from '../lambda/catalogue.mjs';
+import { listShops, catalogueItems, KIND_NAMES, MATERIAL_NAMES, ROLES, roleOf } from '../lambda/catalogue.mjs';
 import { BUILTIN_SHOPS } from '../lambda/api.mjs';
 import { logic } from './logic-vm.mjs';
 
@@ -89,6 +89,15 @@ test('vendors\' shops in both formats give what the app lists, odd entries inclu
 test('the kinds and materials are the app\'s, by the same English names', () => {
   assert.deepEqual(KIND_NAMES, { ...L.get('KINDS') });
   assert.deepEqual(MATERIAL_NAMES, { ...L.get('MATERIALS') });
+});
+
+test('the roles are the app\'s (FIND_ROLES), and every built-in product takes the role the app gives it (pieceRole)', () => {
+  const app = [...L.get('FIND_ROLES')].map(r => [r.id, r.name, [...r.kinds], r.re.source, r.re.flags]);
+  assert.deepEqual(ROLES.map(r => [r.id, r.name, r.kinds, r.re.source, r.re.flags]), app);
+  const pieceRole = L.get('pieceRole'), items = catalogueItems(BUILTIN_SHOPS), byRef = new Map([...L.get('allProducts')()].map(p => [p.ref, p]));
+  const differ = items.filter(it => (roleOf(it) ? roleOf(it).id : null) !== pieceRole(byRef.get(it.ref)));
+  assert.deepEqual(differ.map(it => it.name), []);
+  assert.ok(items.filter(it => roleOf(it)).length > 200, 'the furniture has roles');
 });
 
 test('a shop that won\'t read is left out, the others kept', () => {

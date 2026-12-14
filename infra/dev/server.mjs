@@ -5,11 +5,10 @@ import { readFile } from 'node:fs/promises';
 import { mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BedrockRuntimeClient } from '@aws-sdk/client-bedrock-runtime';
 import { makeHandler, ROUTES as API_ROUTES } from '../lambda/api.mjs';
 import { chatLlm } from '../lambda/design.mjs';
 import { BUILTIN_SHOPS, listShops, catalogueItems } from '../lambda/catalogue.mjs';
-import { makeSearch, makeIndexer, fakeEmbed, bedrockEmbed, memoryStore, shopQuery, TITAN, SEARCH_DIMS } from '../lambda/search.mjs';
+import { makeSearch, makeIndexer, fakeEmbed, bedrockEmbed, bedrockClient, memoryStore, shopQuery, TITAN, SEARCH_DIMS } from '../lambda/search.mjs';
 import { FakeDb } from './fake-db.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -23,7 +22,7 @@ const ROUTES = API_ROUTES.map(([method, path, , other]) => ({ key: `${method} ${
    Only 'bedrock' keeps the words' numbers in the data file, to spare the model on a restart. */
 export function devSearch({ kind, db, log = () => {} }) {
   const model = kind === 'bedrock' ? process.env.KOBO_EMBED_MODEL || TITAN : 'fake', dims = Number(process.env.KOBO_EMBED_DIMS) || SEARCH_DIMS;
-  const embed = kind === 'bedrock' ? bedrockEmbed({ client: new BedrockRuntimeClient({ region: process.env.AWS_REGION || 'eu-west-1' }), model, dims }) : fakeEmbed({ dims });
+  const embed = kind === 'bedrock' ? bedrockEmbed({ client: bedrockClient({ region: process.env.AWS_REGION || 'eu-west-1' }), model, dims }) : fakeEmbed({ dims });
   const store = memoryStore(), table = 'dev';
   const run = makeIndexer({ store, embed, model, dims, log, items: async () => catalogueItems(await listShops(shopQuery(db, table), BUILTIN_SHOPS)) });
   let running = null, again = false;
