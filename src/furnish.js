@@ -96,29 +96,42 @@ const furnishClass = (sz, p) => (!sz ? 'medium' : p.w * p.d <= sz.t1 + 1e-9 ? 's
    bed for "sleeps", no taller than the room. Best first: the most typical, its footprint nearest the middle of its size (medium when
    none is asked) and its price nearest the price aimed at, each as a share of what it's measured against. The price aimed at is the
    middle price of what it may be, or, with a budget to spend, the piece's share of it (share, €), counting FURNISH_SPEND_W times:
-   a bigger budget buys dearer pieces, never one picked for its price alone. */
+   a bigger budget buys dearer pieces, never one picked for its price alone. A share more than any of it costs aims at the dearest
+   (the owner's yes, 14 December 2026): against a share far above them all, €80 and €99 are nearly as far off, and the cheaper of
+   two desks that fit won on its size. */
 function furnishList(pool, pc, r, share = null) {
   const sz = furnishSizes(pool)[pc.role];
   const all = findProducts(pool, { role: pc.role, colour: pc.colour, maxPrice: pc.maxPrice, all: true }).items.map(x => x.p)
     .filter(p => p.h <= r.h + FIT_E && (!pc.size || furnishClass(sz, p) === pc.size) && (!pc.sleeps || pc.role !== 'bed' || furnishDouble(p) === pc.sleeps > 1));
   const target = sz ? sz.q[FURNISH_SIZES.indexOf(pc.size || 'medium')] : 0, spend = share !== null && share !== undefined;
-  const aim = spend ? share : sz && sz.price, w = spend ? FURNISH_SPEND_W : 1;
+  const dearest = all.reduce((m, p) => (typeof p.price === 'number' && p.price > m ? p.price : m), 0);
+  const aim = spend ? (dearest ? Math.min(share, dearest) : share) : sz && sz.price, w = spend ? FURNISH_SPEND_W : 1;
   const key = (p) => (target ? Math.abs(p.w * p.d - target) / target : 0) + w * (aim ? (typeof p.price === 'number' ? Math.abs(p.price - aim) / aim : 1) : 0);
   return all.map((p, i) => ({ p, i, k: key(p) })).sort((a, b) => a.k - b.k || a.i - b.i).map(x => x.p);
 }
-/* The few a search tries: the first ones that differ in size by a step or more, and the smallest (the one most likely to fit);
-   cap: the most it may cost (the budget's swaps). */
+/* The few a search tries: the first, then each the first a step narrower or shallower than every one before it (when the best
+   doesn't fit, a smaller one might: a bigger or a dearer one rarely does), and the smallest (the one most likely to fit); cap:
+   the most it may cost (the budget's swaps). Spending puts the dearest first, and the next tried is a smaller one, not the
+   smallest straight away (14 December 2026: a €900 share for a desk tried three big desks and then the €19.99 one). */
 function furnishPick(list, cap) {
   const ok = cap === undefined ? list : list.filter(p => typeof p.price === 'number' && p.price <= cap), out = [];
   const dims = (p) => [Math.min(p.w, p.d), Math.max(p.w, p.d)];
   for (const p of ok) {
     if (out.length >= FURNISH_K - 1) break;
     const [a, b] = dims(p);
-    if (out.every(q => { const [c, d] = dims(q); return Math.abs(a - c) >= FURNISH_STEP || Math.abs(b - d) >= FURNISH_STEP; })) out.push(p);
+    if (out.every(q => { const [c, d] = dims(q); return a <= c - FURNISH_STEP + 1e-9 || b <= d - FURNISH_STEP + 1e-9; })) out.push(p);
   }
   const small = ok.reduce((m, p) => (!m || p.w * p.d < m.w * m.d ? p : m), null);
   if (small && !out.includes(small)) out.push(small);
   return out;
+}
+/* What a search tries when spending: the few it tries for the share (list, best first for it) and the few it would try with no
+   budget (plain), together in the share's order: spending tries everything no budget would, and of two that place and score
+   alike, the one nearer the share wins (furnishBest keeps the earlier). */
+function furnishSpendPick(list, plain, cap) {
+  const id = (p) => `${p.ref || p.id}|${p.variant || ''}`, at = new Map(list.map((p, i) => [id(p), i])), seen = new Set();
+  const order = (p) => (at.has(id(p)) ? at.get(id(p)) : Infinity);
+  return [...furnishPick(list, cap), ...furnishPick(plain, cap)].filter(p => !seen.has(id(p)) && seen.add(id(p))).sort((a, b) => order(a) - order(b));
 }
 /* One of Kobo's basics made at a size (pieceDesign at that size, designToPiece), kept only when Describe it's checks find nothing
    wrong with it but that it's tall enough to fix to the wall (`tip`: its guide has that step): no error, and no shelf that bends, no
@@ -512,9 +525,11 @@ function furnishSlots(ctx, pieces, base, pool, opts) {
     const locked = base.filter(e => e.it.locked && e.role === pc.role).length;
     const n = Math.max(0, (pc.count || (pc.role === 'bedside' && rel && rel.kind === 'beside' && double ? 2 : 1)) - locked);
     const made = !!pc.make && !!FURNISH_MAKE[pc.role];
-    const list = made ? furnishMadeList(pool, pc.role, ctx.r, ctx.wins) : furnishList(pool, pc, ctx.r, opts.shares ? opts.shares[pi] : null);
+    const share = opts.shares ? opts.shares[pi] : null, spends = share !== null && share !== undefined;
+    const list = made ? furnishMadeList(pool, pc.role, ctx.r, ctx.wins) : furnishList(pool, pc, ctx.r, share);
     const none = list.length ? null : !made && furnishList(pool, pc, { h: Infinity }).length ? 'tall' : 'none';
-    const cap = opts.caps && opts.caps[pi] !== undefined ? opts.caps[pi] : undefined, cands = made ? list : furnishPick(list, cap);
+    const cap = opts.caps && opts.caps[pi] !== undefined ? opts.caps[pi] : undefined;
+    const cands = made ? list : spends ? furnishSpendPick(list, furnishList(pool, pc, ctx.r), cap) : furnishPick(list, cap);
     const hard = WALL_IDS.includes(pc.wall), prefer = !hard && FURNISH_WALLS.includes(pc.wall) ? furnishWallClass(ctx, pc.wall) : null;
     for (let k = 0; k < n; k++) slots.push({ pi, k, role: pc.role, rel, withRole, made, none, cands, walls: hard ? [pc.wall] : WALL_IDS, prefer, list, pc,
       ...(rel && rel.kind === 'beside' && n > 1 && k < 2 ? { side: k } : {}), ...(rel && rel.kind === 'front' && FURNISH_SEATS.has(pc.role) ? { spread: [k, n] } : {}) });

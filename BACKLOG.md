@@ -298,8 +298,17 @@ dragging).
   furnished bedroom. The model kept its double bed (`keep: all`, a desk only, `spend: true`) and Kobo placed MICKE at €79.99,
   €820.01 unspent, cheaper than the desk it picks with no budget (ALEX, €99). TONSTAD (€169), the dearest of the four it tried,
   fits only on the right wall, where it cuts the way to the window (−1); of the three that fit the front wall the price barely
-  counts when the share is far above them all (2 × 19/900, against MICKE's more typical size). Proposed, not built: when a
-  piece's share is more than anything of its role costs, aim at the dearest of its role instead.
+  counts when the share is far above them all (2 × 19/900, against MICKE's more typical size). Fixed the same night (the
+  owner's "Yes"), committed, not deployed: a share above every price of its role aims at the dearest of them (`furnishList`);
+  the few products a piece tries step down in size (`furnishPick`: the first, then each a step narrower or shallower than all
+  before it, then the smallest; before, three big desks and then TORALD at €19.99); and a spend tries as well the few no budget
+  would (`furnishSpendPick`), in the share's order. The same message on the dev server then placed IDANÄS (€699) and ALEX
+  (€99), €798.00 of €900.00. Replayed against the deployed code with a scratch script: €5,000 spent on each of 20 roles alone in
+  each room of the starter flat and of the test flat gave 75 priced pairs, dearer than with no budget in 20 before and 33 now,
+  cheaper in 13 before and none now, and nothing placed with no budget left out; with no budget, 2 of 200 picks changed (the
+  test flat's hall and living-room desks, TORALD at €19.99 to KALLAX and MICKE at €49.99); the budget cases kept their totals
+  except the whole flat at €2,500 (€2,166.92 to €2,161.92: STJÄRNÖ at €179 for MALM at €184) and at €8,000 (€4,369.98 to
+  €4,685.98: two PAX/FORSAND at €507 for two VISTHUS at €349). Two tests hold it (`furnish.test.mjs`).
   Evals (`tests/ask-evals.mjs`, 51 cases, the same day after the budget rule, deepseek-flash): answers read 50 of 51
   (paint-no-room's reply came back with no JSON and Kobo's own line stood in), all 51 did what was asked, every number held;
   median 4.6 s, slowest 29.6 s (three rounds). A bare "€900" kept under it (€536.98 for a bed, two bedside tables, a wardrobe

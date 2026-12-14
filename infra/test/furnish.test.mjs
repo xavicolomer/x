@@ -11,10 +11,11 @@ const L = logic();
 L.shops();
 const [makeHome, TEMPLATES, furnishRoom, furnishLook, reachCheck, furnishCtx, furnishEntry, clearFor, mayFront, WALKWAY, allProducts, roomOpenings,
   openingRect, isWay, fp, pieceRole, designChecks, designCtx, homeFacts, askClean, ASK_RUN, PAINT_GUESS, MAX_LOOKS, addLook, lookHome, askKobo, S, pieceDesign,
-  furnishReach, fromWall, ROT_WALL] =
+  furnishReach, fromWall, ROT_WALL, furnishList, furnishPick, furnishSpendPick, FURNISH_K, FURNISH_STEP] =
   ['makeHome', 'TEMPLATES', 'furnishRoom', 'furnishLook', 'reachCheck', 'furnishCtx', 'furnishEntry', 'clearFor', 'mayFront', 'WALKWAY', 'allProducts',
     'roomOpenings', 'openingRect', 'isWay', 'fp', 'pieceRole', 'designChecks', 'designCtx', 'homeFacts', 'askClean', 'ASK_RUN', 'PAINT_GUESS', 'MAX_LOOKS',
-    'addLook', 'lookHome', 'askKobo', 'S', 'pieceDesign', 'furnishReach', 'fromWall', 'ROT_WALL'].map(L.get);
+    'addLook', 'lookHome', 'askKobo', 'S', 'pieceDesign', 'furnishReach', 'fromWall', 'ROT_WALL', 'furnishList', 'furnishPick', 'furnishSpendPick', 'FURNISH_K',
+    'FURNISH_STEP'].map(L.get);
 const pool = allProducts();
 const E = 0.001;
 const plain = (v) => JSON.parse(JSON.stringify(v));
@@ -210,6 +211,41 @@ test('furnishLook: a budget is a ceiling, spent only when asked; within it when 
   assert.ok(spent.total > roomy.total && spent.total <= 1500 + 0.005, `spent €${spent.total} of €1,500, more than the ceiling's €${roomy.total}`);
   const none = furnishLook(h, spec, pool, { budget: 50 });
   assert.ok(none.over > 0 && Math.abs(none.over - (none.total - 50)) < 0.01, 'over by the difference');
+});
+
+test('furnishPick: the few tried step down in size to the smallest; a share above every price aims at the dearest; spending also tries what no budget would', () => {
+  const r = flat().rooms.find(x => x.name === 'Bedroom'), desk = { role: 'desk' }, id = (p) => p.ref || p.id, ids = (l) => l.map(id);
+  const list = furnishList(pool, desk, r), tried = furnishPick(list), dims = (p) => [Math.min(p.w, p.d), Math.max(p.w, p.d)];
+  const small = list.reduce((m, p) => (!m || p.w * p.d < m.w * m.d ? p : m), null);
+  assert.ok(tried.length <= FURNISH_K && tried.includes(small), 'at most FURNISH_K, the smallest among them');
+  const ladder = tried.filter(p => p !== small);
+  ladder.forEach((p, i) => ladder.slice(0, i).forEach(q => {
+    const [a, b] = dims(p), [c, d] = dims(q);
+    assert.ok(a <= c - FURNISH_STEP + 1e-9 || b <= d - FURNISH_STEP + 1e-9, `${p.name} is a step narrower or shallower than ${q.name}`);
+  }));
+  const dearest = Math.max(...list.map(p => p.price).filter(v => typeof v === 'number')), rich = furnishList(pool, desk, r, 100000);
+  assert.deepEqual(ids(rich), ids(furnishList(pool, desk, r, dearest)), 'a share above every price ranks as the dearest');
+  assert.notDeepEqual(ids(rich), ids(list), 'and not as with no budget');
+  const both = furnishSpendPick(rich, list);
+  for (const p of tried) assert.ok(ids(both).includes(id(p)), `spending tries ${p.name} too`);
+  assert.deepEqual(ids(both), ids(rich.filter(p => ids(both).includes(id(p)))), 'in the share’s order');
+});
+
+test('furnishLook: in a furnished flat, spending never places fewer or cheaper pieces than no budget (spending €900 on a desk chose €79.99 over €99, 14 December 2026)', () => {
+  const h = flat();
+  for (const r of h.rooms) r.items = furnishRoom(h, r, ASKED[kindOf(r)], pool, { keep: 'none' }).items;
+  let pairs = 0, dearer = 0;
+  for (const r of h.rooms) for (const role of ['desk', 'bedside', 'chest', 'bookcase', 'wardrobe', 'sofa', 'armchair', 'coffee-table', 'tv', 'table', 'chair', 'shoes', 'rug', 'lamp']) {
+    const spec = [{ room: r.id, keep: 'all', pieces: [{ role }] }];
+    const none = furnishLook(h, spec, pool).rooms[0].placed, spent = furnishLook(h, spec, pool, { budget: 5000, spend: true }).rooms[0].placed;
+    assert.equal(spent.length, none.length, `${r.name} / ${role}: as much placed`);
+    const [a, b] = [none[0], spent[0]];
+    if (!a || typeof a.p.price !== 'number' || typeof b.p.price !== 'number') continue;
+    pairs++;
+    assert.ok(b.p.price >= a.p.price - 0.005, `${r.name} / ${role}: spending bought ${b.p.name} at €${b.p.price}, no budget ${a.p.name} at €${a.p.price}`);
+    if (b.p.price > a.p.price + 0.005) dearer++;
+  }
+  assert.ok(pairs >= 40 && dearer >= pairs / 3, `${dearer} of ${pairs} dearer`);
 });
 
 /* ---------- Ask Kobo's furnish ---------- */
