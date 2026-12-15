@@ -9,6 +9,7 @@
     "googleSignIn": true,
     "gaId": "G-3GDL2QQJV3",
     "email": "hello@kobo.design",
-    "keepData": true
+    "keepData": true,
+    "search": true
   }
 }
