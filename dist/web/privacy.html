@@ -19,7 +19,7 @@
 <main>
   <p><a href="./#explore">← Back to Kobo</a></p>
   <h1>Privacy</h1>
-  <p class="muted">Kobo (kobo.design), a 3D home planner. This version: 14 December 2026.</p>
+  <p class="muted">Kobo (kobo.design), a 3D home planner. This version: 15 December 2026.</p>
 
   <h2>What Kobo keeps, and where</h2>
   <ul>
@@ -50,6 +50,14 @@
 
   <h2>Feedback</h2>
   <p>What you write in Feedback is kept with the page you were on (its kind, such as “a project's page”, never the names of your homes) and, if you're signed in, your account, so we can answer you. Kobo's admins read it to fix and improve Kobo. Ask in Feedback, choosing “My data”, and we delete it.</p>
+
+  <h2>Searching</h2>
+  <p>The search boxes (the Catalogue, Add furniture, the paint pickers) find products by their words in your browser, and nothing leaves it for that. On the website they also find products by what your words mean:</p>
+  <ul>
+    <li><b>What goes, and where:</b> what you type, once you stop typing, goes to Kobo's server in Ireland (eu-west-1). There Amazon Bedrock, also in Ireland, turns it into numbers, which Kobo compares with the products'. When you ask Kobo to find something and no product has the words it looks for, those words go the same way. Your account and your homes don't go with them.</li>
+    <li><b>What Amazon says:</b> it doesn't use what's sent to Amazon Bedrock to train its own models or anyone else's, and doesn't share it with the companies that make them (Amazon Bedrock's FAQs).</li>
+    <li><b>What Kobo keeps:</b> the numbers for the words, and a fingerprint of the words (a hash) to find them by, for 30 days, so the same search is answered faster; nothing Kobo keeps says who searched. Amazon CloudFront keeps each answer (the products found) under the words searched for, for up to 10 minutes, and your browser keeps it for 5 minutes, and while Kobo stays open. Kobo doesn't log what you type or send it to analytics.</li>
+  </ul>
 
   <h2>Asking Kobo and describing a piece (AI)</h2>
   <p>When you're signed in, you can ask Kobo about the home you're editing or to decorate it, and describe a piece of furniture in words for Kobo to draft or change. To read what you write, Kobo uses an AI service:</p>
