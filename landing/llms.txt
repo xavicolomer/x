@@ -15,6 +15,7 @@ Kobo is for three kinds of people, who work on the same measured room:
 - Shopping lists for each room and each piece: paint in litres and tins, wallpaper and film in rolls, flooring and mouldings, worked out from the room's real areas, with what each product costs when its shop gives a price.
 - Homes kept in an account, shared with other people to look or to edit, with versions. No account is needed to try it: homes then stay in the browser.
 - A catalogue, counted on 15 December 2026: 229 of IKEA España's products (furniture, lamps, rugs and plants) with their prices, 115 of them also in the other colours, covers, frames or finishes IKEA sells them in; 1,427 paint colours from the Titanlux (852), Bruguer (525) and PROA (50 RAL enamels) charts, each with its nearest RAL colour when one is close; Servei Estació's mouldings; d-c-fix and Vénilia adhesive films; Kobo's own basic pieces, floors and wallpaper patterns; and the products shops list themselves. Kobo added these catalogues itself: none of these brands is a partner.
+- Search in your own words, in English or Spanish, in the Catalogue, Add furniture and the paint pickers: products found by their words in the browser, and by what the words mean through a model of Amazon's in Ireland that turns them into numbers ("somewhere to put my clothes" finds wardrobes). It needs no account and no AI credit.
 - Every piece of furniture opens in 3D. Kobo's own cabinets and 50 of IKEA's pieces are drawn as they're built, and their drawers and doors open.
 - Find what fits: mark a space in a room, and Kobo stretches it to the walls, furniture, doors and radiators around it and lists the pieces that fit in it, either way round, the fullest first.
 - "How it's made": Kobo's own pieces (a bedside table, a chest of drawers, a bookcase) taken apart into steps, parts with a drawing of each and its holes, a cut plan on standard boards, real runners and hinges by maker and part number, the finish, the tools, what each shelf and drawer can carry, and the cost; the shopping list downloads as a PDF with the parts' drawings. IKEA's KALLAX 77 × 77 cm, alone and on its underframe, is taken apart from IKEA's own booklets, with its fixings by IKEA's part numbers.
@@ -27,14 +28,13 @@ Kobo is for three kinds of people, who work on the same measured room:
 - Free for everyone, makers included: one private home with all its rooms, and as many published projects as you like.
 - More private homes: a paid plan is coming; its price is not set.
 - Selling, by listing products or linking a piece to your own shop, needs a seller account.
-- AI credits: Ask Kobo and Describe it, once switched on, will use one AI credit a message, with free ones every month. Search will use none.
+- AI credits: Ask Kobo and Describe it, once switched on, will use one AI credit a message, with free ones every month. Search uses none.
 - The app does not charge anyone yet.
 
-## Built and being tested, not in the app yet
+## Built and being tested, not switched on yet
 
 - Ask Kobo: a chat beside the plan that knows the home open, with every room, wall, opening and piece in it. It answers about the home's measurements (floors, walls net of their windows and doors, paint and paper in tins and rolls, a wall's free stretches, whether a sofa goes through a door), finds products that fit a space, designs one of Kobo's cabinets for a space, decorates (each colour as the nearest real paint, each idea in a look of its own) and furnishes a room or the flat with real products, clear of doors, radiators and windows, within a budget. An AI service reads the words and picks what to do; Kobo's own code works out every number, finds and places the products, and checks the result.
 - Describe it: describing a piece in words ("a nightstand with three drawers") and Kobo drawing up one of its own cabinets, asking first when something that matters is missing, and saying what it assumed and what it can't make yet. The examples on https://kobo.design/ are real answers, recorded on 15 December 2026.
-- Search in your own words, in English or Spanish: products found by their words in the browser, and by what the words mean through a model of Amazon's in Ireland that turns them into numbers ("somewhere to put my clothes" finds wardrobes). It needs no account and no AI credit.
 
 ## Not built yet
 
