@@ -412,11 +412,12 @@ Roughly in the order the product needs them:
   change, so the ask evals first. In the same tries the model said "these are the wardrobes I sell" and "I have two BRIMNES
   wardrobes": Kobo sells nothing, and the prompt could say the products are shops'.
 - **Search without the AI** (the owner, 14 December 2026: "search should not require ai but embeddings and maybe keyword
-  search"; the embeddings on AWS as a function, kept up to date and fast, with caching). Built on 15 December 2026 and switched
-  off (CLAUDE.md and infra/README.md, "Search"). Left: `searchBlend`, the owner's rule (TODO(owner) in fits.js). In the evals at
-  the floor, the shipped default and reciprocal rank fusion both find a right product in the first 10 for 88 of 98 queries;
-  fusion puts one first for 79, the default for 76, the meaning alone for 81. Then turning it on (`search` in `cdk.json` and a
-  deploy) and timing a cold, a warm and a cached search. The floor is the owner's to confirm: at 0.25 "somewhere to keep my
+  search"; the embeddings on AWS as a function, kept up to date and fast, with caching). Built on 15 December 2026 and live
+  the same day (CLAUDE.md and infra/README.md, "Search", with its timings). Left: `searchBlend`, the owner's rule (TODO(owner) in
+  fits.js). In the evals at the floor, the shipped default and reciprocal rank fusion both find a right product in the first 10
+  for 88 of 98 queries; fusion puts one first for 79, the default for 76, the meaning alone for 81. Not checked live: that a
+  shop's new product is found by meaning within the 11 minutes promised (it needs a shop saved on the live site), or on a real
+  phone. The floor is the owner's to confirm: at 0.25 "somewhere to keep my
   shoes" and "carpet" find nothing (their zapatero and alfombra score 0.233 and 0.230); at 0.225 they would, but "paella
   recipe" would show the paint Papaya (0.249) and "lavavajillas" Lavanda floral (0.229). Nothing finds "crib", "settee", "a
   bed for the baby", "birch cot" or "chair rail"; Cohere's multilingual model might, but its first call subscribes the

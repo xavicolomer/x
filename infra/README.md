@@ -150,8 +150,8 @@ before changing the prompt or the model. It costs money.
 
 ## Search
 
-Finding products by what their words mean, with no call to the AI model (CLAUDE.md, "Search"). It ships off: `search` in `cdk.json`
-(or `-c search=true`) adds it, and without it the search boxes use their keywords alone, as offline.
+Finding products by what their words mean, with no call to the AI model (CLAUDE.md, "Search"). It's on since 15 December 2026
+(`search` in `cdk.json`, or `-c search=true`); without it the search boxes use their keywords alone, as offline.
 
 - `GET /api/search?q=` (SearchFn, `lambda/search.mjs`; public, as `GET /api/pieces` is) takes the words, 2 to 100 characters once
   normalised (`searchNorm`: lower case, spaces collapsed, accents kept), and answers `{v, hits: [[ref, score]]}`: the 100 products
@@ -179,6 +179,10 @@ Finding products by what their words mean, with no call to the AI model (CLAUDE.
 - Cost: Titan costs $0.000026004 per 1,000 input tokens in eu-west-1 (AWS Price List, 14 December 2026). The built-in catalogue
   is about 26,000 tokens, so a whole index costs under a tenth of a cent, and a search the model hasn't seen a few tokens. The
   rest is Lambda, S3, DynamoDB and CloudFront requests, paid per use.
+- Live, 15 December 2026: the first index run (on the deploy) took 49 seconds for the 1,714 products, embedding 1,698 texts
+  (products with the same text share one) in 154 MB of its 512. A search the model hadn't seen took 1.2 s in SearchFn on a cold
+  start (2.1 s at the PC) and 0.13 to 0.15 s warm (0.5 s at the PC); one CloudFront already held came back in 0.1 s
+  (`x-cache: Hit`).
 - Switching it off (`search` false, then a deploy) removes the functions, the route, the schedule and the behaviour. The `search/`
   objects stay in the uploads bucket until deleted by hand, and the `QVEC#` items expire on their own within 30 days.
 

@@ -137,13 +137,13 @@ Live for everyone since that deploy, switch or no switch:
 - Fill the gap stops at a neighbour's door in a shared wall, and its swing, as it does at the room's own.
 - The privacy page says what Ask Kobo and Describe it send to the AI service; its new version asks the analytics question once more.
 
-Committed since that deploy, not pushed, built or deployed yet:
+Deployed on 2026-12-15 (b5d4696, built as a26679b; the owner: "Yes, all of it"), with search switched on:
 
-- Furnish's spend (4aba463, 14 December 2026): a piece aims no higher than the dearest of its role, and a spend tries the products no budget would.
-- Search by keywords (6bac303; the owner: "search should not require ai but embeddings and maybe keyword search"): each word on its own, in English or Spanish, with what Kobo knows a product is (what it's for, its colour family, its RAL, what else it comes in), the best matches first. "white chest of drawers" finds IKEA España's white chests. In the Catalogue, Add furniture and the pickers, for everyone from the next deploy.
-- Search by meaning (75f494d to 56eadfd), switched off until `search` is on: the products nearest what the words mean, joined under the keyword hits after a pause, with no AI credit and no account. "somewhere to put my clothes" finds IKEA's armarios and "a place for my books" its librerías; "somewhere to keep my shoes" doesn't (its best zapatero scores under the floor). Ask Kobo's find turns to it when no product has the words it looks for.
-- The privacy page's "Searching", in a new version (15 December 2026), so the next deploy asks the analytics question once more.
-- The landing page, kobo.design, in English and Spanish (15 December 2026): Ask Kobo's five skills, Describe it's four chats recorded again in the app, and search, each marked Coming; what works today and what's next brought up to date, with the questions, the structured data, the sitemap and llms.txt. It goes out with `npm run deploy:landing` in infra, with or after the app's deploy.
+- Search by keywords (6bac303; the owner: "search should not require ai but embeddings and maybe keyword search"): each word on its own, in English or Spanish, with what Kobo knows a product is (what it's for, its colour family, its RAL, what else it comes in), the best matches first. "white chest of drawers" finds IKEA España's white chests. In the Catalogue, Add furniture and the pickers.
+- Search by meaning (75f494d to 56eadfd, switched on in b5d4696): the products nearest what the words mean, joined under the keyword hits after a pause, with no AI credit and no account. Checked live: "somewhere to put my clothes" and "dónde guardar la ropa" find IKEA's armarios, and "a place for my books" its librerías. "somewhere to keep my shoes" finds nothing by meaning: in the evals its best zapatero scores under the floor. Ask Kobo's find turns to it when no product has the words it looks for.
+- Furnish's spend (4aba463, 14 December 2026): a piece aims no higher than the dearest of its role, and a spend tries the products no budget would. Off with Ask Kobo until Kobo has its key.
+- The privacy page's "Searching", in a new version (15 December 2026), so everyone is asked the analytics question once more.
+- The landing page, kobo.design, in English and Spanish (7bdfe7b and 47d9dfc), deployed after the app: Ask Kobo's five skills and Describe it's four chats, recorded again in the app, marked Coming; search under what works today; the questions, the structured data, the sitemap and llms.txt brought up to date.
 
 Not built on 2026-11-29, and never to be described as working:
 
