@@ -15,13 +15,6 @@ New home's starters are checked for pieces in a door's swing, against a radiator
 
 ## 2. Housekeeping
 
-- `tools/landing_es.py` no longer makes the Spanish landing page that's live: its table has none of the "Describe it, and Kobo
-  draws it up" section, whose Spanish was written into `landing/es/index.html` by hand, so running it now puts that section back
-  in English (found 11 December 2026). Add that section's pairs to `PAIRS`, then check the script gives back today's page. The
-  tool comparisons' footer link has its pair.
-- landing/llms.txt's comparisons paragraph (written by `tools/compare-pages.mjs`) says Kobo "lists no prices", which stopped being
-  true on 11 December 2026, when the comparisons got their dated prices.
-
 The `kobo-mui` worktree is gone (4 December 2026); its branch, `mui-rewrite`, is merged (76762e6) and kept locally.
 
 ## 3. Choices with a default in place
@@ -329,8 +322,15 @@ dragging).
   works; `seen: 0` means every picture costs people a wait and a refused answer, so hide "Add a picture" until Kobo asks a model
   that sees (the request's shape is OpenAI's, so it's a change of `DESIGN_MODEL` and maybe the address). The gateway took 35 s to
   refuse one, over the live 25-second limit.
-- **The landing page's Describe it** (3 December 2026, live on kobo.design since 4 December 2026): four recorded chats, tagged "Coming". When Describe it
-  goes live, change the tag to "Today" and the line under it, in both languages. Add a fifth example from a sketch once the
+- **The landing page's AI and search** (Describe it's four chats since 3 December 2026, live on kobo.design since 4 December;
+  recorded again in the app on 15 December 2026, when Ask Kobo's five skills and search joined them, not deployed yet): each
+  tagged "Coming". When Describe it and Ask Kobo go live (one switch), in both languages (the Spanish through
+  `tools/landing_es.py`'s pairs): Ask Kobo's tag and the line under it; "Ask Kobo" and "Describe a piece" from Next to Today (the
+  structured data's `featureList` is the Today list, word for word); the answer to "Does Kobo use AI?", on the page and in the
+  structured data; llms.txt's "Built and being tested" entries under "What works today"; and the sitemap's `lastmod`. Search goes
+  live on its own switch: its Next line, the answer to "Can I search the catalogue in my own words?" (now "Soon"), the last
+  sentence of "Does Kobo use AI?" and its llms.txt entry then. The Spanish chats' line about the legs and the shelves' warning
+  are Kobo's English translated, as their caption says, until the app speaks Spanish. Add a fifth example from a sketch once the
   live model can see pictures, recorded for real like the others (the harness that recorded them is in the session's scratchpad,
   not the repo: record again through `designAsk` and `cabinetKit`, never write the answers by hand).
 

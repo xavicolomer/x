@@ -385,6 +385,28 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius
 }
 @media (prefers-reduced-motion: reduce) { .dz-caret::after, .dz-dots i { animation: none; } }
 
+/* ---------- Ask Kobo: its five skills, each in the person's own words (the chat's own bubble) and what Kobo does with them ----------
+   A list on hairlines like the questions, not cards: the page refuses a grid of feature cards. Describe it's recorded chats follow
+   under their own smaller heading (.dz-sub), as one of the skills shown at work. */
+.skills { display: grid; }
+.skills li { display: grid; gap: 8px; padding: 18px 0; border-top: 1px solid var(--line); }
+.skills li:last-child { border-bottom: 1px solid var(--line); }
+.skills b { font-weight: 800; font-size: 1.0625rem; letter-spacing: -.01em; }
+.skills q { justify-self: start; quotes: none; max-width: 30em; background: var(--surface-2); padding: 8px 14px; border-radius: 16px 16px 4px 16px; font-size: 15px; line-height: 1.4; }
+.skills span { color: var(--muted); max-width: 36em; text-wrap: pretty; }
+.dz-player { display: grid; gap: 22px; min-width: 0; }   /* landing.js watches it: the chats play while it's in view */
+.dz-sub { margin-top: 26px; }
+.h-md { font-weight: 800; letter-spacing: -.02em; line-height: 1.12; font-size: clamp(1.45rem, 4.6vw, 1.9rem); text-wrap: balance; }
+@media (min-width: 760px) {
+  .skills li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 8px 32px; padding: 22px 0; align-items: start; }
+  .skills b { grid-row: span 2; }
+  .dz-sub { margin-top: 40px; }
+}
+@media (min-width: 1040px) {
+  .skills li { grid-template-columns: minmax(0, .8fr) minmax(0, 1.1fr) minmax(0, 1.3fr); }
+  .skills b { grid-row: auto; }
+}
+
 /* ---------- Tool comparisons (tools/ and es/herramientas/, written by tools/compare-pages.mjs from src/data/compare) ----------
    The app's own article page (src/ui/pages/compare.jsx) in the landing's tokens: the pick outlined in green, the verdict on the
    soft green, the good in green and the not so good in clay; the table scrolls sideways on a phone with its first column kept. */

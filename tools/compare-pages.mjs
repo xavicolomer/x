@@ -247,7 +247,7 @@ export function comparePages(articles, root = LANDING) {
   if (existsSync(join(root, 'llms.txt'))) {
     between(root, 'llms.txt', `## Tool comparisons
 
-Kobo compares the tools its guides use and the machines makers use, from what each maker publishes on its own page; it hasn't tested them itself, and lists no prices.
+Kobo compares the tools its guides use and the machines makers use, from what each maker publishes on its own page; it hasn't tested them itself. Prices are rounded, from the shop or maker named on each, as its site showed them in the month given.
 
 - [Tool comparisons](${SITE}${indexOf('en')}): all of them, in English. [En español](${SITE}${indexOf('es')}).
 ${articles.map(a => `- [${a.en.title}](${SITE}${pathOf(a, 'en')}): ${a.en.short} [En español](${SITE}${pathOf(a, 'es')}).`).join('\n')}

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kobo: a 3D room planner to try furniture before it’s made</title>
-<meta name="description" content="Draw your home in 3D, to the centimetre. Import a carpenter’s nightstand, a shop’s paint or a new floor and see it in your own room before you buy or build.">
+<meta name="description" content="Draw your home in 3D, to the centimetre. Try IKEA furniture, paint from real colour charts or a carpenter’s nightstand in it before you buy or build.">
 <link rel="canonical" href="https://kobo.design/">
 <link rel="alternate" hreflang="en" href="https://kobo.design/">
 <link rel="alternate" hreflang="es" href="https://kobo.design/es/">
@@ -15,7 +15,7 @@
 <meta property="og:locale" content="en_GB">
 <meta property="og:locale:alternate" content="es_ES">
 <meta property="og:title" content="Kobo: a 3D room planner to try furniture before it’s made">
-<meta property="og:description" content="Draw your home in 3D, to the centimetre. Import a carpenter’s nightstand, a shop’s paint or a new floor and see it in your own room before you buy or build.">
+<meta property="og:description" content="Draw your home in 3D, to the centimetre. Try IKEA furniture, paint from real colour charts or a carpenter’s nightstand in it before you buy or build.">
 <meta property="og:image" content="https://kobo.design/img/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -64,13 +64,18 @@
    "operatingSystem": "Any",
    "browserRequirements": "Requires JavaScript and WebGL",
    "inLanguage": "en",
-   "description": "Draw your home in 3D, to the centimetre. Import a carpenter’s nightstand, a shop’s paint or a new floor and see it in your own room before you buy or build.",
+   "description": "Draw your home in 3D, to the centimetre. Try IKEA furniture, paint from real colour charts or a carpenter’s nightstand in it before you buy or build.",
    "featureList": [
-    "Rooms and whole flats, drawn from measurements",
-    "Your homes in your account, shared with others, with versions",
-    "A catalogue with shops’ own products and their prices",
-    "How it’s made: parts, cut plan, fixings and cost",
-    "Pieces published as projects, sold made or as a kit from the maker’s own shop"
+    "Rooms and whole flats, drawn from measurements, in metric or feet and inches",
+    "Your homes in your account, shared with others, with versions and up to six looks each",
+    "A catalogue with IKEA España’s furniture and shops’ own products, with their prices, and the Bruguer, Titanlux and PROA paint charts",
+    "Every piece of furniture in 3D, many with drawers and doors that open",
+    "Find what fits a space, clear of doors and radiators",
+    "How it’s made: parts with their drawings, cut plan, real fittings, finish, what it can carry and cost",
+    "Shopping lists for each room and each piece, a piece’s as a PDF with its drawings",
+    "Pieces published as projects, sold made or as a kit from the maker’s own shop",
+    "Makers: workshops checked by Kobo, with the services they offer",
+    "A wall’s plan projected onto the real wall, to mark where things go"
    ],
    "image": "https://kobo.design/img/og.jpg",
    "publisher": {
@@ -88,7 +93,7 @@
    "@id": "https://kobo.design/#page",
    "url": "https://kobo.design/",
    "name": "Kobo: a 3D room planner to try furniture before it’s made",
-   "description": "Draw your home in 3D, to the centimetre. Import a carpenter’s nightstand, a shop’s paint or a new floor and see it in your own room before you buy or build.",
+   "description": "Draw your home in 3D, to the centimetre. Try IKEA furniture, paint from real colour charts or a carpenter’s nightstand in it before you buy or build.",
    "inLanguage": "en",
    "isPartOf": {
     "@id": "https://kobo.design/#site"
@@ -129,10 +134,18 @@
     },
     {
      "@type": "Question",
+     "name": "What can I try in my room?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "IKEA España’s furniture, many pieces in their other colours and covers; paint from the Bruguer, Titanlux and PROA charts, each with its nearest RAL colour when one is close; Servei Estació’s mouldings; d-c-fix and Vénilia adhesive films; Kobo’s own basic pieces, floors and wallpaper patterns; and the products shops list themselves. Kobo added these catalogues itself: none of these brands is a partner."
+     }
+    },
+    {
+     "@type": "Question",
      "name": "What does Kobo work out for me?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "From the room’s real measurements Kobo works out a shopping list: how many litres and tins of paint, how many rolls of wallpaper, and what each product costs. For a piece of furniture it works out the parts, a cut plan on standard boards, the fixings and the cost to make it."
+      "text": "From the room’s real measurements Kobo works out a shopping list: how many litres and tins of paint, how many rolls of wallpaper or film, the flooring and mouldings, and what each product costs when its shop gives a price. For a piece of furniture it works out the parts, a cut plan on standard boards, every screw and hole, the fittings, the finish’s tins, what each shelf and drawer can carry, and the cost to make it."
      }
     },
     {
@@ -140,7 +153,39 @@
      "name": "Can I see a piece of furniture in my own room before I buy it?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Yes. A piece published in Kobo can be placed in your own room, where it arrives at its real size and you move it by the centimetre. You see whether it fits before you pay for it or build it."
+      "text": "Yes. IKEA España’s furniture, shops’ products and the pieces published in Kobo can be placed in your own room, where they arrive at their real size and you move them by the centimetre. Each also opens in 3D, many with drawers and doors that open. You see whether it fits before you pay for it or build it."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can Kobo find a piece that fits a space?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. Mark the space in your room and Fill the gap stretches it to the walls, furniture, doors and radiators around it. Find what fits then lists the pieces that fit in it, either way round, the fullest first."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Does Kobo use AI?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Kobo’s own code does every measurement, sum, cut and hole. Two features that use an AI service are built and not switched on yet: Describe it, which draws up one of Kobo’s cabinets from your words, and Ask Kobo, a chat that answers about your home, finds what fits, designs, decorates and furnishes. In both, the AI service reads your words and picks what to do; Kobo works out the numbers and checks them. Each message will use an AI credit, with free ones every month. Search by meaning, also coming, uses a model of Amazon’s in Ireland only to turn words into numbers and find the products nearest them, with no credit."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I search the catalogue in my own words?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Soon. You’ll type what you’re after in English or Spanish, and Kobo will find products by their words and by what yours mean: “somewhere to put my clothes” finds wardrobes. It will use no AI credit and need no account."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Does Kobo work in feet and inches?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. Kobo shows and takes feet and inches in browsers set to the United States, Liberia or Myanmar, and anyone can switch under Units in the account menu. Every measurement is kept in metres, so switching changes nothing in your home."
      }
     },
     {
@@ -153,10 +198,18 @@
     },
     {
      "@type": "Question",
+     "name": "I cut, build or fit furniture. Can people find me on Kobo?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. Apply on the Makers page with the services you offer, where you work, your own photos and links to your work. Kobo checks your work before your profile shows, and again a year later. A check means your links are yours and Kobo has seen your work; it says nothing about how good it is. Quotes and payments don’t go through Kobo."
+     }
+    },
+    {
+     "@type": "Question",
      "name": "I run a shop. How do my products get into Kobo?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Shops list their boards, paint, wallpaper, flooring, mouldings and furniture in Kobo’s catalogue, each with its sizes, a photo or a 3D model, its price and the page where people buy it. People then place those products in their own rooms, and they appear on shopping lists and cut plans."
+      "text": "Shops list their boards, paint, wallpaper, flooring, mouldings, fabric, film and furniture in Kobo’s catalogue, each with its sizes, a photo or a 3D model, its price and the page where people buy it, and for furniture the colours or covers it comes in and how its drawers and doors open. People then place those products in their own rooms, and they appear on shopping lists and cut plans."
      }
     },
     {
@@ -255,35 +308,49 @@ shipping raster carrying its provenance
   </div>
 </section>
 
-<!-- ============ Describe it: a piece in words, drawn up by Kobo (landing.js plays the four recorded chats) ============ -->
-<section class="dz wrap" id="describe" aria-labelledby="dz-h">
+<!-- ============ Ask Kobo: a chat that knows the home, its five skills, then Describe it (landing.js plays its four recorded chats) ============ -->
+<section class="dz wrap" id="ask" aria-labelledby="dz-h">
   <div class="dz-head">
-    <h2 class="h-xl" id="dz-h">Describe it, and Kobo draws it up.</h2>
+    <h2 class="h-xl" id="dz-h">Ask Kobo about your home.</h2>
+    <p class="lede narrow">A chat beside your plan that knows every room, wall, door and piece in it. An AI service reads what you write and picks what to do. Kobo’s own code does each sum, finds the products, places them and checks the result.</p>
+    <p class="status"><span class="tag soon">Coming</span> Built and being tested; it isn’t switched on yet. Each message will use an AI credit, with free ones every month.</p>
+  </div>
+  <ul class="skills">
+    <li><b>Ask about your home</b><q>How much paint do I need for the bedroom walls?</q><span>Floors, walls without their windows and doors, paint and paper in tins and rolls, a wall’s free stretches, and whether a sofa goes through a door.</span></li>
+    <li><b>Find something that fits</b><q>A bedside table that fits beside the bed</q><span>Products by what they are, their colour, price and shop, against a free stretch of wall or the sizes you give, and the nearest misses when nothing fits.</span></li>
+    <li><b>Design a piece for a space</b><q>Make me a low cupboard with doors to go under the window</q><span>One of Kobo’s own cabinets, drawn up to fit the space, with its parts, cut plan and cost.</span></li>
+    <li><b>Decorate</b><q>Two ideas to make this room calmer</q><span>Walls, rails, mouldings and floors from the catalogue, each colour as the nearest real paint, and each idea in a look of its own.</span></li>
+    <li><b>Furnish a room or the flat</b><q>Furnish the bedroom for two, with a desk, €900</q><span>Real products placed clear of the doors, radiators and windows, with room to use each one and a way to it from the door, within your budget.</span></li>
+  </ul>
+  <div class="dz-player" id="describe">
+  <div class="dz-head dz-sub">
+    <h3 class="h-md">Describe a piece, and Kobo draws it up.</h3>
     <p class="lede narrow">Write the piece you want in your own words. When something that matters is missing, Kobo asks first. Then it draws up one of its own cabinets, checks it can be built, and tells you what it assumed and what it can’t make yet.</p>
-    <p class="status"><span class="tag soon">Coming</span> Built and being tested; it isn’t in the app yet. Each description will use an AI credit, with free ones every month.</p>
   </div>
   <div class="dz-bar" id="dz-bar" role="group" aria-label="Examples" hidden></div>
   <figure class="dz-panel">
     <div class="dz-chat" id="dz-chat">
       <div class="dz-msg you"><span class="sr">You: </span>A nightstand with three drawers</div>
-      <div class="dz-msg kobo"><span class="dz-who"><svg width="14" height="14" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M6 6H42V12H6ZM6 18H15.51L6 27.51ZM32.49 18H42V27.51ZM6 42V36L24 18 42 36V42Z"/></svg>Kobo</span><h4>Before Kobo draws it</h4><p>How big should the nightstand be? (width × depth × height)</p><ul class="dz-opts"><li class="on">45 × 40 × 55 cm<span class="sr"> (picked)</span></li><li>50 × 45 × 60 cm</li><li>60 × 40 × 65 cm</li></ul><p class="dz-free">Answering is free.</p></div>
-      <div class="dz-msg you"><span class="sr">You: </span>45 × 40 × 55 cm</div>
-      <div class="dz-msg kobo"><span class="dz-who"><svg width="14" height="14" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M6 6H42V12H6ZM6 18H15.51L6 27.51ZM32.49 18H42V27.51ZM6 42V36L24 18 42 36V42Z"/></svg>Kobo</span><div><h4>What Kobo assumed</h4><ul><li>Legs 10 cm tall, since a low nightstand suits short legs.</li><li>Three equal drawers filling the body, with soft-close runners, knobs and pine boards (hardboard back).</li></ul></div></div>
+      <div class="dz-msg kobo"><span class="dz-who"><svg width="14" height="14" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M6 6H42V12H6ZM6 18H15.51L6 27.51ZM32.49 18H42V27.51ZM6 42V36L24 18 42 36V42Z"/></svg>Kobo</span><h4>Before Kobo draws it</h4><p>What size should the nightstand be (width × depth × height)?</p><ul class="dz-opts"><li class="on">41 × 40 × 63 cm (usual nightstand)<span class="sr"> (picked)</span></li><li>40 × 36 × 53 cm (compact)</li><li>47 × 41 × 68 cm (larger)</li></ul><p class="dz-free">Answering is free.</p></div>
+      <div class="dz-msg you"><span class="sr">You: </span>41 × 40 × 63 cm (usual nightstand)</div>
+      <div class="dz-msg kobo"><span class="dz-who"><svg width="14" height="14" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M6 6H42V12H6ZM6 18H15.51L6 27.51ZM32.49 18H42V27.51ZM6 42V36L24 18 42 36V42Z"/></svg>Kobo</span><div><h4>What Kobo assumed</h4><ul><li>Legs 9 cm tall: on Kobo’s cabinets they’re 15% of the height, at most 14 cm.</li><li>Three equal drawers fill the body, with soft-close runners and knobs.</li></ul></div></div>
     </div>
     <div class="dz-made">
       <h3 id="dz-name">Nightstand</h3>
       <svg class="dz-svg" id="dz-svg" viewBox="0 0 400 320" role="img" aria-label="A drawing to scale of the nightstand Kobo drew up"></svg>
       <dl class="dz-facts" id="dz-facts">
-        <div><dt>Size</dt><dd class="num" data-u="dims .45 .4 .55">45 × 40 × 55 cm</dd></div>
-        <div><dt>From the top</dt><dd>drawer 13.8 cm, drawer 13.8 cm, drawer 13.8 cm</dd></div>
-        <div><dt>Base</dt><dd>Legs, 10 cm</dd></div>
+        <div><dt>Size</dt><dd class="num" data-u="dims .41 .4 .63">41 × 40 × 63 cm</dd></div>
+        <div><dt>From the top</dt><dd>drawer 17 cm, drawer 17 cm, drawer 17 cm</dd></div>
+        <div><dt>Base</dt><dd>Legs, 9.4 cm</dd></div>
         <div><dt>Boards</dt><dd>Pine board, 18 mm and Hardboard, 3 mm</dd></div>
-        <div><dt>Runners</dt><dd>Soft-close</dd></div>
-        <div><dt>Parts</dt><dd>23 to cut from one sheet of pine and one of hardboard; 13 to buy</dd></div>
+        <div><dt>Runners</dt><dd>Soft-close, 35 cm · Hettich 9114273</dd></div>
+        <div><dt>Knobs</dt><dd>Emuca 9176869</dd></div>
+        <div><dt>Parts</dt><dd>23 to cut from one sheet of pine and one of hardboard; 13 to buy, with screws in 3 sizes</dd></div>
       </dl>
     </div>
-    <figcaption class="fine">Real answers from the AI service Kobo uses, recorded on 3 December 2026; where it asked first, the answer is the option it suggested. A few of its notes are left out to fit. The sizes, rows and parts are Kobo’s own.</figcaption>
+    <figcaption class="fine">Real answers from the AI service Kobo uses, recorded on 15 December 2026; where it asked first, the answer is the option it suggested. A few of its notes are left out to fit. The sizes, rows and parts are Kobo’s own, and so are the line about the legs and the warning about the shelves.</figcaption>
   </figure>
+  </div>
 </section>
 
 <!-- ============ Three doors: the same room, for three people ============ -->
@@ -305,7 +372,8 @@ shipping raster carrying its provenance
       <div class="door-copy">
         <ol class="steps">
           <li><b>Measure once.</b> Draw your room from a tape measure: its walls, its window, its door. It stays in your account, so it’s there the next time you want something.</li>
-          <li><b>Import the piece.</b> Open a carpenter’s nightstand and place it in your room. It arrives at its real size and you move it by the centimetre.</li>
+          <li><b>Find what fits.</b> Mark the gap beside the bed. Kobo stretches it to the furniture, walls and doors around it, then lists the pieces that fit in it, the fullest first.</li>
+          <li><b>Import the piece.</b> Open a carpenter’s nightstand, or one of IKEA España’s, and place it in your room. It arrives at its real size and you move it by the centimetre.</li>
           <li><b>Buy it or build it.</b> Buy it made, buy the kit, or follow the cut list yourself. You pay the maker in their own shop, not in Kobo.</li>
         </ol>
         <a class="btn" href="https://app.kobo.design/">Draw your room</a>
@@ -347,11 +415,12 @@ shipping raster carrying its provenance
       <h3 class="voice">“I’m a carpenter. I make furniture.”</h3>
       <div class="door-copy">
         <ol class="steps">
-          <li><b>Show how it’s made.</b> Kobo takes a piece apart into its parts, a cut plan, the fixings and what it costs to make, like the booklet in a flat-pack box.</li>
+          <li><b>Show how it’s made.</b> Kobo takes a piece apart like the booklet in a flat-pack box: the steps, a cut plan, the real runners and hinges, what it costs, and a drawing of every part with each hole’s place, bit and depth.</li>
           <li><b>Publish it as a project.</b> It goes in Explore. Anyone can place it in their own room and see that it fits before they ask you for it.</li>
           <li><b>Sell it your way.</b> Made, as a kit, or both: each with your price and a link to your own shop. Kobo takes no part in the sale.</li>
         </ol>
-        <p class="status"><span class="tag">Today</span> You publish the pieces Kobo can take apart (a bedside table, a chest of drawers, a bookcase) with your boards and runners. Selling needs a seller account.</p>
+        <p class="status"><span class="tag">Today</span> You publish the pieces Kobo can take apart (a bedside table, a chest of drawers, a bookcase) with your boards, runners, hinges, finish and holes. Selling needs a seller account.</p>
+        <p class="status"><span class="tag">Today</span> Workshops that cut, print, build or fit list their services on the Makers page, once Kobo has checked their work.</p>
         <p class="status"><span class="tag soon">Coming</span> Your own designs, drawn from scratch.</p>
         <a class="btn" href="https://app.kobo.design/">See a piece taken apart</a>
       </div>
@@ -370,9 +439,9 @@ shipping raster carrying its provenance
             <li><i>B</i><span>Top</span><span class="num" data-u="cut .45 .4">45.0 × 40.0 cm</span><span class="num q">× 1</span></li>
             <li><i>C</i><span>Bottom</span><span class="num" data-u="cut .414 .397">41.4 × 39.7 cm</span><span class="num q">× 1</span></li>
             <li><i>E</i><span>Drawer fronts</span><span class="num" data-u="cut .41 .191">41.0 × 19.1 cm</span><span class="num q">× 2</span></li>
-            <li><i>M</i><span>Runners, soft-close</span><span class="num" data-u="in .35">35 cm</span><span class="num q">× 4</span></li>
+            <li><i>M</i><span>Runners, Hettich, soft-close</span><span class="num" data-u="in .35">35 cm</span><span class="num q">× 4</span></li>
           </ul>
-          <p class="fine">11 kinds of part in all, with the screws, the glue and the tools.</p>
+          <p class="fine">14 kinds of part in all, the screws among them, with the glue and the tools.</p>
         </div>
       </div>
     </div>
@@ -384,7 +453,7 @@ shipping raster carrying its provenance
         <div class="way">
           <h4>Be on the cut list</h4>
           <p>List your boards, paint, flooring and mouldings with their price and the page where people buy them. When a piece is cut from your board, your board is on its cut plan and on the shopping list of everyone who builds it.</p>
-          <p class="status"><span class="tag">Today</span> Shops list products in Kobo’s catalogue, with a 3D model if they have one.</p>
+          <p class="status"><span class="tag">Today</span> Shops list products in Kobo’s catalogue, with a 3D model if they have one, the colours or covers each comes in, and how its drawers and doors open. Paint, fabric and film go in as charts of colours.</p>
         </div>
         <figure class="cut">
           <div class="pickf">
@@ -451,17 +520,24 @@ shipping raster carrying its provenance
     <div>
       <h3 class="sec-h">Today</h3>
       <ul class="ticks">
-        <li>Rooms and whole flats, drawn from measurements</li>
-        <li>Your homes in your account, shared with others, with versions</li>
-        <li>A catalogue with shops’ own products and their prices</li>
-        <li>How it’s made: parts, cut plan, fixings and cost</li>
+        <li>Rooms and whole flats, drawn from measurements, in metric or feet and inches</li>
+        <li>Your homes in your account, shared with others, with versions and up to six looks each</li>
+        <li>A catalogue with IKEA España’s furniture and shops’ own products, with their prices, and the Bruguer, Titanlux and PROA paint charts</li>
+        <li>Every piece of furniture in 3D, many with drawers and doors that open</li>
+        <li>Find what fits a space, clear of doors and radiators</li>
+        <li>How it’s made: parts with their drawings, cut plan, real fittings, finish, what it can carry and cost</li>
+        <li>Shopping lists for each room and each piece, a piece’s as a PDF with its drawings</li>
         <li>Pieces published as projects, sold made or as a kit from the maker’s own shop</li>
+        <li>Makers: workshops checked by Kobo, with the services they offer</li>
+        <li>A wall’s plan projected onto the real wall, to mark where things go</li>
       </ul>
     </div>
     <div>
       <h3 class="sec-h">Next</h3>
       <ul class="ticks next">
+        <li>Ask Kobo: a chat that answers about your home, finds what fits, designs, decorates and furnishes</li>
         <li>Describe a piece in words, and Kobo draws it up</li>
+        <li>Search in your own words, in English or Spanish</li>
         <li>Makers’ own designs, drawn from scratch</li>
         <li>The widget for shops’ websites</li>
         <li>Buildings: several floors in one project</li>
@@ -477,10 +553,16 @@ shipping raster carrying its provenance
     <div><dt>What is Kobo?</dt><dd>Kobo is a 3D home planner that runs in the browser. You draw a room or a whole flat from its measurements, to the centimetre, then furnish and decorate it, and try furniture, paint and flooring in it before you buy or build anything.</dd></div>
     <div><dt>Is Kobo free?</dt><dd>Yes, for one private home with all its rooms, and for everything you publish: publish as many projects as you like. Plans for more private homes are coming. Selling, by listing products or linking a piece to your own shop, needs a seller account.</dd></div>
     <div><dt>Do I need an account to use Kobo?</dt><dd>No. You can draw and furnish a room without one, and your homes then stay in the browser you drew them in. Sign in to keep them in your account, share them with other people and publish them.</dd></div>
-    <div><dt>What does Kobo work out for me?</dt><dd>From the room’s real measurements Kobo works out a shopping list: how many litres and tins of paint, how many rolls of wallpaper, and what each product costs. For a piece of furniture it works out the parts, a cut plan on standard boards, the fixings and the cost to make it.</dd></div>
-    <div><dt>Can I see a piece of furniture in my own room before I buy it?</dt><dd>Yes. A piece published in Kobo can be placed in your own room, where it arrives at its real size and you move it by the centimetre. You see whether it fits before you pay for it or build it.</dd></div>
+    <div><dt>What can I try in my room?</dt><dd>IKEA España’s furniture, many pieces in their other colours and covers; paint from the Bruguer, Titanlux and PROA charts, each with its nearest RAL colour when one is close; Servei Estació’s mouldings; d-c-fix and Vénilia adhesive films; Kobo’s own basic pieces, floors and wallpaper patterns; and the products shops list themselves. Kobo added these catalogues itself: none of these brands is a partner.</dd></div>
+    <div><dt>What does Kobo work out for me?</dt><dd>From the room’s real measurements Kobo works out a shopping list: how many litres and tins of paint, how many rolls of wallpaper or film, the flooring and mouldings, and what each product costs when its shop gives a price. For a piece of furniture it works out the parts, a cut plan on standard boards, every screw and hole, the fittings, the finish’s tins, what each shelf and drawer can carry, and the cost to make it.</dd></div>
+    <div><dt>Can I see a piece of furniture in my own room before I buy it?</dt><dd>Yes. IKEA España’s furniture, shops’ products and the pieces published in Kobo can be placed in your own room, where they arrive at their real size and you move them by the centimetre. Each also opens in 3D, many with drawers and doors that open. You see whether it fits before you pay for it or build it.</dd></div>
+    <div><dt>Can Kobo find a piece that fits a space?</dt><dd>Yes. Mark the space in your room and Fill the gap stretches it to the walls, furniture, doors and radiators around it. Find what fits then lists the pieces that fit in it, either way round, the fullest first.</dd></div>
+    <div><dt>Does Kobo use AI?</dt><dd>Kobo’s own code does every measurement, sum, cut and hole. Two features that use an AI service are built and not switched on yet: Describe it, which draws up one of Kobo’s cabinets from your words, and Ask Kobo, a chat that answers about your home, finds what fits, designs, decorates and furnishes. In both, the AI service reads your words and picks what to do; Kobo works out the numbers and checks them. Each message will use an AI credit, with free ones every month. Search by meaning, also coming, uses a model of Amazon’s in Ireland only to turn words into numbers and find the products nearest them, with no credit.</dd></div>
+    <div><dt>Can I search the catalogue in my own words?</dt><dd>Soon. You’ll type what you’re after in English or Spanish, and Kobo will find products by their words and by what yours mean: “somewhere to put my clothes” finds wardrobes. It will use no AI credit and need no account.</dd></div>
+    <div><dt>Does Kobo work in feet and inches?</dt><dd>Yes. Kobo shows and takes feet and inches in browsers set to the United States, Liberia or Myanmar, and anyone can switch under Units in the account menu. Every measurement is kept in metres, so switching changes nothing in your home.</dd></div>
     <div><dt>I make furniture. Can I sell my pieces through Kobo?</dt><dd>You can publish a piece as a project, with its parts, cut plan and cost, and offer it made or as a kit, each with your price and a link to your own shop. The sale happens in your shop and Kobo takes no part in it. Today this covers the pieces Kobo can take apart: a bedside table, a chest of drawers and a bookcase. Your own designs drawn from scratch are coming.</dd></div>
-    <div><dt>I run a shop. How do my products get into Kobo?</dt><dd>Shops list their boards, paint, wallpaper, flooring, mouldings and furniture in Kobo’s catalogue, each with its sizes, a photo or a 3D model, its price and the page where people buy it. People then place those products in their own rooms, and they appear on shopping lists and cut plans.</dd></div>
+    <div><dt>I cut, build or fit furniture. Can people find me on Kobo?</dt><dd>Yes. Apply on the Makers page with the services you offer, where you work, your own photos and links to your work. Kobo checks your work before your profile shows, and again a year later. A check means your links are yours and Kobo has seen your work; it says nothing about how good it is. Quotes and payments don’t go through Kobo.</dd></div>
+    <div><dt>I run a shop. How do my products get into Kobo?</dt><dd>Shops list their boards, paint, wallpaper, flooring, mouldings, fabric, film and furniture in Kobo’s catalogue, each with its sizes, a photo or a 3D model, its price and the page where people buy it, and for furniture the colours or covers it comes in and how its drawers and doors open. People then place those products in their own rooms, and they appear on shopping lists and cut plans.</dd></div>
     <div><dt>Is there a Kobo widget for my shop’s website?</dt><dd>Not yet. It is planned: a button beside a product that says See it in your home and opens the customer’s own room with the product imported into it.</dd></div>
   </dl>
 </section>

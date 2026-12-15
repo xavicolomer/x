@@ -47,7 +47,10 @@
   const IN = es ? 'pulg.' : 'in', SQ = es ? 'pies²' : 'sq ft';
   const F = {
     len: (m) => (IMP ? feet(m) : `${cm(m)} cm`),
-    in: (m) => (IMP ? `${inchText(m / INCH)}″` : `${cm(m)} cm`),
+    in: (m) => (IMP ? `${inchText(m / INCH)}″` : `${num(Math.round(m * 100), 0)} cm`),      // as the app's uLen(m, 'in')
+    part: (m) => (IMP ? `${inchText(m / INCH, 16)}″` : `${fix1(+(m * 100).toFixed(1))} cm`),  // a bought part: uLen(m, 'cut'), whose toFixed
+                                                                                          // rounds 0.0945 to 9.4 where the locale's 9.45 gives 9.5
+    mm: (m) => (IMP ? `${inchText(m / INCH, 16)}″` : `${Math.round(m * 1000)} mm`),           // a hole: uMm
     floor: (w, l) => (IMP ? `${feet(w)} × ${feet(l)}` : `${cm(w)} × ${cm(l)} cm`),
     by: (w, l) => (IMP ? `${feet(w)} ${es ? 'por' : 'by'} ${feet(l)}` : `${cm(w)} ${es ? 'por' : 'by'} ${cm(l)} cm`),
     dims: (...ms) => (IMP ? `${ms.map(m => inchText(m / INCH)).join(' × ')} ${IN}` : `${ms.map(cm).join(' × ')} cm`),
@@ -217,64 +220,77 @@
   });
 
   /* ---------- Describe it: four recorded chats, each with the piece Kobo drew up ----------
-     Real answers from the AI service through Kobo's own prompt and loop (infra/lambda/design.mjs, src/design.js), recorded on
-     3 December 2026; where it asked first, the answer is the option it suggested. Some of its notes are left out to fit, none
-     reworded. Each piece's facts are Kobo's own (cabinetKit), as the app's dialog lists them, and the drawing is that design drawn
-     here, every example to one scale. It plays once when it comes into view; a chip plays one example; Pause stops; with reduced
-     motion each example shows as it ends. Add the sketch example once pictures are seen on the live model (BACKLOG.md). */
+     Real answers from the AI service through Kobo's own prompt and loop (infra/lambda/design.mjs, src/design.js), recorded in the
+     app's Describe dialog on 15 December 2026 (the dev server, through the PC's gateway to the model the live API calls); where it
+     asked first, the answer is the option it suggested. The Spanish chain was recorded twice: the first time, its third answer
+     came back in English. Some of its notes are left out to fit, none reworded. Kobo's own lines (the legs, the shelves' warning)
+     are the app's words, in Spanish on the Spanish page. Each piece is the design read from the dialog; its facts are what the
+     app's dialog lists (designFacts in design.jsx: real parts by maker and ref), and its parts what How it's made makes of it
+     (cabinetKit: the boards to cut, the sheets they come from, what's bought besides the screws, and the screws' sizes). The
+     drawing is that design drawn here, every example to one scale. It plays once when it comes into view; a chip plays one
+     example; Pause stops; with reduced motion each example shows as it ends. Add the sketch example once pictures are seen on
+     the live model (BACKLOG.md). */
   if ($('describe')) describeIt();
   function describeIt() {
-    const NIGHT = { w: 0.45, d: 0.4, h: 0.55, base: { type: 'legs', h: 0.1 }, rows: [['d', 0.138], ['d', 0.138], ['d', 0.138]],
-      runners: 'soft', pull: 'knob', holes: [], cut: 23, buy: 13, sheets: [1, 1] };
-    const NIGHT2 = { ...NIGHT, rows: [['d', 0.104], ['d', 0.104], ['d', 0.207]], runners: 'push', pull: 'none',
-      holes: [{ on: 'top', u: 0.225, v: 0.35, dia: 0.06 }], buy: 10 };
-    const CHEST = { w: 1, d: 0.45, h: 0.85, base: { type: 'legs', h: 0.1275 }, rows: [['o', 0.13], ['o', 0.13], ['d', 0.13], ['d', 0.13], ['d', 0.13]],
-      runners: 'soft', pull: 'knob', holes: [], cut: 25, buy: 13, sheets: [2, 1] };
+    // rows from the top: [fill, height] ('d' a drawer, 'o' open), or ['r', height, doors]; runners and hinges { k, len|angle, ref }
+    const KNOB = 'Emuca 9176869';
+    const NIGHT = { w: 0.41, d: 0.4, h: 0.63, base: { type: 'legs', h: 0.0945 }, rows: [['d', 0.1665], ['d', 0.1665], ['d', 0.1665]],
+      runners: { k: 'soft', len: 0.35, ref: 'Hettich 9114273' }, hinges: null, pull: 'knob', holes: [], cut: 23, sheets: [1, 1], buy: 13, screws: 3 };
+    // the lamp's cable hole: each language's chain put it in its own place and size
+    const HOLE = es ? { on: 'top', u: 0.205, v: 0.36, dia: 0.02 } : { on: 'top', u: 0.205, v: 0.355, dia: 0.05 };
+    const NIGHT2 = { ...NIGHT, rows: [['d', 0.1249], ['d', 0.1249], ['d', 0.2497]], runners: { k: 'push', len: 0.3, ref: 'Hettich 9114281' },
+      pull: 'none', holes: [HOLE], buy: 10 };
+    const NIGHT3 = { ...NIGHT2, rows: [['r', 0.4995, 2]], runners: null, hinges: { k: 'soft', angle: 105, ref: 'Emuca 1011507' }, pull: 'knob',
+      cut: 7, buy: 10, screws: 2 };
+    const CHEST = { w: 1, d: 0.45, h: 0.85, base: { type: 'legs', h: 0.1275 }, rows: [['o', 0.1301], ['o', 0.1301], ['d', 0.1301], ['d', 0.1301], ['d', 0.1301]],
+      runners: { k: 'soft', len: 0.4, ref: 'Hettich 9114274' }, hinges: null, pull: 'knob', holes: [], cut: 25, sheets: [2, 1], buy: 13, screws: 3 };
     const D = es ? {
       chips: ['Primero pregunta', 'Cámbiala', 'Lo que no puede hacer', 'Estantes y cajones'],
-      you: 'Tú', assumed: 'Lo que Kobo ha supuesto', cant: 'Lo que Kobo aún no puede hacer', check: 'Lo que ha comprobado Kobo',
-      asks: 'Antes de dibujarla', free: 'Contestar es gratis.', picked: ' (elegida)', drawer: 'cajón', open: 'hueco',
-      labels: ['Medidas', 'Desde arriba', 'Base', 'Tableros', 'Guías', 'Agujeros', 'Piezas'],
+      you: 'Tú', assumed: 'Lo que Kobo ha supuesto', cant: 'Lo que Kobo aún no puede hacer', warn: 'A tener en cuenta',
+      asks: 'Antes de dibujarla', free: 'Contestar es gratis.', picked: ' (elegida)',
+      fills: { d: 'cajón', o: 'hueco', r: ['puerta', 'puertas'] },
+      labels: { size: 'Medidas', top: 'Desde arriba', base: 'Base', boards: 'Tableros', runners: 'Guías', hinges: 'Bisagras', knobs: 'Pomos', fronts: 'Frentes', holes: 'Agujeros', parts: 'Piezas' },
       base: { legs: 'Patas', plinth: 'Zócalo', none: 'En el suelo' }, boards: 'Pino, 18 mm, y tablero de fibras, 3 mm',
-      runners: { soft: 'Cierre suave', push: 'Empujar para abrir, sin pomos' }, hole: (mm) => `${mm} mm en la tapa`,
-      parts: (p) => `${p.cut} para cortar de ${p.sheets[0] === 1 ? 'un tablero' : 'dos tableros'} de pino y uno de fibras; ${p.buy} para comprar`,
-      svg: (name, p) => `Dibujo a escala de la ${name.toLowerCase()} que ha preparado Kobo: ${F.dims(p.w, p.d, p.h)}, ${p.rows.length} filas, sobre patas de ${F.in(p.base.h)}.`,
+      moves: { soft: 'Cierre suave', push: 'Empujar para abrir' }, noKnobs: 'Sin pomos', hole: (s) => `${s} en la tapa`,
+      parts: (p) => `${p.cut} para cortar de ${p.sheets[0] === 1 ? 'un tablero' : 'dos tableros'} de pino y uno de fibras; ${p.buy} para comprar, con tornillos de ${p.screws} medidas`,
+      svg: (name, p) => `Dibujo a escala de la ${name.toLowerCase()} que ha preparado Kobo: ${F.dims(p.w, p.d, p.h)}, ${p.rows.length} ${p.rows.length === 1 ? 'fila' : 'filas'}, sobre patas de ${F.part(p.base.h)}.`,
       pause: 'Pausar los ejemplos', play: 'Ver los ejemplos',
       ex: [
         { name: 'Mesita de noche', piece: NIGHT, said: 'Una mesita de noche con tres cajones',
-          ask: { q: '¿Qué tamaño quieres para la mesita de noche (ancho × fondo × alto)?', opts: ['45 × 40 × 55 cm', '40 × 35 × 50 cm', '50 × 40 × 60 cm', '60 × 45 × 65 cm'], pick: 0 },
-          assumed: ['Tres cajones iguales, de altura repartida a partes iguales.', 'Mantengo los cajones con guías de cierre suave y tiradores de pomo, que es lo que ya traía el diseño.'] },
+          ask: { q: '¿Qué medidas quieres para la mesita de noche?', opts: ['41 × 40 × 63 cm (la habitual)', '45 × 40 × 60 cm', '47 × 41 × 68 cm'], pick: 0 },
+          assumed: ['Patas de 9 cm: en los muebles de Kobo son el 15 % de la altura, como mucho 14 cm.', 'Los tres cajones tienen la misma altura y se reparten el cuerpo a partes iguales.'] },
         { name: 'Mesita de noche', piece: NIGHT2, from: 0, said: 'El cajón de abajo el doble de alto, que se abran al empujar sin pomos, y un agujero arriba para el cable de la lámpara',
-          assumed: ['He mantenido la altura total de la pieza (0,55 m), así que los dos cajones de arriba quedan más bajos para que el de abajo sea el doble de alto.', 'El agujero para el cable va en la tapa, centrado de izquierda a derecha y a 5 cm del borde trasero, de 6 cm de diámetro.'],
-          check: 'El agujero de 60 mm de la tapa queda sobre el cajón de arriba: un cable que pase por él cae dentro del cajón.' },
-        { name: 'Mesita de noche', piece: NIGHT2, from: 1, said: 'Mejor dos puertas delante, en roble macizo',
-          cant: ['Dos puertas delante: el diseño solo admite cajones o huecos abiertos, así que los tres cajones se quedan como están.', 'Roble macizo: no está entre los tableros disponibles y no se puede cambiar el material.'],
-          assumed: ['El tablero se queda como está (pino de 18 mm, el valor por defecto), que es lo más parecido al roble que hay en la lista.'] },
+          assumed: ['El cajón de abajo ocupa el doble de alto que cada uno de los otros dos, que se quedan iguales.', 'Los cajones se acortan a 30 cm para que el agujero de arriba no caiga dentro del cajón superior.'] },
+        { name: 'Mesita de noche', piece: NIGHT3, from: 1, said: 'Mejor dos puertas delante, en roble macizo',
+          cant: ['El roble macizo no está entre los tableros disponibles; uso el pino como el más parecido.'],
+          assumed: ['Las dos puertas van en una sola fila que ocupa todo el frente, en lugar de los tres cajones.', 'Pongo pomos, porque unas puertas con bisagra de cierre suave necesitan algo para abrirlas.'] },
         { name: 'Cómoda', piece: CHEST, said: 'Una cómoda de 100 × 45 × 85 cm: dos estantes abiertos arriba y tres cajones debajo',
-          assumed: ['Tomé las medidas 100 × 45 × 85 cm como ancho × fondo × alto.', 'Repartí los cinco niveles a la misma altura: dos estantes abiertos arriba y tres cajones debajo.'] },
+          warn: 'Con libros, los estantes de 96 cm de ancho se comban en este tablero, y más con los meses; déjalos por debajo de 93 cm o usa un tablero más grueso o más rígido.',
+          assumed: ['Los 100 × 45 × 85 cm son ancho × fondo × alto.', 'Los dos estantes abiertos y los tres cajones se reparten el cuerpo a partes iguales.'] },
       ],
     } : {
       chips: ['It asks first', 'Change it', 'What it can’t make', 'Shelves and drawers'],
-      you: 'You', assumed: 'What Kobo assumed', cant: 'What Kobo can’t make yet', check: 'What Kobo checked',
-      asks: 'Before Kobo draws it', free: 'Answering is free.', picked: ' (picked)', drawer: 'drawer', open: 'open',
-      labels: ['Size', 'From the top', 'Base', 'Boards', 'Runners', 'Holes', 'Parts'],
+      you: 'You', assumed: 'What Kobo assumed', cant: 'What Kobo can’t make yet', warn: 'Worth knowing',
+      asks: 'Before Kobo draws it', free: 'Answering is free.', picked: ' (picked)',
+      fills: { d: 'drawer', o: 'open', r: ['door', 'doors'] },
+      labels: { size: 'Size', top: 'From the top', base: 'Base', boards: 'Boards', runners: 'Runners', hinges: 'Hinges', knobs: 'Knobs', fronts: 'Fronts', holes: 'Holes', parts: 'Parts' },
       base: { legs: 'Legs', plinth: 'A plinth', none: 'On the floor' }, boards: 'Pine board, 18 mm and Hardboard, 3 mm',
-      runners: { soft: 'Soft-close', push: 'Push to open, no knobs' }, hole: (mm) => `${mm} mm in the top`,
-      parts: (p) => `${p.cut} to cut from ${p.sheets[0] === 1 ? 'one sheet' : 'two sheets'} of pine and one of hardboard; ${p.buy} to buy`,
-      svg: (name, p) => `A drawing to scale of the ${name.toLowerCase()} Kobo drew up: ${F.dims(p.w, p.d, p.h)}, ${p.rows.length} rows, on ${F.in(p.base.h)} legs.`,
+      moves: { soft: 'Soft-close', push: 'Push to open' }, noKnobs: 'No knobs', hole: (s) => `${s} in the top`,
+      parts: (p) => `${p.cut} to cut from ${p.sheets[0] === 1 ? 'one sheet' : 'two sheets'} of pine and one of hardboard; ${p.buy} to buy, with screws in ${p.screws} sizes`,
+      svg: (name, p) => `A drawing to scale of the ${name.toLowerCase()} Kobo drew up: ${F.dims(p.w, p.d, p.h)}, ${p.rows.length} ${p.rows.length === 1 ? 'row' : 'rows'}, on ${F.part(p.base.h)} legs.`,
       pause: 'Pause the examples', play: 'Play the examples',
       ex: [
         { name: 'Nightstand', piece: NIGHT, said: 'A nightstand with three drawers',
-          ask: { q: 'How big should the nightstand be? (width × depth × height)', opts: ['45 × 40 × 55 cm', '50 × 45 × 60 cm', '60 × 40 × 65 cm'], pick: 0 },
-          assumed: ['Legs 10 cm tall, since a low nightstand suits short legs.', 'Three equal drawers filling the body, with soft-close runners, knobs and pine boards (hardboard back).'] },
+          ask: { q: 'What size should the nightstand be (width × depth × height)?', opts: ['41 × 40 × 63 cm (usual nightstand)', '40 × 36 × 53 cm (compact)', '47 × 41 × 68 cm (larger)'], pick: 0 },
+          assumed: ['Legs 9 cm tall: on Kobo’s cabinets they’re 15% of the height, at most 14 cm.', 'Three equal drawers fill the body, with soft-close runners and knobs.'] },
         { name: 'Nightstand', piece: NIGHT2, from: 0, said: 'Make the bottom drawer twice as tall, push to open with no knobs, and a hole in the top for a lamp cable',
-          assumed: ['The bottom drawer is made twice as tall as each of the two drawers above it.', 'The cable hole is 60 mm across, centered across the width and 5 cm in from the back edge so a lamp lead drops clear of the drawers.'],
-          check: 'The 60 mm hole in the top is over the top drawer, so a cable through it drops into the drawer.' },
-        { name: 'Nightstand', piece: NIGHT2, from: 1, said: 'Two doors at the front instead, in solid oak',
-          cant: ['Doors can’t be drawn in Kobo — the front stays as drawers.', 'Solid oak isn’t one of the available boards; the nearest is pine, and no oak finish can be shown.'],
-          assumed: ['The three drawer rows, the push-to-open runners and the cable hole in the top are left exactly as they are.'] },
+          assumed: ['The bottom drawer is twice as tall as each of the two drawers above it.', 'The cable hole is 50 mm across, centered across the width and 35.5 cm from the front edge, so it stays clear of the back edge and the drawers.'] },
+        { name: 'Nightstand', piece: NIGHT3, from: 1, said: 'Two doors at the front instead, in solid oak',
+          cant: ['Solid oak isn’t one of Kobo’s boards, so the doors can’t be made in solid oak; 18 mm pine is used instead.'],
+          assumed: ['The two doors cover the whole front as one pair, with no shelves behind them.', 'Round knobs are added for the doors, and the existing soft-close hinges are kept.'] },
         { name: 'Chest of drawers', piece: CHEST, said: 'A chest of drawers, 100 × 45 × 85 cm: two open shelves at the top and three drawers below',
-          assumed: ['The three sizes are width × depth × height, converted from the 100 × 45 × 85 cm you wrote.', 'The two open shelves and three drawers share the body height in five equal rows, since you didn’t give heights.'] },
+          warn: 'Shelves 96 cm wide bend under books in this board, more as the months go by; keep them under 93 cm, or use a thicker or stiffer board.',
+          assumed: ['The sizes are width × depth × height.', 'The two open shelves and three drawers each take an equal share of the body height.'] },
       ],
     };
     const MARK = 'M6 6H42V12H6ZM6 18H15.51L6 27.51ZM32.49 18H42V27.51ZM6 42V36L24 18 42 36V42Z';
@@ -298,15 +314,24 @@
         for (const [x, z] of [[p.w - i - L, p.d - i - L], [i, p.d - i - L], [i, i], [p.w - i - L, i]]) out.push(block(x, x + L, 0, bh, z, z + L));
       } else if (p.base.type === 'plinth') out.push(block(0.03, p.w - 0.03, 0, bh, 0.03, p.d - 0.03));
       out.push(block(0, p.w, bh, p.h, 0, p.d));
-      // the rows from the top down: a drawer front 2 mm in from its opening, an open row its shadowed inside; a board between two
-      // rows unless both are drawers (src/design.js, solveRows)
+      // the rows from the top down: a drawer front 2 mm in from its opening, an open row its shadowed inside, doors as their leaves
+      // (doorLeaves: 2 mm in from the opening and from each other; a knob 4 cm in from a leaf's free edge, a third of the way down
+      // it, at most 7 cm, as buildCabinet puts it); a board between two rows unless both are drawers (src/design.js, solveRows)
+      const knob = p.knob === undefined ? (p.pull === 'knob' ? 1 : 0) : p.knob;
+      const knobAt = (x, y) => { const c = P(x, y, 0); if (knob > 0.01) out.push(`<circle class="knob" cx="${n(c[0])}" cy="${n(c[1])}" r="${n(0.011 * SC)}" opacity="${knob.toFixed(2)}"/>`); };
       let yt = p.h - TB;
-      p.rows.forEach(([fill, oh], k) => {
+      p.rows.forEach(([fill, oh, leaves], k) => {
         const yb = yt - oh;
         if (fill === 'd') {
           out.push(path([P(TB + 0.002, yb + 0.002, 0), P(p.w - TB - 0.002, yb + 0.002, 0), P(p.w - TB - 0.002, yt - 0.002, 0), P(TB + 0.002, yt - 0.002, 0)], 'in'));
-          const knob = p.knob === undefined ? (p.pull === 'knob' ? 1 : 0) : p.knob, c = P(p.w / 2, (yb + yt) / 2, 0);
-          if (knob > 0.01) out.push(`<circle class="knob" cx="${n(c[0])}" cy="${n(c[1])}" r="${n(0.011 * SC)}" opacity="${knob.toFixed(2)}"/>`);
+          knobAt(p.w / 2, (yb + yt) / 2);
+        } else if (fill === 'r') {
+          const nl = leaves || 1, a0 = TB + 0.002, lw = (p.w - 2 * a0 - (nl - 1) * 0.002) / nl, y0 = yb + 0.002, y1 = yt - 0.002;
+          for (let j = 0; j < nl; j++) {
+            const a = a0 + j * (lw + 0.002), b = a + lw;
+            out.push(path([P(a, y0, 0), P(b, y0, 0), P(b, y1, 0), P(a, y1, 0)], 'in'));
+            knobAt(j < nl / 2 ? b - 0.04 : a + 0.04, y1 - Math.min((y1 - y0) / 3, 0.07));
+          }
         } else out.push(path([P(TB, yb, 0), P(p.w - TB, yb, 0), P(p.w - TB, yt, 0), P(TB, yt, 0)], 'open'));
         const next = p.rows[k + 1];
         yt = yb - (next && !(fill === 'd' && next[0] === 'd') ? TB : 0);
@@ -335,7 +360,7 @@
           if (id !== tweenId) return;
           const k = Math.min(1, (t - t0) / MS), e = 1 - Math.pow(1 - k, 3), L = (x, y) => x + (y - x) * e;
           svg.innerHTML = drawing({ ...p, w: L(a.w, p.w), d: L(a.d, p.d), h: L(a.h, p.h), base: { type: p.base.type, h: L(a.base.h, p.base.h) },
-            rows: same ? p.rows.map((r, i) => [r[0], L(a.rows[i][1], r[1])]) : p.rows, knob: L(a.pull === 'knob' ? 1 : 0, p.pull === 'knob' ? 1 : 0),
+            rows: same ? p.rows.map((r, i) => [r[0], L(a.rows[i][1], r[1]), r[2]]) : p.rows, knob: L(a.pull === 'knob' ? 1 : 0, p.pull === 'knob' ? 1 : 0),
             holes: p.holes.map(o => { const was = a.holes.find(x => x.on === o.on); return { ...o, dia: was ? L(was.dia, o.dia) : o.dia * e }; }) });
           if (k < 1) requestAnimationFrame(frame);
         };
@@ -348,16 +373,18 @@
       shown = p;
     }
 
-    /* ---- What the app's dialog lists for it (design.jsx, designFacts), through the page's units ---- */
+    /* ---- What the app's dialog lists for it (design.jsx, designFacts), through the page's units, then its parts ---- */
     function showFacts(ex, animate) {
-      const p = ex.piece, rows = [
-        [D.labels[0], F.dims(p.w, p.d, p.h)],
-        [D.labels[1], p.rows.map(([f, h]) => `${f === 'd' ? D.drawer : D.open} ${F.in(h)}`).join(', ')],
-        [D.labels[2], p.base.type === 'none' ? D.base.none : `${D.base[p.base.type]}, ${F.in(p.base.h)}`],
-        [D.labels[3], D.boards],
-        [D.labels[4], D.runners[p.runners]],
-        p.holes.length && [D.labels[5], p.holes.map(o => D.hole(Math.round(o.dia * 1000))).join(', ')],
-        [D.labels[6], D.parts(p)],
+      const p = ex.piece, T = D.labels, rows = [
+        [T.size, F.dims(p.w, p.d, p.h)],
+        [T.top, p.rows.map(([f, h, nl]) => `${f === 'r' ? D.fills.r[nl > 1 ? 1 : 0] : D.fills[f]} ${F.in(h)}`).join(', ')],
+        [T.base, p.base.type === 'none' ? D.base.none : `${D.base[p.base.type]}, ${p.base.type === 'legs' ? F.part(p.base.h) : F.in(p.base.h)}`],
+        [T.boards, D.boards],
+        p.runners && [T.runners, `${D.moves[p.runners.k]}, ${F.in(p.runners.len)} · ${p.runners.ref}`],
+        p.hinges && [T.hinges, `${D.moves[p.hinges.k]}, ${p.hinges.angle}° · ${p.hinges.ref}`],
+        p.pull === 'knob' ? [T.knobs, KNOB] : [T.fronts, D.noKnobs],
+        p.holes.length && [T.holes, p.holes.map(o => D.hole(F.mm(o.dia))).join(', ')],
+        [T.parts, D.parts(p)],
       ].filter(Boolean);
       facts.replaceChildren(...rows.map(([k, v], i) => { const d = el('div'); d.style.animationDelay = `${i * 60}ms`; d.append(el('dt', '', k), el('dd', '', v)); return d; }));
       facts.classList.toggle('in', !!animate && !calm);
@@ -380,19 +407,19 @@
     function koboAnswers(ex) {
       const m = el('div', 'dz-msg kobo in'); m.append(who());
       if (ex.cant) m.append(list(D.cant, ex.cant));
-      if (ex.check) { const c = el('p', 'dz-note'); c.append(el('b', '', D.check), ex.check); m.append(c); }
+      if (ex.warn) { const c = el('p', 'dz-note'); c.append(el('b', '', D.warn), ex.warn); m.append(c); }
       if (ex.assumed) m.append(list(D.assumed, ex.assumed));
       chat.append(m);
     }
     const dots = () => { const d = el('span', 'dz-dots'); d.setAttribute('aria-hidden', 'true'); d.append(el('i'), el('i'), el('i')); chat.append(d); return d; };
 
     /* ---- Playing them ---- */
-    let at = -1, run = 0, auto = false, inView = false, wake = null;
-    const chips = D.chips.map((c, i) => { const b = el('button', 'dz-chip', c); b.type = 'button'; b.setAttribute('aria-pressed', 'false'); b.dataset.ga = 'describe-example'; b.addEventListener('click', () => { stopAuto(); play(i, true); }); return b; });
+    let at = -1, run = 0, auto = false, inView = false, wake = null, started = false;   // started: playing, or someone picked
+    const chips = D.chips.map((c, i) => { const b = el('button', 'dz-chip', c); b.type = 'button'; b.setAttribute('aria-pressed', 'false'); b.dataset.ga = 'describe-example'; b.addEventListener('click', () => { started = true; stopAuto(); play(i, true); }); return b; });
     const pause = el('button', 'dz-pause'); pause.type = 'button'; pause.dataset.ga = 'describe-pause';
     const ICON = { pause: '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>', play: '<path d="M7 4.5v15l12-7.5z"/>' };
     const setPause = () => { pause.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${auto ? ICON.pause : ICON.play}</svg>`; pause.setAttribute('aria-label', auto ? D.pause : D.play); pause.title = auto ? D.pause : D.play; };
-    pause.addEventListener('click', () => { if (auto) { stopAuto(); play(at, false); } else { auto = true; setPause(); play(at < 0 || at === D.ex.length - 1 ? 0 : at, true); } });
+    pause.addEventListener('click', () => { started = true; if (auto) { stopAuto(); play(at, false); } else { auto = true; setPause(); play(at < 0 || at === D.ex.length - 1 ? 0 : at, true); } });
     bar.replaceChildren(...chips, pause); bar.hidden = false; setPause();
     function stopAuto() { auto = false; setPause(); }
     const wait = (ms, id) => new Promise((ok, no) => setTimeout(() => (id === run ? ok() : no(new Error('gone'))), ms));
@@ -439,7 +466,6 @@
 
     // the first example as it ends, until the section comes into view; then, unless someone has picked one, all four once
     play(0, false);
-    let started = false;
     if ('IntersectionObserver' in window) {
       new IntersectionObserver((seen) => {
         inView = seen[0].isIntersecting;
