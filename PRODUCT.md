@@ -141,7 +141,7 @@ Committed since that deploy, not pushed, built or deployed yet:
 
 - Furnish's spend (4aba463, 14 December 2026): a piece aims no higher than the dearest of its role, and a spend tries the products no budget would.
 - Search by keywords (6bac303; the owner: "search should not require ai but embeddings and maybe keyword search"): each word on its own, in English or Spanish, with what Kobo knows a product is (what it's for, its colour family, its RAL, what else it comes in), the best matches first. "white chest of drawers" finds IKEA España's white chests. In the Catalogue, Add furniture and the pickers, for everyone from the next deploy.
-- Search by meaning (75f494d to 56eadfd), switched off until `search` is on: the products nearest what the words mean, joined under the keyword hits after a pause, with no AI credit and no account. "somewhere to keep my shoes" finds IKEA's zapateros. Ask Kobo's find turns to it when no product has the words it looks for.
+- Search by meaning (75f494d to 56eadfd), switched off until `search` is on: the products nearest what the words mean, joined under the keyword hits after a pause, with no AI credit and no account. "somewhere to put my clothes" finds IKEA's armarios and "a place for my books" its librerías; "somewhere to keep my shoes" doesn't (its best zapatero scores under the floor). Ask Kobo's find turns to it when no product has the words it looks for.
 - The privacy page's "Searching", in a new version (15 December 2026), so the next deploy asks the analytics question once more.
 
 Not built on 2026-11-29, and never to be described as working:

@@ -406,14 +406,22 @@ Roughly in the order the product needs them:
 - Ask Kobo's furnish stands every piece against a wall: a dining table in the middle of a room with chairs round it isn't done.
 - Ceilings: a room has a height but no ceiling finish, so Ask Kobo can't sum a ceiling's paint and says so.
 - Ask Kobo's own lines in the person's language: the model answers in theirs, Kobo's own lines in English (§4, "Ask Kobo").
+- Ask Kobo's `find` and the meaning search: the prompt asks for `words` from a product's name in the shop's language
+  (infra/lambda/ask.mjs, the find line), so the model leaves out words like "vintage" and corrects a misspelt name itself, and
+  `askFind`'s fallback to the meaning search seldom runs (two tries on the dev server, 15 December 2026, neither reached it; its
+  test is in infra/test/ask.test.mjs). Letting `words` carry how it looks or what it's for, in the person's words, is a prompt
+  change, so the ask evals first. In the same tries the model said "these are the wardrobes I sell" and "I have two BRIMNES
+  wardrobes": Kobo sells nothing, and the prompt could say the products are shops'.
 - **Search without the AI** (the owner, 14 December 2026: "search should not require ai but embeddings and maybe keyword
   search"; the embeddings on AWS as a function, kept up to date and fast, with caching). Built on 15 December 2026 and switched
   off (CLAUDE.md and infra/README.md, "Search"). Left: `searchBlend`, the owner's rule (TODO(owner) in fits.js). In the evals at
   the floor, the shipped default and reciprocal rank fusion both find a right product in the first 10 for 88 of 98 queries;
   fusion puts one first for 79, the default for 76, the meaning alone for 81. Then turning it on (`search` in `cdk.json` and a
-  deploy) and timing a cold, a warm and a cached search. Nothing finds "crib", "settee", "a bed for the baby", "birch cot" or
-  "chair rail"; Cohere's multilingual model might, but its first call subscribes the account through AWS Marketplace, the
-  owner's call.
+  deploy) and timing a cold, a warm and a cached search. The floor is the owner's to confirm: at 0.25 "somewhere to keep my
+  shoes" and "carpet" find nothing (their zapatero and alfombra score 0.233 and 0.230); at 0.225 they would, but "paella
+  recipe" would show the paint Papaya (0.249) and "lavavajillas" Lavanda floral (0.229). Nothing finds "crib", "settee", "a
+  bed for the baby", "birch cot" or "chair rail"; Cohere's multilingual model might, but its first call subscribes the
+  account through AWS Marketplace, the owner's call.
 
 ## 7. The studio
 
