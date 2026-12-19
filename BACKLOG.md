@@ -10,6 +10,11 @@ its line here in the same commit.
   at `#explore`, and going to `#compare=drill-drivers` left the room open on top of the comparison. On a phone, Back can't close
   a home, and nobody can send a link to one. The studio is state, not a route (`router.jsx` has none for it): a published home
   needs its own address, as a guide has `#piece=`.
+- The homes' cleaners (app-data.js: `cleanProduct` and the others under `cleanHome`) still test 29 patterns as `re.test(v || '')`, and
+  `cleanProduct` looks a kind up as `KINDS[p.kind] || MATERIALS[p.kind]`: a published or shared home whose piece is `kind: "toString"`,
+  or has its colour in an array, keeps it, and opening that home may break. It breaks one home, not everyone's catalogue, as the same
+  mistake in the shops' cleaners did until 15 December 2026. The fix is the shops' (CLAUDE.md, Rules): `strIs` and `hasKey`, with a test
+  that feeds a home those values.
 
 New home's starters are checked for pieces in a door's swing, against a radiator or on each other (`infra/test/starters.test.mjs`).
 

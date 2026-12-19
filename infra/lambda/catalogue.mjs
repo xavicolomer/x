@@ -33,6 +33,7 @@ const str = (v, max, d = '') => (typeof v === 'string' ? v.slice(0, max) : d);
 const num = (v, lo, hi, d) => (typeof v === 'number' && isFinite(v) && v >= lo && v <= hi ? v : d);
 const HEX = /^#[0-9a-f]{6}$/i, ID = /^[\w-]{1,40}$/, RANGE_ID = /^[a-z][\w-]{0,15}$/, COLOUR_ID = /^[\w-]{1,30}$/, SPEC_KEY = /^[a-z][\w-]{0,30}$/;
 const MAX_CHARTED = 4000, VARIANTS_MAX = 60, RANGE_TYPES = ['paint', 'fabric', 'film'];
+const is = (re, v) => typeof v === 'string' && re.test(v);            // the app's strIs: a pattern tests strings only
 /* What can be placed in a room (engine.js, KINDS) and the materials (app-data.js, MATERIALS), by their English names: the app's
    product types (TYPES). infra/test/catalogue.test.mjs holds them equal to the app's. */
 export const KIND_NAMES = { sofa: 'Sofa or armchair', bed: 'Bed', cot: 'Cot', wardrobe: 'Wardrobe', dresser: 'Chest of drawers',
@@ -79,10 +80,10 @@ function variantsOf(p) {
   const styles = (Array.isArray(p.styles) ? p.styles : []).filter(x => has(STYLES, x)).filter((x, i, a) => a.indexOf(x) === i).slice(0, 3);
   if (!styles.length || !Array.isArray(p.variants)) return null;
   const out = p.variants.slice(0, VARIANTS_MAX).map(v => {
-    if (!v || typeof v !== 'object' || !ID.test(v.id || '') || !Array.isArray(v.pick) || v.pick.length !== styles.length) return null;
+    if (!v || typeof v !== 'object' || !is(ID, v.id) || !Array.isArray(v.pick) || v.pick.length !== styles.length) return null;
     const pick = v.pick.map(x => str(x, 60));
     if (pick.some(x => !x)) return null;
-    return { id: v.id, pick, design: str(v.design, 80) || null, color: HEX.test(v.color || '') ? v.color : '#d4dad5' };
+    return { id: v.id, pick, design: str(v.design, 80) || null, color: is(HEX, v.color) ? v.color : '#d4dad5' };
   }).filter(Boolean).filter((v, i, a) => a.findIndex(x => x.id === v.id) === i);
   return out.length > 1 ? out : null;
 }
@@ -92,21 +93,21 @@ const CODED = ['paint', 'fabric', 'film'];             // the types whose view c
 /* One product (cleanCatalogProduct), or null when the app would give it a random id. A shop saved before offers (legacyProduct:
    IKEA España's and Servei Estació's) keeps no material, and a paint's code is in its paint block. */
 function productOf(p, type, legacy) {
-  if (!p || typeof p !== 'object' || !ID.test(p.id || '')) return null;
-  const row = legacy ? null : (Array.isArray(p.specs) ? p.specs.slice(0, 30) : []).find(s => s && typeof s === 'object' && SPEC_KEY.test(s.key || '') && s.key === 'code');
+  if (!p || typeof p !== 'object' || !is(ID, p.id)) return null;
+  const row = legacy ? null : (Array.isArray(p.specs) ? p.specs.slice(0, 30) : []).find(s => s && typeof s === 'object' && is(SPEC_KEY, s.key) && s.key === 'code');
   const code = !CODED.includes(type) ? '' : legacy ? (type === 'paint' && p.paint && typeof p.paint === 'object' ? codeText(p.paint.code) : '') : row ? codeText(row.value) : '';
   return { id: p.id, kind: type, name: str(p.name, 80, 'Product'), about: str(p.about, 600), material: legacy ? '' : str(p.material, 60), line: '',
-    color: HEX.test(p.color || '') ? p.color : '#d4dad5', code, variants: PLACED.includes(type) ? variantsOf(p) : null };
+    color: is(HEX, p.color) ? p.color : '#d4dad5', code, variants: PLACED.includes(type) ? variantsOf(p) : null };
 }
 /* A brand's colour chart, each colour a product (cleanRange, rangeProducts). */
 function chartedOf(ranges) {
   const out = [], seen = new Set();
   for (const r of Array.isArray(ranges) ? ranges.slice(0, 30) : []) {
-    if (!r || typeof r !== 'object' || !RANGE_ID.test(r.id || '') || !Array.isArray(r.colours) || seen.has(r.id)) continue;
+    if (!r || typeof r !== 'object' || !is(RANGE_ID, r.id) || !Array.isArray(r.colours) || seen.has(r.id)) continue;
     seen.add(r.id);
     const type = RANGE_TYPES.includes(r.type) ? r.type : 'paint', ids = new Set();
     for (const c of r.colours.slice(0, MAX_CHARTED)) {
-      if (!Array.isArray(c) || !COLOUR_ID.test(c[0] || '') || !HEX.test(c[3] || '') || ids.has(c[0])) continue;
+      if (!Array.isArray(c) || !is(COLOUR_ID, c[0]) || !is(HEX, c[3]) || ids.has(c[0])) continue;
       ids.add(c[0]);
       if (out.length >= MAX_CHARTED) break;
       const name = str(c[1], 60), code = str(c[2], 40);
@@ -124,23 +125,22 @@ export function catalogueItems(shops) {
     let s;
     try { s = typeof doc === 'string' ? JSON.parse(doc) : doc; } catch (e) { continue; }
     if (!s || typeof s !== 'object') continue;
-    const raw = Array.isArray(s.products) ? s.products.slice(0, 400) : [];
-    let products, offers;
-    if (Array.isArray(s.offers)) {
-      products = raw.map(p => productOf(p, p && has(TYPE_IDS, p.type) ? p.type : 'box', false));
-      offers = s.offers.slice(0, 800).filter(o => o && typeof o === 'object' && ID.test(o.productId || '') && products.some(p => p && p.id === o.productId)).map(o => o.productId);
-    } else {                                     // a shop saved before offers: one each, its own
-      products = raw.map(p => productOf(p, p && (PLACED.includes(p.kind) || MATERIAL_TYPES.includes(p.kind)) ? p.kind : 'box', true));
-      offers = products.filter(Boolean).map(p => p.id);
-    }
-    const charted = chartedOf(s.ranges), all = [...products.filter(Boolean), ...charted], byId = new Map(all.map(p => [p.id, p]));
-    const shop = str(s.name, 60, 'Shop');
-    for (const pid of [...offers, ...charted.map(p => p.id)]) {
-      const p = byId.get(pid), ref = p && `shop:${id}:${p.id}`;
-      if (!p || seen.has(ref)) continue;
-      seen.add(ref);
-      items.push({ ref, shopId: id, shop, ...p });
-    }
+    const own = [];
+    try {                                        // a shop that can't be read is left out, as the app leaves it out (readShops)
+      const raw = Array.isArray(s.products) ? s.products.slice(0, 400) : [];
+      let products, offers;
+      if (Array.isArray(s.offers)) {
+        products = raw.map(p => productOf(p, p && has(TYPE_IDS, p.type) ? p.type : 'box', false));
+        offers = s.offers.slice(0, 800).filter(o => o && typeof o === 'object' && is(ID, o.productId) && products.some(p => p && p.id === o.productId)).map(o => o.productId);
+      } else {                                     // a shop saved before offers: one each, its own
+        products = raw.map(p => productOf(p, p && (PLACED.includes(p.kind) || MATERIAL_TYPES.includes(p.kind)) ? p.kind : 'box', true));
+        offers = products.filter(Boolean).map(p => p.id);
+      }
+      const charted = chartedOf(s.ranges), all = [...products.filter(Boolean), ...charted], byId = new Map(all.map(p => [p.id, p]));
+      const shop = str(s.name, 60, 'Shop');
+      for (const pid of [...offers, ...charted.map(p => p.id)]) { const p = byId.get(pid); if (p) own.push({ ref: `shop:${id}:${p.id}`, shopId: id, shop, ...p }); }
+    } catch (e) { continue; }
+    for (const it of own) if (!seen.has(it.ref)) { seen.add(it.ref); items.push(it); }
   }
   return items;
 }

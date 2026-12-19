@@ -13,6 +13,9 @@ const newId = (p) => p + '-' + Date.now().toString(36) + Math.random().toString(
 const HEX = /^#[0-9a-f]{6}$/i, ASSET = /^[0-9a-f]{32}$/, BLOB = /^\/_blob\/[0-9a-f]{32}$/;
 const num = (v, lo, hi, d) => (typeof v === 'number' && isFinite(v) && v >= lo && v <= hi ? v : d);
 const str = (v, max, d = '') => (typeof v === 'string' ? v.slice(0, max) : d);
+/* Whether a value read from storage is a string the pattern matches. A pattern on its own tests any value as its text, so a
+   one-item array passes (String(['#aa8855']) is '#aa8855') and is kept where a string is read: a colour, an id. */
+const strIs = (re, v) => typeof v === 'string' && re.test(v);
 const safeUrl = (u) => (typeof u === 'string' && /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u.slice(0, 300) : null);
 const euro = (v) => v.toLocaleString(undefined, { style: 'currency', currency: 'EUR' });
 
@@ -454,7 +457,7 @@ const cleanSurface = (s) => (SURFACE_KEYS.includes(s) ? s : null);
    ones, a film's the hard ones a vinyl comes in (a wood or stone printed on it, plain satin, matt, gloss, metallic). */
 const FABRIC_SURFACES = { weave: 'Woven', linen: 'Linen', textured: 'Bouclé and textured', velvet: 'Velvet', leather: 'Leather and faux leather' };
 const FILM_SURFACES = { print: 'Printed: wood, stone, a pattern', foil: 'Plain, satin', matte: 'Matt', gloss: 'Gloss', metal: 'Metallic' };
-const cleanTrim = (t) => (t && typeof t === 'object' && HEX.test(t.color || '') ? { color: t.color, ...(cleanSurface(t.surface) ? { surface: t.surface } : {}) } : null);
+const cleanTrim = (t) => (t && typeof t === 'object' && strIs(HEX, t.color) ? { color: t.color, ...(cleanSurface(t.surface) ? { surface: t.surface } : {}) } : null);
 const VARIANT_ID = /^[\w-]{1,40}$/;
 function cleanProduct(p) {
   p = p && typeof p === 'object' ? p : {};
@@ -467,7 +470,7 @@ function cleanProduct(p) {
 }
 const surfaceFields = (p) => {
   const surface = cleanSurface(p.surface), trim = cleanTrim(p.trim);
-  return { ...(surface ? { surface } : {}), ...(trim ? { trim } : {}), ...(VARIANT_ID.test(p.variant || '') ? { variant: p.variant } : {}) };
+  return { ...(surface ? { surface } : {}), ...(trim ? { trim } : {}), ...(strIs(VARIANT_ID, p.variant) ? { variant: p.variant } : {}) };
 };
 /* Shops, their products and offers: catalog.js. */
 
@@ -781,6 +784,15 @@ const S = { db: null, user: null, assets: null, uid: null, canWrite: null, isAdm
 const LOCAL_KEY = 'kobo-drafts-v1', LOCAL_KEY_NIDO = 'nido-drafts-v1';      // the old key still reads (FROM_NIDO)
 function localDrafts() { try { return JSON.parse(localStorage.getItem(LOCAL_KEY) || localStorage.getItem(LOCAL_KEY_NIDO) || '{}') || {}; } catch (e) { return {}; } }
 function saveLocalDrafts() { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(Object.fromEntries(S.drafts))); } catch (e) {} }
+/* The shops from storage, each cleaned on its own: a vendor's document is untrusted, and one that can't be read is left out, never
+   keeping the others from loading (a throw here used to leave every visitor's Catalogue waiting for shops). */
+function readShops(docs) {
+  S.shops.clear();
+  for (const d of docs) {
+    try { S.shops.set(d.id, cleanShop(d.data(), d.id)); } catch (e) { console.warn('Kobo left out a shop it couldn\'t read:', d.id, e); }
+  }
+  catalogueChanged(); S.ready.shops = true; render();
+}
 async function connect() {
   // inside claude.ai the platform provides these; on a site with a config.json naming an API, the AWS runtime;
   // anywhere else (opened from disk, no API), the offline runtime keeps everything in this browser
@@ -825,11 +837,7 @@ async function connect() {
     }
     S.ready.homes = true; render();
   }, () => { S.ready.homes = true; render(); });
-  S.db.collection('shops').onSnapshot((snap) => {
-    S.shops.clear();
-    for (const d of snap.docs) S.shops.set(d.id, cleanShop(d.data(), d.id));
-    catalogueChanged(); S.ready.shops = true; render();
-  }, () => { S.ready.shops = true; render(); });
+  S.db.collection('shops').onSnapshot((snap) => readShops(snap.docs), () => { S.ready.shops = true; render(); });
   S.db.doc('settings/affiliates').get().then((d) => { S.affiliates = cleanAffiliates(d && d.exists ? d.data() : null); catalogueChanged(); render(); }).catch(() => {});
   S.db.doc('settings/structures').get().then((d) => { S.structures = cleanStructures(d && d.exists ? d.data() : null); catalogueChanged(); render(); }).catch(() => {});
   S.db.doc('settings/explore').get().then((d) => { S.explore = cleanExplore(d && d.exists ? d.data() : null); render(); }).catch(() => {});

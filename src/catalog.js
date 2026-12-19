@@ -96,7 +96,7 @@ const TYPES = {
     view: (p, per) => {
       const pack = num(specOf(p, 'pack', 'm2', null), 0.05, 100, null), perM2 = per('m2'), s = specOf(p, 'surface');
       return { price: pack ? per('pack') ?? (perM2 !== null ? perM2 * pack : null) : perM2,
-        flooring: { tile: p.image, aspect: p.imageAspect, width: num(specOf(p, 'repeat', 'cm', 100), 10, 1000, 100), pack, unit: pack ? 'pack' : 'm2', surface: FLOOR_SURFACES[s] ? s : 'wood' } };
+        flooring: { tile: p.image, aspect: p.imageAspect, width: num(specOf(p, 'repeat', 'cm', 100), 10, 1000, 100), pack, unit: pack ? 'pack' : 'm2', surface: hasKey(FLOOR_SURFACES, s) ? s : 'wood' } };
     } },
   /* A fabric to cover a sofa, its cushions or a headboard, an upholsterer's work (a piece's work stacks, processes.js): sold by the
      metre off a roll its width. Its surface (the soft SURFACES, finish.js) draws it; its photo, when it has one, tiled at the width
@@ -106,7 +106,7 @@ const TYPES = {
       { key: 'repeat', label: 'Width the picture shows', unit: 'cm' }, { key: 'composition', label: 'Made of', unit: '' },
       { key: 'rubs', label: 'Martindale rubs', unit: '' }, { key: 'code', label: 'Colour code', unit: '' }],
     view: (p, per) => ({ price: per('m'), fabric: { tile: p.image, aspect: p.imageAspect, width: num(nearMm(specOf(p, 'width', 'm', 1.4)), 0.3, 4, 1.4),
-      repeat: num(nearMm(specOf(p, 'repeat', 'm', 0.5)), 0.02, 5, 0.5), surface: FABRIC_SURFACES[specOf(p, 'surface')] ? specOf(p, 'surface') : 'weave',
+      repeat: num(nearMm(specOf(p, 'repeat', 'm', 0.5)), 0.02, 5, 0.5), surface: hasKey(FABRIC_SURFACES, specOf(p, 'surface')) ? specOf(p, 'surface') : 'weave',
       composition: str(String(specOf(p, 'composition', undefined, '')), 60), rubs: num(specOf(p, 'rubs', '', null), 1000, 500000, null),
       code: str(String(specOf(p, 'code', undefined, '')), 40) } }) },
   /* An adhesive vinyl film for furniture, doors or a wall (d-c-fix and the like): sold by the roll (its width and length), or by the
@@ -118,7 +118,7 @@ const TYPES = {
     view: (p, per) => {
       const rollL = num(specOf(p, 'rollLength', 'm', 2), 0.5, 100, 2), perM = per('m');
       return { price: per('roll') ?? (perM !== null ? perM * rollL : null), film: { tile: p.image, aspect: p.imageAspect, rollW: num(nearMm(specOf(p, 'rollWidth', 'm', 0.45)), 0.1, 3, 0.45), rollL,
-        repeat: num(nearMm(specOf(p, 'repeat', 'm', 0.5)), 0.02, 5, 0.5), surface: FILM_SURFACES[specOf(p, 'surface')] ? specOf(p, 'surface') : 'foil', code: str(String(specOf(p, 'code', undefined, '')), 40) } };
+        repeat: num(nearMm(specOf(p, 'repeat', 'm', 0.5)), 0.02, 5, 0.5), surface: hasKey(FILM_SURFACES, specOf(p, 'surface')) ? specOf(p, 'surface') : 'foil', code: str(String(specOf(p, 'code', undefined, '')), 40) } };
     } },
   /* Wood to make things from (How it's made cuts cabinets from it): a sheet's length, width and thickness, its material, and whether
      the shop cuts it to size. Sold by the sheet, or by the m² (then a sheet is its area at that price). */
@@ -128,26 +128,26 @@ const TYPES = {
     view: (p, per) => {
       const len = num(specOf(p, 'length', 'm', 2.44), 0.2, 6, 2.44), wid = num(specOf(p, 'width', 'm', 1.22), 0.05, 3, 1.22), perM2 = per('m2'), mat = specOf(p, 'material');
       return { price: per('sheet') ?? (perM2 !== null ? perM2 * len * wid : null),
-        board: { len, wid, thick: num(specOf(p, 'thickness', 'm', 0.018), 0.002, 0.1, 0.018), material: BOARD_MATERIALS[mat] ? mat : 'pine', cut: specOf(p, 'cut') === 'yes' } };
+        board: { len, wid, thick: num(specOf(p, 'thickness', 'm', 0.018), 0.002, 0.1, 0.018), material: hasKey(BOARD_MATERIALS, mat) ? mat : 'pine', cut: specOf(p, 'cut') === 'yes' } };
     } },
 };
 
 /* ---------- Cleaning what comes from storage (other people's shops: untrusted) ---------- */
 const SPEC_KEY = /^[a-z][\w-]{0,30}$/;
 function cleanSpec(r) {
-  if (!r || typeof r !== 'object' || !SPEC_KEY.test(r.key || '')) return null;
+  if (!r || typeof r !== 'object' || !strIs(SPEC_KEY, r.key)) return null;
   const value = typeof r.value === 'number' && isFinite(r.value) ? Math.round(r.value * 1e6) / 1e6 : str(r.value, 60);
-  return { key: r.key, label: str(r.label, 40, r.key), value, unit: str(r.unit, 12), price: num(r.price, 0, 1e6, null), currency: CURRENCIES[r.currency] ? r.currency : 'EUR' };
+  return { key: r.key, label: str(r.label, 40, r.key), value, unit: str(r.unit, 12), price: num(r.price, 0, 1e6, null), currency: hasKey(CURRENCIES, r.currency) ? r.currency : 'EUR' };
 }
 function cleanCatalogProduct(p, variantUrl) {
   p = p && typeof p === 'object' ? p : {};
-  const type = TYPES[p.type] ? p.type : 'box', T = TYPES[type], vs = KINDS[type] ? cleanVariants(p, variantUrl) : null;
+  const type = hasKey(TYPES, p.type) ? p.type : 'box', T = TYPES[type], vs = KINDS[type] ? cleanVariants(p, variantUrl) : null;
   const specs = (Array.isArray(p.specs) ? p.specs.slice(0, 30) : []).map(cleanSpec).filter(Boolean).filter((s, i, a) => a.findIndex(x => x.key === s.key) === i);
   const make = SPEC_KINDS.has(type) ? productMake(p.make) : null;
-  return { id: /^[\w-]{1,40}$/.test(p.id || '') ? p.id : newId('p'), type, name: str(p.name, 80, 'Product'), about: str(p.about, 600), material: str(p.material, 60),
-    unit: T.sold.includes(p.unit) ? p.unit : T.sold[0], price: num(p.price, 0, 1e6, null), currency: CURRENCIES[p.currency] ? p.currency : 'EUR',
-    color: HEX.test(p.color || '') ? p.color : '#d4dad5', image: ASSET.test(p.image || '') ? p.image : null, imageAspect: num(p.imageAspect, 0.05, 20, 1),
-    model: ASSET.test(p.model || '') ? p.model : null, specs, ...(make ? { make } : {}), ...(KINDS[type] ? surfaceFields({ surface: p.surface, trim: p.trim }) : {}),
+  return { id: strIs(/^[\w-]{1,40}$/, p.id) ? p.id : newId('p'), type, name: str(p.name, 80, 'Product'), about: str(p.about, 600), material: str(p.material, 60),
+    unit: T.sold.includes(p.unit) ? p.unit : T.sold[0], price: num(p.price, 0, 1e6, null), currency: hasKey(CURRENCIES, p.currency) ? p.currency : 'EUR',
+    color: strIs(HEX, p.color) ? p.color : '#d4dad5', image: strIs(ASSET, p.image) ? p.image : null, imageAspect: num(p.imageAspect, 0.05, 20, 1),
+    model: strIs(ASSET, p.model) ? p.model : null, specs, ...(make ? { make } : {}), ...(KINDS[type] ? surfaceFields({ surface: p.surface, trim: p.trim }) : {}),
     ...(vs || {}) };
 }
 /* ---------- Variants: one product in other covers, colours, frames or finishes (IKEA's style picker, a vendor's options) ----------
@@ -163,12 +163,12 @@ function cleanVariants(p, variantUrl) {
   if (!styles.length || !Array.isArray(p.variants)) return null;
   const tpl = typeof variantUrl === 'string' && LINK.test(variantUrl) && variantUrl.length <= 200 ? variantUrl : null;
   const variants = p.variants.slice(0, VARIANTS_MAX).map(v => {
-    if (!v || typeof v !== 'object' || !VARIANT_ID.test(v.id || '') || !Array.isArray(v.pick) || v.pick.length !== styles.length) return null;
+    if (!v || typeof v !== 'object' || !strIs(VARIANT_ID, v.id) || !Array.isArray(v.pick) || v.pick.length !== styles.length) return null;
     const pick = v.pick.map(x => str(x, 60));
     if (pick.some(x => !x)) return null;
     const made = tpl && tpl.split('{id}').join(encodeURIComponent(v.id)).split('{code}').join(encodeURIComponent(v.id.split('-').pop()));
     return { id: v.id, pick, ...(str(v.design, 80) ? { design: str(v.design, 80) } : {}), price: num(v.price, 0, 1e6, null),
-      url: safeUrl(v.url) || safeUrl(made), color: HEX.test(v.color || '') ? v.color : '#d4dad5', ...surfaceFields({ surface: v.surface, trim: v.trim }) };
+      url: safeUrl(v.url) || safeUrl(made), color: strIs(HEX, v.color) ? v.color : '#d4dad5', ...surfaceFields({ surface: v.surface, trim: v.trim }) };
   }).filter(Boolean).filter((v, i, a) => a.findIndex(x => x.id === v.id) === i);
   return variants.length > 1 ? { styles, variants } : null;
 }
@@ -216,9 +216,9 @@ function cleanStructures(d) {
   return { products };
 }
 function cleanOffer(o) {
-  if (!o || typeof o !== 'object' || !/^[\w-]{1,40}$/.test(o.productId || '')) return null;
-  return { id: /^[\w-]{1,40}$/.test(o.id || '') ? o.id : newId('o'), productId: o.productId, url: safeUrl(o.url), sku: str(o.sku, 40),
-    price: num(o.price, 0, 1e6, null), currency: CURRENCIES[o.currency] ? o.currency : null, unit: UNITS[o.unit] ? o.unit : null };
+  if (!o || typeof o !== 'object' || !strIs(/^[\w-]{1,40}$/, o.productId)) return null;
+  return { id: strIs(/^[\w-]{1,40}$/, o.id) ? o.id : newId('o'), productId: o.productId, url: safeUrl(o.url), sku: str(o.sku, 40),
+    price: num(o.price, 0, 1e6, null), currency: hasKey(CURRENCIES, o.currency) ? o.currency : null, unit: hasKey(UNITS, o.unit) ? o.unit : null };
 }
 /* Affiliate tracking Kobo adds to a vendor's links (docs/CATALOG.md): wrap the link in a network's deep link
    (Awin, CJ, Impact, Tradedoubler: a template with {url}), or add a parameter (Amazon: tag=yourtag-21). */
@@ -227,7 +227,7 @@ function cleanAffiliate(a) {
   if (!a || typeof a !== 'object') return null;
   const disclosure = str(a.disclosure, 300);
   if (a.mode === 'wrap' && typeof a.template === 'string' && LINK.test(a.template) && a.template.includes('{url}') && a.template.length <= 400) return { mode: 'wrap', template: a.template, disclosure };
-  if (a.mode === 'param' && /^[\w-]{1,30}$/.test(a.param || '') && /^[\w.-]{1,60}$/.test(a.value || '')) return { mode: 'param', param: a.param, value: a.value, disclosure };
+  if (a.mode === 'param' && strIs(/^[\w-]{1,30}$/, a.param) && strIs(/^[\w.-]{1,60}$/, a.value)) return { mode: 'param', param: a.param, value: a.value, disclosure };
   return null;
 }
 /* A link with tracking added: a = { mode: 'wrap', template } or { mode: 'param', param, value }. */
@@ -248,7 +248,7 @@ function cleanProgramme(p) {
   const hosts = [...new Set((Array.isArray(p.hosts) ? p.hosts : []).slice(0, 6).map(cleanHost).filter(h => HOST.test(h)))];
   if (!hosts.length) return null;
   const a = cleanAffiliate(p) || { mode: '', disclosure: str(p.disclosure, 300) };
-  return { id: /^[\w-]{1,40}$/.test(p.id || '') ? p.id : newId('a'), name: str(p.name, 60) || hosts[0], hosts, ...a, priceOnSite: !!p.priceOnSite };
+  return { id: strIs(/^[\w-]{1,40}$/, p.id) ? p.id : newId('a'), name: str(p.name, 60) || hosts[0], hosts, ...a, priceOnSite: !!p.priceOnSite };
 }
 const cleanAffiliates = (d) => ({ programmes: (d && Array.isArray(d.programmes) ? d.programmes.slice(0, 30) : []).map(cleanProgramme).filter(Boolean) });
 const hostOf = (url) => { try { return new URL(url).hostname.toLowerCase(); } catch (e) { return ''; } };
@@ -281,10 +281,10 @@ const searchWords = (s) => s.split(/\s+/).filter(Boolean).map(encodeURIComponent
 const ownLink = (links, id) => (links && typeof links === 'object' && Object.prototype.hasOwnProperty.call(links, id) ? links[id] : null);
 const RANGE_TYPES = ['paint', 'fabric', 'film'];
 function cleanRange(r) {
-  if (!r || typeof r !== 'object' || !RANGE_ID.test(r.id || '') || !Array.isArray(r.colours)) return null;
+  if (!r || typeof r !== 'object' || !strIs(RANGE_ID, r.id) || !Array.isArray(r.colours)) return null;
   const type = RANGE_TYPES.includes(r.type) ? r.type : 'paint';
   // a colour's row: [id, name, code, hex], then a paint's tin when it differs, a film's surface when it differs from its line's
-  const colours = r.colours.slice(0, MAX_CHARTED).filter(c => Array.isArray(c) && COLOUR_ID.test(c[0] || '') && HEX.test(c[3] || '')).map(c => {
+  const colours = r.colours.slice(0, MAX_CHARTED).filter(c => Array.isArray(c) && strIs(COLOUR_ID, c[0]) && strIs(HEX, c[3])).map(c => {
     const row = [c[0], str(c[1], 60), str(c[2], 40), c[3].toLowerCase()];
     if (type === 'film') return hasKey(FILM_SURFACES, c[4]) ? [...row, c[4]] : row;
     const tin = type === 'paint' ? num(c[4], 0.1, 30, null) : null;
@@ -293,7 +293,7 @@ function cleanRange(r) {
   const okLink = (u) => typeof u === 'string' && LINK.test(u) && u.length <= 300;
   const links = Object.fromEntries(colours.map(c => [c[0], ownLink(r.links, c[0])]).filter(([, u]) => okLink(u)));
   // a photo of a colour, a vendor's own upload (an asset id, as a product's picture), with its aspect; imageW: the width of it the photos show, in cm
-  const images = Object.fromEntries(colours.map(c => [c[0], ownLink(r.images, c[0])]).filter(([, im]) => im && typeof im === 'object' && ASSET.test(im.src || ''))
+  const images = Object.fromEntries(colours.map(c => [c[0], ownLink(r.images, c[0])]).filter(([, im]) => im && typeof im === 'object' && strIs(ASSET, im.src))
     .map(([id, im]) => [id, { src: im.src, aspect: num(im.aspect, 0.05, 20, 1) }]));
   const common = { id: r.id, line: str(r.line, 60), about: str(r.about, 600), link: okLink(r.link) ? r.link : null, links, colours,
     ...(Object.keys(images).length ? { images, imageW: num(r.imageW, 2, 500, 50) } : {}) };
@@ -340,7 +340,7 @@ function rangeProducts(ranges) {
 function legacyProduct(p, variantUrl) {
   p = p && typeof p === 'object' ? p : {};
   const row = (key, label, value, unit) => ({ key, label, value, unit });
-  let type = KINDS[p.kind] || MATERIALS[p.kind] ? p.kind : 'box', specs = [], unit, image = p.photo, aspect = 1;
+  let type = hasKey(KINDS, p.kind) || hasKey(MATERIALS, p.kind) ? p.kind : 'box', specs = [], unit, image = p.photo, aspect = 1;
   if (type === 'paint') { const t = p.paint || {}; specs = [row('tin', 'Tin size', t.tinL, 'L'), row('coverage', 'Covers', t.coverage, 'm2/L'), row('coats', 'Coats', t.coats, ''), row('code', 'Colour code', t.code, ''), row('finish', 'Finish', t.finish, '')]; unit = 'tin'; }
   else if (type === 'wallpaper') { const t = p.wallpaper || {}; specs = [row('repeat', 'Pattern repeat (width)', t.width, 'cm'), row('rollWidth', 'Roll width', t.rollW, 'cm'), row('rollLength', 'Roll length', typeof t.rollL === 'number' ? t.rollL / 100 : t.rollL, 'm'), row('mural', 'Mural, made to measure', t.mural ? 'yes' : 'no', '')]; unit = t.unit === 'm2' ? 'm2' : 'roll'; image = t.tile; aspect = t.aspect; }
   else if (type === 'moulding') { const t = p.moulding || {}; specs = [row('width', 'Face width', typeof t.face === 'number' ? t.face * 1000 : t.face, 'mm'), row('thickness', 'Thickness', typeof t.depth === 'number' ? t.depth * 1000 : t.depth, 'mm'), row('length', 'Strip length', t.len, 'm'), row('shape', 'Shape', t.shape, '')]; unit = 'strip'; }
@@ -364,7 +364,7 @@ function cleanVendor(s, id) {
   }
   const ranges = (Array.isArray(s.ranges) ? s.ranges.slice(0, 30) : []).map(cleanRange).filter(Boolean).filter((r, i, a) => a.findIndex(x => x.id === r.id) === i);
   const charted = rangeProducts(ranges);
-  return { id, name: str(s.name, 60, 'Shop'), url: safeUrl(s.url), about: str(s.about, 400), logo: ASSET.test(s.logo || '') ? s.logo : null, curated: !!s.curated,
+  return { id, name: str(s.name, 60, 'Shop'), url: safeUrl(s.url), about: str(s.about, 400), logo: strIs(ASSET, s.logo) ? s.logo : null, curated: !!s.curated,
     locations: (Array.isArray(s.locations) ? s.locations.slice(0, 20) : []).map(cleanLocation).filter(Boolean),
     products: [...products, ...charted.products], offers: [...offers, ...charted.offers], ranges, updatedAt: num(s.updatedAt, 0, 1e14, 0),
     affiliate: cleanAffiliate(s.affiliate), priceOnSite: !!s.priceOnSite, ...(variantUrl ? { variantUrl } : {}) };     // priceOnSite: the shop's rules keep prices on its own site (Amazon)

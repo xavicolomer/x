@@ -114,3 +114,90 @@ test('the shops listed are the built-in ones a stored shop doesn\'t replace, the
   assert.equal(asked[0].IndexName, 'GSI1');
   assert.deepEqual(asked[0].ExpressionAttributeValues, { ':p': 'SHOPS' });
 });
+
+/* What a vendor's document can hold that the cleaners must not throw on: names Object.prototype has ("toString", "constructor",
+   "hasOwnProperty", "__proto__") as a type, kind, currency, unit, surface or material, and one-item arrays where a string goes (a
+   pattern on its own passes String(['#aa8855'])). The first made cleanShop throw, which kept every visitor's shops from loading. */
+const ASSET_ID = '0123456789abcdef0123456789abcdef';
+const ODD = {
+  name: 'A shop with odd values', variantUrl: 'https://shop.example/p/{code}', logo: [ASSET_ID], affiliate: { mode: 'param', param: ['tag'], value: 'x' },
+  products: [
+    { id: 'b1', type: 'toString', name: 'Typed toString' },
+    { id: 'b2', type: 'constructor', name: 'Typed constructor', currency: 'constructor', color: ['#aa8855'], image: [ASSET_ID] },
+    { id: ['b3'], type: 'chair', name: 'An id in an array' },
+    { id: 'b4', type: 'dresser', name: 'Oak chest', color: '#aa8855', styles: ['colour'],
+      variants: [{ id: ['b4'], pick: ['Oak'] }, { id: 'b4-w', pick: ['White'], color: ['#ffffff'] }, { id: 'b4-g', pick: ['Grey'], color: '#888888' }],
+      make: { spec: { rows: [{ fill: 'toString', h: ['1fr'], id: ['r1'] }, { fill: 'drawer', h: '1fr' }], base: 'constructor', pull: ['knob'] }, runners: 'toString', hinges: 'constructor' } },
+    { id: 'b5', type: 'paint', name: 'Odd paint', specs: [{ key: ['code'], value: 'hidden' }, { key: 'code', value: 'B5' }] },
+    { id: 'b6', type: 'flooring', name: 'Odd floor', specs: [{ key: 'surface', value: 'constructor' }] },
+    { id: 'b7', type: 'board', name: 'Odd board', specs: [{ key: 'material', value: 'toString' }] },
+    { id: 'b8', type: 'fabric', name: 'Odd fabric', specs: [{ key: 'surface', value: 'hasOwnProperty' }] },
+    { id: 'b9', type: 'film', name: 'Odd film', specs: [{ key: 'surface', value: '__proto__' }] },
+  ],
+  offers: ['b1', 'b2', ['b3'], 'b4', 'b5', 'b6', 'b7', 'b8', 'b9'].map(productId => ({ productId }))
+    .concat([{ productId: 'b2', id: ['o'], currency: 'toString', unit: 'constructor' }]),
+  ranges: [
+    { id: 'ch', line: 'Chart', colours: [['ok', 'Fine', 'F1', '#112233'], ['arr', 'In an array', 'A1', ['#445566']], [['x'], 'Id in an array', 'X1', '#778899']],
+      images: { ok: { src: [ASSET_ID] } } },
+    { id: ['r2'], colours: [['z', 'Z', 'Z', '#000000']] },
+  ],
+};
+const ODD_OLD = { name: 'An old shop with odd values', products: [
+  { id: 'q1', kind: 'constructor', name: 'Kind constructor' },
+  { id: 'q2', kind: 'toString', name: 'Kind toString', color: ['#123456'], photo: [ASSET_ID] },
+] };
+
+test('values of the wrong type are cleaned, never thrown on, and the app and the server list the same', () => {
+  const S = L.S;
+  S.shops.clear();
+  S.shops.set('v-odd', cleanShop(JSON.parse(JSON.stringify(ODD)), 'v-odd'));
+  S.shops.set('v-odd-old', cleanShop(JSON.parse(JSON.stringify(ODD_OLD)), 'v-odd-old'));
+  catalogueChanged();
+  const server = serverSide([{ id: 'v-odd', doc: JSON.stringify(ODD) }, { id: 'v-odd-old', doc: JSON.stringify(ODD_OLD) }]);
+  same(appSide(), server);
+  const by = Object.fromEntries(server.map(p => [p.ref, p]));
+  assert.deepEqual(Object.keys(by), ['b1', 'b2', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9', 'ch-ok'].map(id => `shop:v-odd:${id}`).concat(['shop:v-odd-old:q1', 'shop:v-odd-old:q2']),
+    'b3 (its id in an array) has no offer, and the chart keeps only its plain colour');
+  assert.deepEqual(['b1', 'b2'].map(id => by[`shop:v-odd:${id}`].kind), ['box', 'box']);
+  assert.equal(by['shop:v-odd:b2'].color, '#d4dad5');
+  assert.deepEqual(by['shop:v-odd:b4'].variants, [{ id: 'b4-w', pick: ['White'], design: null, color: '#d4dad5' }, { id: 'b4-g', pick: ['Grey'], design: null, color: '#888888' }]);
+  assert.equal(by['shop:v-odd:b5'].code, 'B5');
+  assert.deepEqual([by['shop:v-odd-old:q1'].kind, by['shop:v-odd-old:q2'].kind, by['shop:v-odd-old:q2'].color], ['box', 'box', '#d4dad5']);
+  // what only the app keeps
+  const shop = S.shops.get('v-odd'), own = (id) => shop.products.find(x => x.id === id), listed = (id) => [...allProducts()].find(x => x.ref === `shop:v-odd:${id}`);
+  assert.deepEqual([shop.logo, shop.affiliate, own('b2').image, own('b2').currency], [null, null, null, 'EUR']);
+  const odd = shop.offers.find(o => o.productId === 'b2' && o.unit === null && o.currency === null && /^o-/.test(o.id));
+  assert.ok(odd, 'the odd offer keeps its product, with a new id and no currency or unit');
+  assert.deepEqual([listed('b6').flooring.surface, listed('b7').board.material, listed('b8').fabric.surface, listed('b9').film.surface], ['wood', 'pine', 'weave', 'foil']);
+  const make = own('b4').make;
+  assert.ok(make && !('runners' in make) && !('hinges' in make), 'no runners or hinges named "toString" or "constructor"');
+  assert.ok(make.spec.rows.every(r => !('id' in r) || typeof r.id === 'string'), 'a row\'s id in an array isn\'t kept');
+  assert.equal(shop.ranges[0].images, undefined, 'a colour\'s photo whose id is in an array isn\'t kept');
+  S.shops.clear();
+  L.shops();
+});
+
+test('the app reads each shop on its own: one it can\'t read is left out, and the rest still load', () => {
+  const S = L.S, readShops = L.get('readShops'), warned = [], warn = console.warn;
+  S.ready.shops = false;
+  console.warn = (...a) => warned.push(a[1]);
+  try {
+    readShops([
+      { id: 'v-good', data: () => ({ name: 'Good', products: [{ id: 'g1', type: 'chair', name: 'A chair' }], offers: [{ productId: 'g1' }] }) },
+      { id: 'v-broken', data: () => { throw new Error('unreadable'); } },
+      { id: 'v-odd', data: () => JSON.parse(JSON.stringify(ODD)) },
+    ]);
+  } finally { console.warn = warn; }
+  assert.equal(S.ready.shops, true, 'the shops count as loaded');
+  assert.deepEqual([...S.shops.keys()], ['v-good', 'v-odd']);
+  assert.deepEqual(warned, ['v-broken']);
+  assert.ok([...allProducts()].some(p => p.ref === 'shop:v-good:g1'), 'the good shop\'s products are listed');
+  S.shops.clear();
+  L.shops();
+});
+
+test('the index leaves out a shop it can\'t read, as the app does, and keeps the rest', () => {
+  const broken = { get products() { throw new Error('unreadable'); } };
+  const items = catalogueItems([{ id: 'v-broken', doc: broken }, { id: 'v-odd', doc: JSON.stringify(ODD) }]);
+  assert.ok(items.length === 9 && items.every(p => p.shopId === 'v-odd'), `${items.length} items`);
+});

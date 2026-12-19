@@ -145,6 +145,10 @@ Deployed on 2026-12-15 (b5d4696, built as a26679b; the owner: "Yes, all of it"),
 - The privacy page's "Searching", in a new version (15 December 2026), so everyone is asked the analytics question once more.
 - The landing page, kobo.design, in English and Spanish (7bdfe7b and 47d9dfc), deployed after the app: Ask Kobo's five skills and Describe it's four chats, recorded again in the app, marked Coming; search under what works today; the questions, the structured data, the sitemap and llms.txt brought up to date.
 
+Changed since that deploy, not built or deployed yet:
+
+- A vendor's shop that Kobo can't read no longer stops everyone's shops loading (15 December 2026; the owner: "Yes, fix it"). Values of the wrong type in a shop (a product typed "toString", a colour or an id in a list) are dropped as any bad value is, each shop is read on its own so one that still fails is left out, and the search index leaves out the same ones. Before this, one such shop left every visitor's Catalogue waiting for shops.
+
 Not built on 2026-11-29, and never to be described as working:
 
 - The building scale.
