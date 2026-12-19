@@ -327,16 +327,22 @@ dragging).
   402 (admins have neither), a wallet's credits line, the dialog at phone width. Seen: "Legs, 10.0 cm" in a card whose other
   numbers use the browser's decimal comma, and the nightstand's model-written note that its 10 cm legs are "so the three drawers
   fit", which they would at Kobo's own 9.4 cm.
-- **The landing page's AI** (Describe it's four chats since 3 December 2026, live on kobo.design since 4 December; recorded
-  again in the app on 15 December 2026, when Ask Kobo's five skills joined them): each tagged "Coming". When Describe it and Ask
-  Kobo go live (one switch), in both languages (the Spanish through `tools/landing_es.py`'s pairs): Ask Kobo's tag and the line
-  under it; "Ask Kobo" and "Describe a piece" from Next to Today (the structured data's `featureList` is the Today list, word for
-  word); the answer to "Does Kobo use AI?", on the page and in the structured data; llms.txt's "Built and being tested" entries
-  under "What works today"; and the sitemap's `lastmod`. Search went the same way on 15 December 2026, when it went live. The
-  Spanish chats' line about the legs and the shelves' warning are Kobo's English translated, as their caption says, until the
-  app speaks Spanish. Add a fifth example from a sketch once the
-  live model can see pictures, recorded for real like the others (the harness that recorded them is in the session's scratchpad,
-  not the repo: record again through `designAsk` and `cabinetKit`, never write the answers by hand).
+- **The landing page's AI** (done 19 December 2026, deployed the same day, the landing's stack only): Ask Kobo and Describe it
+  under Today in both languages, the answer to "Does Kobo use AI?", llms.txt and the sitemap's `lastmod`, and Describe it's five
+  chats recorded in the live app (the nightstand asked first, changed, made a cupboard; the chest of drawers; the cabinet from a
+  pencil sketch), each replayed through `designAsk` and `cabinetKit` at the deployed commit and the sketch's parts checked
+  against the live How it's made. Kobo's own lines (the legs, the warnings) are English in the app, so the Spanish page
+  translates them, as its caption says. What the recording showed, none of it fixed yet:
+  - It asks first about half the time (4 of 8 English starts, 1 of 2 Spanish), so the page says "often asks first".
+  - A cable hole in the top failed Kobo's checks 3 times of 3 (over the top drawer, which runs 32 to 37 cm back, or within
+    15 mm of an edge or a joint). The change box's own placeholder suggests "a 6 cm cable hole in the top at the back".
+  - "Two doors at the front instead" gave four doors, two rows of pairs, 2 times of 2, once with a note saying the rows were
+    merged. "One cupboard with two doors instead" gave one row, so the page asks that.
+  - Notes name the prompt's own words: "2fr/1fr" (the rows' format) in English, and "BOARDS" (the prompt's heading for the
+    boards) in both Spanish answers about solid oak. The Spanish page shows one as recorded ("no está disponible en BOARDS"):
+    fixing it means a line in `infra/lambda/design.mjs`, an API deploy and that chat recorded again.
+  The harness that recorded them is in the session's scratchpad, not the repo: record again through `designAsk` and
+  `cabinetKit`, never write the answers by hand.
 
 - Scan a printed shopping list's QR code with a phone, and see the visit arrive in GA4 with `utm_source=shop-list`.
 - **Analytics' new events** (live 12 December 2026 as 5801cbc, build 75661ed): sign up with a new Google account on a device

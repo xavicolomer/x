@@ -72,6 +72,8 @@
     "Buscar con tus propias palabras, en español o en inglés",
     "Todos los muebles en 3D, muchos con cajones y puertas que se abren",
     "Buscar lo que cabe en un hueco, sin estorbar puertas ni radiadores",
+    "Pregúntale a Kobo: un chat que responde sobre tu casa, encuentra lo que cabe, diseña, decora y amuebla",
+    "Describir un mueble con palabras o con un boceto, y que Kobo lo dibuje",
     "Cómo se hace: piezas con sus dibujos, plano de corte, herrajes reales, acabado, lo que aguanta y coste",
     "Listas de la compra de cada habitación y de cada mueble; la de un mueble, en PDF con sus dibujos",
     "Muebles publicados como proyectos, vendidos hechos o en kit desde la tienda de quien los hace",
@@ -170,7 +172,7 @@
      "name": "¿Kobo usa IA?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "El propio código de Kobo hace cada medida, cada cuenta, cada corte y cada agujero. Hay dos funciones que usan un servicio de IA, hechas pero aún sin activar: describir un mueble con tus palabras para que Kobo dibuje uno de sus propios muebles, y un chat, Pregúntale a Kobo, que responde sobre tu casa, encuentra lo que cabe, diseña, decora y amuebla. En las dos, el servicio de IA lee tus palabras y elige qué hacer; Kobo calcula los números y los comprueba. Cada mensaje usará un crédito de IA, con créditos gratis cada mes. La búsqueda por significado usa un modelo de Amazon en Irlanda solo para convertir las palabras en números y encontrar los productos más cercanos, sin gastar créditos."
+      "text": "El propio código de Kobo hace cada medida, cada cuenta, cada corte y cada agujero. Hay dos funciones que usan un servicio de IA: describir un mueble con tus palabras y tus imágenes para que Kobo dibuje uno de sus propios muebles, y un chat, Pregúntale a Kobo, que responde sobre tu casa, encuentra lo que cabe, diseña, decora y amuebla. En las dos, el servicio de IA lee lo que escribes y elige qué hacer; Kobo calcula los números y los comprueba. Cada mensaje usa un crédito de IA, con créditos gratis cada mes. La búsqueda por significado usa un modelo de Amazon en Irlanda solo para convertir las palabras en números y encontrar los productos más cercanos, sin gastar créditos."
      }
     },
     {
@@ -309,12 +311,12 @@ shipping raster carrying its provenance
   </div>
 </section>
 
-<!-- ============ Ask Kobo: a chat that knows the home, its five skills, then Describe it (landing.js plays its four recorded chats) ============ -->
+<!-- ============ Ask Kobo: a chat that knows the home, its five skills, then Describe it (landing.js plays its five recorded chats) ============ -->
 <section class="dz wrap" id="ask" aria-labelledby="dz-h">
   <div class="dz-head">
     <h2 class="h-xl" id="dz-h">Pregúntale a Kobo por tu casa.</h2>
     <p class="lede narrow">Un chat junto a tu plano que conoce cada habitación, pared, puerta y mueble que hay en él. Un servicio de IA lee lo que escribes y elige qué hacer. El propio código de Kobo hace cada cuenta, busca los productos, los coloca y comprueba el resultado.</p>
-    <p class="status"><span class="tag soon">Pronto</span> Hecho y en pruebas; aún no está activado. Cada mensaje usará un crédito de IA, con créditos gratis cada mes.</p>
+    <p class="status"><span class="tag">Hoy</span> En la aplicación, cuando inicias sesión. Cada mensaje usa un crédito de IA, con créditos gratis cada mes.</p>
   </div>
   <ul class="skills">
     <li><b>Preguntar por tu casa</b><q>¿Cuánta pintura necesito para las paredes del dormitorio?</q><span>Suelos, paredes descontando ventanas y puertas, pintura y papel en botes y rollos, los tramos libres de una pared y si un sofá pasa por una puerta.</span></li>
@@ -326,30 +328,30 @@ shipping raster carrying its provenance
   <div class="dz-player" id="describe">
   <div class="dz-head dz-sub">
     <h3 class="h-md">Describe un mueble y Kobo lo dibuja.</h3>
-    <p class="lede narrow">Escribe con tus palabras el mueble que quieres. Si falta algo que importa, Kobo pregunta primero. Luego dibuja uno de sus propios muebles, comprueba que se puede construir y te dice qué ha supuesto y qué aún no puede hacer.</p>
+    <p class="lede narrow">Escribe con tus palabras el mueble que quieres, y añade una foto o un dibujo si lo tienes. Si falta algo que importa, Kobo suele preguntar primero. Luego dibuja uno de sus propios muebles, comprueba que se puede construir y te dice qué ha supuesto y qué aún no puede hacer.</p>
   </div>
   <div class="dz-bar" id="dz-bar" role="group" aria-label="Ejemplos" hidden></div>
   <figure class="dz-panel">
     <div class="dz-chat" id="dz-chat">
       <div class="dz-msg you"><span class="sr">Tú: </span>Una mesita de noche con tres cajones</div>
-      <div class="dz-msg kobo"><span class="dz-who"><svg width="14" height="14" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M6 6H42V12H6ZM6 18H15.51L6 27.51ZM32.49 18H42V27.51ZM6 42V36L24 18 42 36V42Z"/></svg>Kobo</span><h4>Antes de dibujarla</h4><p>¿Qué medidas quieres para la mesita de noche?</p><ul class="dz-opts"><li class="on">41 × 40 × 63 cm (la habitual)<span class="sr"> (elegida)</span></li><li>45 × 40 × 60 cm</li><li>47 × 41 × 68 cm</li></ul><p class="dz-free">Contestar es gratis.</p></div>
-      <div class="dz-msg you"><span class="sr">Tú: </span>41 × 40 × 63 cm (la habitual)</div>
-      <div class="dz-msg kobo"><span class="dz-who"><svg width="14" height="14" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M6 6H42V12H6ZM6 18H15.51L6 27.51ZM32.49 18H42V27.51ZM6 42V36L24 18 42 36V42Z"/></svg>Kobo</span><div><h4>Lo que Kobo ha supuesto</h4><ul><li>Patas de 9 cm: en los muebles de Kobo son el 15 % de la altura, como mucho 14 cm.</li><li>Los tres cajones tienen la misma altura y se reparten el cuerpo a partes iguales.</li></ul></div></div>
+      <div class="dz-msg kobo"><span class="dz-who"><svg width="14" height="14" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M6 6H42V12H6ZM6 18H15.51L6 27.51ZM32.49 18H42V27.51ZM6 42V36L24 18 42 36V42Z"/></svg>Kobo</span><h4>Antes de dibujarla</h4><p>¿Qué medidas quieres para la mesita de noche?</p><ul class="dz-opts"><li class="on">41 × 40 × 63 cm (habitual)<span class="sr"> (elegida)</span></li><li>40 × 36 × 53 cm (pequeña)</li><li>47 × 41 × 68 cm (grande)</li></ul><p class="dz-free">Contestar es gratis.</p></div>
+      <div class="dz-msg you"><span class="sr">Tú: </span>41 × 40 × 63 cm (habitual)</div>
+      <div class="dz-msg kobo"><span class="dz-who"><svg width="14" height="14" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M6 6H42V12H6ZM6 18H15.51L6 27.51ZM32.49 18H42V27.51ZM6 42V36L24 18 42 36V42Z"/></svg>Kobo</span><div><h4>Lo que Kobo ha supuesto</h4><ul><li>Medidas 41 × 40 × 63 cm (ancho × fondo × alto), las habituales para una mesita de noche.</li><li>Patas de 8 cm para que los tres cajones tengan altura suficiente.</li></ul></div></div>
     </div>
     <div class="dz-made">
       <h3 id="dz-name">Mesita de noche</h3>
-      <svg class="dz-svg" id="dz-svg" viewBox="0 0 400 320" role="img" aria-label="Dibujo a escala de la mesita de noche que ha preparado Kobo"></svg>
+      <svg class="dz-svg" id="dz-svg" viewBox="0 0 400 360" role="img" aria-label="Dibujo a escala de la mesita de noche que ha preparado Kobo"></svg>
       <dl class="dz-facts" id="dz-facts">
         <div><dt>Medidas</dt><dd class="num" data-u="dims .41 .4 .63">41 × 40 × 63 cm</dd></div>
         <div><dt>Desde arriba</dt><dd>cajón 17 cm, cajón 17 cm, cajón 17 cm</dd></div>
-        <div><dt>Base</dt><dd>Patas, 9,4 cm</dd></div>
+        <div><dt>Base</dt><dd>Patas, 8,0 cm</dd></div>
         <div><dt>Tableros</dt><dd>Pino, 18 mm, y tablero de fibras, 3 mm</dd></div>
         <div><dt>Guías</dt><dd>Cierre suave, 35 cm · Hettich 9114273</dd></div>
         <div><dt>Pomos</dt><dd>Emuca 9176869</dd></div>
         <div><dt>Piezas</dt><dd>23 para cortar de un tablero de pino y uno de fibras; 13 para comprar, con tornillos de 3 medidas</dd></div>
       </dl>
     </div>
-    <figcaption class="fine">Respuestas reales del servicio de IA que usa Kobo, grabadas el 15 de diciembre de 2026; donde preguntó primero, la respuesta es la opción que proponía. Faltan algunas de sus notas para que quepa. Las medidas, las filas y las piezas son de Kobo, igual que la frase sobre las patas y el aviso sobre los estantes, traducidos aquí porque la aplicación aún está en inglés. La serie en español se grabó dos veces: la primera, su tercera respuesta llegó en inglés.</figcaption>
+    <figcaption class="fine">Respuestas reales del servicio de IA que usa Kobo, grabadas en la aplicación el 19 de diciembre de 2026; donde preguntó primero, la respuesta es la opción que proponía. Faltan algunas de sus notas para que quepa. Las medidas, las filas y las piezas son de Kobo, igual que la frase sobre las patas y los avisos sobre los estantes y sobre el vuelco, traducidos aquí porque la aplicación aún está en inglés.</figcaption>
   </figure>
   </div>
 </section>
@@ -527,6 +529,8 @@ shipping raster carrying its provenance
         <li>Buscar con tus propias palabras, en español o en inglés</li>
         <li>Todos los muebles en 3D, muchos con cajones y puertas que se abren</li>
         <li>Buscar lo que cabe en un hueco, sin estorbar puertas ni radiadores</li>
+        <li>Pregúntale a Kobo: un chat que responde sobre tu casa, encuentra lo que cabe, diseña, decora y amuebla</li>
+        <li>Describir un mueble con palabras o con un boceto, y que Kobo lo dibuje</li>
         <li>Cómo se hace: piezas con sus dibujos, plano de corte, herrajes reales, acabado, lo que aguanta y coste</li>
         <li>Listas de la compra de cada habitación y de cada mueble; la de un mueble, en PDF con sus dibujos</li>
         <li>Muebles publicados como proyectos, vendidos hechos o en kit desde la tienda de quien los hace</li>
@@ -537,8 +541,6 @@ shipping raster carrying its provenance
     <div>
       <h3 class="sec-h">Pronto</h3>
       <ul class="ticks next">
-        <li>Pregúntale a Kobo: un chat que responde sobre tu casa, encuentra lo que cabe, diseña, decora y amuebla</li>
-        <li>Describir un mueble con palabras y que Kobo lo dibuje</li>
         <li>Diseños propios de los artesanos, dibujados desde cero</li>
         <li>El widget para las webs de las tiendas</li>
         <li>Edificios: varias plantas en un proyecto</li>
@@ -559,7 +561,7 @@ shipping raster carrying its provenance
     <div><dt>¿Qué calcula Kobo por mí?</dt><dd>A partir de las medidas reales de la habitación, Kobo calcula una lista de la compra: cuántos litros y botes de pintura, cuántos rollos de papel pintado o de vinilo, el suelo y las molduras, y lo que cuesta cada producto cuando su tienda da el precio. Para un mueble calcula las piezas, un plano de corte sobre tableros estándar, cada tornillo y cada agujero, los herrajes, los botes del acabado, lo que aguanta cada estante y cada cajón, y lo que cuesta hacerlo.</dd></div>
     <div><dt>¿Puedo ver un mueble en mi propia habitación antes de comprarlo?</dt><dd>Sí. Los muebles de IKEA España, los productos de las tiendas y los muebles publicados en Kobo se pueden colocar en tu habitación, donde llegan a su tamaño real y los mueves centímetro a centímetro. Además, cada uno se puede ver en 3D, muchos con cajones y puertas que se abren. Ves si cabe antes de pagarlo o de construirlo.</dd></div>
     <div><dt>¿Kobo puede encontrar un mueble que quepa en un hueco?</dt><dd>Sí. Marca el hueco en tu habitación y Kobo lo estira hasta las paredes, los muebles, las puertas y los radiadores que lo rodean. Después te enseña los muebles que caben en él, de frente o girados, primero los que más lo llenan.</dd></div>
-    <div><dt>¿Kobo usa IA?</dt><dd>El propio código de Kobo hace cada medida, cada cuenta, cada corte y cada agujero. Hay dos funciones que usan un servicio de IA, hechas pero aún sin activar: describir un mueble con tus palabras para que Kobo dibuje uno de sus propios muebles, y un chat, Pregúntale a Kobo, que responde sobre tu casa, encuentra lo que cabe, diseña, decora y amuebla. En las dos, el servicio de IA lee tus palabras y elige qué hacer; Kobo calcula los números y los comprueba. Cada mensaje usará un crédito de IA, con créditos gratis cada mes. La búsqueda por significado usa un modelo de Amazon en Irlanda solo para convertir las palabras en números y encontrar los productos más cercanos, sin gastar créditos.</dd></div>
+    <div><dt>¿Kobo usa IA?</dt><dd>El propio código de Kobo hace cada medida, cada cuenta, cada corte y cada agujero. Hay dos funciones que usan un servicio de IA: describir un mueble con tus palabras y tus imágenes para que Kobo dibuje uno de sus propios muebles, y un chat, Pregúntale a Kobo, que responde sobre tu casa, encuentra lo que cabe, diseña, decora y amuebla. En las dos, el servicio de IA lee lo que escribes y elige qué hacer; Kobo calcula los números y los comprueba. Cada mensaje usa un crédito de IA, con créditos gratis cada mes. La búsqueda por significado usa un modelo de Amazon en Irlanda solo para convertir las palabras en números y encontrar los productos más cercanos, sin gastar créditos.</dd></div>
     <div><dt>¿Puedo buscar en el catálogo con mis propias palabras?</dt><dd>Sí. En el catálogo, al añadir muebles y al elegir pintura, escribe lo que buscas, en español o en inglés, y Kobo encuentra productos por sus palabras y por lo que quieren decir las tuyas: «dónde guardar la ropa» encuentra armarios. No gasta créditos de IA y no hace falta una cuenta.</dd></div>
     <div><dt>¿Kobo funciona en pies y pulgadas?</dt><dd>Sí. Kobo muestra y acepta pies y pulgadas en los navegadores configurados para Estados Unidos, Liberia o Myanmar, y cualquiera puede cambiarlo en Units, en el menú de la cuenta. Todas las medidas se guardan en metros, así que cambiar no altera nada de tu casa.</dd></div>
     <div><dt>Hago muebles. ¿Puedo vender mis piezas a través de Kobo?</dt><dd>Puedes publicar un mueble como proyecto, con sus piezas, su plano de corte y su coste, y ofrecerlo hecho o en kit, cada opción con tu precio y un enlace a tu propia tienda. La venta se hace en tu tienda y Kobo no interviene. Hoy esto vale para los muebles que Kobo sabe desmontar: una mesita de noche, una cómoda y una estantería. Tus propios diseños dibujados desde cero llegarán pronto.</dd></div>
