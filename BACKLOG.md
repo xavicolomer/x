@@ -317,11 +317,16 @@ dragging).
   On the dev server with the PC gateway (3 December 2026, a check build): asking first, the answers costing nothing, the credits
   line, the 422 for pictures it couldn't see with its credit given back, and the phone studio (name on top, undo bottom left).
   Not yet tried there: "AI credits…" in the account menu and a 402 with a wallet set to 0.
-- **Can the live model see pictures?** No model on the PC gateway could (3 December 2026: each said no picture came, or described
-  one that wasn't there). On the first real request with a picture, look at the API's log line: `pictures: 1, seen: 1` means it
-  works; `seen: 0` means every picture costs people a wait and a refused answer, so hide "Add a picture" until Kobo asks a model
-  that sees (the request's shape is OpenAI's, so it's a change of `DESIGN_MODEL` and maybe the address). The gateway took 35 s to
-  refuse one, over the live 25-second limit.
+- **Can the live model see pictures?** Yes (19 December 2026, the day it went live): a pencil sketch of a cabinet, its sizes and
+  layout only in the picture, came back 72 × 28 × 110 cm with three open shelves over two doors, logged `pictures: 1, seen: 1`,
+  so "Add a picture" stays. It made the four rows equal where the sketch's doors were taller, and Kobo's leg rule added 14 cm legs
+  the sketch doesn't have. No model on the PC gateway could (3 December 2026), so evals with pictures need DeepSeek's own API.
+- **Live, 19 December 2026** (11:59 to 12:04 UTC, the owner's admin account, a throwaway flat deleted after): the landing's five Ask
+  Kobo messages (sum, find, design, decorate, furnish) and its nightstand (asked first, then drawn), 13 calls, model
+  `deepseek-flash` as DeepSeek gives it back, 0.8 to 3.7 s each, none refused or refunded. Not tried live: the 429 after 30 and a
+  402 (admins have neither), a wallet's credits line, the dialog at phone width. Seen: "Legs, 10.0 cm" in a card whose other
+  numbers use the browser's decimal comma, and the nightstand's model-written note that its 10 cm legs are "so the three drawers
+  fit", which they would at Kobo's own 9.4 cm.
 - **The landing page's AI** (Describe it's four chats since 3 December 2026, live on kobo.design since 4 December; recorded
   again in the app on 15 December 2026, when Ask Kobo's five skills joined them): each tagged "Coming". When Describe it and Ask
   Kobo go live (one switch), in both languages (the Spanish through `tools/landing_es.py`'s pairs): Ask Kobo's tag and the line
