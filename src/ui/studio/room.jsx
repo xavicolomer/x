@@ -413,7 +413,7 @@ function roomSetLock(on) { const r = studio.room; if (on) r.lockMeasures = true;
 /* Same size, walls, windows and furniture; new ids so nothing is shared with the original. */
 function roomDuplicate() {
   const r = studio.room;
-  if (studio.home.rooms.length >= 24) { toast('A home can have at most 24 rooms.'); return; }
+  if (studio.home.rooms.length >= MAX_ROOMS) { toast(`A home can have at most ${MAX_ROOMS} rooms.`); return; }
   const copy = JSON.parse(JSON.stringify(r));
   copy.id = newId('room'); copy.name = copyName(r.name, studio.home.rooms.map(x => x.name)); delete copy.lockMeasures;     // the copy is to be moved
   for (const o of copy.openings) o.id = newId('o');
@@ -524,7 +524,6 @@ function RoomFurniture() {
 }
 
 /* ---------- Windows, doors and radiators ---------- */
-const ROOM_OP_SIZES = { window: { w: 1.2, h: 1.3, y: 0.9 }, door: { w: 0.82, h: 2.03, y: 0 }, radiator: { w: 0.8, h: 0.6, y: 0.12 } };
 /* Added to the wall whose page it was added from, then its own page. */
 function roomAddOp(kind, wall) {
   const r = roomCtx(); if (r.lockMeasures) return;

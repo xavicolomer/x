@@ -121,6 +121,42 @@ test('furnishRoom: a piece asked for again stays when nothing new of its role we
   assert.ok(!furnishRoom(h, r, [{ role: 'wardrobe', maxPrice: 1 }], pool, { keep: 'none' }).items.some(it => it.id === ward.id));
 });
 
+test('furnishRoom, inPlace: what takes another’s place stands where it stood, is never the same product again, and “small” is smaller than it, “large” bigger', () => {
+  const h = flat(), id = (p) => `${p.ref || p.id}|${p.variant || ''}`, roles = (r) => r.items.map(it => pieceRole(it.p));
+  let swaps = 0, there = 0;
+  for (const r of h.rooms) {
+    r.items = furnishRoom(h, r, ASKED[kindOf(r)], pool, { keep: 'none' }).items;
+    for (const old of r.items.slice()) for (const how of [{}, { size: 'small' }, { size: 'large' }]) {
+      const role = pieceRole(old.p), name = `${r.name}: ${old.p.name} for another ${JSON.stringify(how)}`;
+      if (roles(r).filter(x => x === role).length !== 1) continue;                       // one of two bedside tables: which one isn't said
+      const res = furnishRoom(h, r, [{ role, ...how }], pool, { keep: 'all', inPlace: true }), y = res.placed[0];
+      checkLayout(h, r, res, name);
+      assert.deepEqual(plain(res.items.filter(it => it.id !== old.id && (!y || it.id !== y.item.id)).map(it => [it.id, it.x, it.z, it.rot])), plain(r.items.filter(it => it !== old).map(it => [it.id, it.x, it.z, it.rot])), `${name}: the rest stays`);
+      if (!y) { assert.ok(res.items.some(it => it.id === old.id), `${name}: nothing else, so the old one stays`); continue; }
+      swaps++;
+      assert.notEqual(id(y.p), id(old.p), `${name}: another product`);
+      if (how.size === 'small') assert.ok(y.p.w < old.p.w - 0.04 || (y.p.w <= old.p.w + E && (y.p.d < old.p.d - 0.04 || y.p.h < old.p.h - 0.04)), `${name}: ${y.p.name} is smaller`);
+      if (how.size === 'large') assert.ok(old.p.w < y.p.w - 0.04 || (old.p.w <= y.p.w + E && (old.p.d < y.p.d - 0.04 || old.p.h < y.p.h - 0.04)), `${name}: ${y.p.name} is bigger`);
+      if (y.how.kind !== 'was') {
+        assert.equal(y.how.moved, true, `${name}: it went somewhere else, and that’s said`);
+        const stays = (p) => { const [o] = furnishRoom(h, r, [{ role, ...how }], [p], { keep: 'all', inPlace: true }).placed; return !!o && o.how.kind === 'was'; };
+        assert.deepEqual(plain(furnishList(pool, { role, ...how }, r).filter(p => id(p) !== id(old.p) && stays(p)).map(p => p.name)), [], `${name}: only because none of them could stand there`);
+        continue;
+      }
+      there++;
+      if (role !== 'rug') assert.equal(y.item.rot, old.rot, `${name}: facing the same way`);
+      assert.ok(Math.hypot(y.item.x - old.x, y.item.z - old.z) <= 0.6 + (Math.abs(y.p.w - old.p.w) + Math.abs(y.p.d - old.p.d)) / 2 + E, `${name}: where the old one stood`);
+    }
+  }
+  assert.ok(there >= 40, `${there} of ${swaps} where the old one stood`);
+  // the smallest there is stays, with the reason; several ideas each find their own layout, so nothing is held to a place
+  const r = h.rooms.find(x => x.name === 'Living room'), tiny = furnishList(pool, { role: 'sofa' }, r).reduce((m, p) => (p.w * p.d < m.w * m.d ? p : m));
+  r.items = furnishRoom(h, r, [{ role: 'sofa' }], [tiny], { keep: 'none' }).items;
+  const less = furnishRoom(h, r, [{ role: 'sofa', size: 'small' }], pool, { keep: 'all', inPlace: true });
+  assert.deepEqual([less.placed.length, less.missed[0].why, less.items[0].id], [0, 'other', r.items[0].id]);
+  assert.equal(furnishRoom(h, r, [{ role: 'sofa' }], pool, { keep: 'all' }).placed[0].how.kind, 'wall');
+});
+
 test('clearFor and mayFront: AD M’s 750 mm for a double bed’s foot and one side, 600 mm of bedside zone; IKEA’s 45 cm before a sofa; nothing in front of a radiator', () => {
   const double = { kind: 'bed', name: 'Cama 160x200', w: 1.68, d: 2.1, h: 0.9 }, single = { kind: 'bed', name: 'Cama 90x200', w: 0.98, d: 2, h: 0.9 };
   assert.deepEqual(plain(clearFor('bed', double)), { front: 0.75, side: 0.75, sides: 1, sideFrom: 0.6 });

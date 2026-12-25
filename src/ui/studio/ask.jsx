@@ -3,45 +3,137 @@
    room needs, whether a sofa goes through a door, or what from the catalogue fits a wall; the model picks one of Kobo's actions,
    Kobo runs it and works out every figure, and the reply comes back with what the action made: its sums as rows, whether it goes
    through, the products that fit with Place it and See it in 3D, a cabinet drawn to fit with Put it here and How it's made, new
-   looks for a room with what went on each wall and Open it and Delete it (or the look open changed, for Undo), and rooms
-   furnished in new looks with what went where, what didn't and why, and Open it and Delete it. The ids
+   looks for a room with what went on each wall and Open it and Delete it (or the look open changed, for Undo), rooms
+   furnished in new looks with what went where, what didn't and why, and Open it and Delete it, one piece put in where they said
+   with others to swap in, and a room of theirs drawn as they described it with what Kobo guessed. The pin beside the message box
+   picks a place in the room for the message to mean by "here" or "this" (chatSpot). The ids
    the reply names are chips that open that room, wall, door or piece. Web only, signed in and in edit mode, when Describe it is on (designOn: one switch and one key for both). The
    chat lives only as long as the studio (studio.ask): never saved, logged or sent anywhere but the AI service; analytics counts
    the action's kind and how many rounds, never the words.
    ===================================================================== */
-// draft: the words in the field; made: the last piece the chat drew ({ design, name, limit, space, short }), for a message that changes it
-const chatState = () => (studio.ask || (studio.ask = { log: [], busy: null, err: '', asking: null, picks: [], wallet: null, draft: '', pending: null, made: null }));
+// draft: the words in the field; made: the last piece the chat drew ({ design, name, limit, space, short }), for a message that changes it;
+// spot: the place picked in the room for the message (chatSpot)
+const chatState = () => (studio.ask || (studio.ask = { log: [], busy: null, err: '', asking: null, picks: [], wallet: null, draft: '', pending: null, made: null, spot: null }));
 const chatOn = () => !!studio && studio.mode === 'edit' && !studio.version && designOn();
 // what to try first, sent on a tap (the sofa in the person's units)
-/* What to try, for the room open or the whole home (each is a case in tests/ask-cases.json, chip-…: change them together). */
-const chatExamples = (room) => (room
-  ? ['How much paint would this room need?', `Will a ${uLen(2.2, 'in')} sofa go through the door?`, 'Which wall has room for a bookcase?', 'Two ideas to make this room calmer', 'Furnish this room']
+/* What to try, for the room open or the whole home (each is a case in tests/ask-cases.json, chip-…: change them together). A room
+   they've measured keeps its size when the first is tapped. */
+const chatExamples = (room) => (room && roomStarter(room)
+  ? [`My room is ${!roomUnsized(room) ? uFloor(room.w, room.l) : imperial() ? uFloor(FOOT * 10, FOOT * 13) : uFloor(3.2, 4.1)}, with a window on the left wall`, 'Furnish this room', 'How much paint would this room need?']
+  : room
+  ? ['How much paint would this room need?', `Will a ${uLen(2.2, 'in')} sofa go through the door?`, 'Which wall has room for a bookcase?', 'Two ideas to make this room calmer', 'Add a floor lamp', 'Furnish this room']
   : ['How much paint would the whole home need?', 'How big is each room?', `Will a ${uLen(2.2, 'in')} sofa get through the front door?`, 'Furnish every room']);
 
+/* The products the chat showed last, in their card's order, so "the second one" is still somebody: the newest message's that listed
+   any, while it's among the exchanges sent along. */
+function chatShown(A) {
+  const x = A.log.slice(-ASK_HISTORY).reverse().find(q => q.cards.some(c => c.kind === 'find' && c.items.length));
+  return x ? x.cards.filter(c => c.kind === 'find').flatMap(c => c.items.map(i => i.p)) : [];
+}
+/* The rooms the chat has drawn that are still as big as it drew them (Undo puts one back as it was): the next room described is another. */
+const chatDrawn = (A, h) => A.log.flatMap(x => x.cards).filter(c => c.kind === 'room' && h.rooms.some(r => r.id === c.room && r.w === c.plan.w && r.l === c.plan.l)).map(c => c.room);
+/* Words typed while Kobo's questions wait: their answer, free as a tap on an option is, with any option picked by hand beside them
+   (one left at its default isn't the person's word). Too long to be an answer: a message of its own, with the questions in the chat
+   before it. */
+function chatTyped(said) {
+  const A = chatState(), q = A.asking, asIs = askPicks(q.questions, ASK_OPTIONS);
+  if (said.length > ASK_ANSWER) {
+    A.log.push({ q: q.text, answers: [], say: q.questions.map(x => x.ask).join(' '), refs: [], cards: [] }); A.asking = null;
+    return chatSend(said);
+  }
+  const answers = q.questions.map((x, i) => {
+    const picked = A.picks[i] ? askAnswer(A.picks[i]) : '';
+    return { ask: x.ask, answer: [picked !== askAnswer(asIs[i]) ? picked : '', said].filter(Boolean).join('. ').slice(0, ASK_ANSWER) };
+  });
+  return chatSend(q.text, { answers, ask: q.ask, used: q.used, typed: said });
+}
+/* ---------- The spot ----------
+   A place in the room for the message to mean by "here" or "this". The pin turns taps to it (the Spot tool, engine.js); the next tap
+   is the spot, a ring marks it, a chip above the message box names it, and it stays until a piece has gone in there, × or another. */
+function chatSpot(spot) {
+  chatState().spot = spot;
+  showSpot(spot);
+  render();
+}
+function chatPin() {
+  const on = tool === 'spot';
+  useTool(on ? 'select' : 'spot');
+  if (on) raiseSheet();
+}
+function chatSpotTap(hit) {
+  const s = hit && spotOf(hit);
+  if (!s) { toast('Tap the floor, a wall or a piece of furniture.'); return; }
+  useTool('select');
+  studio.tab = 'ask';
+  chatSpot(s);
+  raiseSheet();
+  // ready to type where there's a keyboard; on a phone the on-screen one would cover the room
+  if (!studioPhone()) requestAnimationFrame(() => { const t = chatEnd.current && chatEnd.current.querySelector('textarea'); if (t) t.focus({ preventScroll: true }); });
+}
+/* The chat opens at its message box, not at its first message (StudioPane takes a tab to its top first), and goes back there after each
+   message and once a place is picked. An answer or questions that have just come, and are longer than what shows, are read from their
+   start instead. */
+const chatEnd = { current: null };
+function chatToEnd() {
+  const A = chatState(), end = chatEnd.current, now = A.asking || A.log.length, fresh = !A.busy && now && now !== A.read;
+  if (!A.busy) A.read = now;
+  if (!end || !(A.log.length || A.busy || A.asking || A.spot)) return;
+  const pane = end.parentElement.parentElement, last = fresh && [...end.parentElement.querySelectorAll('[data-turn]')].at(-1);
+  const long = last && end.getBoundingClientRect().bottom - last.getBoundingClientRect().top > pane.clientHeight;
+  if (long) last.scrollIntoView({ block: 'start' }); else end.scrollIntoView({ block: 'end' });
+}
+/* What a tap hit, as a spot in its room's own measures ({ room, x, z, y, wall?, item? }; y: how high the ring lies): a piece where it
+   was tapped (a rug only lies there: the floor on it), else the wall or the floor; a window, a door or a radiator is its wall there. */
+function spotOf(hit) {
+  const f = hit.item ? findItem(hit.item) : null, rooms = studio.home.rooms, near = (r) => Math.abs(hit.point.x - r.x) <= r.w / 2 + 0.2 && Math.abs(hit.point.z - r.z) <= r.l / 2 + 0.2;
+  const r = f ? f.r : rooms.find(q => q.id === (hit.room || hit.floor)) || (studio.room && near(studio.room) ? studio.room : rooms.find(near));
+  if (!r) return null;
+  const x = clamp(hit.point.x - r.x, -r.w / 2, r.w / 2), z = clamp(hit.point.z - r.z, -r.l / 2, r.l / 2);
+  if (f && f.it.p.kind !== 'rug') return { room: r.id, x: clamp(x, f.it.x - fp(f.it).w / 2, f.it.x + fp(f.it).w / 2), z: clamp(z, f.it.z - fp(f.it).d / 2, f.it.z + fp(f.it).d / 2), y: f.it.p.kind === SPACE_KIND ? 0 : f.it.p.h, item: f.it.id };
+  const off = { back: z + r.l / 2, front: r.l / 2 - z, left: x + r.w / 2, right: r.w / 2 - x }, by = WALL_IDS.reduce((a, b) => (off[b] < off[a] ? b : a));
+  const wall = hit.wall || (!f && !hit.floor && off[by] < 0.2 ? by : null);
+  if (!wall) return { room: r.id, x, z, y: 0 };
+  return { room: r.id, wall, y: clamp(hit.point.y, 0.1, r.h - 0.1), x: wall === 'left' ? -r.w / 2 : wall === 'right' ? r.w / 2 : x, z: wall === 'back' ? -r.l / 2 : wall === 'front' ? r.l / 2 : z };
+}
+/* The spot in words (at: askSpot's): the piece or the space there, else the wall, or how far from the nearest one, after its room when the
+   whole home is shown. */
+function spotName(at) {
+  const it = (at.item || at.space) && at.r.items.find(i => i.id === (at.item || at.space));
+  if (it) return it.p.name || 'the space marked';
+  const room = studio.room ? '' : `${at.r.name}, `;                // the room open goes without saying
+  if (at.wall) return `${room || 'the '}${WALL_NAMES[at.wall].toLowerCase()}`;
+  const n = WALL_IDS.map(wall => ({ wall, t: toWall(at.r, wall, { x0: at.x, x1: at.x, z0: at.z, z1: at.z }).t0 })).sort((a, b) => a.t - b.t)[0];
+  return `${room}${uLen(n.t, 'in')} from the ${WALL_NAMES[n.wall].toLowerCase()}`;
+}
+
 /* One message, or the answers to the questions Kobo asked first (answers, with the same words and its ask id: free; used: the rounds
-   that ask id has had). Returns true when an answer came. */
-async function chatSend(text, { answers = [], ask = null, used = 0 } = {}) {
+   that ask id has had; typed: what was typed to answer them, back in the field if it doesn't get there). Returns true when an answer
+   came. */
+async function chatSend(text, { answers = [], ask = null, used = 0, typed = '' } = {}) {
   const A = chatState();
   if (A.busy || !text.trim()) return false;
+  if (!answers.length && A.asking) return chatTyped(text.trim());
   const st = studio, t = text.trim();
   A.busy = 'asking'; A.err = ''; A.pending = t;
-  if (!answers.length) A.asking = null;
   raiseSheet(); render();
   // the chat's last exchanges, each question with the answers it was given
   const history = A.log.filter(x => x.say && !x.failed).slice(-ASK_HISTORY)
     .map(x => ({ q: x.answers && x.answers.length ? `${x.q} (${x.answers.map(a => a.answer).join('; ')})` : x.q, a: x.say }));
   const paintTool = st.paint ? { coats: st.paint.coats, coverage: st.paint.coverage, tinL: st.paint.tinL } : null;
   try {
-    const r = await askKobo({ home: st.home, room: st.room && st.room.id, selected: selId, text: t, history, answers, ask, used, paintTool, draft: A.made,
+    const r = await askKobo({ home: st.home, room: st.room && st.room.id, selected: selId, text: t, history, answers, ask, used, paintTool, draft: A.made, found: chatShown(A), spot: A.spot || null, drawn: chatDrawn(A, st.home),
       step: (s) => { if (studio === st) { A.busy = s; render(); } },
-      // decorate changed the home: another look open (drawn and saved, Undo starts again) or the one open (a step to undo)
-      apply: (k) => { if (studio === st) { if (k === 'look') lookChanged(); else changed(true); } } });
+      // the home changed: another look open (drawn and saved, Undo starts again) or the one open (a step to undo), or a room to show
+      apply: (k, id) => { if (studio !== st) return; if (k === 'look') { lookChanged(); return; } changed(true); if (k === 'room') focusRoom(id); } });
     track('ask', { kind: r.acts[0] || (r.askFirst ? 'ask_first' : 'reply'), rounds: r.rounds, ok: r.failed ? 0 : 1, asked: r.askFirst ? 1 : 0, answered: answers.length ? 1 : 0 });
     if (r.credits) A.wallet = { ...(A.wallet || {}), ...r.credits };
     if (studio !== st) return false;
     if (r.askFirst) { A.asking = { questions: r.questions, ask: r.ask, text: t, used: used + r.rounds }; A.picks = askPicks(r.questions, ASK_OPTIONS); }
     else {
       A.asking = null; A.log.push({ q: t, answers, say: r.say, refs: r.refs, cards: r.cards, failed: r.failed });
+      const put = r.cards.filter(c => c.kind === 'add' && c.item && !c.moved);
+      for (const c of put) track('add_to_room', { item_id: gaRef(c.p.ref), item_category: c.p.kind });
+      if (r.cards.some(c => c.kind === 'add' && c.item && c.here)) chatSpot(null);      // a spot is for one piece
       const d = r.cards.find(c => c.kind === 'design');                 // the next message may change it
       if (d) A.made = { design: d.design, name: d.name, limit: d.limit, space: d.space, short: d.short };
     }
@@ -50,7 +142,7 @@ async function chatSend(text, { answers = [], ask = null, used = 0 } = {}) {
     if (e && e.body && e.body.credits) A.wallet = { ...(A.wallet || {}), ...e.body.credits };
     // no credits: the credits line says when more come; anything else says why, and the words go back in the field
     if (!(e && e.code === 'no_credits' && e.body && e.body.credits)) A.err = (e && e.body && e.body.error) || (e && e.code === 'timeout' ? 'That took too long; try again' : 'Kobo couldn’t answer just now. Try again in a moment');
-    if (!answers.length) A.draft = t;
+    if (!answers.length || typed) A.draft = typed || t;
     return false;
   } finally { A.busy = null; A.pending = null; render(); }
 }
@@ -115,7 +207,7 @@ function ChatPass({ c }) {
     </ChatBox>
   );
 }
-function ChatProduct({ n, p, c, run, sub, view, how }) {
+function ChatProduct({ n, p, c, run, sub, view, how, act }) {
   const edit = studio && studio.mode === 'edit';
   return (
     <ListItem disableGutters sx={{ gap: 3, alignItems: 'flex-start', py: 2, borderBottom: 1, borderColor: 'divider', '&:last-of-type': { borderBottom: 0 } }}>
@@ -125,9 +217,10 @@ function ChatProduct({ n, p, c, run, sub, view, how }) {
         <Typography variant="body2" component="p" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{n ? `${n}. ` : ''}{p.name}</Typography>
         <MetaRow sx={{ fontSize: 13 }}><span>{shopName(p)}</span><Num>{uDims(p.w, p.d, p.h)}</Num><CatPrice p={p} /></MetaRow>
         {sub && <Typography variant="caption" color="text.secondary" component="p">{sub}</Typography>}
-        {(c || view || how) && (
+        {(c || view || how || act) && (
           <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', mt: 1, ml: -1 }}>
             {c && edit && placeable(p) && <Button size="small" onClick={() => chatPlace(c, p, run)} data-ga="ask-place">Place it</Button>}
+            {act && <Button size="small" onClick={act.run} data-ga={act.ga}>{act.label}</Button>}
             {how ? <Button size="small" startIcon={<Rotate3dIcon size={14} />} onClick={() => chatHow(p)} data-ga="ask-furnish-how">How it’s made</Button>
               : KINDS[p.kind] && <Button size="small" startIcon={<Rotate3dIcon size={14} />} onClick={() => propsView({ p })} data-ga="ask-view3d">See it in 3D</Button>}
           </Stack>
@@ -293,15 +386,66 @@ function ChatFurnish({ c }) {
     </ChatBox>
   );
 }
+/* One piece put in the look open, moved, or swapped for another (askAdd): what it is and where it stands, what's tight about it, what
+   Kobo guessed of a piece they own, and others that would fit there, each to swap in (addSwap). When nothing went in: why, the nearest
+   it could stand, and what would fit. */
+function chatSwap(c, p) {
+  if (!studio || studio.mode !== 'edit') return;
+  const x = addSwap(studio.home, c, p);
+  if (!x) { toast('It can’t go there any more.'); return; }
+  Object.assign(c, x);
+  if (studio.room && studio.room.id !== c.room) focusRoom(c.room);
+  if (c.here) chatState().spot = null, showSpot(null);
+  track('add_to_room', { item_id: gaRef(p.ref), item_category: p.kind });
+  changed(true);
+}
+function ChatAdd({ c }) {
+  const edit = studio && studio.mode === 'edit', there = c.item && findItem(c.item), left = c.item && !there;      // undone, or taken out since
+  const notes = left ? [] : [c.gone && !(c.where || '').includes(c.gone) ? `In place of ${c.gone}.` : '', c.assumed.length ? `I guessed ${andList(c.assumed)}: change it in its panel.` : '', c.other ? `${c.other.p.name} was closer to what you asked, but ${c.other.why || 'another fits there better'}.` : '',
+    c.near ? `The nearest it could stand is ${c.near}.` : ''].filter(Boolean);
+  return (
+    <ChatBox title={!c.item ? 'Nothing went in' : left ? 'Not in the room any more' : c.moved ? 'Moved' : c.gone ? 'Swapped' : 'Added'}>
+      <List disablePadding>
+        <ChatProduct p={c.p} view sub={left ? '' : chatCap(c.item ? c.where : c.why)} act={there && { label: 'Show it', ga: 'ask-add-show', run: () => chatOpenRef({ type: 'item', room: c.room, item: c.item }) }} />
+      </List>
+      {!left && c.tight.length > 0 && <Alert severity="warning"><AlertTitle>Worth knowing</AlertTitle><DesignList items={c.tight.map(chatCap)} /></Alert>}
+      {notes.map((t, i) => <Typography key={i} variant="caption" color="text.secondary">{t}</Typography>)}
+      {c.others.length > 0 && (
+        <>
+          <Typography variant="caption" color="text.secondary">{c.item ? 'These would fit there too' : 'These would fit there'}</Typography>
+          <List disablePadding>{c.others.map(p => <ChatProduct key={p.ref} p={p} act={edit && !left && { label: c.item ? 'Swap it in' : 'Put it in', ga: 'ask-add-swap', run: () => chatSwap(c, p) }} />)}</List>
+        </>
+      )}
+    </ChatBox>
+  );
+}
+/* A room of theirs drawn from their words, or one put right (askSetRoom): its plan as it's drawn, its size, what Kobo guessed and they
+   should check, what they own that went in and what didn't, and the room's panel to correct it in. */
+function ChatRoom({ c }) {
+  const here = studio && studio.home.rooms.some(r => r.id === c.room), check = () => { if (!studio) return; focusRoom(c.room); studio.tab = 'room'; render(); };
+  return (
+    <ChatBox title={!here ? 'Not in the home any more' : c.made ? 'Your room' : 'Your room, changed'}>
+      <Box sx={{ maxWidth: 280, alignSelf: 'center', width: '100%' }} role="img" aria-label={`Plan of ${c.name}: ${plural(c.plan.openings.length, 'opening')}, ${plural(c.plan.items.length, 'piece')}`}><PlanSvg h={{ rooms: [c.plan] }} /></Box>
+      <PropsRow label={c.name}><Num>{c.size}</Num></PropsRow>
+      {c.beside && <PropsRow label="Beside">{c.beside}</PropsRow>}
+      {c.guessed.length > 0 && <Alert severity="info"><AlertTitle>I guessed, so check</AlertTitle><DesignList items={c.guessed.map(chatCap)} /></Alert>}
+      {c.put.length > 0 && <List disablePadding>{c.put.map(x => <ChatProduct key={x.item} p={x.p} sub={[chatCap(x.where), ...x.tight.map(chatCap)].join('. ')} />)}</List>}
+      {c.out.length > 0 && <Stack spacing={1}><Typography variant="caption" color="text.secondary">Not placed</Typography>{c.out.map((x, i) => <Typography key={i} variant="body2">{x.p.name}: {x.why}.</Typography>)}</Stack>}
+      {c.notes.map((x, i) => <Typography key={i} variant="caption" color="warning.main">{chatCap(x)}.</Typography>)}
+      {c.over.length > 0 && <Typography variant="caption" color="warning.main">It overlaps {andList(c.over)} in the plan now: in Plan view, drag the rooms apart.</Typography>}
+      {here && <Button size="small" onClick={check} sx={{ alignSelf: 'flex-start', ml: -1 }} data-ga="ask-room-check">Check its measurements</Button>}
+    </ChatBox>
+  );
+}
 function ChatCard({ c }) {
   return c.kind === 'sum' ? <ChatSum c={c} /> : c.kind === 'pass' ? <ChatPass c={c} /> : c.kind === 'find' ? <ChatFind c={c} /> : c.kind === 'design' ? <ChatDesign c={c} />
-    : c.kind === 'look' ? <ChatLook c={c} /> : c.kind === 'furnish' ? <ChatFurnish c={c} /> : null;
+    : c.kind === 'look' ? <ChatLook c={c} /> : c.kind === 'furnish' ? <ChatFurnish c={c} /> : c.kind === 'add' ? <ChatAdd c={c} /> : c.kind === 'room' ? <ChatRoom c={c} /> : null;
 }
 
 /* ---------- The chat ---------- */
 function ChatTurn({ x }) {
   return (
-    <Stack spacing={2} component="article">
+    <Stack spacing={2} component="article" data-turn sx={{ scrollMarginTop: 16 }}>
       <ChatMine text={x.q} answers={x.answers} />
       {x.say && <Typography variant="body2" sx={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{x.say}</Typography>}
       {x.refs.length > 0 && (
@@ -325,17 +469,17 @@ function ChatMine({ text, answers }) {
 }
 function ChatPane() {
   useKobo();
-  const A = chatState(), [draft, setDraft] = useState(A.draft), end = useRef(null);
+  const A = chatState(), [draft, setDraft] = useState(A.draft);
   const set = (v) => { A.draft = v; setDraft(v); };
   useEffect(() => { if (A.draft !== draft) setDraft(A.draft); });              // a failed message puts its words back
   useEffect(() => {                                                             // what's left this month, once a studio
     if (S.uid && !A.wallet && !A.walletAsked) { A.walletAsked = true; S.cloud.design.wallet().then(w => { A.wallet = w; render(); }).catch(() => {}); }
   }, [S.uid]);
-  useEffect(() => { if (end.current && (A.log.length || A.busy)) end.current.scrollIntoView({ block: 'end' }); }, [A.log.length, A.busy, A.asking]);
+  useEffect(chatToEnd, [A.log.length, A.busy, A.asking, A.spot]);
   if (!S.uid) return (
     <Stack spacing={3}>
       <Typography variant="subtitle1" component="h3">Ask Kobo about this home</Typography>
-      <Typography variant="body2" color="text.secondary">How much paint a room needs, whether a sofa goes through the door, what from the catalogue fits a wall, a cabinet drawn to fit it, new looks for a room in paints you can buy, and rooms furnished with pieces from the catalogue. Kobo works out every figure from your measurements.</Typography>
+      <Typography variant="body2" color="text.secondary">How much paint a room needs, whether a sofa goes through the door, what from the catalogue fits a wall, a cabinet drawn to fit it, new looks for a room in paints you can buy, rooms furnished with pieces from the catalogue, one piece put in where you point, and your own room drawn from your description. Kobo works out every figure from your measurements.</Typography>
       <Button variant="outlined" onClick={() => S.cloud.signIn()} data-ga="ask-sign-in" sx={{ alignSelf: 'flex-start' }}>Sign in to ask</Button>
     </Stack>
   );
@@ -343,6 +487,8 @@ function ChatPane() {
   const answers = A.asking ? A.asking.questions.map((q, i) => ({ ask: q.ask, answer: askAnswer(A.picks[i] || { choice: '' }) })) : [];
   const answered = answers.length > 0 && answers.every(a => a.answer);
   const setPicks = (f) => { A.picks = typeof f === 'function' ? f(A.picks) : f; render(); };
+  const at = A.spot && askSpot(studio.home, A.spot), picking = tool === 'spot';
+  useEffect(() => { if (A.spot && (!at || (studio.room && studio.room.id !== at.r.id))) chatSpot(null); });      // its room is gone, or another is shown
   return (
     <Stack spacing={4}>
       {!A.log.length && !A.pending && !A.asking && (
@@ -350,14 +496,15 @@ function ChatPane() {
           <Typography variant="subtitle1" component="h3">Ask about this home</Typography>
           <Typography variant="body2" color="text.secondary">Kobo works out every figure from your measurements and its catalogue, then answers.</Typography>
           <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1.5 }}>
-            {chatExamples(studio.room).map(t => <Chip key={t} variant="outlined" label={t} onClick={() => send(t)} disabled={!!A.busy || creditsOut(A.wallet)} data-ga="ask-example" />)}
+            {chatExamples(studio.room).map(t => <Chip key={t} variant="outlined" label={t} onClick={() => send(t)} disabled={!!A.busy || creditsOut(A.wallet)} data-ga="ask-example"
+              sx={{ height: 'auto', minHeight: 34, py: 1, '& .MuiChip-label': { whiteSpace: 'normal' } }} />)}
           </Stack>
         </Stack>
       )}
       {A.log.map((x, i) => <ChatTurn key={i} x={x} />)}
       {A.pending && <ChatMine text={A.pending} />}
       {A.asking && !A.busy && (
-        <Stack spacing={3}>
+        <Stack spacing={3} data-turn sx={{ scrollMarginTop: 16 }}>
           <ChatMine text={A.asking.text} />
           <DesignQuestions asking={A.asking} picks={A.picks} setPicks={setPicks} busy={A.busy} title="Before Kobo answers" note="Answering is free." ga="ask" most={ASK_OPTIONS} />
           <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
@@ -368,11 +515,18 @@ function ChatPane() {
       )}
       {A.busy && <Stack spacing={2} role="status"><LinearProgress /><Typography variant="body2" color="text.secondary">{{ working: 'Working it out…', drafting: 'Drafting the piece…', fixing: 'Fixing what didn’t fit…' }[A.busy] || 'Reading your question…'}</Typography></Stack>}
       {A.err && <Typography variant="body2" color="error" role="alert">{A.err.replace(/\.?$/, '.')}</Typography>}
-      <Stack direction="row" spacing={2} sx={{ alignItems: 'flex-end' }} ref={end}>
-        <TextField multiline maxRows={6} fullWidth size="small" placeholder="Ask about this home" value={draft} onChange={(e) => set(e.target.value)} disabled={!!A.busy}
+      {(at || picking) && (
+        <Chip icon={<MapPinIcon size={16} />} label={picking ? 'Tap the place in the room' : `Here: ${spotName(at)}`} onDelete={() => { if (picking) useTool('select'); else chatSpot(null); }}
+          deleteIcon={<XIcon size={16} aria-label={picking ? 'Stop picking a place' : 'Forget this place'} />} data-ga="ask-spot-chip"
+          sx={{ alignSelf: 'flex-start', maxWidth: '100%', height: 'auto', minHeight: 34, py: 1, '& .MuiChip-label': { whiteSpace: 'normal' } }} />
+      )}
+      <Stack direction="row" spacing={2} sx={{ alignItems: 'flex-end' }} ref={chatEnd}>
+        <IconButton aria-label="Pick a place in the room" title="Pick a place in the room" aria-pressed={picking} onClick={chatPin} disabled={!!A.busy} data-ga="ask-pin"
+          sx={{ border: 1, borderColor: picking ? 'text.primary' : 'divider', flexShrink: 0, mb: 0.25, ...(picking ? { bgcolor: 'text.primary', color: 'background.paper', '&:hover': { bgcolor: 'text.primary' } } : {}) }}><MapPinIcon size={18} /></IconButton>
+        <TextField multiline maxRows={6} fullWidth size="small" placeholder={A.asking ? 'Or type your answer' : at ? (at.item ? 'What about this one?' : 'What goes here?') : 'Ask about this home'} value={draft} onChange={(e) => set(e.target.value)} disabled={!!A.busy}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
           slotProps={{ htmlInput: { maxLength: 600, 'aria-label': 'Ask Kobo about this home', 'data-ga': 'ask-text' } }} />
-        <IconButton aria-label="Send" onClick={() => send()} disabled={!!A.busy || !draft.trim() || creditsOut(A.wallet)} data-ga="ask-send"
+        <IconButton aria-label="Send" onClick={() => send()} disabled={!!A.busy || !draft.trim() || (creditsOut(A.wallet) && !A.asking)} data-ga="ask-send"
           sx={{ border: 1, borderColor: 'divider', flexShrink: 0, mb: 0.25 }}><ArrowUpIcon size={18} /></IconButton>
       </Stack>
       <CreditsLine wallet={A.wallet} note="A message uses one; answering Kobo’s questions is free." />

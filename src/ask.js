@@ -9,11 +9,12 @@
    ===================================================================== */
 /* The actions the model may choose: the same list as ASK_ACTS in infra/lambda/ask.mjs (ask.test.mjs holds them equal), and what a
    sum can add up, the same as SUM_WHATS there. */
-const ASK_ACTS = ['sum', 'pass', 'find', 'design', 'decorate', 'furnish'];
+const ASK_ACTS = ['sum', 'pass', 'find', 'design', 'decorate', 'furnish', 'add', 'room'];
 const SUM_WHATS = ['floor', 'walls', 'paint', 'paper', 'flooring', 'mouldings', 'shopping', 'free'];
 /* Answers one message may take, exchanges of the chat sent with it, and the most the facts and the results may weigh, in bytes of
    JSON: the API's own limits (api.mjs: ASK_ROUNDS, ASK_HISTORY, MAX_FACTS, MAX_RESULTS). */
 const ASK_ROUNDS = 4, ASK_HISTORY = 4, MAX_FACTS = 24 * 1024, MAX_RESULTS = 12 * 1024, ASK_OPTIONS = 6;   // ASK_OPTIONS: a question's options, a flat's rooms
+const ASK_ANSWER = 120;                                                    // an answer's length, in characters (api.mjs)
 
 /* ---------- The facts ----------
    Lengths in the person's units (cm to the millimetre, inches to the half), areas as the screens give them (m² to a tenth, sq ft
@@ -68,22 +69,45 @@ function smallestPiece() {
   const ps = allProducts().filter(p => placeable(p) && p.kind !== SPACE_KIND && p.kind !== 'rug' && p.w > 0 && p.d > 0 && p.h > 0);
   return ps.length ? { side: Math.min(...ps.map(p => Math.min(p.w, p.d))), h: Math.min(...ps.map(p => p.h)) } : { side: RUN_MIN, h: 0 };
 }
+/* A product the chat showed, as the model reads it: its number on the card, and what the card says of it. */
+function shownFacts(p, i) {
+  const role = pieceRole(p);
+  return { n: i + 1, name: p.name, ...(role ? { role } : {}), w: askLen(p.w), d: askLen(p.d), h: askLen(p.h), ...(HEX.test(p.color || '') ? { colour: furnFam(p) } : {}),
+    ...(typeof p.price === 'number' ? { price: p.price } : {}), ...(p.shop ? { shop: p.shop } : {}) };
+}
+/* A spot picked in the room (the pin beside the chat's message box): { room, x, z } on the room's plan, with the wall when it's on one
+   and the piece when one was tapped (item), as the home is now: null once its room is gone, kept inside a room made smaller. item: the
+   piece there, the one tapped or whatever stands there since; space: the space marked there. */
+function askSpot(h, spot) {
+  const r = spot && h.rooms.find(x => x.id === spot.room);
+  if (!r || !isFinite(spot.x) || !isFinite(spot.z)) return null;
+  const x = clamp(spot.x, -r.w / 2, r.w / 2), z = clamp(spot.z, -r.l / 2, r.l / 2), wall = WALL_IDS.includes(spot.wall) ? spot.wall : null;
+  const there = wall ? [] : r.items.filter(it => it.p.kind !== 'rug' && (it.id === spot.item || furnishOff(furnishBox(it), x, z) < 0.001)), on = there.filter(it => it.p.kind !== SPACE_KIND);
+  const it = on.find(i => i.id === spot.item) || on[0], space = there.find(i => i.p.kind === SPACE_KIND);
+  return { r, x, z, wall, item: it ? it.id : null, space: space ? space.id : null };
+}
 /* The home as the model sees it, and the short ids that name its parts. Per room: its name, size and floor area, its walls (their
    length and finish), its openings (each door and window once in the home, with the same id in every room it's in: a door between
    two rooms shows in both, with the room it leads to), its pieces (name, kind, role, size, colour family, price, and the wall they
    stand against), the spaces someone marked to fill, and its free stretches (freeRuns). Never the home's name, its owner, an
-   account or a home id, or a picture. room: the room open on screen; selected: the piece selected. Past MAX_FACTS, the other rooms
+   account or a home id, or a picture. room: the room open on screen; selected: the piece selected; shown: the products the chat's last
+   search listed, numbered as its card numbers them ("the second one"); spot: the spot picked in the room (askSpot), as the wall it's on
+   or nearest, how far along it and out from it, the piece there, the space marked there and the free stretch it's in; a room nothing
+   of which is theirs yet is blank (roomBlank: its size, window and door are only where a home starts). Past MAX_FACTS, the other rooms
    shrink to their size, then the free stretches go, then all but 40 pieces a room. Returns { facts, ids }: ids maps a short id to
    what it names ({ type: room | wall | opening | item | stretch, room, and wall, o, item or run }). */
-function homeFacts(h, { room = null, selected = null } = {}) {
+// drawn: the ids of the rooms the chat has drawn: theirs, even at the size a home starts with
+const roomBlank = (r, drawn = []) => roomUnsized(r) && !drawn.includes(r.id);
+function homeFacts(h, { room = null, selected = null, shown = [], spot = null, drawn = [] } = {}) {
   const ids = new Map(), short = new Map(), count = {};
-  const name = (key, prefix, what) => {
-    if (!short.has(key)) { count[prefix] = (count[prefix] || 0) + 1; short.set(key, prefix + count[prefix]); ids.set(prefix + count[prefix], what); }
+  // an opening's says what it is (door1, window2, numbered together): with o1 and o2 the model took the window for the door
+  const name = (key, prefix, what, of = prefix) => {
+    if (!short.has(key)) { count[of] = (count[of] || 0) + 1; short.set(key, prefix + count[of]); ids.set(prefix + count[of], what); }
     return short.get(key);
   };
   const rid = new Map(h.rooms.map(r => [r.id, name('r:' + r.id, 'r', { type: 'room', room: r.id })]));
   for (const r of h.rooms) for (const wid of WALL_IDS) ids.set(`${rid.get(r.id)}/${wid}`, { type: 'wall', room: r.id, wall: wid });
-  for (const r of h.rooms) for (const o of r.openings) name(`o:${r.id}:${o.id}`, 'o', { type: 'opening', room: r.id, o });
+  for (const r of h.rooms) for (const o of r.openings) name(`o:${r.id}:${o.id}`, o.kind, { type: 'opening', room: r.id, o }, 'o');
   const shared = new Map(h.rooms.map(r => [r.id, sharedOpenings(h, r)])), small = smallestPiece();
   const leadsTo = (r, o) => { const q = h.rooms.find(x => x !== r && shared.get(x.id).some(s => s.from === r.id && s.id === o.id)); return q ? rid.get(q.id) : null; };
   const rooms = h.rooms.map(r => {
@@ -110,16 +134,24 @@ function homeFacts(h, { room = null, selected = null } = {}) {
       const { id, ...size } = stretch(run, within);
       return { id, wall: `${R}/${wid}`, ...size, ...(within.length ? { within: within.map(stretch) } : {}) };
     }));
-    return { id: R, name: r.name, w: askLen(r.w), l: askLen(r.l), h: askLen(r.h), floor: askArea(r.w * r.l),
+    return { id: R, name: r.name, ...(r.id === room ? { open: true } : {}), ...(roomBlank(r, drawn) ? { blank: true } : {}), w: askLen(r.w), l: askLen(r.l), h: askLen(r.h), floor: askArea(r.w * r.l),
       flooring: r.flooring ? { name: r.flooring.name, ...(r.flooring.shop ? { shop: r.flooring.shop } : {}) } : { name: (FLOORS[r.floor] || FLOORS.oak)[0], sold: false },
       walls: WALL_IDS.map(wid => wallFacts(r, wid, R)), openings, pieces, ...(spaces.length ? { spaces } : {}), free };
   });
   const open = room && rid.has(room) ? rid.get(room) : null, sel = selected && short.has('i:' + selected) ? short.get('i:' + selected) : null;
+  // the spot picked: the longest free stretch it's in, for a find or a design there
+  const at = askSpot(h, spot);
+  let here = null;
+  if (at) {
+    const R = rid.get(at.r.id), near = (at.wall ? [at.wall] : WALL_IDS).map(wall => ({ wall, v: toWall(at.r, wall, { x0: at.x, x1: at.x, z0: at.z, z1: at.z }) })).sort((a, b) => a.v.t0 - b.v.t0)[0];
+    const u = askLen(near.v.u0), out = at.wall ? 0 : askLen(near.v.t0), free = (rooms.find(x => x.id === R).free || []).filter(s => s.wall === `${R}/${near.wall}` && s.at[0] <= u && u <= s.at[1] && out <= s.d).sort((a, b) => b.w - a.w)[0];
+    here = { room: R, on: at.wall ? 'wall' : 'floor', wall: `${R}/${near.wall}`, at: u, out, ...(at.item ? { piece: short.get('i:' + at.item) } : {}), ...(at.space ? { space: short.get('i:' + at.space) } : {}), ...(free ? { stretch: free.id } : {}) };
+  }
   // its looks (decorate makes more, up to MAX_LOOKS): how many, and with more than one their names and the one open
   const looks = h.looks ? { n: h.looks.length, max: MAX_LOOKS, names: h.looks.map(l => l.name), open: (h.looks.find(l => l.id === h.look) || h.looks[0]).name } : { n: 1, max: MAX_LOOKS };
   // what decorate can put on a wall now: wallpaper and film only while the catalogue sells some
   const D = decorLists(), finishes = DECOR_IS.filter(x => (x !== 'wallpaper' || D.paper.length) && (x !== 'film' || D.film.length));
-  let facts = { units: askUnits(), area: uAreaUnit(), floor: askArea(homeArea(h)), ...(open ? { open } : {}), ...(sel ? { selected: sel } : {}), looks, finishes, rooms };
+  let facts = { units: askUnits(), area: uAreaUnit(), floor: askArea(homeArea(h)), ...(open ? { open } : {}), ...(sel ? { selected: sel } : {}), ...(here ? { spot: here } : {}), ...(shown.length ? { shown: shown.map(shownFacts) } : {}), looks, finishes, rooms };
   const shrink = [
     (f) => ({ ...f, rooms: f.rooms.map(x => (x.id === (open || f.rooms[0].id) ? x : { id: x.id, name: x.name, w: x.w, l: x.l, h: x.h, floor: x.floor, more: true })) }),
     (f) => ({ ...f, rooms: f.rooms.map(({ free, ...x }) => x) }),
@@ -141,7 +173,7 @@ const ASK_UNIT_RES = [['area', /^\s?(m²|m2\b|m\^2|sq\.? ?ft|ft²|square|metros?
 /* The numbers in a text: each as the values it may be read as, with the decimals it's written to ("1,5" is 1.5 or 15, "1.250,5" is
    1250.5, "9½" 9.5), and its kind from the unit after it (or a € before it). */
 function askNumbers(s) {
-  const t = String(s ?? ''), out = [];
+  const t = String(s ?? '').replace(/(\d)[xX*](?=\d)/g, '$1×'), out = [];                 // "4x3" is two numbers
   for (const m of t.matchAll(/(?<![\p{L}\p{N}_#])(\d+(?:[.,]\d+)*)(?!\d|[.,]\d)(?![Dd]\b|st\b|nd\b|rd\b|th\b|[ºª°])(?:\s?([½¼¾⅛⅜⅝⅞]))?|(?<![\p{L}\p{N}])([½¼¾⅛⅜⅝⅞])/gu)) {
     const n = m[1], frac = ASK_FRACS[m[2] || m[3]] || 0, vals = [];
     if (n === undefined) vals.push([frac, 3]);
@@ -155,7 +187,7 @@ function askNumbers(s) {
     }
     const after = t.slice(m.index + m[0].length, m.index + m[0].length + 24), before = t.slice(Math.max(0, m.index - 2), m.index);
     const kind = /€\s?$/.test(before) ? 'money' : (ASK_UNIT_RES.find(([, re]) => re.test(after)) || [''])[0];
-    out.push({ text: m[0].trim(), kind, vals: vals.filter(([v]) => isFinite(v)) });
+    out.push({ text: m[0].trim(), kind, after, vals: vals.filter(([v]) => isFinite(v)) });
   }
   return out;
 }
@@ -164,7 +196,7 @@ function askNumbers(s) {
 function askSources(facts, results, words) {
   const src = { length: [], area: [], money: [], volume: [], percent: [], any: [] };
   const add = (kind, v) => { if (typeof v === 'number' && isFinite(v)) { if (src[kind] && kind !== 'any') src[kind].push(v); src.any.push(v); } };
-  const KEYS = { w: 'length', l: 'length', h: 'length', d: 'length', len: 'length', y: 'length', split: 'length', at: 'length', floor: 'area', price: 'money', mouldings: 'any' };
+  const KEYS = { w: 'length', l: 'length', h: 'length', d: 'length', len: 'length', y: 'length', split: 'length', at: 'length', out: 'length', floor: 'area', price: 'money', mouldings: 'any' };
   const walk = (o, kind) => {
     if (typeof o === 'number') add(kind, o);
     else if (Array.isArray(o)) { if (kind) for (const x of o) walk(x, kind); else for (const x of o) walk(x, null); add('any', o.length); }
@@ -187,11 +219,41 @@ function numbersOk(say, src) {
   return { ok: !bad.length, bad: [...new Set(bad)] };
 }
 
+/* ---------- What they said ----------
+   A size the model sends must be one the person gave: it fills in likely ones otherwise, and they'd pass for theirs. askHeard(words)
+   gives has(v, d): whether the length v (metres; within d of it) is in the words, a number with no unit read as cm, mm or m (or as
+   inches or feet), "3 m 20" and 5′ 10″ as one length. null when a length is written in words ("three metres"), which it can't read. */
+const ASK_SPELT = /\b(one|two|three|four|five|six|seven|eight|nine|ten|half|un|una|uno|dos|dues|tres|cuatro|quatre|cinco|cinc|seis|sis|siete|set|ocho|vuit|nueve|nou|diez|deu|medio|media|mig|mitja)\b[^.,;\d]{0,14}\b(m|cm|metros?|metres?|meters?|centi\w+|feet|foot|inch\w*|pies|pulgadas?)\b/;
+function askHeard(words) {
+  const t = words.join('\n'), got = [];
+  if (ASK_SPELT.test(searchText(t))) return null;
+  const N = '(\\d+(?:[.,]\\d+)?)', num1 = (x) => Number(x.replace(',', '.'));
+  for (const m of t.matchAll(new RegExp(`${N}\\s?(?:m|metros?|metres?|meters?)\\s?(?:y |i |con |and |amb )?(\\d{1,2})(?!\\d|[.,]\\d)`, 'giu'))) got.push(num1(m[1]) + Number(m[2]) / 100);
+  for (const m of t.matchAll(new RegExp(`${N}\\s?(?:'|’|′|ft|feet|foot|pies)\\s?(?:and |y )?${N}`, 'giu'))) got.push((num1(m[1]) * 12 + num1(m[2])) * INCH);
+  for (const n of askNumbers(t)) {
+    if (n.kind && n.kind !== 'length') continue;
+    const u = (n.after.match(/^\s?(cm|mm|m|in|ft)\b/i) || n.after.match(/^\s?(metros?|metres?|meters?|inch|pulgadas?|feet|foot|pies?|″|"|′|'|’)/i) || ['', ''])[1].toLowerCase();
+    const by = u === 'cm' ? [0.01] : u === 'mm' ? [0.001] : /^(m|met)/.test(u) ? [1] : /^(in|pul|″|")/.test(u) ? [INCH] : /^(f|pie|′|'|’)/.test(u) ? [12 * INCH] : [0.01, 0.001, 1, ...(imperial() ? [INCH, 12 * INCH] : [])];
+    if (/^\s+in\s+[a-z]/i.test(n.after)) by.push(0.01, 0.001, 1);                      // "90 × 190 in the corner"
+    for (const [v] of n.vals) for (const k of by) got.push(v * k);
+  }
+  return (v, d = 0.006) => got.some(x => Math.abs(x - v) <= d);
+}
+/* Words that say which end or side; that a size is a space's, not the piece's own; folded as searchText leaves them. */
+const ASK_SIDED = /\b(left|right|izquierd|derech|esquerr|dret)/, ASK_GAP = /\b(space|gap|alcove|niche|recess|nook|between|under|fits?|fitting|inside|corner|hole|most|max|than|hueco|espacio|nicho|entre|debajo|bajo|quepa|cabe|caber|rincon|esquina|mas de|maximo|como mucho|forat|espai|raco|sota|capiga|hi cap)/;
+
+/* Words that name a place for a piece to be made (a wall, a room, beside something): with none, it's made to its own sizes. */
+const ASK_PLACE = /\b(wall|room|here|there|spot|place|window|door|beside|next|behind|front|bed|sofa|hall|kitchen|pared|habitacion|cuarto|dormitorio|salon|cocina|pasillo|aqui|ahi|alli|ventana|puerta|junto|lado|detras|delante|cama|paret|dormitori|sala|cuina|passadis|aqui|alla|finestra|costat|darrere|davant|llit)/;
+/* A wall's end named by the wall it meets ("near the back"), as left or right of it as you face it from inside. */
+const ASK_ENDS = { left: { front: 'left', back: 'right' }, right: { back: 'left', front: 'right' } };
+
 /* ---------- Cleaning an action ----------
    What the model sends is checked against the home and the catalogue as they are: ids from the facts (of the kind each place
    takes), kinds from KINDS, roles from FIND_ROLES, colours from PAINT_FAMILIES, a product only by its number in what find gave,
    sizes in the person's units in range. What doesn't pass is dropped and counted, as applyDesignPatch does; an action missing what
-   it needs gives null and why, for the model to ask. ctx: { h, ids, found }. */
+   it needs gives null and why, for the model to ask. ctx: { h, ids, found }, and in a chat the person's words (words, folded: said),
+   the lengths in them (heard: askHeard) and whether they've answered questions (answers). A size nobody said isn't kept as theirs:
+   Kobo guesses it and says so, or asks, when the answer turns on it. */
 function askClean(raw, ctx) {
   let dropped = 0;
   const fail = (error) => ({ act: null, dropped, error });
@@ -208,6 +270,11 @@ function askClean(raw, ctx) {
     for (const k of ['w', 'd', 'h']) { const v = numIn(o[k], 0.5, top); if (v !== undefined) out[k] = askMetres(v); }
     return Object.keys(out).length ? out : null;
   };
+  // only the sizes they said, of w, d and h (any, where the words can't be read)
+  const theirs = (o, also = () => false) => { if (o && ctx.heard) for (const k of Object.keys(o)) if (!ctx.heard(o[k]) && !also(o[k], k)) { delete o[k]; drop(); } return o && Object.keys(o).length ? o : null; };
+  // a role's sizes as they said them; of a bed's width they didn't, only whether it's a single or a double
+  const owned = (o, role) => { const d = dims(o), w = d && d.w, out = theirs(d); return role === 'bed' && w && !(out && out.w) ? { ...out, sleeps: w < 1.35 ? 1 : 2 } : out; };
+  const told = !!(ctx.answers && ctx.answers.length), endOf = (v, w) => (w && ASK_ENDS[w] && ASK_ENDS[w][v]) || v;
   // where it goes: a free stretch (with its parts) or one of its parts, a space the person marked, or sizes they gave
   const spaceOf = (sp) => {
     if (!sp || typeof sp !== 'object') return given(sp) ? drop() : undefined;
@@ -232,7 +299,14 @@ function askClean(raw, ctx) {
     const pc = raw.piece && typeof raw.piece === 'object' ? raw.piece : {};
     if (given(pc.item)) { const it = ref(pc.item, 'item'); if (it) a.piece = { item: it }; }
     else if (given(pc.product)) { const n = numIn(pc.product, 1, ctx.found.length); if (n !== undefined && Number.isInteger(n)) a.piece = { product: ctx.found[n - 1] }; else if (n !== undefined) drop(); }
-    else { const d = dims(pc); if (d && d.w && d.d && d.h) a.piece = { dims: d }; else if (d) drop(); }
+    else {
+      const role = oneOf(pc.role, FIND_ROLES.map(x => x.id)), all = dims(pc), d = theirs(all && { ...all });
+      if (d && d.w && d.d && d.h) a.piece = { dims: d, ...(role ? { role } : {}) };
+      else if (ctx.heard && !d && !told) return fail('They gave no size for it, and the answer turns on it: ask first ("ask_first": true) how wide, deep and high it is, with likely sizes as options');
+      else if (role && (d || told)) { const own = addOwn(allProducts(), role, d || {}).p; a.piece = { dims: { w: own.w, d: own.d, h: own.h }, role, guess: ['w', 'd', 'h'].filter(k => !d || !d[k]) }; }
+      else if (ctx.heard && (d || told)) return fail('Give the piece the "role" it is, with only the sizes they said: Kobo guesses the others');
+      else if (all) drop();
+    }
     if (!a.piece) return fail('Say what goes through: a piece by its id, a product by its number, or all three of its sizes');
   } else if (raw.act === 'decorate') {
     // the rooms it decorates: those named, those a wall named is in, else the room open, else every room
@@ -285,8 +359,89 @@ function askClean(raw, ctx) {
     // spent when the words say so, wherever the model put it: the message's words, every look's budget
     if (spends && looks.some(L => L.budget)) a.spend = true;
     a.looks = looks;
+  } else if (raw.act === 'add') {
+    // one piece (what it is: a piece moved, a product by its number, one they own, one like another, or any of a role or with the
+    // words), and where: the spot picked, a part of the home by its id, else the place of the piece it stands in for, else the room open
+    const inHome = (v) => { const e = ref(v, 'item'), r = e && askRoom(ctx.h, e.room), it = r && r.items.find(i => i.id === e.item); return it && it.p.kind !== SPACE_KIND ? { id: v, room: r.id, item: it.id } : e ? drop() : undefined; };
+    const byNumber = (v) => { const n = numIn(v, 1, ctx.found.length); return n === undefined ? undefined : Number.isInteger(n) ? ctx.found[n - 1] : drop(); };
+    a.role = oneOf(raw.role, FIND_ROLES.map(x => x.id)) || roleOfKind(oneOf(raw.kind, Object.keys(KINDS)));
+    a.words = text(raw.words, 60); a.colour = oneOf(raw.colour, PAINT_FAMILIES.map(f => f[0])); a.maxPrice = numIn(raw.maxPrice, 1, 100000); a.shop = text(raw.shop, 40);
+    a.size = oneOf(raw.size, FURNISH_SIZES); a.but = oneOf(raw.but, ADD_BUT);
+    const want = raw.mine === true ? owned(raw, a.role) : theirs(dims(raw)); if (want) a.want = want;
+    a.move = inHome(raw.move); a.instead = a.move ? undefined : inHome(raw.instead); a.product = byNumber(raw.product);
+    if (typeof raw.like === 'number') a.like = byNumber(raw.like);
+    else if (typeof raw.like === 'string' && /^([irs]|door|window|radiator)\d{1,4}$/.test(raw.like.trim())) a.like = inHome(raw.like.trim());
+    else { const w = text(raw.like, 60); if (w) a.like = { words: w }; }
+    // a piece or a product named that isn't one here: asked for again, as any other would be the wrong one
+    const lost = ['move', 'instead', 'like', 'product'].find(k => given(raw[k]) && !a[k] && !(k === 'instead' && a.move));
+    if (lost === 'product') return fail(ctx.found.length ? `"product" is the number of one found: 1 to ${ctx.found.length}` : '"product" is the number of one found, and none has been: use a ROLE or "words"');
+    if (lost) return fail(`"${lost}" isn’t a piece of furniture in FACTS: give its id from there`);
+    if (raw.try === true) a.try = true; else if (given(raw.try) && raw.try !== false) drop();
+    if (raw.mine === true) { if (a.role) a.mine = true; else drop(); } else if (given(raw.mine) && raw.mine !== false) drop();
+    if (!a.move && !a.product && !a.like && !a.role && !a.words && !a.instead) return fail('Say what to add: a product by its number, "like" a piece or a product, a ROLE, or words from its name');
+    // beside a piece or an opening, the end only when they said which: else whichever has room
+    const beside = typeof raw.at === 'string' && /^(i|door|window|radiator)\d/.test(raw.at), side = beside && ['left', 'right'].includes(raw.side) && ctx.said !== undefined && !ASK_SIDED.test(ctx.said) ? drop() : oneOf(endOf(raw.side, typeof raw.at === 'string' && raw.at.includes('/') ? raw.at.split('/')[1] : null), ADD_SIDES), here = raw.at === 'spot', to = here || !given(raw.at) ? null : ref(raw.at, 'room', 'wall', 'opening', 'item', 'stretch');
+    if (here && !ctx.spot) return fail('No spot is picked in the room: ask them to tap the pin beside the message box, then the place');
+    if (given(raw.at) && !here && !to) return fail('Say where by an id from FACTS, or "spot" for the spot picked');
+    if (here || (!to && ctx.spot && !a.instead)) {
+      // on a piece: beside it at the end nearest the tap, or in its place when it goes; in a space marked to fill: there
+      const s = ctx.spot, on = s.item || s.space, e = on ? addTarget(ctx, { type: 'item', room: s.r.id, item: on }, side, a.instead) : null;
+      if (a.move && a.move.item === s.item) return fail('The spot picked is that piece itself: ask them to pick the place it goes to');
+      a.at = !e ? { room: s.r.id, to: { at: 'spot', x: s.x, z: s.z, ...(s.wall ? { wall: s.wall } : {}) } } : e.to.at === 'piece' && !e.to.side ? { ...e, to: { ...e.to, x: s.x, z: s.z } } : e;
+      a.here = true;
+    }
+    else if (to) a.at = addTarget(ctx, to, side, a.move || a.instead);
+    else if (a.instead) a.at = { room: a.instead.room, to: { at: 'stood' } };
+    else if (a.move) return fail('Say where it goes: "spot", or an id from FACTS');
+    else { const r = askRoom(ctx.h, ctx.open) || (ctx.h.rooms.length === 1 ? ctx.h.rooms[0] : null); if (!r) return fail('Say which room, by its id'); a.at = { room: r.id, to: { at: 'room' } }; }
+    if (!a.at) return fail('That place isn’t in the home any more');
+    // "facing the window" is across from it: against its own wall a piece turns its back to it
+    if (a.at.to.at === 'wall' && ctx.said !== undefined && ASK_FACES.test(searchText(ctx.said))) {
+      const win = new Set((roomOpenings(ctx.h, askRoom(ctx.h, a.at.room)) || []).filter(o => o.kind === 'window').map(o => o.wall));
+      if (win.has(a.at.to.wall) && !win.has(ACROSS[a.at.to.wall])) a.at.to.wall = ACROSS[a.at.to.wall];
+    }
+  } else if (raw.act === 'room') {
+    // a room of theirs: a new one, or (room) one here put right; sizes in metres from here on, walls by their names
+    const len = (v, lo = 0.5) => { const n = numIn(v, lo, top); return n === undefined ? undefined : askMetres(n); }, wall = (v) => oneOf(typeof v === 'string' && v.includes('/') ? v.split('/')[1] : v, WALL_IDS);
+    const rows = (v, most, f) => (Array.isArray(v) ? v : given(v) ? [v] : []).slice(0, most).map(o => { const x = o && typeof o === 'object' ? f(o) : null; if (!x) return drop(); for (const k of Object.keys(x)) if (x[k] === undefined) delete x[k]; return x; }).filter(Boolean);
+    const room = ref(raw.room, 'room'), next = ref(raw.beside, 'room');
+    if (given(raw.room) && !room) return fail('Say which room by its id, or leave "room" out for a new one');
+    a.room = room && room.room; a.name = text(raw.name, 60); a.beside = next && next.room; a.side = oneOf(raw.side, WALL_IDS);
+    for (const k of ['w', 'l', 'h']) a[k] = len(raw[k]);
+    // the home's only room is the one they describe while it's blank, or bare and as big as they say; not once the chat has drawn it, nor when they say theirs is beside it
+    const only = ctx.h.rooms.length === 1 && !(ctx.drawn || []).includes(ctx.h.rooms[0].id) ? ctx.h.rooms[0] : null;
+    if (!a.room && !given(raw.beside) && !a.side && only && (roomBlank(only) || (roomStarter(only) && ['w', 'l'].every(k => a[k] && Math.abs(a[k] - only[k]) < 0.006)))) a.room = only.id;
+    // its width and its length: said, as they are, another room's, or one of these by as much as they said; else asked for, and once they've answered, Kobo's guess
+    const now = a.room && askRoom(ctx.h, a.room), set = ctx.h.rooms.filter(r => !roomBlank(r, ctx.drawn));
+    if (ctx.heard && now && roomBlank(now, ctx.drawn) && !(a.w && a.l) && !told) return fail('They didn’t say how wide and how long it is, and nobody has given its size yet: ask first ("ask_first": true), with likely sizes as options');
+    if (ctx.heard) {
+      if (a.h && !ctx.heard(a.h) && !(now && ctx.heard(Math.abs(a.h - now.h))) && !set.some(r => Math.abs(r.h - a.h) < 0.006)) { delete a.h; drop(); }
+      const guess = ['w', 'l'].filter(k => a[k] && !ctx.heard(a[k]) && !(now && set.includes(now) && ctx.heard(Math.abs(a[k] - now[k]))) && !set.some(r => ['w', 'l'].some(j => Math.abs(r[j] - a[k]) < 0.006)));
+      if (guess.length && !told) return fail(`They didn’t say how ${guess.map(k => (k === 'w' ? 'wide' : 'long')).join(' and how ')} it is: ask first ("ask_first": true), with likely sizes as options`);
+      if (guess.length) a.guess = guess;
+    }
+    a.openings = rows(raw.openings, 20, o => {
+      const at = ref(o.id, 'opening'), kind = oneOf(o.kind, Object.keys(OP_KINDS));
+      if (given(o.id) ? !at : !kind) return null;
+      const own = { from: len(o.from, 0), w: len(o.w), h: len(o.h), y: len(o.sill, 0) }, was = at && { ...at.o, from: at.o.off };
+      for (const k of Object.keys(own)) if (own[k] === undefined) delete own[k];
+      // as another here is, or this one by as much as they said; a sill or a start at 0, a window to the ceiling
+      theirs(own, (v, k) => (['from', 'y'].includes(k) && v === 0) || (was && ctx.heard(Math.abs(v - was[k]))) || (k === 'h' && Math.abs(v - (a.h || (now && now.h) || 0)) < 0.006) || (k !== 'from' && set.some(r => r.openings.some(x => Math.abs(x[k] - v) < 0.006))));
+      const on = wall(o.wall);
+      return { ...(at ? { id: at.o.id, room: at.room } : { kind }), wall: on, side: oneOf(endOf(o.side, on || (at && at.o.wall)), ['left', 'middle', 'right']), ...own };
+    });
+    a.remove = (Array.isArray(raw.remove) ? raw.remove : given(raw.remove) ? [raw.remove] : []).map(v => ref(v, 'opening')).filter(Boolean).map(e => ({ id: e.o.id, room: e.room }));
+    if (a.remove.some(x => a.openings.some(o => o.id === x.id))) return fail('An opening is both changed and taken out: look at its "kind" in FACTS, and give each id once');
+    a.pieces = rows(raw.pieces, ROOM_PIECES, o => {
+      const role = oneOf(o.role, FIND_ROLES.map(x => x.id)) || roleOfKind(oneOf(o.kind, Object.keys(KINDS))), want = owned(o, role);
+      const on = wall(o.wall);
+      return role ? { role, ...(want ? { want } : {}), wall: on, side: oneOf(endOf(o.side, on), ['left', 'middle', 'right']) } : null;
+    });
+    if (!a.name && !a.w && !a.l && !a.h && !a.openings.length && !a.remove.length && !a.pieces.length) return fail('Say what the room is: its sizes, its openings or what stands in it');
   } else if (raw.act === 'design') {
     a.space = spaceOf(raw.space); a.brief = text(raw.what, 160);
+    // the piece's own sizes sent again as a space to fill, or a stretch when they named no place: the words are enough (they go with it)
+    if (a.space && ctx.said !== undefined && !ASK_GAP.test(ctx.said) && (a.space.dims || (a.space.run && !ASK_PLACE.test(ctx.said)))) { a.space = undefined; drop(); }
     // change the draft this chat made last, when there is one
     if (raw.change === true) { if (ctx.draft) a.change = true; else drop(); } else if (given(raw.change) && raw.change !== false) drop();
     if (!a.brief && !a.change) return fail('Say what to make, in a few words, or change the draft');
@@ -312,7 +467,7 @@ function furnishClean(list, room, c) {
   (Array.isArray(list) ? list : []).slice(0, 12).forEach((P, i) => {
     if (!P || typeof P !== 'object') { c.drop(); return; }
     let role = c.oneOf(P.role, FIND_ROLES.map(x => x.id));
-    if (!role && c.given(P.kind)) { const k = c.oneOf(P.kind, Object.keys(KINDS)), r = k && FIND_ROLES.find(x => x.kinds.includes(k) && String(x.re) === '/./'); role = r ? r.id : undefined; }
+    if (!role && c.given(P.kind)) role = roleOfKind(c.oneOf(P.kind, Object.keys(KINDS)));
     if (!role) { if (c.given(P.role) || c.given(P.kind)) return; c.drop(); return; }
     const pc = { role, size: c.oneOf(P.size, FURNISH_SIZES), colour: c.oneOf(P.colour, PAINT_FAMILIES.map(f => f[0])), maxPrice: c.numIn(P.maxPrice, 1, 100000) };
     const n = c.numIn(P.count, 1, 6); if (n !== undefined) pc.count = Math.round(n);
@@ -332,6 +487,32 @@ function furnishClean(list, room, c) {
   // what goes with a piece by its number: that piece's place in what was kept (a dropped one: nothing)
   for (const pc of kept) if (pc.rel && pc.rel.n !== undefined) { const j = at.get(pc.rel.n); if (j === undefined || kept[j] === pc) delete pc.rel; else pc.rel = { kind: pc.rel.kind, piece: j }; }
   return kept;
+}
+/* A kind's catch-all role (a dresser: a chest of drawers), or undefined. */
+const roleOfKind = (k) => { const r = k && FIND_ROLES.find(x => x.kinds.includes(k) && String(x.re) === '/./'); return r ? r.id : undefined; };
+/* An add's place from the thing it names (e: what a fact's id stands for), as furnishAdd takes it: the room, and to. A door between two
+   rooms is in both: the one on screen's side, else the side of the room that keeps it. A piece's own place when it's the one going. */
+const ASK_FACES = /\bfac(?:es?|ing) (?:the|a|my) window|\b(?:mirando|mire|mirant|miri|de cara|encarad\w) (?:hacia |cap )?(?:a |al? )?(?:la )?(?:ventana|finestra)/;
+const ACROSS = { back: 'front', front: 'back', left: 'right', right: 'left' };
+function addTarget(ctx, e, side, going) {
+  const r = askRoom(ctx.h, e.room), end = ['left', 'right', 'middle'].includes(side) ? { side } : {};
+  if (!r) return null;
+  if (e.type === 'room') return { room: r.id, to: side === 'middle' ? { at: 'spot', x: 0, z: 0, middle: true } : { at: 'room' } };
+  if (e.type === 'wall') return { room: r.id, to: { at: 'wall', wall: e.wall, ...end } };
+  if (e.type === 'stretch') return { room: r.id, to: { at: 'run', run: e.run, ...end } };
+  if (e.type === 'opening') {
+    // facing a window: against the wall across from it
+    if (side === 'facing') return { room: r.id, to: { at: 'wall', wall: ACROSS[e.o.wall] } };
+    for (const q of [askRoom(ctx.h, ctx.open), r]) {
+      const o = q && roomOpenings(ctx.h, q).find(x => x.id === e.o.id && (q === r ? !x.from : x.from === r.id));
+      if (o) return { room: q.id, to: { at: 'opening', o, ...(side === 'left' || side === 'right' ? { side } : {}) } };
+    }
+    return null;
+  }
+  const it = r.items.find(i => i.id === e.item);
+  if (!it) return null;
+  if (it.p.kind === SPACE_KIND) return { room: r.id, to: { at: 'space', item: it.id } };
+  return { room: r.id, to: going && going.item === it.id ? { at: 'stood' } : { at: 'piece', item: it.id, ...(side && side !== 'middle' ? { side } : {}) } };
 }
 /* The fact id of a room, by its own id. */
 function askRoomId(ctx, id) { for (const [k, e] of ctx.ids) if (e.type === 'room' && e.room === id) return k; return null; }
@@ -453,18 +634,20 @@ function askPiece(ctx, pc) {
     const r = askRoom(ctx.h, pc.item.room), it = r && r.items.find(i => i.id === pc.item.item);
     if (it) return { name: it.p.kind === SPACE_KIND ? 'The space' : it.p.name, w: it.p.w, d: it.p.d, h: it.p.h };
   }
-  return { name: 'A piece', ...(pc.dims || { w: 0, d: 0, h: 0 }) };
+  return { name: pc.role ? furnishWhat(pc.role) : 'A piece', ...(pc.dims || { w: 0, d: 0, h: 0 }) };
 }
 function askPass(ctx, a) {
   const o = a.opening.o, r = askRoom(ctx.h, a.opening.room), pc = askPiece(ctx, a.piece), res = passesOpening(pc, o), L = (m) => uLen(m, 'in');
   const what = `${OP_KINDS[o.kind]}, ${WALL_NAMES[o.wall].toLowerCase()} of ${r ? r.name : 'the room'}`;
   const way = `${L(res.across)} across, ${L(res.up)} up and ${L(res.along)} along`;
   const room = res.ok ? `${L(res.spareW)} to spare across and ${L(res.spareH)} up` : [res.spareW < 0 ? `${L(-res.spareW)} too wide` : '', res.spareH < 0 ? `${L(-res.spareH)} too tall` : ''].filter(Boolean).join(' and ');
-  const note = o.kind === 'door' ? 'Measured on the doorway as drawn: the door’s leaf and stops take some of its width, so measure between the stops. A turn in a hall or on a landing isn’t counted.' : 'Measured on the window as drawn. Getting it up to the sill isn’t counted.';
+  // the sizes nobody said (askClean's guess), the middle of the catalogue's
+  const took = (a.piece.guess || []).map(k => `${L(pc[k])} ${{ w: 'wide', d: 'deep', h: 'high' }[k]}`), guessed = took.length ? `I guessed it’s ${andList(took)}, the middle of the catalogue’s: measure yours, as the answer turns on it.` : '';
+  const note = (guessed ? `${guessed} ` : '') + (o.kind === 'door' ? 'Measured on the doorway as drawn: the door’s leaf and stops take some of its width, so measure between the stops. A turn in a hall or on a landing isn’t counted.' : 'Measured on the window as drawn. Getting it up to the sill isn’t counted.');
   const results = { act: 'pass', piece: pc.name, size: uDims(pc.w, pc.d, pc.h), through: `the ${OP_KINDS[o.kind].toLowerCase()} in the ${WALL_NAMES[o.wall].toLowerCase()} of ${r ? r.name : 'the room'}`,
-    opening: uDims(o.w, o.h), goes: res.ok, carried: way, room, note };
+    opening: uDims(o.w, o.h), goes: res.ok, carried: way, room, ...(took.length ? { guessed: `${took.join(', ')}: they didn’t say, so tell them it’s your guess` } : {}), note };
   const who = `${pc.name} (${uDims(pc.w, pc.d, pc.h)})`, door = `the ${OP_KINDS[o.kind].toLowerCase()} (${uDims(o.w, o.h)})`;
-  const said = res.ok ? `${who} goes through ${door} carried ${way}, with ${room}.` : `${who} doesn’t go through ${door}: the best way round, ${way}, is ${room}.`;
+  const said = res.ok ? `${who} goes through ${door} carried ${way}, with ${room}.${guessed && ` ${guessed}`}` : `${who} doesn’t go through ${door}: the best way round, ${way}, is ${room}.${guessed && ` ${guessed}`}`;
   return { results, card: { kind: 'pass', ok: res.ok, piece: pc, opening: { ...o, room: r && r.id, label: what }, way, room, note }, said };   // the note is on the card
 }
 /* What a find looked for, in words: its role or kind, colour, price and words. */
@@ -504,21 +687,25 @@ function askSpace(ctx, sp) {
   }
   return { space, spaceSaid, runs, short, limit: designLimit(limit) };
 }
+/* What a search of the catalogue gives (findProducts, q), and whether by meaning: when no product has the words, those nearest them. */
+async function askProducts(pool, q) {
+  const res = findProducts(pool, q);
+  if (!q.words || res.matched) return { res, byMeaning: false };
+  const role = q.role && FIND_ROLES.find(x => x.id === q.role), what = role ? role.name : q.kind ? kindName(q.kind) : '';
+  const among = meaningHits(pool, await meaningSearch(`${q.words} ${what}`.slice(0, SEARCH_MAX))).map(([p]) => p);
+  const alt = among.length ? findProducts(pool, { ...q, words: '', among }) : null;
+  return alt && alt.matched ? { res: alt, byMeaning: true } : { res, byMeaning: false };
+}
 /* A find (findProducts on the words as the search boxes match them). When no product has the words (another language, a word the
    shop doesn't use: "oak" for IKEA España's "roble"), the products nearest them in meaning, with what's looked for (the site's
    search, meaningSearch: no AI credit, and answered from the session's or CloudFront's copy when asked before), go through the same
    role, colour, price, shop and space; offline, or with search off, nothing found is nothing found. */
 async function askFind(ctx, a) {
+  if (ctx.carried) { ctx.found = []; ctx.carried = false; }                // this message's own numbers, as its card has them, from 1
   const L = (m) => uLen(m, 'in'), { space, spaceSaid, runs } = askSpace(ctx, a.space), pool = allProducts();
   const q = { role: a.role, kind: a.kind, words: a.words, colour: a.colour, maxPrice: a.maxPrice, shop: a.shop, mattress: a.mattress,
     space, spaces: runs && runs.map(x => ({ w: x.u1 - x.u0, d: x.dMax, h: x.hMax, wall: true })), sort: a.sort || (space ? 'fills' : undefined), n: a.n || 6 };
-  let res = findProducts(pool, q), byMeaning = false;
-  if (a.words && !res.matched) {
-    const role = a.role && FIND_ROLES.find(x => x.id === a.role), what = role ? role.name : a.kind ? kindName(a.kind) : '';
-    const among = meaningHits(pool, await meaningSearch(`${a.words} ${what}`.slice(0, SEARCH_MAX))).map(([p]) => p);
-    const alt = among.length ? findProducts(pool, { ...q, words: '', among }) : null;
-    if (alt && alt.matched) { res = alt; byMeaning = true; }
-  }
+  const { res, byMeaning } = await askProducts(pool, q);
   // where along the wall a piece goes, when the stretch has parts: the part it was measured in
   const along = (x) => (runs && runs.length > 1 ? { along: `${L(runs[x.box].u0)} to ${L(runs[x.box].u1)} from the wall’s left end` } : {});
   const base = ctx.found.length;
@@ -533,7 +720,7 @@ async function askFind(ctx, a) {
   // Kobo's own line stands in for a reply that didn't come, over the card that lists them: how many, and the nearest miss when none fit
   const said = res.items.length
     ? `${askFor(a)}${space ? ` for ${spaceSaid}` : ''}: ${byMeaning ? 'no product has those words; by what they mean, ' : ''}${res.total} ${space ? 'fit' : 'found'}${res.total > res.items.length ? `, the first ${res.items.length} below` : ', below'}.`
-    : `Nothing in the catalogue that’s ${askFor(a).toLowerCase()}${space ? ` fits ${spaceSaid}` : ' was found'}.${res.near.length ? ` The nearest, ${res.near[0].p.name}, is ${over(res.near[0].over)}.` : ''}`;
+    : `Nothing in the catalogue${space ? ` fits ${spaceSaid}` : ' matches'} (I looked for: ${askFor(a)}).${res.near.length ? ` The nearest, ${res.near[0].p.name}, is ${over(res.near[0].over)}.` : ''}`;
   return { results, card: { kind: 'find', base, items: res.items.map(x => ({ ...x, run: runs ? runs[x.box] : null })), near: res.near, space: a.space || null, total: res.total,
     ...(byMeaning ? { meaning: true } : {}) }, said };
 }
@@ -583,11 +770,15 @@ function decorFinish(f, top, c) {
   const hex = (v) => (v === undefined || v === null ? undefined : typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : c.drop());
   const out = { is: c.oneOf(f.is, DECOR_IS), colour: hex(f.colour), colour2: hex(f.colour2), paint: c.text(f.paint, 80),
     pattern: c.oneOf(f.pattern, Object.keys(PATTERNS)), frames: c.oneOf(f.frames, FRAME_STYLES.map(x => x[0])) };
+  // a patterned wallpaper while none is for sale: Kobo's own pattern, said so
+  if (out.is === 'wallpaper' && out.pattern && !decorLists().paper.length) { out.is = 'pattern'; out.unsold = true; }
   if (!out.is) out.is = out.pattern ? 'pattern' : out.colour || out.paint ? 'paint' : undefined;
   if (top) {
     const at = c.numIn(f.at, imperial() ? 8 : 20, imperial() ? 118 : 300);
     if (at !== undefined) out.at = askMetres(at);
     if (f.below === 'none') out.below = 'none'; else if (f.below !== undefined) out.below = decorFinish(f.below, false, c) || undefined;
+    // panelling goes under a rail and paint over it: the two the wrong way round, each colour where it was given
+    if (out.is === 'panelling' && out.below && out.below.is === 'paint') { out.is = 'paint'; out.below.is = 'panelling'; if (out.frames) { out.below.frames = out.frames; delete out.frames; } }
   }
   for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
   return out.is || out.below || out.at !== undefined ? out : null;
@@ -624,6 +815,8 @@ function decorPut(f, spec) {
   if (want) { f.color = want; f.paint = null; }
   return { is: spec.is, asked: want, got: f.color, close: true, ...(spec.paint ? { unknown: spec.paint } : {}) };
 }
+/* Wallpaper asked for while none is for sale (decorFinish): said once, over what was done. */
+const decorNote = (a, text) => { const s = JSON.stringify(a.looks); return s.includes('"unsold":true') || (/wallpaper|papel pintado|paper pintat|empapel|empaper/.test(searchText(text)) && s.includes('"is":"pattern"') && !decorLists().paper.length) ? { note: 'I don’t sell wallpaper yet, so this is one of my patterns in its place: tell them' } : {}; };
 /* A wall decorated: a lower part below a rail when the finish has one ("none": one finish top to bottom; a split wall given none
    keeps its lower part), the rail's height when given, each part's finish and mouldings (those on that part replaced by new ones,
    linked, as Add mouldings does). rail: the look's rail style, or 'none'. Returns its rows, top part first. */
@@ -695,7 +888,7 @@ function askDecorate(ctx, a) {
     const total = decorTotal(h, null);
     ctx.apply('this');
     const look = { id: h.look || null, name: a.looks[0].name || '', rows, total, change: total - before, priced: total > 0 || before > 0 };
-    return { results: { act: 'decorate', into: 'this', changed: decorSaid(rows), ...decorCost(look) },
+    return { results: { act: 'decorate', into: 'this', ...decorNote(a, ctx.text), changed: decorSaid(rows), ...decorCost(look) },
       card: { kind: 'look', into: 'this', looks: [look] }, said: `Done.${rows.some(x => x.name) ? ` ${decorLine(rows)}.` : ''} Undo takes it back.` };
   }
   let base = from, full = false;
@@ -721,7 +914,7 @@ function askDecorate(ctx, a) {
   if (!made.length && full) return { results: { act: 'decorate', error: `The home already has ${MAX_LOOKS} looks, the most it can have: the person must delete one first`, ...unchanged }, card: null, said: fullSaid };
   if (!made.length) return { results: { act: 'decorate', error: 'Nothing changed', ...unchanged }, card: null, said: `Nothing changed${decorWhy(same.flatMap(s => s.rows))}.` };
   const names = made.map(m => m.name);
-  return { results: { act: 'decorate', into: 'new', open: names[0], looks: made.map(m => ({ name: m.name, changed: decorSaid(m.rows), ...decorCost(m) })), ...unchanged,
+  return { results: { act: 'decorate', into: 'new', ...decorNote(a, ctx.text), open: names[0], looks: made.map(m => ({ name: m.name, changed: decorSaid(m.rows), ...decorCost(m) })), ...unchanged,
     ...(full ? { error: `Only ${made.length} made: the home has ${MAX_LOOKS} looks now, the most it can have` } : {}) },
     card: { kind: 'look', into: 'new', base, looks: made },
     said: `${made.length > 1 ? `I made ${made.length} looks: ${andList(names)}. You’re looking at ${names[0]}.` : `I made a new look, ${names[0]}, and opened it.`}${full ? ` ${fullSaid}` : ''}` };
@@ -759,28 +952,32 @@ function furnishAsked(pc) {
   return [pc.size || '', pc.colour ? askColour(pc.colour) : '', furnishNoun(pc.role), pc.sleeps === 2 ? 'for two' : pc.sleeps === 1 ? 'for one' : '',
     pc.maxPrice ? `up to ${euro(pc.maxPrice)}` : ''].filter(Boolean).join(' ');
 }
-/* Where a placed piece went (furnishRoom's how), in words: "against the back wall", "beside the bed", "at the desk". */
+/* Where a placed piece went (furnishRoom's how), in words: "against the back wall", "beside the bed", "at the desk", "where the old
+   one stood, against the back wall", "against the left wall: no room for it where the old one stood". */
 function furnishWhere(y) {
   const w = y.how || { kind: 'wall', wall: y.wall };
+  if (w.moved) return `${furnishWhere({ ...y, how: { ...w, moved: false } })}: no room for it where the old one stood`;
+  if (w.kind === 'was') return `where the old one stood${w.wall ? `, against the ${WALL_NAMES[w.wall].toLowerCase()}` : ''}`;
   if (w.kind === 'wall') return `against the ${WALL_NAMES[w.wall].toLowerCase()}`;
   if (w.kind === 'under') return !w.role ? 'in the middle of the room' : ['sofa', 'sofa-bed'].includes(w.role) ? `in front of the ${furnishNoun(w.role)}` : `under the ${furnishNoun(w.role)}`;
   if (w.kind === 'front' && FURNISH_SEATS.has(y.role)) return `at the ${furnishNoun(w.role)}`;
   return `${FURNISH_HOW[w.kind]} the ${furnishNoun(w.role)}`;
 }
-/* Why a piece wasn't placed, with Kobo's numbers (furnishRoom's missed). */
+/* Why a piece wasn't placed, with Kobo's numbers (furnishRoom's missed; name: the one piece it was, when it's not any of its role). */
 function furnishWhyText(m, pc) {
   const L = (v) => uLen(v, 'in'), what = furnishNoun(m.role), n = m.need;
   if (m.why === 'with') return `the ${m.withRole ? furnishNoun(m.withRole) : 'piece'} it goes ${FURNISH_HOW[m.rel] || 'with'} wasn’t placed`;
   if (m.why === 'none') return pc && pc.make ? `I can’t make one that passes my own checks in this room` : `the catalogue has no ${furnishAsked(pc)}`;
+  if (m.why === 'other') return pc.size === 'small' || pc.size === 'large' ? `the catalogue has no ${pc.size === 'small' ? 'smaller' : 'bigger'} ${furnishAsked({ ...pc, size: undefined })} than the one there` : `the catalogue has no other ${furnishAsked(pc)}`;
   if (m.why === 'tall') return `every ${furnishAsked(pc)} in the catalogue is taller than the room`;
   if (m.why === 'way') return 'every place it fits would block the way from the door to something else';
-  const size = n ? `the smallest ${what} is ${L(n.w)} wide and ${L(n.d)} deep${m.front ? `, and needs ${L(m.front)} clear in front to be used` : ''}` : '';
+  const nowhere = m.name ? '' : 'it fits nowhere: ', size = n ? `${m.name || `the smallest ${what}`} is ${L(n.w)} wide and ${L(n.d)} deep${m.front ? `, and needs ${L(m.front)} clear in front to be used` : ''}` : '';
   if (m.why === 'others') return `left out so the rest would fit${size ? `: ${size}` : ''}`;
   if (m.rel) return `no room ${FURNISH_HOW[m.rel]} the ${m.withRole ? furnishNoun(m.withRole) : 'piece'}${size ? `: ${size}` : ''}`;
   if (m.role === 'rug') return `no room for it clear of the doors${size ? `: ${size}` : ''}`;
   if (!n) return 'it fits nowhere';
   if (m.longest !== null && m.longest !== undefined && m.longest >= n.w - FIT_E) return 'where it would fit, it would stand in front of a window, in another piece’s room or in the way to it';
-  return m.longest !== null && m.longest !== undefined ? `it fits nowhere: the longest stretch of free wall with room enough in front of it is ${L(m.longest)} long; ${size}` : `it fits nowhere: no stretch of free wall has room enough in front of it; ${size}`;
+  return m.longest !== null && m.longest !== undefined ? `${nowhere}the longest stretch of free wall with room enough in front of it is ${L(m.longest)} long; ${size}` : `${nowhere}no stretch of free wall has room enough in front of it; ${size}`;
 }
 const furnishCheckText = (c) => (c.code === 'bed-side' ? 'the double bed has one side to get in by, not two'
   : `no way ${uLen(WALKWAY, 'in')} wide leads to the window in the ${WALL_NAMES[c.o.wall].toLowerCase()}`);
@@ -816,7 +1013,8 @@ function askFurnish(ctx, a) {
     const l = addLook(h, L.name || '');
     if (!l) { full = true; break; }
     if (!base) base = h.looks[0].id;
-    const res = furnishLook(h, L.rooms, pool, { budget: L.budget, spend: a.spend, avoid }), rooms = [];
+    // one look asked for: a piece that replaces another goes where it stood; several ideas each find their own layout
+    const res = furnishLook(h, L.rooms, pool, { budget: L.budget, spend: a.spend, avoid, inPlace: a.looks.length === 1 }), rooms = [];
     res.rooms.forEach((x, i) => {
       const r = x && askRoom(h, L.rooms[i].room);
       if (!r) return;
@@ -843,7 +1041,10 @@ function askFurnish(ctx, a) {
       : !made.length ? { error: 'Nothing could be placed' } : {}) });
   let results = build(false);
   if (askBytes([results]) > MAX_RESULTS - 1024) results = build(true);
-  if (!made.length) return { results, card: null, said: full ? fullSaid : 'Nothing I looked for could be placed in the room as it is.' };
+  if (!made.length) {
+    const why = [...new Set(none.flatMap(x => x.rooms.flatMap(q => q.x.missed.map(m => furnishWhyText(m, q.pieces[m.pi])))))];
+    return { results, card: null, said: full ? fullSaid : why.length === 1 ? `I left the room as it was: ${why[0]}.` : 'Nothing I looked for could be placed in the room as it is.' };
+  }
   const names = made.map(m => m.name), n = made[0].rooms.reduce((t, q) => t + q.x.placed.length, 0);
   const left = made[0].rooms.reduce((t, q) => t + q.x.missed.length, 0), where = andList(made[0].rooms.map(q => q.r.name));
   return { results,
@@ -853,7 +1054,316 @@ function askFurnish(ctx, a) {
     said: made.length > 1 ? `I made ${made.length} looks: ${andList(names)}. You’re looking at ${names[0]}.${full ? ` ${fullSaid}` : ''}`
       : `I furnished ${where} in a new look, ${names[0]}, and opened it: ${plural(n, 'piece', 'pieces')} in${left ? `, ${left} I couldn’t place` : ''}.${full ? ` ${fullSaid}` : ''}` };
 }
-const ASK_RUN = { sum: askSum, pass: askPass, find: askFind, design: askDesign, decorate: askDecorate, furnish: askFurnish };
+/* ---------- Add ----------
+   One piece put in the look that's open, where the person says (furnishAdd, furnish.js), everything else staying as it is; Undo takes
+   it back. What it may be: a piece already there, moved; a product by its number, never swapped for another; a piece they own (one of
+   Kobo's basics, plain, at its size); one like a piece, a product or a name (productsLike), or like the one it takes the place of, with
+   `but` the way it must differ; else any of a role or with the words. */
+// one way only: wider is wider, never the same width and deeper
+const ADD_WAYS = { wider: ['w', 1], narrower: ['w', -1], deeper: ['d', 1], shallower: ['d', -1], taller: ['h', 1], lower: ['h', -1] };
+const ADD_BUT = ['cheaper', 'smaller', 'bigger', 'other', ...Object.keys(ADD_WAYS)], ADD_SIDES = ['left', 'right', 'middle', 'front', 'facing'];
+/* The basic a piece they own is drawn as, by its role (the rest: the chest of drawers). */
+const ADD_OWN = { sofa: 'sofa3', 'sofa-bed': 'sofa3', armchair: 'armchair', bed: 'bed160', 'day-bed': 'bed90', cot: 'cot', wardrobe: 'wardrobe', bedside: 'night', bookcase: 'bookcase',
+  'toy-storage': 'bookcase', 'display-cabinet': 'bookcase', desk: 'desk', 'dressing-table': 'desk', table: 'dining', 'coffee-table': 'dining', 'side-table': 'dining', chair: 'chair',
+  'desk-chair': 'chair', lamp: 'lamp', rug: 'rug', plant: 'plant', box: 'box' };
+/* A piece they own: its role's basic at the sizes given; a size they didn't give is the middle one of the catalogue's products of that
+   role (a double bed's or a single's, by its width or how many it sleeps; assumed: which ones, for Kobo to say). */
+function addOwn(pool, role, want = {}, under = 0) {
+  const two = want.w ? want.w >= 1.35 : want.sleeps ? want.sleeps === 2 : null, b = basic(role === 'bed' && two === false ? 'bed90' : ADD_OWN[role] || 'dresser');
+  const all = pool.filter(p => pieceRole(p) === role && !furnishHung(p) && (role !== 'bed' || two === null || furnishDouble(p) === two));
+  const middle = (k) => { const v = all.map(p => p[k]).sort((x, y) => x - y); return v.length ? v[Math.floor((v.length - 1) / 2)] : b[k]; }, size = Object.fromEntries(['w', 'd', 'h'].map(k => [k, want[k] || middle(k)]));
+  if (!want.h && under >= 0.3 && size.h > under) size.h = Math.floor(under * 100 + 1e-6) / 100;
+  return { p: { ...b, name: furnishWhat(role), ...size }, assumed: ['w', 'd', 'h'].filter(k => !want[k] && !(role === 'rug' && k === 'h')) };
+}
+/* The products an add may put (lists, furnishAdd's: those much like what's asked for, then the rest) and only offer (alts), what it was
+   to be like (like), and what it asked for in words; or, with nothing to put, error. gone: the piece it takes the place of. */
+async function addProducts(a, r, gone) {
+  const pool = allProducts(), same = (p, q) => furnishId(p) === furnishId(q), lists = (all, near) => [all.filter(near), all.filter(x => !near(x))].map(l => l.map(x => x.p)).filter(l => l.length);
+  if (a.product) return { lists: [[a.product]], alts: productsLike(pool, a.product).map(x => x.p).filter(p => !furnishHung(p)), exact: true };
+  if (a.mine) { const o = a.at.to.at === 'opening' && a.at.to.o, own = addOwn(pool, a.role, a.want, o && o.kind === 'window' ? o.y : 0); return { lists: [[own.p]], assumed: own.assumed, exact: true }; }
+  const q = { role: a.role, words: a.words, colour: a.colour, maxPrice: a.maxPrice, shop: a.shop }, asked = [a.colour ? askColour(a.colour) : '', a.words ? `“${a.words}”` : a.role ? furnishNoun(a.role) : 'piece', a.shop ? `from ${a.shop}` : '', a.maxPrice ? `up to ${euro(a.maxPrice)}` : ''].filter(Boolean).join(' ');
+  let like = a.like && !a.like.words ? a.like : null, lost = '';
+  if (a.like && a.like.words) {
+    const { res, byMeaning } = await askProducts(pool, { role: a.role, words: a.like.words, all: true });
+    if (!res.items.length) return { error: `the catalogue has nothing called “${a.like.words}”` };
+    like = res.items[0].p; if (byMeaning) lost = `the catalogue has no “${a.like.words}”: this is the nearest to it by what it is, so say so`;
+  }
+  if (!like && gone && !a.words && (!a.role || a.role === (pieceRole(gone.p) || gone.p.kind))) like = gone.p;
+  // the piece going is never put back, nor the one it must differ from; nothing that hangs, unless that's what they asked for
+  const but = a.but && like, priced = like && typeof like.price === 'number', keep = (p) => (!gone || !same(p, gone.p)) && (!furnishHung(p) || !!a.words || (!!like && furnishHung(like))) && (!but || (!same(p, like)
+    && (a.but === 'cheaper' ? typeof p.price === 'number' && (!priced || p.price < like.price - 0.005) : a.but === 'smaller' ? furnishLess(p, like) : a.but === 'bigger' ? furnishLess(like, p) : hasKey(ADD_WAYS, a.but) ? (p[ADD_WAYS[a.but][0]] - like[ADD_WAYS[a.but][0]]) * ADD_WAYS[a.but][1] >= FURNISH_STEP - 1e-9 : true)));
+  const wide = a.want ? (p) => ['w', 'd', 'h'].reduce((t, k) => t + (a.want[k] ? Math.abs(p[k] - a.want[k]) / a.want[k] : 0), 0) : null;
+  if (like) {
+    const all = productsLike(pool, like, { ...q, role: a.role || undefined }).filter(x => keep(x.p));
+    if (wide) all.sort((x, y) => wide(x.p) - wide(y.p));
+    // the cheapest of those much like one that has no price to be cheaper than
+    const cheap = a.but === 'cheaper' && !priced;
+    if (cheap) all.sort((x, y) => (x.k > LIKE_ENOUGH) - (y.k > LIKE_ENOUGH) || x.p.price - y.p.price);
+    if (!all.length) return { error: `the catalogue has no ${[a.but === 'other' ? 'other' : a.but || '', a.colour ? askColour(a.colour) : '', furnishNoun(a.role || pieceRole(like) || like.kind)].filter(Boolean).join(' ')}${a.but && a.but !== 'other' ? ` than ${like.name}` : ''}${a.maxPrice ? ` up to ${euro(a.maxPrice)}` : ''}` };
+    return { lists: lists(all, x => (wide ? wide(x.p) <= 0.15 : x.k <= LIKE_ENOUGH)), like, named: true, ...(cheap ? { note: `${like.name} has no price in Kobo: this is the cheapest much like it` } : lost ? { note: lost } : {}) };
+  }
+  const found = a.words ? (await askProducts(pool, { ...q, all: true })).res.items.map(x => x.p)
+    : furnishList(pool, { role: a.role, colour: a.colour, maxPrice: a.maxPrice, size: a.want ? undefined : a.size }, r).filter(p => !a.shop || searchText(p.shop).includes(searchText(a.shop)));
+  const all = found.filter(keep).map(p => ({ p }));
+  if (!all.length) return { error: `the catalogue has no ${asked}` };
+  if (wide) all.sort((x, y) => wide(x.p) - wide(y.p));
+  return { lists: wide ? lists(all, x => wide(x.p) <= 0.15) : [all.map(x => x.p)], named: !!(a.words || a.want) };
+}
+/* An add's words: a product as the model and the chat name it; what's tight where it stands; why one can't stand there (furnishNo). */
+const addSaid = (p) => `${String(p.name).slice(0, 60)}${p.shop && p.shop !== 'Kobo basics' ? ` (${p.shop})` : ''}, ${uDims(p.w, p.d, p.h)}, ${typeof p.price === 'number' ? euro(p.price) : 'no price'}`;
+/* A piece as a sentence names it: one of theirs by what it is ("the bed"; at its start, "The bed"), a product by its name. */
+const addPiece = (p, first = false) => { const role = pieceRole(p); return role && p.name === furnishWhat(role) ? `${first ? 'The' : 'the'} ${furnishNoun(role)}` : p.name; };
+function addTightText(t) {
+  const L = (v) => uLen(v, 'in'), named = (x) => (x === 'it' ? x : x ? addPiece(x.p) : 'the other door');
+  if (t.code === 'front') return `it has ${L(t.gap)} clear in front, and needs ${L(t.need)} to be used`;
+  if (t.code === 'side') return `neither side of it has the ${L(t.need)} it takes to get in`;
+  if (t.code === 'other') return `it takes room that ${addPiece(t.e.it.p)} needs in front of it or beside it`;
+  return `no way ${L(WALKWAY)} wide leads from the door to ${andList([...new Set(t.to.map(named))])}`;
+}
+function addNoText(no, p) {
+  const L = (v) => uLen(v, 'in');
+  if (!no) return 'there’s no room for it there';
+  if (no.need) return furnishWhyText({ ...no, role: pieceRole(p) || p.kind, why: 'room', name: addPiece(p) });
+  if (no.taller) return `it’s ${L(no.taller)} taller than the room`;
+  if (no.free) return `it’s ${['w', 'd', 'h'].filter(k => no.over[k] > FIT_E).map(k => `${L(no.over[k])} too ${{ w: 'wide', d: 'deep', h: 'tall' }[k]}`).join(' and ')} for what’s free there: ${L(no.free.w)} wide, ${L(no.free.d)} deep and ${L(no.free.h)} high`;
+  if (no.on) {
+    const hides = no.on.filter(x => x.on === 'window' || x.on === 'radiator').map(x => `a ${x.on}`), on = no.on.filter(x => x.on === 'piece').map(x => addPiece(x.item.p));
+    const alike = (s) => { const n = on.filter(x => x === s).length - 1; return n ? ` and ${n === 1 ? 'another' : `${n} others`} like it` : ''; };
+    return `it would stand ${andList([...[...new Set(on)].map(s => `on ${s}${alike(s)}`), ...(no.on.some(x => x.on === 'door') ? ['in a door’s swing'] : []), ...(hides.length ? [`in front of ${andList(hides)}`] : [])])}`;
+  }
+  return [no.off > SPOT_THERE ? `the nearest it can stand is ${L(no.off)} from there` : '', ...no.tight.map(addTightText)].filter(Boolean).join(', and ') || 'another fits there better';
+}
+/* Where it went, in words: the wall its back is to, and how that sits with what was said. */
+function addWhere(r, to, x, old) {
+  const L = (v) => uLen(v, 'in'), wall = x.wall ? `against the ${WALL_NAMES[x.wall].toLowerCase()}` : x.p.kind === 'rug' ? 'on the floor' : 'out in the room', far = x.off > SPOT_THERE;
+  if (to.at === 'spot') return to.middle ? `${wall}, ${far ? `${L(x.off)} from` : 'in'} the middle of the room` : `${wall}, ${far ? `${L(x.off)} from` : 'at'} the spot picked`;
+  if (to.at === 'wall') return `${wall}${to.side ? (to.side === 'middle' ? `, ${far ? `${L(x.off)} from` : 'in'} its middle` : `, ${far ? `${L(x.off)} from` : 'at'} its ${to.side} end`) : ''}`;
+  if (to.at === 'run') return `${wall}, in the free stretch there`;
+  if (to.at === 'space') return 'in the space marked';
+  if (to.at === 'stood') return `${wall}, ${far ? `${L(x.off)} from where` : 'where'} ${old ? addPiece(old.p) : 'the old one'} stood`;
+  if (to.at === 'opening') {
+    const o = to.o, what = OP_KINDS[o.kind].toLowerCase(), left = x.u1 <= o.off + FIT_E, right = x.u0 >= o.off + o.w - FIT_E;
+    return `${wall}, ${left ? 'left of' : right ? 'right of' : 'under'} the ${what}${far ? `, ${L(x.off)} from it` : ''}`;
+  }
+  if (to.at === 'piece') {
+    const it = r.items.find(i => i.id === to.item), n = it ? addPiece(it.p) : 'it';
+    return x.p.kind === 'rug' ? `on the floor at ${n}` : `${{ at: 'at', front: 'in front of', facing: 'facing', beside: 'beside' }[x.how] || `${x.how} of`} ${n}${far ? `, ${L(x.off)} from there` : ''}${x.wall ? `, ${wall}` : ''}`;
+  }
+  return x.with ? `${x.with.kind === 'front' && FURNISH_SEATS.has(pieceRole(x.p)) ? 'at' : FURNISH_HOW[x.with.kind]} the ${furnishNoun(x.with.role)}` : wall;
+}
+/* What's tight where it stands, and the windows it's in the way of, in words. */
+const addTight = (x) => [...x.tight.map(addTightText), ...x.win.map(o => furnishCheckText({ code: 'window', o }))];
+/* Another of the products a card says would fit there (its others), put in the place of the one that went in, or where it was asked for
+   when none did: the card as it is then, or null when it can't be any more (Undo, another look, something moved in the way). */
+function addSwap(h, c, p) {
+  const r = askRoom(h, c.room), id = c.item || c.instead, was = (id && r && r.items.find(i => i.id === id)) || null;
+  if (!r || (id && !was) || (was && was.locked)) return null;
+  const { put: x } = furnishAdd(h, r, [[p]], c.to, was ? was.id : null);
+  if (!x) return null;
+  const gone = c.gone || (was && !c.item ? was.p.name : null), where = addWhere(r, c.to, x, gone && { p: { name: gone } }), it = { id: newId('i'), x: x.x, z: x.z, rot: x.rot, p: cleanProduct(p) };
+  r.items = [...r.items.filter(i => i !== was && !(c.to.at === 'space' && i.id === c.to.item)), it];
+  return { ...c, p, item: it.id, instead: null, others: [...c.others.filter(q => furnishId(q) !== furnishId(p)), ...(c.item ? [c.p] : [])], where, why: '', near: '', tight: addTight(x), assumed: [], gone, other: null };
+}
+async function askAdd(ctx, a) {
+  const h = ctx.h, r = askRoom(h, a.at.room), L = (v) => uLen(v, 'in'), old = a.move || a.instead, from = old && askRoom(h, old.room), was = from && from.items.find(i => i.id === old.item);
+  const stop = (error, said) => ({ results: { act: 'add', error }, card: null, said: said || `I left the room as it was: ${error}.` });
+  if (!r || (old && !was)) return stop('that isn’t in the home any more');
+  if (was && was.locked) return stop(`${addPiece(was.p, true)} is locked in place: the person must untick Lock in place in its panel first`, `${addPiece(was.p, true)} is locked in place. Untick Lock in place in its panel, then ask me again.`);
+  if (a.like && a.like.item) { const it = (askRoom(h, a.like.room) || { items: [] }).items.find(i => i.id === a.like.item); if (!it) return stop('the piece it’s to be like isn’t in the home any more'); a = { ...a, like: it.p }; }
+  const to = a.at.to; let what = a.move ? { lists: [[was.p]], exact: true } : await addProducts(a, r, was), sold = null;
+  // "would a 2 m one fit?" is about 2 m: that size is tried, not the nearest one sold, which may be narrower
+  if (a.try && a.want && !a.move && !a.mine && !a.product) {
+    const near = what.error ? null : what.lists[0][0], role = a.role || (near && pieceRole(near));
+    if (role) { const own = addOwn(allProducts(), role, a.want); sold = near; what = { lists: [[own.p]], assumed: own.assumed, exact: true }; }
+  }
+  if (what.error) return stop(what.error);
+  const res = furnishAdd(h, r, what.lists, to, was && from === r ? was.id : null, what.alts), first = what.lists[0][0], x = res.put;
+  const others = res.others.map(o => o.p), no = res.no || !x ? addNoText(res.no, first) : '';
+  const card = { kind: 'add', room: r.id, roomName: r.name, to, here: !!a.here && to.at !== 'stood', others, moved: !!a.move, tight: [], assumed: [], gone: null, other: null };
+  if (!x) {
+    const near = res.near && res.near.off > SPOT_THERE ? `${L(res.near.off)} from there${res.near.wall ? `, against the ${WALL_NAMES[res.near.wall].toLowerCase()}` : ''}` : '';
+    return { results: { act: 'add', error: `${a.try ? 'It wouldn’t fit' : 'Nothing went in'}: ${to.at === 'room' ? 'it fits nowhere in the room' : 'it can’t stand there'}`, piece: addSaid(first), why: no, ...(sold ? { nearest_sold: addSaid(sold) } : {}), ...(near ? { nearest_it_could: near } : {}), ...(others.length ? { would_fit_there: others.map(addSaid) } : {}) },
+      card: { ...card, p: first, item: null, instead: was ? was.id : null, why: no, near }, said: `${addPiece(first, true)} ${to.at === 'room' ? 'doesn’t fit' : 'can’t go there'}: ${no}.${near ? ` The nearest it could stand is ${near}.` : ''}${others.length ? ` ${others[0].name} would fit there.` : ''}` };
+  }
+  // asked only whether it would fit: worked out, and nothing changed
+  if (a.try) {
+    const place = addWhere(r, to, x, was), tight = addTight(x), assumed = (what.assumed || []).map(k => `${L(x.p[k])} ${{ w: 'wide', d: 'deep', h: 'high' }[k]}`);
+    return { results: { act: 'add', would_fit: addSaid(x.p), where: place, ...(tight.length ? { tight } : {}), ...(assumed.length ? { assumed: `${assumed.join(', ')}: the person didn’t say` } : {}), ...(sold ? { nearest_sold: addSaid(sold) } : {}), changed: 'nothing: you can offer to put it in' }, card: null, said: `${addPiece(x.p, true)} would fit: ${place}.${tight.length ? ` Worth knowing: ${tight.join('; ')}.` : ''}` };
+  }
+  // the look open changes: what it takes the place of goes (a space it fills too), a piece moved keeps itself
+  const where = addWhere(r, to, x, a.move ? null : was), it = a.move ? was : { id: newId('i'), x: 0, z: 0, rot: 0, p: cleanProduct(x.p) };
+  if (was) from.items = from.items.filter(i => i !== was);
+  if (to.at === 'space') r.items = r.items.filter(i => i.id !== to.item);
+  r.items = [...r.items, Object.assign(it, { x: x.x, z: x.z, rot: x.rot })];
+  ctx.apply('this');
+  const tight = addTight(x);
+  const assumed = (what.assumed || []).map(k => `${L(x.p[k])} ${{ w: 'wide', d: 'deep', h: 'high' }[k]}`), other = x.p !== first && what.named ? `${addSaid(first)}: ${no || 'another fits there better'}` : '';
+  return { results: { act: 'add', [a.move ? 'moved' : 'put']: addSaid(x.p), room: r.name, where, ...(x.wall && x.p.kind !== 'rug' ? { faces: `the ${WALL_NAMES[ACROSS[x.wall]].toLowerCase()}` } : {}), ...(was && !a.move ? { taken_out: was.p.name } : {}), ...(tight.length ? { tight } : {}), ...(assumed.length ? { assumed: `${assumed.join(', ')}: the person didn’t say` } : {}),
+      ...(what.note ? { note: what.note } : {}), ...(other ? { the_closest_couldn_t: other } : {}), ...(others.length ? { would_fit_there_too: others.map(addSaid) } : {}) },
+    card: { ...card, p: x.p, item: it.id, instead: null, where, tight, assumed, gone: was && !a.move ? was.p.name : null, other: other ? { p: first, why: no } : null },
+    said: `${addPiece(x.p, true)} is ${a.move ? 'there now' : 'in'}${was && !a.move ? `, in place of ${addPiece(was.p)}` : ''}: ${where}.${tight.length ? ` Worth knowing: ${tight.join('; ')}.` : ''} Undo takes it back.` };
+}
+/* ---------- Room ----------
+   A room of theirs drawn as they say it is, or one here put right: its size, its windows, doors and radiators (roomOps, app-data.js),
+   where it sits beside another, and what they own there, drawn plain at its size (addOwn). What they didn't say is Kobo's guess, and
+   the results, the card and Kobo's own line name each. Undo takes it back. */
+const ROOM_PIECES = 8;
+const roomSizeText = (r) => `${uLen(r.w, 'in')} × ${uLen(r.l, 'in')}, ${uLen(r.h, 'in')} high`;
+/* What a room put right was and is now, in words: FACTS have only what it is, and the model took that for how it always was. */
+function roomChanges(was, r, L) {
+  const ends = { left: ['front', 'back'], right: ['back', 'front'], back: ['left', 'right'], front: ['right', 'left'] }, long = (o) => (['left', 'right'].includes(o.wall) ? r.l : r.w);
+  const at = (o) => `${L(o.w)} wide, ${L(o.h)} high, on the ${WALL_NAMES[o.wall].toLowerCase()}, ${L(o.off)} from the ${ends[o.wall][0]} wall and ${L(Math.max(0, long(o) - o.off - o.w))} from the ${ends[o.wall][1]} wall${o.kind === 'door' ? '' : `, ${L(o.y)} from the floor`}`, what = (o) => OP_KINDS[o.kind].toLowerCase();
+  return [...(was.name !== r.name ? [`its name, from ${was.name} to ${r.name}`] : []), ...[['w', 'width'], ['l', 'length'], ['h', 'ceiling']].filter(([k]) => Math.abs(was[k] - r[k]) > 0.001).map(([k, n]) => `its ${n}, from ${L(was[k])} to ${L(r[k])}`),
+    ...r.openings.map(o => { const b = was.openings.find(x => x.id === o.id); return !b ? `a ${what(o)} added: ${at(o)}` : at(b) !== at(o) ? `the ${what(o)} that was there: from ${at(b)}, to ${at(o)}` : ''; }).filter(Boolean),
+    ...was.openings.filter(b => !r.openings.some(o => o.id === b.id)).map(b => `a ${what(b)} taken out of the ${WALL_NAMES[b.wall].toLowerCase()}`)];
+}
+/* What's guessed of an opening, in words; every part of it, when nobody said there was one. */
+function roomGuessText(r, o, g) {
+  const L = (v) => uLen(v, 'in'), end = frameLen(r, o.wall) - o.off - o.w, what = OP_KINDS[o.kind].toLowerCase(), wall = WALL_NAMES[o.wall].toLowerCase();
+  const parts = [g.has('w') ? `${L(o.w)} wide` : '', g.has('h') ? `${L(o.h)} high` : '', g.has('y') && o.y > 0 ? `${L(o.y)} from the floor` : '',
+    g.has('place') || g.has('from') ? (Math.abs(end - o.off) < 0.01 ? 'in the middle of the wall' : end < o.off ? `${L(end)} from the wall’s right end` : `${L(o.off)} from the wall’s left end`) : ''].filter(Boolean);
+  return g.has('wall') ? [`a ${what} on the ${wall}`, ...parts].join(', ') : parts.length ? `the ${what} on the ${wall}: ${parts.join(', ')}` : '';
+}
+/* Why the openings can't be as said (roomOps' error), in words. */
+function roomOpsText(r, e, far = false) {
+  const L = (v) => uLen(v, 'in'), what = OP_KINDS[e.kind].toLowerCase(), wall = `the ${WALL_NAMES[e.wall].toLowerCase()}${far ? ` of ${r.name}` : ''}`, long = L(frameLen(r, e.wall));
+  return e.code === 'wide' ? `the ${what} is wider than ${wall}, which is ${long} long` : e.code === 'tall' ? `the ${what} doesn’t fit under the ceiling, ${L(r.h)} high`
+    : e.code === 'past' ? `the ${what} would end past the end of ${wall}: it’s ${long} long` : e.code === 'over' ? `the ${what} would be on the ${OP_KINDS[e.on.kind].toLowerCase()} on ${wall}` : `${wall} has no room left for the ${what}`;
+}
+/* A door or window another room keeps, changed from this one's side: its place there from its place here, seen from the other face. */
+function roomFarOp(h, r, keeper, x) {
+  const o = keeper.openings.find(v => v.id === x.id), s = o && sharedOpenings(h, r).find(v => v.id === x.id && v.from === keeper.id);
+  if (!s) return null;
+  // the two faces run opposite ways: a point u along this one is c - u along the keeper's; lo to hi is what the rooms share
+  const w = x.w ?? o.w, len = frameLen(r, s.wall), c = o.off + s.off + s.w, lo = Math.max(0, c - frameLen(keeper, o.wall)), hi = Math.min(len, c) - w;
+  const off = x.from !== undefined ? (x.side === 'right' ? len - x.from - w : x.from) : x.side ? { left: Math.min(lo + OP_END, hi), middle: (lo + hi) / 2, right: Math.max(hi - OP_END, lo) }[x.side] : s.off;
+  return { id: x.id, w: x.w, h: x.h, y: x.y, ...(x.w || x.side || x.from !== undefined ? { from: Math.round((c - off - w) * 1000) / 1000 } : {}) };
+}
+/* Where a piece stands once its room has another size (was: the size it had, { w, l }): as near a wall as before where it stood against
+   one, else where it was, from the middle of the room; inside the room either way. */
+function roomPieceAt(was, r, it) {
+  const turned = it.rot % 2, at = (v, half, from, to) => { const a = v - half + from / 2 < 0.05, b = from / 2 - v - half < 0.05; return a === b ? v : v + (a ? from - to : to - from) / 2; };
+  return clampItem(r, { ...it, x: at(it.x, (turned ? it.p.d : it.p.w) / 2, was.w, r.w), z: at(it.z, (turned ? it.p.w : it.p.d) / 2, was.l, r.l) });
+}
+/* The room behind a point of a wall of r's (u along it), or null. */
+function roomBehind(h, r, wall, u) {
+  const f = wallFrame(r, wall), x = f.x + f.ux * u - f.nx * 0.2, z = f.z + f.uz * u - f.nz * 0.2;
+  return h.rooms.find(q => q.id !== r.id && Math.abs(x - q.x) <= q.w / 2 && Math.abs(z - q.z) <= q.l / 2) || null;
+}
+/* The windows that look into another room, r's own and its neighbours' into it (a floor window is a way through, so not one):
+   { key (the window and its wall), wall, of (the room it's in), into }. */
+function roomLooks(h, r) {
+  const sees = (o) => o.kind === 'window' && !isWay(o), look = (o, of, into) => ({ key: `${o.id} ${o.wall}`, wall: o.wall, of, into });
+  return [...r.openings.filter(sees).map(o => look(o, r, roomBehind(h, r, o.wall, o.off + o.w / 2))).filter(x => x.into),
+    ...sharedOpenings(h, r).filter(sees).map(s => { const of = h.rooms.find(q => q.id === s.from); return look(of.openings.find(o => o.id === s.id), of, r); })];
+}
+/* Where a door w wide suits between two rooms side by side: how far along r's wall that faces o's (side), as near the middle of what
+   they share as it can be, where o has room for it to open (freeRuns) and r has no opening of its own (ops); null with nowhere for it. */
+function roomDoorAt(h, o, r, side, w, ops) {
+  const wall = FACING[side], f = wallFrame(r, wall), g = wallFrame(o, side), along = (u) => (g.x + g.ux * u - f.x) * f.ux + (g.z + g.uz * u - f.z) * f.uz;
+  const span = (a, b) => [Math.max(0, Math.min(along(a), along(b))), Math.min(f.len, Math.max(along(a), along(b)))], [s0, s1] = span(0, g.len), mid = (s0 + s1 - w) / 2, at = [];
+  for (const s of freeRuns(h, o, side)) {
+    if (s.hMax < Math.min(ROOM_OP_SIZES.door.h, o.h - 0.02) - FIT_E || s.dMax < w - FIT_E) continue;
+    let free = [span(s.u0, s.u1)];
+    for (const x of ops) if (x.wall === wall) free = free.flatMap(([a, b]) => [[a, Math.min(b, x.off - OP_END)], [Math.max(a, x.off + x.w + OP_END), b]]);
+    for (const [a, b] of free) if (b - a >= w - FIT_E) at.push(clamp(mid, a, b - w));
+  }
+  return at.length ? at.reduce((m, u) => (Math.abs(u - mid) < Math.abs(m - mid) ? u : m)) : null;
+}
+/* A new room (r, not in h yet) beside another (o), its openings as they said (list): on the side they said when there's room for it
+   there, else on the first of the best ones, where no window ends up looking into a room, the home's only way out isn't closed off
+   and a door leads from one to the other. What they didn't say goes by the side: a door goes between the two (one nobody gave,
+   unless o has one there), a window in a wall with no room behind. Moves r there. { side (null: past the home's edge), ops (roomOps'), shut (it has no door: no room for one) }. */
+function roomBeside(h, o, r, side, list) {
+  const outside = (home) => home.rooms.some(q => q.openings.some(x => x.kind === 'door' && !roomBehind(home, q, x.wall, x.off + x.w / 2))), out = outside(h);
+  const tries = [], look = (s) => {
+    const around = { ...h, rooms: [...h.rooms, r] }, others = sharedOpenings(around, r), open = WALL_IDS.find(w => !roomBehind(around, r, w, frameLen(r, w) / 2));
+    const said = roomOps(r, list.filter(x => x.wall), [], others), loose = (x) => x.kind === 'door' && !x.wall && !x.side && x.from === undefined;
+    if (said.error) return { side: s, x: r.x, z: r.z, ops: said, rank: 9 };
+    const between = (x) => { const u = s ? roomDoorAt(h, o, r, s, x.w || ROOM_OP_SIZES.door.w, said.openings) : Math.max(0, r.w - 1.2); return u === null ? null : { ...x, wish: s ? FACING[s] : 'front', near: u }; };
+    const all = (more) => roomOps(r, [...list.map(x => (x.kind === 'window' && !x.wall && open ? { ...x, wish: open } : (loose(x) && between(x)) || x)), ...more], [], others), ways = (y) => [...y.openings, ...others].filter(isWay);
+    let ops = all([]);
+    if (!ops.error && !ways(ops).length) { const door = between({ kind: 'door' }), more = door && all([door]); if (more && !more.error) ops = more; }
+    if (ops.error) return { side: s, x: r.x, z: r.z, ops, rank: 9 };
+    const q = { ...r, openings: ops.openings }, home = { ...h, rooms: [...h.rooms, q] }, leads = others.some(isWay) || q.openings.some(x => isWay(x) && roomBehind(home, q, x.wall, x.off + x.w / 2));
+    return { side: s, x: r.x, z: r.z, ops, shut: !ways(ops).length, rank: (roomLooks(home, q).length || (out && !outside(home)) ? 2 : 0) + (leads ? 0 : 1) };
+  };
+  for (const s of side ? [side, ...COPY_SIDES.filter(x => x !== side)] : COPY_SIDES) {
+    placeBeside(o, r, s);
+    if (!h.rooms.every(x => roomsApart(x, r))) continue;
+    tries.push(look(s));
+    if (s === side) break;
+  }
+  if (!tries.length) { placeCopy(h, o, r); tries.push(look(null)); }
+  const best = tries.reduce((m, t) => (t.rank < m.rank ? t : m));
+  r.x = best.x; r.z = best.z;
+  return best;
+}
+function askSetRoom(ctx, a) {
+  const h = ctx.h, L = (v) => uLen(v, 'in'), was = a.room ? askRoom(h, a.room) : null, sized = a.w || a.l || a.h;
+  const stop = (error, said) => ({ results: { act: 'room', error }, card: null, said: said || `I left your home as it was: ${error}.` });
+  if (a.room && !was) return stop('that room isn’t in the home any more');
+  if (!was && h.rooms.length >= MAX_ROOMS) return stop(`a home can have at most ${MAX_ROOMS} rooms`);
+  const shut = [was && (sized || a.openings.length || a.remove.length) ? was : null, ...[...a.openings, ...a.remove].map(x => x.room && askRoom(h, x.room))].find(r => r && r.lockMeasures);
+  if (shut) return stop(`${shut.name}’s measurements are locked: the person must untick Lock the measurements in its panel first`, `${shut.name}’s measurements are locked. Untick Lock the measurements in its panel, then tell me again.`);
+  if (!was && !(a.w && a.l)) return stop('its width and its length weren’t both given: ask the person for them, or give as "room" the id of the one here that it changes', 'Tell me how wide and how long the room is, and I’ll draw it.');
+  const next = was ? null : askRoom(h, a.beside) || askRoom(h, ctx.open) || h.rooms[h.rooms.length - 1], size = { w: a.w || was.w, l: a.l || was.l, h: a.h || (was || next).h };
+  const off = [['wide', size.w, 1, 15], ['long', size.l, 1, 15], ['high', size.h, 2, 5]].filter(([, v, lo, hi]) => !(v >= lo && v <= hi)).map(([k, v, lo, hi]) => (v < lo ? `${L(v)} ${k} is less than the ${L(lo)} a room must be` : `${L(v)} ${k} is more than the ${L(hi)} a room can be`));
+  if (off.length) return stop(`${off.join(', and ')}: walls are ${L(1)} to ${L(15)} long and ceilings ${L(2)} to ${L(5)} high here, given in ${askUnits()}`);
+  // drawn on a copy: nothing changes until all of it can be
+  const blank = !!was && roomStarter(was), unsized = blank && roomBlank(was, ctx.drawn), old = was && was.name, met = was ? h.rooms.filter(x => x !== was && !roomsApart(x, was)) : [], taken = h.rooms.filter(x => x !== was).map(x => x.name);
+  let name = a.name || (was ? was.name : 'Room');
+  if (a.name || !was) for (let n = 2; taken.includes(name); n++) name = `${(a.name || 'Room').slice(0, 56)} ${n}`;
+  const q = cleanRoom(was ? { ...JSON.parse(JSON.stringify(was)), ...(blank && sized ? { openings: TEMPLATES.empty.make(size.w, size.l, size.h).openings.map((o, i) => ({ ...o, id: was.openings[i].id })) } : {}), ...size, name } : { name, ...size, floor: next.floor, flooring: next.flooring });
+  const own = (x) => !x.room || x.room === (was && was.id), at = was ? null : roomBeside(h, next, q, a.side || null, a.openings.filter(own)), side = at && at.side;
+  const around = { ...h, rooms: was ? h.rooms.map(x => (x === was ? q : x)) : [...h.rooms, q] }, looked = new Set(was ? roomLooks(h, was).map(x => x.key) : []);
+  const ops = at ? at.ops : roomOps(q, a.openings.filter(own), a.remove.filter(own).map(x => x.id), sharedOpenings(around, q));
+  if (ops.error) {
+    const no = roomOpsText(q, ops.error), out = stop(no);
+    if (was && ['over', 'full'].includes(ops.error.code)) out.results.error = `${no}. If what’s there is one you guessed and they never spoke of, theirs takes its place: send the same again with its id in "remove"`;
+    return out;
+  }
+  q.openings = ops.openings;
+  // the doors and windows a room beside it keeps: only those in a wall the two share, as they are or as they'll be
+  const far = [], near = new Set([...sharedOpenings(around, q), ...(was ? sharedOpenings(h, was) : [])].map(x => x.id));
+  for (const id of new Set([...a.openings, ...a.remove].filter(x => !own(x)).map(x => x.room))) {
+    const k = askRoom(h, id), list = a.openings.filter(x => x.room === id).map(x => roomFarOp(around, q, k, x)), out = a.remove.filter(x => x.room === id).map(x => x.id);
+    if (list.includes(null) || !out.every(x => near.has(x))) return stop('that door or window isn’t in this room’s walls');
+    const got = roomOps(k, list, out, sharedOpenings(around, k));
+    if (got.error) return stop(roomOpsText(k, got.error, true));
+    for (const x of a.openings) if (x.room === id && x.from === undefined && ['left', 'right'].includes(x.side)) ops.guess.set(x.id, new Set(['from']));
+    far.push([k, got.openings]);
+  }
+  const r = was || q, before = was && { w: was.w, l: was.l, h: was.h, name: was.name, openings: was.openings.map(o => ({ ...o })) }, fresh = !was || (blank && !ctx.drawn.includes(was.id));
+  if (was) { Object.assign(was, q, { items: was.items }); for (const it of was.items) { const c = roomPieceAt(before, was, it); it.x = c.x; it.z = c.z; } if (h.rooms.length === 1 && h.name === old) h.name = was.name; }
+  else h.rooms.push(q);
+  for (const [k, openings] of far) k.openings = openings;
+  // what they own, where they said or where it suits
+  const put = [], out = [], pool = allProducts();
+  const theirs = a.pieces.map(x => ({ ...addOwn(pool, x.role, x.want), to: x.wall ? { at: 'wall', wall: x.wall, ...(x.side ? { side: x.side } : {}) } : { at: 'room' } })), laid = theirs.length ? furnishOwn(h, r, theirs) : [];
+  for (const [i, { p, assumed, to }] of theirs.entries()) {
+    const y = laid[i].put;
+    if (!y) { out.push({ p, why: addNoText(laid[i].no, p) }); continue; }
+    const it = { id: newId('i'), x: y.x, z: y.z, rot: y.rot, p: cleanProduct(p) };
+    r.items = [...r.items, it];
+    put.push({ p, item: it.id, where: addWhere(r, to, y), assumed: assumed.map(k => `${L(p[k])} ${{ w: 'wide', d: 'deep', h: 'high' }[k]}`), tight: y.tight.map(addTightText) });
+  }
+  ctx.open = r.id; ctx.drawn.push(r.id); ctx.apply('room', r.id);
+  const guessed = [...(a.guess ? a.guess.map(k => `its ${k === 'w' ? 'width' : 'length'}, ${L(r[k])}`) : []), ...(unsized && !(a.w && a.l) ? [a.w ? `its length, ${L(r.l)}` : a.l ? `its width, ${L(r.w)}` : `its size, ${L(r.w)} × ${L(r.l)}`] : []), ...(!a.h && (!was || unsized) ? [`the ceiling, ${L(r.h)} high`] : []), ...[...r.openings, ...sharedOpenings(h, r)].map(o => (ops.guess.has(o.id) ? roomGuessText(r, o, ops.guess.get(o.id)) : '')).filter(Boolean),
+    ...new Set(put.filter(x => x.assumed.length).map(x => `${addPiece(x.p)}, ${x.assumed.join(', ')}`))];                 // two bedside tables, said once
+  const over = h.rooms.filter(x => x !== r && !met.includes(x) && !roomsApart(x, r)).map(x => x.name), beside = !was && side ? `${next.name}, on its ${side} side` : '';
+  // what they should know of where it is: not on the side they said, no way in, a window with a room behind it
+  const notes = [...(a.side && !was && side !== a.side ? [`there’s no room for it on ${next.name}’s ${a.side} side`] : []), ...(at && at.shut ? [`it has no door yet: there’s no free wall for one between it and ${next.name}`] : []),
+    ...roomLooks(h, r).filter(x => !looked.has(x.key)).map(x => `the window on ${x.of === r ? 'its' : `${x.of.name}’s`} ${WALL_NAMES[x.wall].toLowerCase()} looks into ${x.into === r ? 'it' : x.into.name}`)], first = (s) => s[0].toUpperCase() + s.slice(1);
+  const lines = put.map(x => `${x.p.name}, ${uDims(x.p.w, x.p.d, x.p.h)}: ${x.where}${x.tight.length ? ` (${x.tight.join('; ')})` : ''}`);
+  const changes = fresh ? [] : roomChanges(before, r, L);
+  return { results: { act: 'room', [fresh ? 'drawn' : 'changed']: r.name, size: roomSizeText(r), ...(changes.length ? { you_just_changed: changes } : {}), ...(beside ? { beside } : {}), ...(guessed.length ? { guessed } : {}), ...(notes.length ? { note: notes } : {}), ...(lines.length ? { put: lines } : {}),
+      ...(out.length ? { couldnt_put: out.map(x => `${x.p.name}, ${uDims(x.p.w, x.p.d, x.p.h)}: ${x.why}`) } : {}), ...(over.length ? { overlaps_in_the_plan: over } : {}) },
+    card: { kind: 'room', room: r.id, name: r.name, made: fresh, size: roomSizeText(r), beside, guessed, notes, put, out, over,
+      plan: { id: r.id, x: 0, z: 0, w: r.w, l: r.l, openings: roomOpenings(h, r).map(({ kind, wall, off, w }) => ({ kind, wall, off, w })), items: r.items.map(i => ({ x: i.x, z: i.z, rot: i.rot, p: { kind: i.p.kind, w: i.p.w, d: i.p.d } })) } },
+    said: `${!was ? `${r.name} is in your home` : `${r.name} is ${fresh ? 'drawn' : 'changed'}`}: ${roomSizeText(r)}.${guessed.length ? ` I guessed ${guessed.join('; ')}. Check them in its panel.` : ''}${notes.map(s => ` ${first(s)}.`).join('')}${out.length ? ` ${addPiece(out[0].p, true)} isn’t in it: ${out[0].why}.` : ''}${over.length ? ` It overlaps ${andList(over)} in the plan now.` : ''} Undo takes it back.` };
+}
+const ASK_RUN = { sum: askSum, pass: askPass, find: askFind, design: askDesign, decorate: askDecorate, furnish: askFurnish, add: askAdd, room: askSetRoom };
 
 /* ---------- Asking ----------
    The ids the reply names, as chips: each with what it is and a label from the home as it is now. */
@@ -871,6 +1381,26 @@ function askRefs(list, ids, h) {
 const ASK_UNCHECKED = 'Kobo couldn’t back every figure in that answer with your home’s measurements, so it isn’t shown. Try asking about one room, wall or piece.';
 /* What it shows when a later round didn't come back and nothing was worked out before it. */
 const ASK_LOST = 'Kobo’s answer didn’t come back. Send it again.';
+/* Whether an action goes in a room that isn't the one on screen, with nothing in the words to say so: that room's name, for the model to
+   look again (once a message: the room may be named in another language). A place picked says which room it is. */
+function askElsewhere(ctx, a) {
+  const id = a.here ? null : a.at ? a.at.room : a.do === 'room' ? a.room : a.space && a.space.room, r = id && ctx.open && id !== ctx.open ? askRoom(ctx.h, id) : null;
+  return r && !searchText(r.name).split(/\s+/).some(w => w.length > 2 && ctx.said.includes(w)) ? r.name : null;
+}
+/* Whether a room nobody has given yet is drawn with no word of a window, a door or a radiator they spoke of: the model takes one said in
+   passing ("a desk by the window on the right wall") or said not to be there ("no windows") for nothing, and Kobo's guess stays. */
+const ASK_MEANT = { window: /\b(windows?|ventanas?|ventanales?|finestr\w*)\b/, door: /\b(doors?|puertas?|porta|portes)\b/, radiator: /\bradia\w+/ };
+const ASK_NONE = '\\b(?:no|not|without|zero|sin|sense|cap|ni|remove|delete|out|quita|elimina|treu)|n.?t';
+function askMissed(ctx, a) {
+  const r = a.do === 'room' && a.room && askRoom(ctx.h, a.room);
+  if (!r || !roomBlank(r, ctx.drawn)) return null;
+  const said = searchText(ctx.text), kinds = (list) => list.map(x => x.kind || (r.openings.find(o => o.id === x.id) || {}).kind), sill0 = a.openings.some(o => o.y === 0);
+  // taken out only when they say it isn't there ("no door on the front, window on the left" has its window), and one named with nothing
+  // changed, when they say it isn't there, was meant to go
+  const none = (k) => hasKey(ASK_MEANT, k) && new RegExp(`(${ASK_NONE})\\W+(\\w+\\W+){0,3}?(${ASK_MEANT[k].source})`).test(said), bare = (x) => Object.keys(x).every(k => x[k] === undefined || k === 'id' || k === 'room');
+  const all = [...kinds(a.openings.filter(x => !bare(x))), ...kinds(a.openings.filter(bare)).filter(k => !none(k)), ...kinds(a.remove).filter(none)];
+  return Object.keys(ASK_MEANT).find(k => ASK_MEANT[k].test(said) && !all.includes(k) && !(k === 'door' && sill0)) || null;
+}
 /* The results sent back, oldest dropped first while they weigh more than MAX_RESULTS. */
 function askFit(results) {
   let out = results.slice();
@@ -880,54 +1410,66 @@ function askFit(results) {
 /* One message: the person's words (text, 1 to 600 characters), with the chat's last exchanges (history: { q, a }) and the answers to
    the questions the model asked first (answers: { ask, answer }, sent with that message's ask id: free). home: the home open;
    room: the room open on screen; selected: the piece selected; paintTool: the Paint tool's coats, coverage and tins (PAINT_GUESS
-   until changed); used: rounds this message's ask id has had already (its questions'); step(where): 'asking' or 'working'. Each
+   until changed); used: rounds this message's ask id has had already (its questions'); found: the products the chat's last search
+   listed, in its card's order, theirs to name by number until this message searches; spot: the spot picked in the room (askSpot); step(where): 'asking' or 'working'. Each
    round the model either asks first (returned at once), picks an action (run here, its results sent in the next round) or replies
    (checked by numbersOk: a reply that fails goes back once with the numbers that failed, and failing again, Kobo's own lines stand
    in). A round that fails after the first keeps what the earlier ones made. Returns the reply (say), the ids it names (refs), the
    cards, the actions run (acts, their kinds; done, as Kobo ran them), the questions when it asks first, the ask id, the credits
    after it (null for admins), the model, how many rounds, how many of the action's values were dropped, whether a later round
    failed, whether the reply's numbers held (numbers: 'ok', 'fixed' on the second try, or 'replaced' by Kobo's own lines), and how
-   long it took. apply(how): decorate's word to the studio that the home changed ('look': another look open; 'this': a change to undo). */
-async function askKobo({ home, room = null, selected = null, text, history = [], answers = [], ask: askIn = null, paintTool = null, used = 0, draft = null, step = () => {}, apply = () => {} }) {
-  const t0 = Date.now(), { facts, ids } = homeFacts(home, { room, selected });
+   long it took. apply(how, id): the word to the studio that the home changed ('look': another look open; 'this': a change to undo; 'room': that too, and the
+   room to show). After an add or a room, the next round's facts are the home as it is then. */
+async function askKobo({ home, room = null, selected = null, text, history = [], answers = [], ask: askIn = null, paintTool = null, used = 0, draft = null, found = [], spot = null, drawn: before = [], step = () => {}, apply = () => {} }) {
+  const drawn = before.slice(), t0 = Date.now(), first = homeFacts(home, { room, selected, shown: found, spot, drawn });
+  let { facts, ids } = first;
   // what a design needs: the words and ask id it goes on, the rounds left after the ones asked so far (i: this one's), the draft to change
   let i = 0;
-  const ctx = { h: home, ids, found: [], paintTool: paintTool || PAINT_GUESS, text, answers, draft, step, ask: askIn, most: () => ASK_ROUNDS - used - (i + 1), open: room, apply };
+  const ctx = { h: home, ids, found: found.slice(), carried: found.length > 0, paintTool: paintTool || PAINT_GUESS, text, answers, draft, step, ask: askIn, most: () => ASK_ROUNDS - used - (i + 1), open: room, spot: askSpot(home, spot), drawn, apply };
   const hist = history.slice(-ASK_HISTORY).map(x => ({ q: String(x.q || '').slice(0, 600), a: String(x.a || '').slice(0, 600) }));
   const words = [text, ...hist.flatMap(x => [x.q, x.a]), ...answers.map(x => `${x.ask} ${x.answer}`)];
-  const results = [], cards = [], said = [], acts = [], done = [];
-  let ask = askIn, credits, model = null, rounds = 0, dropped = 0, checked = false, say = '', refs = [], failed = false, numbers = 'ok';
+  Object.assign(ctx, { words, said: searchText(words.join('\n')), heard: askHeard(words) });
+  const results = [], cards = [], said = [], acts = [], done = [], wrong = [];
+  let ask = askIn, credits, model = null, rounds = 0, dropped = 0, checked = false, say = '', refs = [], failed = false, numbers = 'ok', got = false, again = false, looked = false, missed = false;
   for (; used + i < ASK_ROUNDS; i++) {
     rounds = i + 1;                      // the API counts a round once it's asked, whatever comes back
     step(i ? 'working' : 'asking');
     let res;
     try {
-      res = await S.cloud.design.chat({ text, facts, history: hist, results: askFit(results), ...(answers.length ? { answers } : {}), ...(ask ? { ask } : {}) });
+      res = await S.cloud.design.chat({ text, facts, history: hist, results: askFit(results.length && used + i + 1 === ASK_ROUNDS ? [...results, { note: 'This is your last answer to this message: reply now, with "do": null' }] : results), ...(answers.length ? { answers } : {}), ...(ask ? { ask } : {}) });
     } catch (e) {
-      if (!i) throw e;                   // nothing came back: the screen says why (the API gave the credit back)
+      // an answer that couldn't be read is asked for once more; not one that took too long, nor with the switch off
+      if (e && e.code === 'unavailable' && e.status !== 503 && !again && used + i + 1 < ASK_ROUNDS) { again = true; continue; }
+      if (!got) throw e;                 // nothing came back: the screen says why (the API gave the credit back)
       failed = true; break;
     }
-    ask = res.ask || ask; model = res.model || model; ctx.ask = ask;
+    got = true; ask = res.ask || ask; model = res.model || model; ctx.ask = ask;
     if (res.credits !== undefined) credits = res.credits;
     if (res.askFirst) return { say: '', refs: [], cards, acts, done, questions: res.questions || [], askFirst: true, ask, credits, model, rounds, dropped, failed, numbers, ms: Date.now() - t0 };
     if (res.do) {
       const c = askClean(res.do, ctx);
       dropped += c.dropped;
       if (!c.act) { results.push({ act: String(res.do.act || '').slice(0, 20), error: c.error }); continue; }
+      const other = looked ? null : askElsewhere(ctx, c.act);
+      if (other) { looked = true; results.push({ act: c.act.do, error: `Not run: that’s in ${other}, and the room on screen is ${askRoom(home, ctx.open).name}. If they meant the one on screen, use its ids; if they did say ${other}, send the same again` }); continue; }
+      const left = missed ? null : askMissed(ctx, c.act);
+      if (left) { missed = true; results.push({ act: 'room', error: `Not run: they spoke of a ${left} and nothing here says what becomes of it. Send it all again with the ${left} in "openings" on the wall they said, or in "remove" if they said there is none; if that wasn’t about this room, send the same again` }); continue; }
       // looks are made once a message: a second decorate would build on the first's (each idea goes in the one action)
       if (c.act.do === 'decorate' && acts.includes('decorate')) { results.push({ act: 'decorate', error: 'Kobo decorates once a message: reply with what it made' }); continue; }
       if (c.act.do === 'furnish' && acts.filter(x => x === 'furnish').length >= FURNISH_RUNS) { results.push({ act: 'furnish', error: 'Kobo furnishes at most three times a message: reply with what it made' }); continue; }
       const out = await ASK_RUN[c.act.do](ctx, c.act);
       // a furnish run again replaced the looks the last one made: its card and line go too
       if (c.act.do === 'furnish') { const k = cards.findIndex(x => x.kind === 'furnish'); if (k >= 0) cards.splice(k, 1); acts.forEach((x, n) => { if (x === 'furnish') said[n] = ''; }); }
-      acts.push(c.act.do); done.push(c.act); results.push(out.results); if (out.card) cards.push(out.card); said.push(out.said);
+      acts.push(c.act.do); done.push(c.act); results.push(out.results); wrong.push(!!out.results.error); if (out.card) cards.push(out.card); said.push(out.said);
       if (out.credits !== undefined) credits = out.credits;
+      // a room drawn or a piece put in is in the home the next round reads, with ids of its own
+      if (c.act.do === 'add' || c.act.do === 'room') { ({ facts, ids } = homeFacts(home, { room: ctx.open, selected, shown: ctx.carried ? ctx.found : [], spot, drawn })); ctx.ids = ids; ctx.spot = askSpot(home, spot); }
       // a design ends the message: its card shows the draft, and its own line says what it is (its rounds were the message's)
       if (c.act.do === 'design') { failed = !!out.failed; break; }
       continue;
     }
     if (!res.say) { failed = true; break; }                // neither an action nor a reply: the API sends none, but just in case
-    const check = numbersOk(res.say, askSources(facts, results, words));
+    const check = numbersOk(res.say, askSources(facts === first.facts ? facts : { was: first.facts, now: facts }, results, words));
     if (!check.ok && !checked) {
       checked = true; numbers = 'fixed';
       results.push({ check: `These numbers in your reply aren’t Kobo’s: ${check.bad.join(', ')}. Reply again with only numbers from FACTS, RESULTS or the person’s words, copied as written. For a sum Kobo hasn’t done, run the action that does it.` });
@@ -936,6 +1478,7 @@ async function askKobo({ home, room = null, selected = null, text, history = [],
     if (check.ok) { say = String(res.say || ''); refs = askRefs(res.refs, ids, home); } else numbers = 'replaced';
     break;
   }
-  if (!say) say = said.filter(Boolean).join(' ') || (failed ? ASK_LOST : ASK_UNCHECKED);
+  // what failed isn't said once the same thing, or a design in its place, came right after it; nor anything twice
+  if (!say) say = [...new Set(said.filter((s, n) => s && !(wrong[n] && acts.some((x, m) => m > n && (x === 'design' || (x === acts[n] && !wrong[m]))))))].join(' ') || (failed ? ASK_LOST : ASK_UNCHECKED);
   return { say, refs, cards, acts, done, questions: [], askFirst: false, ask, credits, model, rounds, dropped, failed, numbers, ms: Date.now() - t0 };
 }

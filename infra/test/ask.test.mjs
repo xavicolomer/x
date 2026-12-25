@@ -106,9 +106,9 @@ test('askClean: unknown rooms, kinds, colours and products are dropped and count
   assert.equal(c.dropped, 3);
   c = askClean({ act: 'find', kind: 'sofa', space: { w: 220, d: 100 } }, ctx);
   assert.deepEqual(plain(c.act.space), { dims: { w: 2.2, d: 1 } }, 'sizes in the person’s cm, kept in metres');
-  assert.equal(askClean({ act: 'pass', opening: 'o1', piece: { product: 1 } }, ctx).act, null, 'no product found yet');
+  assert.equal(askClean({ act: 'pass', opening: 'door1', piece: { product: 1 } }, ctx).act, null, 'no product found yet');
   assert.equal(askClean({ act: 'pass', piece: { w: 200, d: 90, h: 80 } }, ctx).act, null, 'which door');
-  assert.equal(askClean({ act: 'pass', opening: 'o1', piece: { w: 200, d: 90 } }, ctx).act, null, 'all three sizes');
+  assert.equal(askClean({ act: 'pass', opening: 'door1', piece: { w: 200, d: 90 } }, ctx).act, null, 'all three sizes');
   assert.equal(askClean({ act: 'pass', opening: bed.id, piece: { w: 200, d: 90, h: 80 } }, ctx).act, null, 'a room isn’t a door');
   assert.equal(askClean({ act: 'find' }, ctx).act, null);
 });
@@ -283,7 +283,7 @@ test('askKobo: asking first returns at once; a later round that fails keeps what
   const sent = fakeApi(Array.from({ length: 9 }, () => ({ do: { act: 'sum', what: 'floor' } })));
   out = await askKobo({ home: h, text: 'Add it up', used: 1 });
   assert.equal(sent.length, ASK_ROUNDS - 1, 'a message’s rounds stop where the API stops them');
-  assert.equal(out.say, out.cards.map(() => 'Every room: 61.8 m² of floor in all.').join(' '));
+  assert.equal(out.say, 'Every room: 61.8 m² of floor in all.', 'said once');
 });
 
 test('askKobo → design: drawn on the message’s words and ask id, inside its space, in the rounds it has left; the draft ends the message', async () => {

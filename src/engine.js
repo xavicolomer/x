@@ -992,8 +992,9 @@ function pick() {
   }
   return null;
 }
-/* ---------- Tools: Select (the default), Measure and Paint ----------
-   Measure and Paint only read the home: a tap reports the face it hit, and nothing is dragged or selected. */
+/* ---------- Tools: Select (the default), Measure, Paint and Spot ----------
+   The others only read the home: a tap reports the face it hit, and nothing is dragged or selected. Spot is the chat's: the next tap
+   is the place its message is about (chatSpotTap, ask.jsx). */
 let tool = 'select';
 function setTool(t) { tool = t; selectItem(null); clearMeasure(); markSurfaces([]); canvas.style.cursor = t === 'select' ? 'grab' : 'crosshair'; }
 const normalMat = new THREE.Matrix3();
@@ -1061,9 +1062,28 @@ function markSurfaces(list) {
     markGroup.add(ghost(mesh));
   }
 }
+/* The spot picked for Ask Kobo: a ring on the floor, on the wall or on top of the piece there, over everything, in ink with a white
+   edge so it reads on any floor. spot: { room, x, z, y (how high it lies), wall? } in the room's own measures, or null. */
+const spotMark = new THREE.Group();
+for (const [r0, r1, color, order] of [[0.08, 0.16, 0xffffff, 10], [0.1, 0.14, 0x141414, 11], [0, 0.03, 0x141414, 11]]) {
+  const m = ghost(new THREE.Mesh(new THREE.RingGeometry(r0, r1, 40), new THREE.MeshBasicMaterial({ color, depthTest: false, side: THREE.DoubleSide })));
+  m.renderOrder = order; spotMark.add(m);
+}
+spotMark.visible = false; scene.add(spotMark);
+let spotAt = null;
+function showSpot(spot) { spotAt = spot || null; }
+function placeSpotMark() {
+  const r = spotAt && HOME && roomById(spotAt.room), w = r && spotAt.wall && walls.find(x => x.roomId === r.id && x.id === spotAt.wall);
+  spotMark.visible = !!r && (!focus || focus === r.id) && (!w || w.full.visible);
+  if (!spotMark.visible) return;
+  spotMark.position.set((r.x || 0) + spotAt.x, spotAt.y + (w ? 0 : 0.02), (r.z || 0) + spotAt.z);
+  if (w) { const f = frameOf(r, spotAt.wall); spotMark.position.addScaledVector(f.n, 0.04); spotMark.rotation.set(0, f.rot, 0); }
+  else spotMark.rotation.set(-Math.PI / 2, 0, 0);
+}
 const labelV = new THREE.Vector3();
 function updateToolMarks() {
   drawDims();
+  placeSpotMark();
   for (const m of markGroup.children) {        // a tint on a cut-away wall would float in the air
     const w = m.userData.wall && walls.find(x => x.roomId === m.userData.room && x.id === m.userData.wall);
     m.visible = (!focus || m.userData.room === focus) && (!w || w.full.visible);
@@ -1447,7 +1467,7 @@ function showHome(home, opts = {}) {
   HOME = home; editable = !!opts.editable;
   focus = opts.focus && home.rooms.some(r => r.id === opts.focus) ? opts.focus : null;
   selId = null; selBox.visible = false;
-  tool = 'select'; clearMeasure(); markSurfaces([]); showWall(null);
+  tool = 'select'; clearMeasure(); markSurfaces([]); showWall(null); showSpot(null);
   buildRoom();
   running = true;
   setMode('3d');
@@ -1457,7 +1477,7 @@ function hideRoom() { running = false; }
 /* A cover picture of the current view: a 16:10 JPEG, 960 px wide. */
 function captureCover() {
   return new Promise((res) => {
-    const prevSel = selBox.visible; selBox.visible = false;
+    const prevSel = selBox.visible, prevSpot = spotMark.visible; selBox.visible = spotMark.visible = false;
     updateWalls();
     renderer.render(scene, cam);
     const src = renderer.domElement, sw = src.width, sh = src.height;
@@ -1467,7 +1487,7 @@ function captureCover() {
     // around the middle of the part the panels leave clear, where the room is, not the middle of the screen
     const k = sw / Math.max(1, stage.clientWidth), cx = (padNow.l + (stage.clientWidth - padNow.l) / 2) * k, cy = (padNow.t + (stage.clientHeight - padNow.t - padNow.b) / 2) * k;
     out.getContext('2d').drawImage(src, clamp(cx - cw / 2, 0, sw - cw), clamp(cy - ch / 2, 0, sh - ch), cw, ch, 0, 0, 960, 600);
-    selBox.visible = prevSel;
+    selBox.visible = prevSel; spotMark.visible = prevSpot;
     out.toBlob(b => res(b), 'image/jpeg', 0.86);
   });
 }
@@ -1504,7 +1524,7 @@ function wallPlan(r, wid) {
 function renderWallParts(r, wid, rects, px, py) {
   const was = R; ctx(r);
   const F = frameOf(r, wid);
-  const hide = [selBox, wallSel, measureGroup, markGroup, dimLines, lampLights, ...[...views.values()].map(v => v.items)].filter(o => o.visible);
+  const hide = [selBox, wallSel, measureGroup, markGroup, spotMark, dimLines, lampLights, ...[...views.values()].map(v => v.items)].filter(o => o.visible);
   for (const o of hide) o.visible = false;
   const w = walls.find(x => x.roomId === r.id && x.id === wid), fullWas = w ? w.full.visible : true;
   if (w) { w.full.visible = true; w.cut.visible = false; }

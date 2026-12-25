@@ -91,9 +91,15 @@ function furnishSizes(pool) {
   furnishSizeMemo = { pool, by };
   return by;
 }
+/* Whether a takes less room than b, as someone swapping one for the other means it: narrower, or no wider and shallower or lower, by a
+   step at least. */
+const furnishLess = (a, b) => a.w <= b.w - FURNISH_STEP + 1e-9 || (a.w <= b.w + FIT_E && (a.d <= b.d - FURNISH_STEP + 1e-9 || a.h <= b.h - FURNISH_STEP + 1e-9));
 const furnishClass = (sz, p) => (!sz ? 'medium' : p.w * p.d <= sz.t1 + 1e-9 ? 'small' : p.w * p.d <= sz.t2 + 1e-9 ? 'medium' : 'large');
+/* What hangs instead of standing (IKEA's hanging plant): everything Kobo places stands on the floor, so it never chooses one for a room
+   itself; asked for by its name, or added by hand, it still goes in. */
+const furnishHung = (p) => /colgante|hanging/.test(searchText(p.name));
 /* Every product a piece may be, best first: its role, colour and price (findProducts), its size when asked, a double or a single
-   bed for "sleeps", no taller than the room. Best first: the most typical, its footprint nearest the middle of its size (medium when
+   bed for "sleeps", no taller than the room, nothing that hangs. Best first: the most typical, its footprint nearest the middle of its size (medium when
    none is asked) and its price nearest the price aimed at, each as a share of what it's measured against. The price aimed at is the
    middle price of what it may be, or, with a budget to spend, the piece's share of it (share, €), counting FURNISH_SPEND_W times:
    a bigger budget buys dearer pieces, never one picked for its price alone. A share more than any of it costs aims at the dearest
@@ -102,7 +108,7 @@ const furnishClass = (sz, p) => (!sz ? 'medium' : p.w * p.d <= sz.t1 + 1e-9 ? 's
 function furnishList(pool, pc, r, share = null) {
   const sz = furnishSizes(pool)[pc.role];
   const all = findProducts(pool, { role: pc.role, colour: pc.colour, maxPrice: pc.maxPrice, all: true }).items.map(x => x.p)
-    .filter(p => p.h <= r.h + FIT_E && (!pc.size || furnishClass(sz, p) === pc.size) && (!pc.sleeps || pc.role !== 'bed' || furnishDouble(p) === pc.sleeps > 1));
+    .filter(p => p.h <= r.h + FIT_E && !furnishHung(p) && (!pc.size || furnishClass(sz, p) === pc.size) && (!pc.sleeps || pc.role !== 'bed' || furnishDouble(p) === pc.sleeps > 1));
   const target = sz ? sz.q[FURNISH_SIZES.indexOf(pc.size || 'medium')] : 0, spend = share !== null && share !== undefined;
   const dearest = all.reduce((m, p) => (typeof p.price === 'number' && p.price > m ? p.price : m), 0);
   const aim = spend ? (dearest ? Math.min(share, dearest) : share) : sz && sz.price, w = spend ? FURNISH_SPEND_W : 1;
@@ -128,8 +134,9 @@ function furnishPick(list, cap) {
 /* What a search tries when spending: the few it tries for the share (list, best first for it) and the few it would try with no
    budget (plain), together in the share's order: spending tries everything no budget would, and of two that place and score
    alike, the one nearer the share wins (furnishBest keeps the earlier). */
+const furnishId = (p) => `${p.ref || p.id}|${p.variant || ''}`;            // a product, as the variant it is
 function furnishSpendPick(list, plain, cap) {
-  const id = (p) => `${p.ref || p.id}|${p.variant || ''}`, at = new Map(list.map((p, i) => [id(p), i])), seen = new Set();
+  const id = furnishId, at = new Map(list.map((p, i) => [id(p), i])), seen = new Set();
   const order = (p) => (at.has(id(p)) ? at.get(id(p)) : Infinity);
   return [...furnishPick(list, cap), ...furnishPick(plain, cap)].filter(p => !seen.has(id(p)) && seen.add(id(p))).sort((a, b) => order(a) - order(b));
 }
@@ -263,7 +270,7 @@ function furnishReach(ctx, ents) {
   const bed = ents.some(e => ['bed', 'cot', 'day-bed'].includes(e.role));
   const targets = [...ents.filter(e => e.guard && e.zones).map(e => ({ key: e.key, rects: [...e.zones.all, ...e.zones.sides] })), ...(bed ? furnishWinTargets(ctx, ents) : [])];
   const miss = reachCheck(ctx.r, [...ents.filter(e => e.solid && !e.seat).map(e => e.box), ...ctx.heat], ctx.starts, targets).filter(k => !ctx.skip.has(k));
-  return { ok: !miss.some(k => !k.startsWith('win:')), win: miss.filter(k => k.startsWith('win:')) };
+  return { ok: !miss.some(k => !k.startsWith('win:')), win: miss.filter(k => k.startsWith('win:')), miss };
 }
 /* Where a window is reached from: the strip in front of it, or the front of anything lower than its sill standing there (mayFront
    let it): you reach over a chest to open the window above it. */
@@ -341,18 +348,56 @@ function furnishScore(ctx, ents, sl, c) {
   if (ctx.avoid.some(a => a.role === sl.role && a.wall === fr.wall)) s -= 2;
   return s;
 }
+/* A piece in front of another (anc): a seat up against it, turned to it (sl.spread: where among the seats there), anything else centred
+   on it, as far out as it needs clear in front. */
+function furnishFront(ctx, sl, p, anc) {
+  const fa = anc.fr, rot = ROT_WALL.indexOf(fa.wall);
+  if (!FURNISH_SEATS.has(sl.role)) return furnishAt(ctx, sl, p, fa.wall, (fa.u0 + fa.u1 - p.w) / 2, fa.t1 + ((clearFor(anc.role, anc.it.p) || {}).front || 0), rot);
+  const [k, n] = sl.spread || [0, 1], c = fa.u0 + (fa.u1 - fa.u0) * (k + 0.5) / n;
+  return furnishAt(ctx, sl, p, fa.wall, c - p.w / 2, fa.t1, (rot + 2) % 4);
+}
 /* The entry a piece goes with in a layout: a new piece's (its first, by its slot) or one kept (by its item's id). */
 function furnishAnchor(ents, sl) {
   if (!sl.rel) return null;
   return ents.find(e => (sl.rel.slot !== undefined ? e.slot === sl.rel.slot : e.it.id === sl.rel.item)) || null;
 }
-/* The places a piece can go in a layout, best first, each its entry with its score. Beside, in front of or facing what it goes with;
-   a rug in the middle of what it goes under (the coffee table, else the sofa's front, else the bed, else the room); anything else
-   against a wall (the one asked for, else any), at most three places a product and wall, 25 cm apart at least. */
+/* Where a piece stood that another takes the place of: the wall its back was to, how far out from it, and what of it the new one
+   keeps: the end that was in a corner or against another piece, else its middle (a bed, a sofa, a table or a TV bench keeps its middle
+   unless it was in a corner: what goes with it is centred on it). e: its entry; others: the entries it stood among. */
+function furnishStood(ctx, e, others) {
+  const { wall, u0, u1, t0, t1 } = e.fr, len = frameLen(ctx.r, wall), near = (a, b) => Math.abs(a - b) < 0.015;
+  const beside = FURNISH_CENTRED.has(e.role) ? [] : others.filter(o => o.solid && o !== e).map(o => toWall(ctx.r, wall, o.box)).filter(v => v.t0 < t1 && v.t1 > t0);
+  const end = near(u0, 0) ? 'left' : near(u1, len) ? 'right' : beside.some(v => near(v.u1, u0)) ? 'left' : beside.some(v => near(v.u0, u1)) ? 'right' : 'middle';
+  return { wall, end, u0, u1, t0: t0 < 0.05 ? 0 : t0, rot: e.it.rot % 4, x: e.it.x, z: e.it.z, wide: e.it.p.w >= e.it.p.d };
+}
+/* A piece where the old one stood (furnishStood), or slid along from there in 5 cm steps, the nearest first, up to FURNISH_NEARBY: the
+   first three that can join the layout, each with how far it is (off). A rug keeps the old one's middle and the way it lay. */
+const FURNISH_NEARBY = 0.6;
+function furnishThere(ctx, ents, sl, p, was) {
+  const out = [], mark = (c, off) => { if (out.length < 3 && furnishOk(ctx, ents, c)) out.push(Object.assign(c, { was: true, off })); };
+  if (sl.role === 'rug') {
+    const it = { x: was.x, z: was.z, rot: (p.w >= p.d) === was.wide ? was.rot : (was.rot + 1) % 4, p }, at = clampItem(ctx.r, it);
+    mark(furnishEntry(ctx.r, { ...it, ...at }, sl.role, { key: `s:${sl.s}`, slot: sl.s, pi: sl.pi, guard: true, under: null }), Math.hypot(at.x - was.x, at.z - was.z));
+    return out;
+  }
+  const top = frameLen(ctx.r, was.wall) - p.w, u = was.end === 'left' ? was.u0 : was.end === 'right' ? was.u1 - p.w : (was.u0 + was.u1 - p.w) / 2;
+  if (top < -FIT_E) return out;
+  for (let i = 0; i <= 2 * FURNISH_NEARBY / FURNISH_STEP && out.length < 3; i++) {
+    const at = Math.min(Math.max(0, top), Math.max(0, u + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * FURNISH_STEP)), off = Math.abs(at - u);
+    if (off <= FURNISH_NEARBY && !out.some(c => Math.abs(c.off - off) < 1e-9 && Math.abs(c.fr.u0 - at) < 1e-6)) mark(furnishAt(ctx, sl, p, was.wall, at, was.t0, was.rot), off);
+  }
+  return out;
+}
+/* The places a piece can go in a layout, best first, each its entry with its score. Where the piece it takes the place of stood (was:
+   +10, less how far it is, more than every other weight together, so it goes elsewhere only when it can't stand there or something
+   else would be left out); beside, in front of or facing what it goes with; a rug in the middle of what it goes under (the coffee
+   table, else the sofa's front, else the bed, else the room); anything else against a wall (the one asked for, else any), at most
+   three places a product and wall, 25 cm apart at least. */
 function furnishPlaces(ctx, ents, sl) {
   const r = ctx.r, out = [], anc = furnishAnchor(ents, sl), opp = { back: 'front', front: 'back', left: 'right', right: 'left' };
   const add = (c) => { if (furnishOk(ctx, ents, c)) { c.score = furnishScore(ctx, ents, sl, c) + (c.score || 0); out.push(c); } };
   for (const p of sl.cands) {
+    if (sl.was) for (const c of furnishThere(ctx, ents, sl, p, sl.was)) { c.score = furnishScore(ctx, ents, sl, c) + 10 - c.off; out.push(c); }
     if (sl.role === 'rug') {
       // under the coffee table, else in front of the sofa, else under the bed's foot two-thirds, else in the middle of the room; its
       // long side along the wall what it's under stands against (along the room with nothing); moved up to 40 cm off a door's swing
@@ -378,17 +423,7 @@ function furnishPlaces(ctx, ents, sl) {
       for (const side of sl.side === undefined ? [0, 1] : [sl.side]) add(furnishAt(ctx, sl, p, fa.wall, side ? fa.u1 : fa.u0 - p.w, fa.t0, rot));
       continue;
     }
-    if (anc && sl.rel.kind === 'front') {
-      const fa = anc.fr, rot = ROT_WALL.indexOf(fa.wall);
-      if (FURNISH_SEATS.has(sl.role)) {
-        const [k, n] = sl.spread || [0, 1], c = fa.u0 + (fa.u1 - fa.u0) * (k + 0.5) / n;
-        add(furnishAt(ctx, sl, p, fa.wall, c - p.w / 2, fa.t1, (rot + 2) % 4));
-      } else {
-        const gap = (clearFor(anc.role, anc.it.p) || {}).front || 0;
-        add(furnishAt(ctx, sl, p, fa.wall, (fa.u0 + fa.u1 - p.w) / 2, fa.t1 + gap, rot));
-      }
-      continue;
-    }
+    if (anc && sl.rel.kind === 'front') { add(furnishFront(ctx, sl, p, anc)); continue; }
     if (anc && sl.rel.kind === 'facing') {
       const wall = opp[anc.fr.wall], b = anc.box, at = toWall(r, wall, { x0: (b.x0 + b.x1) / 2, x1: (b.x0 + b.x1) / 2, z0: (b.z0 + b.z1) / 2, z1: (b.z0 + b.z1) / 2 }).u0;
       for (let i = 0; i <= 20; i++) {
@@ -421,10 +456,11 @@ function furnishPlaces(ctx, ents, sl) {
    FURNISH_WALLS, preferred), rel? ({ kind: beside | front | facing, piece: its index in pieces, or item: a kept piece's id }), make?,
    colour?, maxPrice? }. opts: keep ('all': what's there stays, but the pieces of a role asked for, which the new ones replace;
    'none': only what's locked and the spaces stay), shares (each piece's share of a budget to spend, € by its index), caps (the most a piece
-   may cost, by its index: the budget's swaps), avoid (earlier ideas' walls). A locked piece of a role asked for counts as one of it.
+   may cost, by its index: the budget's swaps), avoid (earlier ideas' walls), inPlace (a new piece goes where the one it replaces stood,
+   when it can: one look asked for, not several ideas). A locked piece of a role asked for counts as one of it.
    Returns the room's items after (the ones kept, then the new), what was placed (each its piece's index, role, product, wall,
-   item, made, how), what wasn't and why (`with`: what it goes with isn't there; `none`: nothing in the catalogue is it; `tall`: all
-   of it is taller than the room; `room`: it fits
+   item, made, how), what wasn't and why (`with`: what it goes with isn't there; `none`: nothing in the catalogue is it; `other`:
+   nothing but the piece it would replace is; `tall`: all of it is taller than the room; `room`: it fits
    nowhere, with the longest free stretch and what the smallest needs; `way`: every place it fits closes a way; `others`: placing it
    left no room for the rest), what was taken out, and checks (a double bed with one side free; a bedroom's window that can't be
    reached). Doesn't change h or r. */
@@ -435,13 +471,9 @@ function furnishRoom(h, r, pieces, pool, opts = {}) {
     const role = it.p.kind === SPACE_KIND ? null : pieceRole(it.p);
     if (it.locked || it.p.kind === SPACE_KIND || (keepAll && !asked.has(role))) kept.push(it); else removed.push(it);
   }
-  const base = kept.map(it => furnishEntry(r, it, pieceRole(it.p) || it.p.kind, { key: `i:${it.id}` }));
-  for (const e of base) e.guard = furnishZonesOk(ctx, base, e);
-  const bed0 = base.some(e => ['bed', 'cot', 'day-bed'].includes(e.role));
-  ctx.skip = new Set(reachCheck(r, [...base.filter(e => e.solid && !e.seat).map(e => e.box), ...ctx.heat], ctx.starts,
-    [...base.filter(e => e.guard && e.zones).map(e => ({ key: e.key, rects: [...e.zones.all, ...e.zones.sides] })), ...furnishWinTargets(ctx, base)]));
-  if (!bed0) for (const t of ctx.winTargets) ctx.skip.delete(t.key);
-  const slots = furnishSlots(ctx, pieces, base, pool, opts), missAt = (st, s, why) => ({ ...st, miss: [...st.miss, { s, why }] });
+  const base = furnishBase(ctx, kept);
+  const olds = opts.inPlace && keepAll ? removed.map(it => furnishEntry(r, it, pieceRole(it.p) || it.p.kind)) : [];
+  const slots = furnishSlots(ctx, pieces, base, pool, opts, olds.map(e => ({ role: e.role, p: e.it.p, was: furnishStood(ctx, e, [...base, ...olds]) }))), missAt = (st, s, why) => ({ ...st, miss: [...st.miss, { s, why }] });
   let beam = [{ ents: base, pts: 0, win: [], n: 0, miss: [] }];
   for (const sl of slots) {
     if (!sl.cands.length) { beam = beam.map(st => missAt(st, sl.s, sl.none || 'none')); continue; }
@@ -485,13 +517,26 @@ function furnishRoom(h, r, pieces, pool, opts = {}) {
     missed: best.miss.map(m => furnishWhy(ctx, items, slots.find(x => x.s === m.s), m.why)),
     checks: furnishChecks(ctx, best) };
 }
-/* Where a placed piece went, for the chat to say: beside, in front of or facing what it goes with ({ kind, role }), a rug under
-   what it's under ({ kind: 'under', role }: null, the middle of the room), else against its wall ({ kind: 'wall', wall }). */
+/* What stays in a room, as the entries a layout starts from: each with whether it had the room it needs (guard: then it must keep it),
+   and, in ctx.skip, what couldn't be reached before anything new went in (a bedroom's window counts from when there's a bed). */
+function furnishBase(ctx, kept) {
+  const r = ctx.r, base = kept.map(it => furnishEntry(r, it, pieceRole(it.p) || it.p.kind, { key: `i:${it.id}` }));
+  for (const e of base) e.guard = furnishZonesOk(ctx, base, e);
+  ctx.skip = new Set(reachCheck(r, [...base.filter(e => e.solid && !e.seat).map(e => e.box), ...ctx.heat], ctx.starts,
+    [...base.filter(e => e.guard && e.zones).map(e => ({ key: e.key, rects: [...e.zones.all, ...e.zones.sides] })), ...furnishWinTargets(ctx, base)]));
+  if (!base.some(e => ['bed', 'cot', 'day-bed'].includes(e.role))) for (const t of ctx.winTargets) ctx.skip.delete(t.key);
+  return base;
+}
+/* Where a placed piece went, for the chat to say: where the one it replaced stood ({ kind: 'was' }, with its wall when it's against
+   one; moved: it had no room there, so it's somewhere else), beside, in front of or facing what it goes with ({ kind, role }), a rug under what it's under ({ kind: 'under', role }: null,
+   the middle of the room), else against its wall ({ kind: 'wall', wall }). */
 function furnishHow(slots, e) {
   const sl = slots.find(x => x.s === e.slot);
-  if (sl && sl.rel) return { kind: sl.rel.kind, role: sl.withRole };
-  if (e.role === 'rug') return { kind: 'under', role: e.under || null };
-  return { kind: 'wall', wall: e.fr.wall };
+  if (e.was) return { kind: 'was', ...(e.role !== 'rug' && e.fr.t0 < 0.05 ? { wall: e.fr.wall } : {}) };
+  const moved = sl && sl.was ? { moved: true } : {};
+  if (sl && sl.rel) return { kind: sl.rel.kind, role: sl.withRole, ...moved };
+  if (e.role === 'rug') return { kind: 'under', role: e.under || null, ...moved };
+  return { kind: 'wall', wall: e.fr.wall, ...moved };
 }
 /* The layouts kept for the next piece: the most placed first, then the best scored (a window not reached in a bedroom: −1), the same
    layout once. */
@@ -508,8 +553,13 @@ function furnishBest(list) {
 }
 /* Each piece's slots, one for each of it, in the order they're placed (FURNISH_ORDER, then as asked; what goes with a piece straight
    after it, before the next piece can take the room it needs: the bedside tables after the bed, not after the desk): its relation (the model's, else FURNISH_WITH's), which side of what it's beside (two: one each side), where among the seats
-   at a table, the walls it may stand against and those it prefers, and the products it may be (made, when Kobo makes it). */
-function furnishSlots(ctx, pieces, base, pool, opts) {
+   at a table, the walls it may stand against and those it prefers, and the products it may be (made, when Kobo makes it).
+   olds: the pieces taken out ({ role, p, was: where it stood }), one each for the new ones of that role: not for one the model sends
+   to another wall or beside something, nor for one that goes with another new piece (new bedside tables go beside the new bed). As
+   many new ones as old, or fewer, take their place: never the same product again, and "small" is smaller than the one there, "large"
+   bigger (none: the old one stays, and Kobo says why). */
+function furnishSlots(ctx, pieces, base, pool, opts, olds = []) {
+  const taken = new Set(), stood = (role, ok) => { const o = olds.find(x => x.role === role && !taken.has(x) && ok(x.was.wall)); if (o) taken.add(o); return o ? { was: o.was } : {}; };
   const slots = [], group = (role) => { const i = FURNISH_ORDER.findIndex(g => g.includes(role)); return i < 0 ? 2 : i; };
   pieces.forEach((pc, pi) => {
     let rel = null;
@@ -526,12 +576,16 @@ function furnishSlots(ctx, pieces, base, pool, opts) {
     const n = Math.max(0, (pc.count || (pc.role === 'bedside' && rel && rel.kind === 'beside' && double ? 2 : 1)) - locked);
     const made = !!pc.make && !!FURNISH_MAKE[pc.role];
     const share = opts.shares ? opts.shares[pi] : null, spends = share !== null && share !== undefined;
-    const list = made ? furnishMadeList(pool, pc.role, ctx.r, ctx.wins) : furnishList(pool, pc, ctx.r, share);
-    const none = list.length ? null : !made && furnishList(pool, pc, { h: Infinity }).length ? 'tall' : 'none';
+    const had = made ? [] : olds.filter(o => o.role === pc.role).map(o => o.p), swap = n > 0 && had.length >= n;
+    const other = (ps) => (!swap ? ps : ps.filter(p => had.every(o => furnishId(o) !== furnishId(p) && (pc.size === 'small' ? furnishLess(p, o) : pc.size !== 'large' || furnishLess(o, p)))));
+    const all = made ? furnishMadeList(pool, pc.role, ctx.r, ctx.wins) : furnishList(pool, pc, ctx.r, share), list = other(all);
+    const none = list.length ? null : all.length ? 'other' : !made && furnishList(pool, pc, { h: Infinity }).length ? 'tall' : 'none';
     const cap = opts.caps && opts.caps[pi] !== undefined ? opts.caps[pi] : undefined;
-    const cands = made ? list : spends ? furnishSpendPick(list, furnishList(pool, pc, ctx.r), cap) : furnishPick(list, cap);
+    const cands = made ? list : spends ? furnishSpendPick(list, other(furnishList(pool, pc, ctx.r)), cap) : furnishPick(list, cap);
     const hard = WALL_IDS.includes(pc.wall), prefer = !hard && FURNISH_WALLS.includes(pc.wall) ? furnishWallClass(ctx, pc.wall) : null;
+    const stays = !pc.rel && !(rel && rel.piece !== undefined);
     for (let k = 0; k < n; k++) slots.push({ pi, k, role: pc.role, rel, withRole, made, none, cands, walls: hard ? [pc.wall] : WALL_IDS, prefer, list, pc,
+      ...(stays ? stood(pc.role, w => (hard ? w === pc.wall : !prefer || prefer.has(w))) : {}),
       ...(rel && rel.kind === 'beside' && n > 1 && k < 2 ? { side: k } : {}), ...(rel && rel.kind === 'front' && FURNISH_SEATS.has(pc.role) ? { spread: [k, n] } : {}) });
   });
   slots.sort((a, b) => group(a.role) - group(b.role) || a.pi - b.pi || a.k - b.k);
@@ -582,7 +636,7 @@ function furnishChecks(ctx, st) {
    each piece aim at its share of it: the middle price of what it may be, against the others' (a piece Kobo makes has no price, and
    no share). Either way, over the budget, the dearest piece placed is swapped for a cheaper one that still places, and the room
    furnished again, at most FURNISH_SWAPS times. Returns each room's furnishRoom, the total of what has a price, and by how much
-   it's over (0 when it isn't, or there's no budget). */
+   it's over (0 when it isn't, or there's no budget). opts.inPlace: as furnishRoom's. */
 function furnishLook(h, specs, pool, opts = {}) {
   const rooms = specs.map(sp => h.rooms.find(r => r.id === sp.room) || null), budget = opts.budget || null, spend = !!(budget && opts.spend);
   const shares = specs.map(() => ({}));
@@ -596,7 +650,7 @@ function furnishLook(h, specs, pool, opts = {}) {
     mids.forEach((m, si) => m.forEach((v, pi) => { if (v && all) shares[si][pi] = budget * v / all / (specs[si].pieces[pi].count || 1); }));
   }
   const caps = specs.map(() => ({}));
-  const run = (si) => furnishRoom(h, rooms[si], specs[si].pieces, pool, { keep: specs[si].keep, shares: spend ? shares[si] : null, caps: caps[si], avoid: (opts.avoid || {})[specs[si].room] || [] });
+  const run = (si) => furnishRoom(h, rooms[si], specs[si].pieces, pool, { keep: specs[si].keep, shares: spend ? shares[si] : null, caps: caps[si], avoid: (opts.avoid || {})[specs[si].room] || [], inPlace: opts.inPlace });
   const cost = (res) => res.placed.reduce((t, x) => t + (typeof x.p.price === 'number' ? x.p.price : 0), 0);
   const res = specs.map((sp, si) => (rooms[si] ? run(si) : null));
   const total = () => res.reduce((t, x) => t + (x ? cost(x) : 0), 0), banned = new Set();
@@ -613,4 +667,323 @@ function furnishLook(h, specs, pool, opts = {}) {
   }
   const sum = total();
   return { rooms: res, total: sum, priced: res.some(x => x && x.placed.some(y => typeof y.p.price === 'number')), over: budget && sum > budget + 0.005 ? sum - budget : 0 };
+}
+
+/* ---------- One piece, where someone says ----------
+   Ask Kobo's add (askAdd, src/ask.js): one piece put in a room as it is, everything else staying where it stands: "a bookcase like
+   this one here", with the spot picked in the room.
+   TODO(owner): these two say what "here" means. SPOT_THERE: the piece is there when it stands over the spot, or comes this near it.
+   SPOT_FAR: the furthest from it a piece may go; further, nothing goes in, and Kobo says what's in the way. Kobo's own figures: a
+   finger on a phone misses by a hand's width, and past half a metre a room reads differently.
+   FURNISH_FREE: what may stand out in the room; the rest look for a wall within SPOT_FAR of the spot, and stand free only when there
+   is none (a bookcase between two parts of a room). */
+const SPOT_THERE = 0.15, SPOT_FAR = 0.6;
+const FURNISH_FREE = new Set(['table', 'coffee-table', 'side-table', 'chair', 'desk-chair', 'armchair', 'sofa', 'sofa-bed', 'lamp', 'plant', 'rug', 'box']);
+/* What a rug lies under: a coffee or other table's middle, a sofa's or an armchair's front, a bed's foot two-thirds; and which way it
+   lies: its long side along the wall that piece stands against. */
+function furnishRugOn(r, on) {
+  const fr = on.fr, b = ['bed', 'day-bed', 'cot'].includes(on.role) ? fromWall(r, fr.wall, fr.u0, fr.u1, fr.t0 + (fr.t1 - fr.t0) * 2 / 3, fr.t0 + (fr.t1 - fr.t0) * 2 / 3)
+    : ['sofa', 'sofa-bed', 'armchair'].includes(on.role) && on.zones ? on.zones.all[0] : on.box;
+  return { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, along: ['back', 'front'].includes(fr.wall) };
+}
+/* How far a footprint is from a point of the plan: 0 over it. */
+const furnishOff = (b, x, z) => Math.hypot(Math.max(0, b.x0 - x, x - b.x1), Math.max(0, b.z0 - z, z - b.z1));
+/* Whether a piece along a wall is flush with a corner or with what stands beside it. */
+function furnishFlush(ctx, ents, c) {
+  const near = (a, b) => Math.abs(a - b) < 0.01, { wall, u0, u1, t0, t1 } = c.fr;
+  return near(u0, 0) || near(u1, frameLen(ctx.r, wall)) || ents.some(e => { if (!e.solid) return false; const v = toWall(ctx.r, wall, e.box); return v.t0 < t1 && v.t1 > t0 && (near(v.u1, u0) || near(v.u0, u1)); });
+}
+/* How a piece goes with the one it's asked for by (e), on the side said: a chair sits at a table or a desk, a TV in front of a sofa is
+   across the room from it, and with no side said the two go as they go together (FURNISH_WITH), else side by side. */
+function furnishBy(role, e, side) {
+  const w = FURNISH_WITH[role], goes = w && w[1].includes(e.role) ? w[0] : null;
+  if (FURNISH_SEATS.has(role) && FURNISH_WITH.chair[1].includes(e.role)) return 'at';
+  return side === 'front' && goes === 'facing' ? 'facing' : side || goes || 'beside';
+}
+/* The places a product is tried at for where someone said (to), as entries, each with how far it is from there (off, in metres) and
+   its cost (off, and what looks less right: off its middle, beside a gap too narrow to be of use). Unchecked: furnishTight says which
+   can be. to: { at: 'spot', x, z, wall? } (a point of the room's plan, wall when it's on one), { at: 'wall', wall, side? }, { at: 'run',
+   run, side? } (a free stretch), { at: 'opening', o, side? } (under a window, else beside it), { at: 'piece', item, side, x?, z? } (left or
+   right of it as you face it, front or facing: furnishBy, kept on the entry as how; x, z: where it was tapped), { at: 'space', item }, { at: 'stood', was } (furnishStood) or { at: 'room' }
+   (where furnishRoom would put it). far: the furthest it may be. */
+function furnishAims(ctx, ents, sl, p, to, far = SPOT_FAR) {
+  const r = ctx.r, out = [], extra = { key: `s:${sl.s}`, slot: sl.s, pi: sl.pi, guard: true }, back = (wall) => ROT_WALL.indexOf(wall);
+  const keep = (c, off, worse = 0) => { if (off <= far + 1e-9) out.push(Object.assign(c, { off, cost: off + worse - (furnishFlush(ctx, ents, c) ? 0.04 : 0) })); };
+  // along a wall from where it should stand, a step at a time, both ways or one
+  const slide = (wall, u, t0, rot, ways = [-1, 1]) => {
+    const top = frameLen(r, wall) - p.w;
+    if (top < -FIT_E) return;
+    for (let k = 0; k * FURNISH_STEP <= Math.min(far, SPOT_FAR) + 1e-9; k++) for (const s of k ? ways : [1]) {
+      const at = clamp(u + s * k * FURNISH_STEP, 0, Math.max(0, top));
+      if (ways.length > 1 || Math.abs(at - u - s * k * FURNISH_STEP) < FIT_E) keep(furnishAt(ctx, sl, p, wall, at, t0, rot), Math.abs(at - u));
+    }
+  };
+  // out in the room, its middle on a point or up to 60 cm from it, turned rot
+  const free = (x, z, rot, worse = 0, span = 6) => {
+    for (let i = -span; i <= span; i++) for (let j = -span; j <= span; j++) {
+      const it = { x: x + i / 10, z: z + j / 10, rot, p }, c = furnishEntry(r, Object.assign(it, clampItem(r, it)), sl.role, { ...extra });
+      keep(c, furnishOff(c.box, x, z), 0.5 * Math.hypot(it.x - x, it.z - z) + worse);
+    }
+  };
+  const rug = (on, x, z) => { const along = on ? on.along : r.w >= r.l, rot = (p.w >= p.d) === along ? 0 : 1; free(x, z, rot, 0, 4); free(x, z, 1 - rot, 0.3, 4); };
+  const side = (e, k) => slide(e.fr.wall, k ? e.fr.u1 : e.fr.u0 - p.w, e.fr.t0, back(e.fr.wall), k ? [1] : [-1]);
+  // a chair at a table, turned to it, its middle along the table's side: its front (2), its ends as you face it (1 left, 3 right) or
+  // behind it (0); near a spot, when there is one
+  const sit = (e, ways, spot) => ways.forEach((k, n) => {
+    const wall = ROT_WALL[(back(e.fr.wall) + k) % 4], v = toWall(r, wall, e.box), mid = (v.u0 + v.u1 - p.w) / 2;
+    for (let i = 0; i * FURNISH_STEP <= (v.u1 - v.u0) / 2 + 1e-9; i++) for (const s of i ? [-1, 1] : [1]) {
+      const c = furnishAt(ctx, sl, p, wall, mid + s * i * FURNISH_STEP, v.t0 - p.d, back(wall)), off = spot ? furnishOff(c.box, spot.x, spot.z) : 0;
+      c.how = 'at';
+      if (off <= 0.3) keep(c, off, spot ? 0.25 * Math.hypot(c.it.x - spot.x, c.it.z - spot.z) - 0.2 : 0.1 * n + 0.25 * i * FURNISH_STEP);
+    }
+  });
+  if (to.at === 'spot') {
+    const at = (e) => furnishOff(e.box, to.x, to.z);
+    if (sl.role === 'rug') {
+      const on = ents.filter(e => e.solid && ['coffee-table', 'table', 'sofa', 'sofa-bed', 'bed'].includes(e.role) && at(e) < 1).sort((a, b) => at(a) - at(b))[0];
+      rug(on && furnishRugOn(r, on), to.x, to.z);
+      return out;
+    }
+    const walls = ROT_WALL.map(wall => { const v = toWall(r, wall, { x0: to.x, x1: to.x, z0: to.z, z1: to.z }); return { wall, u: v.u0, t: v.t0 }; })
+      .filter(f => !to.wall || f.wall === to.wall).sort((a, b) => a.t - b.t);
+    const by = walls.filter(f => to.wall || f.t <= p.d + (FURNISH_FREE.has(sl.role) ? 0 : far));
+    for (const f of by) for (const u0 of furnishSteps(ctx, ents, f.wall, p.w, p.d))
+      keep(furnishAt(ctx, sl, p, f.wall, u0, 0, back(f.wall)), Math.hypot(Math.max(0, u0 - f.u, f.u - u0 - p.w), Math.max(0, f.t - p.d)), 0.25 * Math.abs(u0 + p.w / 2 - f.u) + 0.1 * (f.t - walls[0].t));
+    if (!to.wall && (FURNISH_FREE.has(sl.role) || !by.length)) { const rot = back(walls[0].wall); free(to.x, to.z, rot, 0.1); free(to.x, to.z, (rot + 1) % 4, 0.3); }
+    // a chair at the desk, a coffee table before the sofa: when that's where the spot is
+    const w = FURNISH_WITH[sl.role];
+    if (w && w[0] === 'front') for (const e of ents) if (w[1].includes(e.role)) { if (FURNISH_SEATS.has(sl.role)) { sit(e, [2, 1, 3, 0], to); continue; } const c = furnishFront(ctx, sl, p, e), off = furnishOff(c.box, to.x, to.z); if (off <= 0.3) keep(c, off, -0.2); }
+  } else if ((to.at === 'wall' || to.at === 'run') && sl.role !== 'rug') {
+    const wall = to.run ? to.run.wall : to.wall, [a, b] = to.run ? [to.run.u0, to.run.u1] : [0, frameLen(r, wall)];
+    for (const u0 of new Set([...furnishSteps(ctx, ents, wall, p.w, p.d), a, b - p.w, (a + b - p.w) / 2])) {
+      if (u0 < a - FIT_E || u0 > b - p.w + FIT_E) continue;
+      const c = furnishAt(ctx, sl, p, wall, u0, 0, back(wall)), off = to.side === 'left' ? u0 - a : to.side === 'right' ? b - p.w - u0 : to.side === 'middle' ? Math.abs(u0 + p.w / 2 - (a + b) / 2) : 0;
+      // no end said: where it looks best on it
+      if (to.side) keep(c, off); else keep(c, 0, 1 - 0.1 * furnishScore(ctx, ents, sl, c));
+    }
+  } else if (to.at === 'opening' && sl.role !== 'rug') {
+    const o = to.o, a = o.off, b = o.off + o.w;
+    for (const u0 of furnishSteps(ctx, ents, o.wall, p.w, p.d)) {
+      const left = u0 + p.w <= a + FIT_E, right = u0 >= b - FIT_E;
+      if ((to.side === 'left' && !left) || (to.side === 'right' && !right)) continue;
+      keep(furnishAt(ctx, sl, p, o.wall, u0, 0, back(o.wall)), left ? Math.max(0, a - u0 - p.w) : right ? Math.max(0, u0 - b) : 0, to.side ? 0 : 0.25 * Math.abs(u0 + p.w / 2 - (a + b) / 2));
+    }
+  } else if (to.at === 'piece' && ents.some(e => e.it.id === to.item)) {
+    const e = ents.find(x => x.it.id === to.item), how = furnishBy(sl.role, e, to.side);
+    if (sl.role === 'rug') { const on = furnishRugOn(r, e); rug(on, on.x, on.z); }
+    else if (how === 'at') sit(e, { front: [2], left: [1], right: [3] }[to.side] || [2, 1, 3, 0]);
+    else if (how === 'front') {
+      // as far from it as it needs to be used; a seat turned to it
+      const seat = FURNISH_SEATS.has(sl.role) || sl.role === 'armchair';
+      slide(e.fr.wall, (e.fr.u0 + e.fr.u1 - p.w) / 2, e.fr.t1 + ((clearFor(e.role, e.it.p) || {}).front || 0), (back(e.fr.wall) + (seat ? 2 : 0)) % 4);
+    } else if (how === 'facing') {
+      const wall = { back: 'front', front: 'back', left: 'right', right: 'left' }[e.fr.wall], v = toWall(r, wall, e.box);
+      slide(wall, (v.u0 + v.u1 - p.w) / 2, 0, back(wall));
+    } else { if (how !== 'right') side(e, 0); if (how !== 'left') side(e, 1); }
+    // no side said and the piece tapped: at the end nearest the tap
+    for (const c of out) { c.how = how; if (to.x !== undefined) c.cost += 0.1 * Math.hypot(c.it.x - to.x, c.it.z - to.z); }
+  } else if (to.at === 'space') {
+    const s = r.items.find(i => i.id === to.item);
+    if (s && fitIn(p, { w: s.p.w, d: s.p.d, h: s.p.h }).ok) keep(furnishEntry(r, placeInSpace(r, s, p), sl.role, { ...extra }), 0);
+  } else if (to.at === 'stood') {
+    const was = to.was, u = was.end === 'left' ? was.u0 : was.end === 'right' ? was.u1 - p.w : (was.u0 + was.u1 - p.w) / 2;
+    if (sl.role === 'rug') rug({ along: (was.rot % 2 === 0) === was.wide }, was.x, was.z); else slide(was.wall, u, was.t0, was.rot);
+  } else {
+    // anywhere in the room: with what it goes with, else against a wall
+    const w = FURNISH_WITH[sl.role], e = w && ents.find(x => w[1].includes(x.role)), all = e ? furnishPlaces(ctx, ents, { ...sl, cands: [p], rel: { kind: w[0], item: e.it.id } }) : [];
+    for (const c of all.length ? all : furnishPlaces(ctx, ents, { ...sl, cands: [p] })) out.push(Object.assign(c, { off: 0, cost: -c.score, with: all.length ? { kind: w[0], role: e.role } : null }));
+  }
+  return out;
+}
+/* What an entry would leave tight where it stands: null when it can't stand there at all (over another piece or a wall, in a door's swing,
+   before a radiator or a window it would cover, taller than the room), else a list, empty when nothing is: 'front' (gap: what's clear in
+   front of it; need), 'side' (a bed with no side to get in by), 'other' (e: the piece whose own room it takes), 'way' (to: what's no
+   longer reached: 'it' for itself, another piece, null for another door). A person who says exactly where may have it tight: Kobo says so. */
+function furnishTight(ctx, ents, c) {
+  if (!furnishOk(ctx, ents.map(e => (e.guard ? { ...e, guard: false } : e)), { ...c, zones: null })) return null;
+  if (!c.solid) return [];
+  const all = [...ents, c], out = [];
+  if (c.zones && !c.zones.all.every(b => furnishClear(ctx, all, c, b))) out.push({ code: 'front', gap: furnishGap(ctx, ents, c), need: (clearFor(c.role, c.it.p) || {}).front });
+  if (c.zones && c.zones.sides.filter(b => furnishClear(ctx, all, c, b)).length < c.zones.need) out.push({ code: 'side', need: (clearFor(c.role, c.it.p) || {}).side });
+  if (!c.seat) for (const e of ents) if (e.guard && e.zones && furnishTouches(c.box, e.zones) && !furnishZonesOk(ctx, all, e)) out.push({ code: 'other', e });
+  const { miss } = furnishReach(ctx, all), keys = miss.filter(k => !k.startsWith('win:') && !(k === c.key && out.some(x => x.code === 'front' || x.code === 'side')));
+  if (keys.length) out.push({ code: 'way', to: keys.map(k => (k === c.key ? 'it' : (all.find(e => e.key === k) || { it: null }).it)) });
+  return out;
+}
+/* How far it's clear in front of an entry: to the first thing across its width (a chair doesn't count: it's moved), or the wall. */
+function furnishGap(ctx, ents, c) {
+  const { wall, u0, u1, t1 } = c.fr, deep = wall === 'back' || wall === 'front' ? ctx.r.l : ctx.r.w;
+  const ts = [...ents.filter(e => e.solid && !e.seat).map(e => e.box), ...ctx.heat].map(b => toWall(ctx.r, wall, b)).filter(v => v.u0 < u1 - FIT_E && v.u1 > u0 + FIT_E && v.t0 >= t1 - FIT_E).map(v => v.t0);
+  return Math.max(0, Math.min(deep, ...ts) - t1);
+}
+/* One piece put in a room: lists, the products it may be, the best first, a list after another (the ones much like what was asked for,
+   then the rest); to: where (furnishAims); instead: the id of the piece it takes the place of, which goes, as does a space it fills;
+   alts: products only to offer, never put (a product named by its number isn't swapped for another). A list's first product that can
+   be there with nothing tight, else within SPOT_FAR of it, else there but tight, else near it but tight. Doesn't change r.
+   Returns { put, no, others, near }: put, what went in: { p, x, z, rot, wall (its back is to), u0 and u1 (along it), off (how far from
+   there), tight, win (a bedroom's windows it closes off), with (what it goes with, when nobody said where) }, or null; no: why it isn't the first product
+   asked for (furnishNo's, or { off, tight }: how that one could have stood), null when it is; others: up to three more that can be
+   there with nothing tight, each { p, x, z, rot }; near, when nothing went in at a spot: how far from it the first could stand, and by
+   which wall. */
+const FURNISH_OTHERS = 3, FURNISH_TRIES = 60;
+function furnishAdd(h, r, lists, to, instead = null, alts = []) {
+  const ctx = furnishCtx(h, r), out = instead || (to.at === 'space' ? to.item : null), gone = r.items.find(i => i.id === out) || null;
+  const ents = furnishBase(ctx, r.items.filter(i => i !== gone)), first = lists.flat()[0] || null, seen = new Map();
+  const aim = to.at === 'stood' ? (gone ? { at: 'stood', was: furnishStood(ctx, furnishEntry(r, gone, pieceRole(gone.p) || gone.p.kind), ents) } : { at: 'room' }) : to;
+  const slot = (p) => ({ s: 0, pi: 0, role: pieceRole(p) || p.kind, rel: null, walls: WALL_IDS, prefer: null, made: false });
+  // a product's best place of each sort: 0 there, 1 near it, 2 there but tight, 3 near it but tight
+  const look = (p) => {
+    if (seen.has(p)) return seen.get(p);
+    const best = [null, null, null, null];
+    let tried = 0;
+    for (const c of furnishAims(ctx, ents, slot(p), p, aim).sort((a, b) => a.cost - b.cost)) {
+      const far = c.off > SPOT_THERE + 1e-9 ? 1 : 0;
+      if (best[0] || tried >= FURNISH_TRIES) break;
+      if (best[far] && best[far + 2]) continue;
+      const tight = furnishTight(ctx, ents, c);
+      if (!tight) continue;
+      tried++;
+      const k = far + (tight.length ? 2 : 0);
+      if (!best[k]) best[k] = { c, tight };
+    }
+    seen.set(p, best);
+    return best;
+  };
+  let got = null, from = lists[0] || [];
+  for (const list of lists) for (let k = 0; k < 4 && !got; k++) for (const p of list) { const b = look(p)[k]; if (b) { got = { p, ...b }; from = list; break; } }
+  const could = first && (!got || got.p !== first) ? look(first).find(Boolean) : null;
+  const no = !first || (got && got.p === first) ? null : could ? { off: could.c.off, tight: could.tight } : furnishNo(ctx, ents, slot(first), first, aim);
+  const ids = new Set([...(got ? [got.p] : first ? [first] : []), ...(gone ? [gone.p] : [])].map(furnishId)), others = [];
+  for (const p of [...from, ...lists.filter(l => l !== from).flat(), ...alts]) {
+    if (others.length >= FURNISH_OTHERS) break;
+    const b = !ids.has(furnishId(p)) && look(p)[0];
+    if (b) { ids.add(furnishId(p)); others.push({ p, x: b.c.it.x, z: b.c.it.z, rot: b.c.it.rot }); }
+  }
+  if (!got) {
+    const c = first && to.at === 'spot' ? furnishAims(ctx, ents, slot(first), first, aim, Infinity).filter(x => furnishTight(ctx, ents, x)).sort((a, b) => a.off - b.off)[0] : null;
+    return { put: null, no, others, near: c ? { off: c.off, wall: furnishBacked(c) } : null };
+  }
+  return { put: furnishPut(got.c, got.tight, furnishReach(ctx, [...ents, got.c]).win.map(k => ctx.wins[Number(k.slice(4))].o)), no, others, near: null };
+}
+/* ---------- What someone owns, together ----------
+   Several pieces put in a room at once (list: each { p, to }, to as furnishAims takes it), so that a bed doesn't take the only wall a
+   wardrobe could have: the biggest first, what goes with a piece straight after it and rugs last, a few places of each tried on every
+   wall, and the layouts kept that have in what was named first (when it can't all be, the last named is out first), then the least
+   wrong (furnishStrain: how tight each stands, and what's apart from the piece it goes with), then the best places (furnishScore).
+   They stand there already, so one may stand tight (furnishTight), and Kobo says so. A narrow search first, a wide one only when that
+   leaves one out or something wrong; then the chairs on one side of a table are spread along it. Returns, for each of the list,
+   { put, no } as furnishAdd does. Doesn't change r. */
+const FURNISH_OWN = [{ beam: 5, near: 1, checks: 4 }, { beam: 20, near: 3, checks: 12 }];
+/* How wrong what a place leaves tight is, to choose between layouts: the share missing of the room in front (25 cm of 75 is worse than
+   70), half for a bed with no side to get in by, one and a half for what there's no way to, and FURNISH_APART for a piece that isn't by
+   the one it goes with. Kobo's own weights. */
+const FURNISH_APART = 0.4;
+function furnishStrain(ctx, ents, c, tight) {
+  const short = (gap, need) => (need ? clamp(1 - gap / need, 0.02, 1) : 0.5);
+  return tight.reduce((t, x) => t + (x.code === 'front' ? short(x.gap, x.need) : x.code === 'other' ? short(furnishGap(ctx, [...ents, c], x.e), (clearFor(x.e.role, x.e.it.p) || {}).front) : x.code === 'side' ? 0.5 : 1.5), 0);
+}
+function furnishOwn(h, r, list) {
+  const ctx = furnishCtx(h, r), base = furnishBase(ctx, r.items), area = ({ p }) => (p.kind === 'rug' ? 0 : p.w * p.d), role = (i) => pieceRole(list[i].p) || list[i].p.kind;
+  const slot = (i) => ({ s: i, pi: i, role: role(i), rel: null, walls: WALL_IDS, prefer: null, made: false });
+  const big = list.map((x, i) => i).sort((a, b) => area(list[b]) - area(list[a]) || a - b), goes = (j, i) => list[j].to.at === 'room' && list[j].p.kind !== 'rug' && !!FURNISH_WITH[role(j)] && FURNISH_WITH[role(j)][1].includes(role(i));
+  const order = [...new Set(big.flatMap(i => [i, ...big.filter(j => goes(j, i))]))];
+  // a piece's places in a layout: where it was said, else with what it goes with, else against any wall; on each, the best, others 25 cm
+  // apart (near of them) and both ends, each with what it leaves tight
+  const places = (ents, i, how) => {
+    const { p, to } = list[i], sl = slot(i), w = FURNISH_WITH[sl.role], on = to.at === 'room' && w && ents.find(e => w[1].includes(e.role)), kept = [], checks = {};
+    const all = on ? furnishAims(ctx, ents, sl, p, { at: 'piece', item: on.it.id }).filter(c => w[0] !== 'beside' || c.off <= SPOT_THERE + 1e-9).map(c => Object.assign(c, { with: { kind: w[0], role: on.role }, on: on.it.id })) : [];
+    if (to.at !== 'room' || sl.role === 'rug') all.push(...furnishAims(ctx, ents, sl, p, to)); else for (const wall of WALL_IDS) all.push(...furnishAims(ctx, ents, sl, p, { at: 'wall', wall }));
+    // a chair takes the side of the table with the most of it free
+    const full = (c) => { const v = toWall(r, c.fr.wall, on.box); return (ents.filter(e => e.on === on.it.id && e.how === 'at' && e.fr.wall === c.fr.wall).length + 1) * p.w / (v.u1 - v.u0); };
+    for (const c of all) c.pts = c.with ? 3 - c.cost - (c.how === 'at' ? full(c) : 0) : (c.score ?? furnishScore(ctx, ents, sl, c)) - 5 * c.off;
+    for (const c of all.sort((a, b) => b.pts - a.pts)) {
+      const g = `${c.with ? 'with ' : ''}${c.fr.wall}`, end = c.fr.u0 < 0.01 || c.fr.u1 > frameLen(r, c.fr.wall) - 0.01, mine = kept.filter(k => k.g === g);
+      const close = mine.filter(k => Math.abs(k.c.fr.u0 - c.fr.u0) < (end ? FURNISH_STEP : 0.25) && Math.abs(k.c.fr.t0 - c.fr.t0) < 0.25);
+      if ((checks[g] || 0) >= how.checks || close.some(k => !k.tight.length) || (!end && mine.filter(k => !k.end).length >= how.near)) continue;
+      const tight = furnishTight(ctx, ents, c);
+      if (!tight) continue;
+      checks[g] = (checks[g] || 0) + 1;
+      if (!tight.length || !close.length) kept.push({ g, end, c, tight, strain: furnishStrain(ctx, ents, c, tight) + (on && !c.with ? FURNISH_APART : 0) });
+    }
+    return kept;
+  };
+  const wrong = (st) => Math.round(st.strain * 1000), lead = (a, b) => b.named - a.named || wrong(a) - wrong(b) || b.pts - a.pts;
+  const search = (how) => {
+    let beam = [{ ents: base, got: [], named: 0, strain: 0, pts: 0 }];
+    for (const i of order) {
+      const next = beam.flatMap(st => [...places(st.ents, i, how).map(({ c, tight, strain }) => ({ ents: [...st.ents, Object.assign(c, { it: { ...c.it, id: `own-${i}` } })], got: [...st.got, { i, c, tight }],
+        named: st.named + 2 ** (list.length - i), strain: st.strain + strain, pts: st.pts + c.pts })), st]);
+      beam = next.sort(lead).slice(0, how.beam);
+    }
+    return beam[0];
+  };
+  let best = null;
+  for (const how of FURNISH_OWN) { const x = search(how); if (!best || lead(x, best) < 0) best = x; if (best.got.length === list.length && !wrong(best)) break; }
+  // two chairs or more on one side of a table: spread along it, when each can still be there with nothing tight
+  for (const key of new Set(best.got.filter(x => x.c.how === 'at').map(x => `${x.c.on}|${x.c.fr.wall}`))) {
+    const seats = best.got.filter(x => x.c.how === 'at' && `${x.c.on}|${x.c.fr.wall}` === key).sort((a, b) => a.c.fr.u0 - b.c.fr.u0), wall = seats[0].c.fr.wall;
+    if (seats.length < 2) continue;
+    const others = best.ents.filter(e => !seats.some(x => x.c === e)), v = toWall(r, wall, best.ents.find(e => e.it.id === seats[0].c.on).box), moved = [];
+    for (const [k, x] of seats.entries()) {
+      const { p, rot, id } = x.c.it, c = furnishAt(ctx, slot(x.i), p, wall, v.u0 + (v.u1 - v.u0) * (k + 0.5) / seats.length - p.w / 2, x.c.fr.t0, rot), tight = furnishTight(ctx, [...others, ...moved], c);
+      if (!tight || tight.length) break;
+      moved.push(Object.assign(c, { off: x.c.off, with: x.c.with, how: 'at', on: x.c.on, it: { ...c.it, id } }));
+    }
+    if (moved.length < seats.length) continue;
+    seats.forEach((x, k) => { x.c = moved[k]; x.tight = []; });
+    best.ents = [...others, ...moved];
+  }
+  // the windows each closes off, in the order they went in
+  const out = list.map(() => null);
+  let ents = base, shut = new Set();
+  for (const { i, c, tight } of best.got) {
+    ents = [...ents, c];
+    const win = furnishReach(ctx, ents).win;
+    out[i] = { put: furnishPut(c, tight, win.filter(k => !shut.has(k)).map(k => ctx.wins[Number(k.slice(4))].o)), no: null };
+    shut = new Set(win);
+  }
+  return out.map((x, i) => x || { put: null, no: furnishNo(ctx, best.ents, slot(i), list[i].p, list[i].to) });
+}
+/* A place as furnishAdd gives it. */
+const furnishPut = (c, tight, win) => ({ p: c.it.p, x: c.it.x, z: c.it.z, rot: c.it.rot, wall: furnishBacked(c), u0: c.fr.u0, u1: c.fr.u1, off: c.off, tight, win, with: c.with || null, how: c.how || null });
+/* The wall an entry's back is to, or null when it stands out in the room (a rug always does). */
+const furnishBacked = (c) => (c.role !== 'rug' && c.fr.t0 < 0.05 ? c.fr.wall : null);
+/* Why a product can't stand where someone said: { taller } (than the room), { free, over, wall }, the free box there it misses by the
+   least (free: w along the wall, d out from it, h up; over: by how much, each way), or { on }, what its nearest place would run into:
+   { on: 'door' (its swing), 'radiator' or 'window' (it would cover it) } or { on: 'piece', item }; anywhere in the room, what it needs
+   and the longest stretch of wall there is for it (furnishWhy's need, front and longest). */
+function furnishNo(ctx, ents, sl, p, to) {
+  const r = ctx.r, items = ents.map(e => e.it), spot = (wall) => { const v = toWall(r, wall, { x0: to.x, x1: to.x, z0: to.z, z1: to.z }); return { wall, u: v.u0, t: v.t0 }; };
+  if (p.h > r.h + FIT_E) return { taller: p.h - r.h };
+  if (to.at === 'room') { const { need, front, longest } = furnishWhy(ctx, items, { ...sl, cands: [p] }, 'room'); return { need, front, longest }; }
+  if (to.at === 'space') {
+    const s = r.items.find(i => i.id === to.item), f = s && fitIn(p, { w: s.p.w, d: s.p.d, h: s.p.h });
+    if (f && !f.ok) return { free: { w: s.p.w, d: s.p.d, h: s.p.h }, over: f.over, wall: null };
+  }
+  // the walls it was tried on, and where along each (null: anywhere); not for a rug, nor for a piece out in the room
+  let at = [];
+  if (sl.role === 'rug') at = [];
+  else if (to.at === 'spot') at = ROT_WALL.map(spot).filter(f => !to.wall || f.wall === to.wall).sort((a, b) => a.t - b.t).slice(0, 1).filter(f => to.wall || f.t <= p.d + (FURNISH_FREE.has(sl.role) ? 0 : SPOT_FAR));
+  else if (to.at === 'wall') at = [{ wall: to.wall, u: null }];
+  else if (to.at === 'run') at = [{ wall: to.run.wall, u: (to.run.u0 + to.run.u1) / 2 }];
+  else if (to.at === 'opening') at = [{ wall: to.o.wall, u: to.side === 'left' ? to.o.off - 0.02 : to.side === 'right' ? to.o.off + to.o.w + 0.02 : to.o.kind === 'window' ? to.o.off + to.o.w / 2 : null }];
+  else if (to.at === 'stood' && to.was.t0 < 0.05) at = [{ wall: to.was.wall, u: (to.was.u0 + to.was.u1) / 2 }];
+  else if (to.at === 'piece') {
+    const e = ents.find(x => x.it.id === to.item);
+    if (e && ['beside', 'left', 'right'].includes(furnishBy(sl.role, e, to.side))) at = [['left', e.fr.u0 - 0.02], ['right', e.fr.u1 + 0.02]].filter(([k]) => !to.side || to.side === k).map(([, u]) => ({ wall: e.fr.wall, u }));
+  }
+  let best = null;
+  for (const f of at) for (const s of freeRuns(ctx.h, r, f.wall, { items })) {
+    if (f.u !== null && (f.u < s.u0 - FIT_E || f.u > s.u1 + FIT_E)) continue;
+    const free = { w: s.u1 - s.u0, d: s.dMax, h: s.hMax }, over = { w: Math.max(0, p.w - free.w), d: Math.max(0, p.d - free.d), h: Math.max(0, p.h - free.h) }, miss = over.w + over.d + over.h;
+    if (!best || miss < best.miss - 1e-9 || (Math.abs(miss - best.miss) < 1e-9 && free.w > best.free.w)) best = { free, over, miss, wall: f.wall };
+  }
+  if (best && best.miss > FIT_E) return { free: best.free, over: best.over, wall: best.wall };
+  // nothing free there, or room enough by the numbers: what the nearest place would stand on
+  const c = furnishAims(ctx, ents, sl, p, to).sort((a, b) => a.cost - b.cost)[0];
+  if (!c) return null;
+  const hit = (o) => (o.kind === 'window' && !isWay(o) ? c.solid && furnishMeet(c.box, fromWall(r, o.wall, o.off, o.off + o.w, 0, FURNISH_STEP)) && !mayFront(p, o) : furnishMeet(c.box, openingRect(r, o)));
+  const on = [...ents.filter(e => c.solid && e.solid && furnishMeet(c.box, e.box)).map(e => ({ on: 'piece', item: e.it })),
+    ...[...new Set(roomOpenings(ctx.h, r).filter(hit).map(o => (isWay(o) ? 'door' : o.kind)))].map(k => ({ on: k }))];
+  return on.length ? { on } : null;
 }

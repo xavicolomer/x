@@ -539,3 +539,28 @@ function findProducts(pool, q) {
     .map(c => ({ p: c.p, turned: c.fit.turned, over: c.fit.over, box: c.fit.box }));
   return { items: ok.slice(0, n).map(c => ({ p: c.p, turned: !!(c.fit && c.fit.turned), spare: c.fit ? c.fit.spare : null, box: c.fit ? c.fit.box : 0 })), total: ok.length, matched: all.length, near };
 }
+
+/* ---------- Products like another ----------
+   How unlike two products are: 0, the same. TODO(owner): this is what "one like this" means in Kobo. The default: size first (each
+   side's difference as a share of the longer of the two, a rug's thickness aside), then colour (CIEDE2000: 40 apart, white against oak,
+   counts as much as twice as wide), then price (half), and a little for another series (IKEA's names: another KALLAX, HEMNES or MALM
+   looks the part). Kobo knows no shapes or styles, so it can't weigh them. LIKE_ENOUGH: up to this, a product stands in for the one
+   asked for; past it, only when none this alike can. */
+const LIKE_ENOUGH = 0.8;
+const productSeries = (p) => (String(p.name || '').match(/^\p{Lu}[\p{Lu}\d]{2,}(?![\p{L}\d])/u) || [''])[0];
+function productUnlike(p, q) {
+  const part = (a, b) => (a > 0 && b > 0 ? Math.abs(a - b) / Math.max(a, b) : 0);
+  const size = part(p.w, q.w) + part(p.d, q.d) + (p.kind === 'rug' ? 0 : part(p.h, q.h));
+  const colour = HEX.test(p.color || '') && HEX.test(q.color || '') ? Math.min(1, deltaE00(hexLab(p.color), hexLab(q.color)) / 40) : 0.5;
+  return size + colour + part(p.price, q.price) / 2 + (productSeries(p) && productSeries(p) === productSeries(q) ? 0 : 0.2);
+}
+/* The products a find gives (opts: findProducts'), the most like q first, each as its variant nearest q unless a colour is asked for:
+   { p, k: how unlike }. q itself comes first when it's among them; a piece of Kobo's basics gives real products like it. */
+function productsLike(pool, q, opts = {}) {
+  const own = new Set(pool.map(p => `${p.shopId}|${p.id}`)), role = opts.role || (opts.kind ? null : pieceRole(q));
+  return findProducts(pool, { ...opts, role, kind: role ? undefined : opts.kind || q.kind, all: true }).items.map(({ p }, i) => {
+    const as = opts.colour || !Array.isArray(p.variants) ? [] : p.variants.filter(v => v.id !== p.id && !own.has(`${p.shopId}|${v.id}`)).map(v => withVariant(p, v.id))
+      .filter(v => v && (!opts.maxPrice || (typeof v.price === 'number' && v.price <= opts.maxPrice)));
+    return [p, ...as].map(v => ({ p: v, i, k: productUnlike(v, q) + (furnishId(v) === furnishId(q) ? 0 : 0.01) })).reduce((a, b) => (b.k < a.k ? b : a));
+  }).sort((a, b) => a.k - b.k || a.i - b.i).map(({ p, k }) => ({ p, k }));
+}

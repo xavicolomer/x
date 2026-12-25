@@ -198,7 +198,7 @@ function newHomeDialog(after) {
 }
 function HomesNewDialog({ after, close }) {
   const [tpl, setTpl] = useState('empty'), [name, setName] = useState('My room');
-  const [w, setW] = useState(() => String(lenValue(3.5))), [l, setL] = useState(() => String(lenValue(4))), [h, setH] = useState(() => String(lenValue(2.5)));
+  const [w, setW] = useState(() => String(lenValue(ROOM_START.w))), [l, setL] = useState(() => String(lenValue(ROOM_START.l))), [h, setH] = useState(() => String(lenValue(ROOM_START.h)));
   const [problem, setProblem] = useState('');
   const pick = (k) => {
     setTpl(k);

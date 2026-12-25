@@ -492,7 +492,9 @@ const BASICS = [
 /* Ids that go into the page as attributes: letters, digits, _ and - only, so a home from a file or someone else can't carry markup in
    one (anything else gets a new id). */
 const ITEM_ID = /^[\w-]{1,40}$/, PART_ID = /^[\w-]{1,60}$/, OWNER_ID = /^[\w-]{1,80}$/;
-const OP_KINDS = { window: 'Window', door: 'Door', radiator: 'Radiator' };
+const OP_KINDS = { window: 'Window', door: 'Door', radiator: 'Radiator' }, MAX_ROOMS = 24;
+/* What an opening measures until someone says otherwise. */
+const ROOM_OP_SIZES = { window: { w: 1.2, h: 1.3, y: 0.9 }, door: { w: 0.82, h: 2.03, y: 0 }, radiator: { w: 0.8, h: 0.6, y: 0.12 } };
 function cleanRoom(src) {
   src = src && typeof src === 'object' ? src : {};
   const r = { id: /^[\w-]{1,40}$/.test(src.id || '') ? src.id : newId('room'), x: num(src.x, -80, 80, 0), z: num(src.z, -80, 80, 0), name: str(src.name, 60, 'Untitled room'), notes: str(src.notes, 600), w: num(src.w, 1, 15, 3.5), l: num(src.l, 1, 15, 4), h: num(src.h, 2, 5, 2.5),
@@ -606,7 +608,7 @@ function fromNido(src) {
 }
 function cleanHome(src) {
   src = src && typeof src === 'object' ? fromNido(src) : {};
-  const rooms = Array.isArray(src.rooms) && src.rooms.length ? src.rooms.slice(0, 24).map(cleanRoom) : [cleanRoom({ ...src, x: 0, z: 0 })];
+  const rooms = Array.isArray(src.rooms) && src.rooms.length ? src.rooms.slice(0, MAX_ROOMS).map(cleanRoom) : [cleanRoom({ ...src, x: 0, z: 0 })];
   const ids = new Set();
   for (const r of rooms) { if (ids.has(r.id)) r.id = newId('room'); ids.add(r.id); delete r.evening; delete r.published; delete r.cover; delete r.updatedAt; delete r.from; delete r.notes; }
   linkFrames(rooms);
@@ -712,15 +714,18 @@ function placeBeside(o, r, side) {
   else { r.z = o.z + (side === 'front' ? 1 : -1) * (o.l / 2 + gap + r.l / 2); r.x = o.x - o.w / 2 + r.w / 2; }
   r.x = Math.round(r.x * 100) / 100; r.z = Math.round(r.z * 100) / 100;
 }
-/* Where a duplicated room goes: against the original's right, else its left, front or back, the first side where the copy overlaps
-   no room. Rooms closer than the 10 cm wall count as overlapping, as their walls would meet. With every side taken, it goes past the
-   right edge of the whole home, its back lined up with the original's. Gives back the side, or null for the far edge. */
+/* Whether two rooms keep a wall's 10 cm between them: closer, their walls would meet (positions are rounded to the centimetre). */
+function roomsApart(a, b) {
+  const gap = 0.1 - 0.011;
+  return Math.abs(a.x - b.x) >= (a.w + b.w) / 2 + gap || Math.abs(a.z - b.z) >= (a.l + b.l) / 2 + gap;
+}
+/* Where a duplicated room, or one the chat draws, goes: against the original's right, else its left, front or back, the first side
+   where it overlaps no room; first, the side asked for when there is one. With every side taken, it goes past the right edge of the
+   whole home, its back lined up with the original's. Gives back the side, or null for the far edge. */
 const COPY_SIDES = ['right', 'left', 'front', 'back'];
-function placeCopy(home, src, copy) {
-  const gap = 0.1, slack = 0.011;                       // positions are rounded to the centimetre
-  const apart = (o) => o === copy || copy.x - copy.w / 2 >= o.x + o.w / 2 + gap - slack || o.x - o.w / 2 >= copy.x + copy.w / 2 + gap - slack
-    || copy.z - copy.l / 2 >= o.z + o.l / 2 + gap - slack || o.z - o.l / 2 >= copy.z + copy.l / 2 + gap - slack;
-  for (const side of COPY_SIDES) { placeBeside(src, copy, side); if (home.rooms.every(apart)) return side; }
+function placeCopy(home, src, copy, first = null) {
+  const apart = (o) => o === copy || roomsApart(o, copy), gap = 0.1;
+  for (const side of first ? [first, ...COPY_SIDES] : COPY_SIDES) { placeBeside(src, copy, side); if (home.rooms.every(apart)) return side; }
   const b = homeBox(home);
   copy.x = Math.round((b.x1 + gap + copy.w / 2) * 100) / 100; copy.z = Math.round((src.z - src.l / 2 + copy.l / 2) * 100) / 100;
   return null;
@@ -734,6 +739,62 @@ function doorBetween(o, r, side) {
   const c = (a0 + a1) / 2, P = horiz ? new THREE.Vector3(c, 0, wall === 'back' ? r.z - r.l / 2 : r.z + r.l / 2) : new THREE.Vector3(wall === 'left' ? r.x - r.w / 2 : r.x + r.w / 2, 0, c);
   const f = frameOf(r, wall), u = P.sub(new THREE.Vector3(r.x, 0, r.z).add(f.o)).dot(uDirOf(f.rot));
   return { id: newId('o'), kind: 'door', wall, off: Math.round((u - 0.41) * 100) / 100, w: 0.82, h: 2.03, y: 0 };
+}
+/* ---------- A room as someone says it is (Ask Kobo's room, ask.js) ----------
+   The size New home starts a room at, until someone gives theirs. */
+const ROOM_START = { w: 3.5, l: 4, h: 2.5 };
+/* A starter room nobody has touched: bare, with the window and the door it came with (TEMPLATES.empty), which are only a guess. Its size
+   may be theirs already (typed in New home): only at ROOM_START is that a guess too (roomUnsized). */
+function roomStarter(r) {
+  if (r.lockMeasures || r.items.length || r.frames.length || r.flooring || WALL_IDS.some(w => JSON.stringify(r.walls[w]) !== JSON.stringify(cleanWall()))) return false;
+  const own = cleanRoom(TEMPLATES.empty.make(r.w, r.l, r.h)).openings;
+  return own.length === r.openings.length && own.every((o, i) => o.kind === r.openings[i].kind && o.wall === r.openings[i].wall && ['off', 'w', 'h', 'y'].every(k => Math.abs(o[k] - r.openings[i][k]) < 0.006));
+}
+const roomUnsized = (r) => roomStarter(r) && Object.keys(ROOM_START).every(k => Math.abs(r[k] - ROOM_START[k]) < 0.006);
+/* A room's windows, doors and radiators with what someone says of them. list: each { id (the one it changes; none: a new one), kind,
+   wall, side ('left', 'middle' or 'right' of the wall, as you face it from inside), from (how far from that end, the left unless side is
+   'right'), wish and near (a wall and a place in it that are only Kobo's guess), w, h, y }, in metres; gone: the ids taken out; others: what the rooms beside it
+   keep in its walls (sharedOpenings). What nobody says is filled in: its usual size (ROOM_OP_SIZES), the back wall for a window and the front
+   for a door, OP_END from the end named, else the wall's middle, a radiator under its window; moved along when another is there. A
+   starter room's own window or door goes once the list has one. Returns { openings, guess }, guess a Map from an opening's id to what
+   of it nobody said (w, h, y, wall, place, from), or { error: { code, kind, wall } }: 'wide' or 'tall' (than the wall), 'past' (where they
+   said, it ends past the wall's end), 'over' (where they said, it's on another: on), 'full' (no room left there). Doesn't change r. */
+const OP_END = 0.1;
+function roomOps(r, list, gone = [], others = []) {
+  const starter = roomStarter(r), kinds = new Set(list.filter(x => !x.id).map(x => x.kind)), guess = new Map(), y0 = (o) => (o.kind === 'door' ? 0 : o.y);
+  const ops = r.openings.filter(o => !gone.includes(o.id) && !(starter && kinds.has(o.kind) && !list.some(x => x.id === o.id))).map(o => ({ ...o }));
+  if (starter) for (const o of ops) guess.set(o.id, new Set(['w', 'h', 'y', 'wall', 'place']));
+  // the ones whose place was said first, the radiators last (they look for a window)
+  const order = (x) => ((x.kind || (ops.find(o => o.id === x.id) || {}).kind) === 'radiator' ? 4 : 0) + (x.from !== undefined ? 0 : x.side ? 1 : 2);
+  for (const x of [...list].sort((a, b) => order(a) - order(b))) {
+    const was = x.id ? ops.find(o => o.id === x.id) : null;
+    if (x.id && !was) continue;
+    const kind = was ? was.kind : x.kind, base = was || ROOM_OP_SIZES[kind], win = kind === 'radiator' && ops.find(o => o.kind === 'window' && (!x.wall || o.wall === x.wall));
+    const wall = x.wall || (was ? was.wall : x.wish || (win ? win.wall : kind === 'door' ? 'front' : 'back')), len = wall === 'back' || wall === 'front' ? r.w : r.l, top = r.h - 0.02;
+    const error = (code, more = {}) => ({ error: { code, kind, wall, ...more } });
+    const w = x.w ?? Math.min(base.w, len), y = kind === 'door' ? 0 : x.y ?? (x.h !== undefined ? clamp(base.y, 0, Math.max(0, top - x.h)) : base.y);
+    let h = x.h ?? Math.min(!was && kind === 'window' && y < 0.05 ? ROOM_OP_SIZES.door.h : base.h, top - y);
+    if (w > len + 1e-6) return error('wide');
+    if (h < 0.1 || y + h > r.h + 1e-6) return error('tall');
+    h = Math.min(h, top - y);
+    const end = x.side === 'right', said = x.from !== undefined, keeps = was && !said && !x.side && wall === was.wall, inside = (u) => clamp(u, 0, len - w);
+    let off = said ? (end ? len - x.from - w : x.from) : x.side === 'left' ? inside(OP_END) : end ? inside(len - w - OP_END) : x.side ? (len - w) / 2
+      : keeps ? inside(was.off) : x.near !== undefined ? inside(x.near) : win && win.wall === wall ? inside(win.off + (win.w - w) / 2) : (len - w) / 2;
+    if (off < -1e-6 || off + w > len + 1e-6) return error('past');
+    const there = [...ops, ...others].filter(o => o !== was && o.wall === wall && y0(o) < y + h - 0.001 && y0(o) + o.h > y + 0.001), on = (u) => there.find(o => o.off < u + w - 0.001 && o.off + o.w > u + 0.001);
+    if (on(off)) {
+      if (said || keeps) return error('over', { on: on(off) });
+      const free = there.flatMap(o => [o.off - OP_END - w, o.off + o.w + OP_END]).filter(u => u > -1e-6 && u + w <= len + 1e-6 && !on(u)).sort((a, b) => Math.abs(a - off) - Math.abs(b - off));
+      if (!free.length) return error('full');
+      off = Math.max(0, free[0]);
+    }
+    const o = { id: was ? was.id : newId('o'), kind, wall, off: Math.round(off * 1000) / 1000, w, h, y }, g = was ? guess.get(was.id) || new Set() : new Set(kind === 'window' ? ['w', 'h', 'y', 'wall', 'place'] : ['w', 'h', 'wall', 'place']);
+    for (const k of ['w', 'h', 'y', 'wall']) if (x[k] !== undefined) g.delete(k);
+    if (said || x.side) { g.delete('place'); g.delete('from'); if (!said && x.side !== 'middle') g.add('from'); }
+    if (was) Object.assign(was, o); else ops.push(o);
+    guess.set(o.id, g);
+  }
+  return { openings: ops, guess };
 }
 function clampItem(r, it) {
   const f = it.rot % 2 ? { w: it.p.d, d: it.p.w } : { w: it.p.w, d: it.p.d };

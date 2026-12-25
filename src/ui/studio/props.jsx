@@ -7,12 +7,12 @@
    Controls follow UI_CONTROLS.md: a switch for the lock, chips for the colour and the lamp's light, fields for the size, one filled
    button (How it's made), the rest outlined; × closes the panel.
    ===================================================================== */
-const propsShown = () => !!studio && (tool !== 'select' || !!(selId && findItem(selId)));
+const propsShown = () => !!studio && (tool === 'measure' || tool === 'paint' || !!(selId && findItem(selId)));
 
 function StudioProps() {
   useKobo();
   if (!studio) return null;
-  if (tool !== 'select') return tool === 'measure' ? <PropsMeasure /> : <PropsPaint />;
+  if (tool === 'measure' || tool === 'paint') return tool === 'measure' ? <PropsMeasure /> : <PropsPaint />;
   const f = selId && findItem(selId); if (!f) return null;
   if (f.it.p.kind === SPACE_KIND) return (               // a space: its own panel (spaces.jsx) under the same header as a piece's
     <>
@@ -273,6 +273,7 @@ function PropsPiece({ it, room }) {
 /* ---------- Measure and Paint (the round buttons at the right) ---------- */
 engineHooks.onToolTap = (t, hit) => {
   if (!studio) return;
+  if (t === 'spot') { chatSpotTap(hit); return; }
   if (t === 'measure') {
     if (!hit) return;
     if (studio.measure.length >= 2) studio.measure = [];          // a third tap starts a new measurement

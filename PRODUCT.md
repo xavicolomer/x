@@ -145,13 +145,21 @@ Deployed on 2026-12-15 (b5d4696, built as a26679b; the owner: "Yes, all of it"),
 - The privacy page's "Searching", in a new version (15 December 2026), so everyone is asked the analytics question once more.
 - The landing page, kobo.design, in English and Spanish (7bdfe7b and 47d9dfc), deployed after the app: Ask Kobo's five skills and Describe it's four chats, recorded again in the app, marked Coming; search under what works today; the questions, the structured data, the sitemap and llms.txt brought up to date.
 
-Changed since that deploy, not built or deployed yet:
+Also deployed on 25 December 2026, with the evening's deploy below:
 
 - A vendor's shop that Kobo can't read no longer stops everyone's shops loading (15 December 2026; the owner: "Yes, fix it"). Values of the wrong type in a shop (a product typed "toString", a colour or an id in a list) are dropped as any bad value is, each shop is read on its own so one that still fails is left out, and the search index leaves out the same ones. Before this, one such shop left every visitor's Catalogue waiting for shops.
 
-Deployed on 2026-12-25 (the owner: "Yes"), with Describe it switched on, from a copy without the change above:
+Deployed on 2026-12-25 (the owner: "Yes"), with Describe it switched on, from a copy without the change above (a second deploy the same evening is below):
 
 - A new piece described with a picture is measured before it's drawn. The model first says whether the picture shows the piece, the place it goes in or an example to match; for the piece it then reads what it stands on, its rows, how far down the picture each line is and its knobs or handles, and makes the design from that. In the bench (`tests/bench`), which puts the app's own prompt to pictures of 38 pieces three times each, 91 of 114 answers are right, from 55. Those pictures are Kobo's own drawings and one sketch: no photo has been tried. Words alone, and changes to a piece, are asked as before.
+
+Deployed on the evening of 2026-12-25 (the owner: "the ai should also be able to understand 'i have this room' or 'add a thing like xxx on this spot'", then "Put it live"):
+
+- Ask Kobo draws a room from what people say of it ("I have this room, 12 ft by 15 ft, window on the left"), or puts one right: its size, windows, doors and radiators, and what they own in it. What they didn't say is Kobo's guess, and each guess is listed to check. Rooms are rectangles at least 1 m wide; it says it can't draw a fireplace, a column, stairs or a sloped ceiling.
+- Ask Kobo puts one piece where people point or say: a pin beside the message box picks a place in the room. The piece can be like another piece or a product they name, their own at the sizes they give, or one already there, moved. When it can't stand there Kobo says why and how near it could, and "would a 2 m one fit?" is worked out without changing anything.
+- The chat remembers the products it listed last ("the second one") and the place picked, and an answer typed to Kobo's question counts as one.
+- Tested with the real model before going live: 351 of 354 answers right on the 118 messages and chats it was corrected against, and 84 of 108 on 9 chats kept aside. A photo can't go in the chat yet. Not tried on a real phone.
+- The privacy page says what the chat now sends; its new version asks the analytics question once more.
 
 Not built on 2026-11-29, and never to be described as working:
 

@@ -24,7 +24,7 @@ const ask = (h, body, user) => call(h, 'POST /api/me/ask', body, user);
 const wallet = async (h, user = as('ana')) => JSON.parse((await h({ routeKey: 'GET /api/me/wallet', pathParameters: {}, requestContext: user })).body);
 const seed = (h, sub, w) => h.db.items.set(`USER#${sub}|WALLET`, { PK: `USER#${sub}`, SK: 'WALLET', month: '2026-12', rev: 7, bought: 0, ...w });
 const facts = { units: 'cm', area: 'm²', floor: 14, open: 'r1', rooms: [{ id: 'r1', name: 'Bedroom', w: 360, l: 390, h: 260, floor: 14,
-  walls: [{ id: 'r1/back', len: 360, finish: { is: 'paint', colour: 'white' } }], openings: [{ id: 'o1', kind: 'door', wall: 'r1/left', at: [60, 142], w: 82, h: 203, to: 'r2' }],
+  walls: [{ id: 'r1/back', len: 360, finish: { is: 'paint', colour: 'white' } }], openings: [{ id: 'door1', kind: 'door', wall: 'r1/left', at: [60, 142], w: 82, h: 203, to: 'r2' }],
   pieces: [], free: [] }] };
 const msg = { text: 'How much paint for the bedroom?', facts };
 const reply = (o) => () => ({ model: 'fake-model', text: JSON.stringify(o) });
@@ -183,7 +183,7 @@ test('readAsk: one known action with its parameters of the right type; an unknow
   r = readAsk('Sure! ```json\n{"do":{"act":"paint_it","room":"r1"}}\n```');
   assert.deepEqual(r.do, { act: 'paint_it' });
   assert.equal(r.dropped, 1);
-  r = readAsk(JSON.stringify({ do: { act: 'pass', opening: 'o2; DROP', piece: { item: 'i3' } } }));
+  r = readAsk(JSON.stringify({ do: { act: 'pass', opening: 'door2; DROP', piece: { item: 'i3' } } }));
   assert.deepEqual(r.do, { act: 'pass', piece: { item: 'i3' } });
   // furnish: whether to spend the budget, a boolean on the act or in a look
   r = readAsk(JSON.stringify({ do: { act: 'furnish', budget: 900, spend: true, looks: [{ budget: 900, spend: 'yes', rooms: [{ room: 'r1', pieces: [{ role: 'desk' }] }] }, { spend: false, pieces: [{ role: 'bed' }] }] } }));
@@ -225,6 +225,7 @@ test('the prompt’s lists are the app’s: actions, sums, limits, kinds, roles 
   assert.deepEqual(ASK_FRAMES, get('FRAME_STYLES'));
   const [system] = askPrompt({ text: 'x', facts });
   for (const [id] of [...ASK_FINISHES, ...ASK_FLOORS, ...ASK_PATTERNS, ...ASK_RAILS, ...ASK_FRAMES]) assert.match(system.content, new RegExp(`- ${id}:`), `the rules list ${id}`);
+  for (const a of ASK_ACTS) assert.ok(system.content.includes(`- {"act": "${a}"`), `the rules say what ${a} does`);
 });
 
 test('readAsk → decorate: room and wall ids, at most 3 looks of 13 walls, finishes of the right type with one level below; a look with nothing goes', () => {
@@ -243,4 +244,34 @@ test('readAsk → decorate: room and wall ids, at most 3 looks of 13 walls, fini
   assert.equal(a.rail, undefined);
   assert.equal(Object.keys(b.walls).length, 13);
   assert.equal(b.walls['r1/back'].colour, '#abcdef');
+});
+
+test('readAsk → add: what to put in as an id, a number or a name, a place as a word or an id however it’s given, sizes only as numbers', () => {
+  const add = (o) => { const r = readAsk(JSON.stringify({ do: { act: 'add', ...o } })), { act, ...d } = r.do; assert.equal(act, 'add'); return [d, r.dropped]; };
+  assert.deepEqual(add({ product: 2, at: 'spot', instead: 'i4' }), [{ product: 2, at: 'spot', instead: 'i4' }, 0]);
+  // one like: a product's number (as text too), a piece's id, or a name, kept short
+  assert.deepEqual([2, '2', ' i4 ', 'KALLAX', 'x'.repeat(200)].map(like => add({ like })[0].like), [2, 2, 'i4', 'KALLAX', 'x'.repeat(80)]);
+  assert.deepEqual([{ item: 'i4' }, ['i4'], true, '', null].map(like => add({ like })), [[{}, 1], [{}, 1], [{}, 1], [{}, 1], [{}, 1]]);
+  // where: a word, an id, or an id in a box, as find gives its space; never words of the model's own
+  assert.deepEqual(['spot', 'r2/left', 'door3', { stretch: 's12' }, { item: ' i7 ' }].map(at => add({ at })[0].at), ['spot', 'r2/left', 'door3', 's12', 'i7']);
+  assert.deepEqual(['by the window', { x: 1.2, z: 0.4 }, { stretch: 'the long one' }, 3].map(at => add({ at })), [[{}, 1], [{}, 1], [{}, 1], [{}, 1]]);
+  assert.deepEqual(add({ mine: true, role: 'wardrobe', w: 180, d: '60', h: 230, side: 'left', move: 'the desk', x: 1.5, z: 2 }), [{ mine: true, role: 'wardrobe', w: 180, h: 230, side: 'left' }, 4], 'a coordinate is no parameter');
+  assert.deepEqual(add({ like: 'i4', but: 'cheaper', colour: 'grey', maxPrice: 300, size: 'small', mine: 'yes' }), [{ like: 'i4', but: 'cheaper', colour: 'grey', maxPrice: 300, size: 'small' }, 1]);
+});
+
+test('readAsk → room: its sizes, openings and pieces, each field of its type; rows with nothing to say what they are go, and no more than the rules allow', () => {
+  const room = (o) => readAsk(JSON.stringify({ do: { act: 'room', ...o } })).do;
+  assert.deepEqual(room({ room: 'r1', name: 'Bedroom', w: 320, l: 410, h: '250', openings: [{ kind: 'window', wall: 'left', side: 'middle', w: 120, sill: 90 }, { id: 'door1', wall: 'r1/right', from: '60' }, { wall: 'back', w: 80 }, 'a door', null],
+    remove: ['window2', 'the radiator', 'window2'], beside: 'r2', side: 'right', pieces: [{ role: 'bed', w: 150, d: 200, x: 0 }, { w: 60 }] }),
+  { act: 'room', room: 'r1', name: 'Bedroom', w: 320, l: 410, openings: [{ kind: 'window', wall: 'left', side: 'middle', w: 120, sill: 90 }, { id: 'door1', wall: 'r1/right' }], remove: ['window2'], beside: 'r2', side: 'right', pieces: [{ role: 'bed', w: 150, d: 200 }] });
+  const many = room({ w: 300, l: 300, openings: Array.from({ length: 30 }, () => ({ kind: 'window' })), pieces: Array.from({ length: 12 }, () => ({ role: 'chair' })) });
+  assert.deepEqual([many.openings.length, many.pieces.length], [20, 8]);
+  assert.deepEqual(room({ openings: [], pieces: { role: 'bed' }, remove: [] }), { act: 'room' });
+  const odd = room({ openings: [JSON.parse('{"kind":"door","__proto__":{"w":80},"constructor":"x"}')] });
+  assert.deepEqual([Object.keys(odd.openings[0]), odd.openings[0].w], [['kind'], undefined]);
+});
+
+test('an answer short of its last brace is read; one cut off isn’t', () => {
+  const whole = JSON.stringify({ do: { act: 'furnish', looks: [{ rooms: [{ room: 'r2', pieces: [{ role: 'sofa' }, { role: 'rug' }] }] }] } });
+  assert.deepEqual(readAsk(whole.slice(0, -1)).do, readAsk(whole).do); for (const n of [2, 3, 8]) assert.throws(() => readAsk(whole.slice(0, -n)), SyntaxError);
 });

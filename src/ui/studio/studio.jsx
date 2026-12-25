@@ -39,7 +39,8 @@ function focusRoom(id) {
   if (!studio) return;
   studio.room = id ? studio.home.rooms.find(r => r.id === id) || null : null;
   studio.node = null;                  // another room opens on its tree
-  if (!studio.room) studio.tab = studio.mode === 'edit' ? 'flat' : 'list';
+  // the chat stays open: it may be what drew the room, and Undo what takes it out
+  if (!studio.room && studio.tab !== 'ask') studio.tab = studio.mode === 'edit' ? 'flat' : 'list';
   else if (studio.mode === 'edit' && studio.tab === 'flat') studio.tab = 'room';
   selectItem(null);
   setFocus(studio.room && studio.room.id);
@@ -272,7 +273,8 @@ engineHooks.onBlankTap = () => {
 engineHooks.onMode = () => render();
 
 /* ---------- Tools ---------- */
-/* Measure and Paint are toggles: tapping the one that's on goes back to selecting (as does its panel's ×). */
+/* Measure and Paint are toggles: tapping the one that's on goes back to selecting (as does its panel's ×), and so is the chat's pin
+   (Spot, ask.jsx), which a tap in the room ends. */
 function useTool(t) {
   studio.measure = [];                // before setTool: it clears the selection, which redraws the panel
   if (!studio.paint) studio.paint = { surfaces: [], ...PAINT_GUESS };
@@ -282,7 +284,8 @@ function useTool(t) {
 }
 function studioHint() {
   const r = studio.room, edit = studio.mode === 'edit', h = studio.home;
-  return tool === 'measure' ? 'Tap a face, then a second one · drag to look around'
+  return tool === 'spot' ? 'Tap the place: the floor, a wall or a piece · drag to look around'
+    : tool === 'measure' ? 'Tap a face, then a second one · drag to look around'
     : tool === 'paint' ? 'Tap walls or furniture to add them · tap again to take one off'
       : !r ? (edit && h.rooms.length > 1 ? 'Tap a room to work on it on its own · in Plan view, drag rooms to arrange them' : 'Tap a room to see it on its own · drag to look around')
         : edit ? 'Drag furniture, windows and doors to move them · tap a wall to change its finish · drag empty space to look around' : 'Drag to look around · tap a piece of furniture to see what it is';
@@ -312,6 +315,7 @@ function studioTabs() {
 /* The sheet's line when it rests low: what's open and its gist. */
 function peekInfo() {
   const st = studio, h = st.home, r = st.room;
+  if (tool === 'spot') return ['Pick a place', 'Tap the floor, a wall or a piece'];
   if (tool === 'measure') { const [a, b] = st.measure || []; return ['Measure', !a ? 'Tap a face, then a second one' : !b ? 'Now tap the second face' : uLen(measureBetween(a, b).d)]; }
   if (tool === 'paint') {
     const p = paintSums(), n = p.rows.length;
@@ -616,7 +620,7 @@ function StudioTabs({ tabs, onPointerDown }) {
 /* The panel's page: the home's rooms, the room (room.jsx), the shopping list (list.jsx) or Ask Kobo (ask.jsx). */
 function StudioPane() {
   const st = studio, ref = useRef(null);
-  useEffect(() => { if (ref.current) ref.current.scrollTop = 0; }, [st.tab, st.node, st.paneTop, st.room && st.room.id]);
+  useEffect(() => { if (ref.current) ref.current.scrollTop = 0; if (st.tab === 'ask') chatToEnd(); }, [st.tab, st.node, st.paneTop, st.room && st.room.id]);
   return (
     <Box ref={ref} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', p: 5, display: 'flex', flexDirection: 'column', gap: 4 }}>
       {st.tab === 'flat' ? <FlatPane /> : st.tab === 'room' ? <RoomPane /> : st.tab === 'ask' ? <ChatPane /> : <ListPane />}
