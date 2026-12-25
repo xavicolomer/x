@@ -1,0 +1,594 @@
+{
+ "about": "What DeepSeek answered in the live app on 19 December 2026 (Describe it and Ask Kobo), each with its right answer (want), written from the words or measured on the sketch. What the words leave open is not scored (bench.mjs, leftOpen). The last five were written for the bench: a piece on wheels, and four whose picture shows something else (shows): the place the piece goes in, or an example to match.",
+ "answers": [
+  {
+   "id": "sketch",
+   "said": "Make this cabinet, at the sizes on the sketch",
+   "picture": "sketch.png",
+   "name": "Cabinet",
+   "at": "2026-12-19",
+   "model": "deepseek-flash",
+   "notes": [
+    "Legs 14 cm tall: on Kobo’s cabinets they’re 15% of the height, at most 14 cm.",
+    "From the picture: 72 cm wide, 28 cm deep and 110 cm high.",
+    "From the picture: three open shelves above a two-door cupboard.",
+    "The three open shelves share the height above the doors equally.",
+    "The doors are a pair with knobs, as shown in the picture."
+   ],
+   "cant": [],
+   "design": {
+    "v": 1,
+    "size": {
+     "w": 0.72,
+     "d": 0.28,
+     "h": 1.1
+    },
+    "base": {
+     "type": "legs",
+     "h": 0.14
+    },
+    "board": {
+     "main": null,
+     "back": null
+    },
+    "rows": [
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "door",
+      "doors": 2
+     }
+    ],
+    "runners": "soft",
+    "hinges": "soft",
+    "drawerLen": null,
+    "pull": "knob",
+    "ledTone": "warm",
+    "holes": []
+   },
+   "want": {
+    "size": {
+     "w": 0.72,
+     "d": 0.28,
+     "h": 1.1
+    },
+    "base": {
+     "type": "none",
+     "h": 0
+    },
+    "pull": "knob",
+    "runners": "soft",
+    "rows": [
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1.72fr",
+      "fill": "door",
+      "doors": 2
+     }
+    ]
+   }
+  },
+  {
+   "id": "chest",
+   "said": "A chest of drawers, 100 × 45 × 85 cm: two open shelves at the top and three drawers below",
+   "name": "Chest of drawers",
+   "at": "2026-12-19",
+   "model": "deepseek-flash",
+   "notes": [
+    "Legs 13 cm tall: on Kobo’s cabinets they’re 15% of the height, at most 14 cm.",
+    "The three sizes are width × depth × height, as written.",
+    "The two open shelves share the top of the body equally, and the three drawers share the rest equally."
+   ],
+   "cant": [],
+   "design": {
+    "v": 1,
+    "size": {
+     "w": 1,
+     "d": 0.45,
+     "h": 0.85
+    },
+    "base": {
+     "type": "legs",
+     "h": 0.1275
+    },
+    "board": {
+     "main": null,
+     "back": null
+    },
+    "rows": [
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     }
+    ],
+    "runners": "soft",
+    "hinges": "soft",
+    "drawerLen": null,
+    "pull": "knob",
+    "ledTone": "warm",
+    "holes": []
+   },
+   "want": {
+    "size": {
+     "w": 1,
+     "d": 0.45,
+     "h": 0.85
+    },
+    "base": {
+     "type": "none",
+     "h": 0
+    },
+    "pull": "knob",
+    "runners": "soft",
+    "rows": [
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     }
+    ]
+   }
+  },
+  {
+   "id": "nightstand",
+   "said": "A nightstand with three drawers",
+   "name": "Nightstand",
+   "at": "2026-12-19",
+   "model": "deepseek-flash",
+   "notes": [
+    "Sized 41 × 40 × 63 cm as chosen (width × depth × height).",
+    "Kept three equal drawers as in the starting design.",
+    "Short 10 cm legs suit the low piece.",
+    "Kept the default 18 mm pine board and 3 mm hardboard back.",
+    "Kept soft-close runners and round knobs."
+   ],
+   "cant": [],
+   "design": {
+    "v": 1,
+    "size": {
+     "w": 0.41,
+     "d": 0.4,
+     "h": 0.63
+    },
+    "base": {
+     "type": "legs",
+     "h": 0.1
+    },
+    "board": {
+     "main": null,
+     "back": null
+    },
+    "rows": [
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     }
+    ],
+    "runners": "soft",
+    "hinges": "soft",
+    "drawerLen": null,
+    "pull": "knob",
+    "ledTone": "warm",
+    "holes": []
+   },
+   "want": {
+    "size": {
+     "w": 0.41,
+     "d": 0.4,
+     "h": 0.63
+    },
+    "base": {
+     "type": "none",
+     "h": 0
+    },
+    "pull": "knob",
+    "runners": "soft",
+    "rows": [
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     }
+    ]
+   }
+  },
+  {
+   "id": "nightstand-tall-drawer",
+   "said": "Make the bottom drawer twice as tall, and push to open with no knobs",
+   "after": "nightstand",
+   "name": "Nightstand",
+   "at": "2026-12-19",
+   "model": "deepseek-flash",
+   "notes": [
+    "The bottom drawer is the lowest of the three rows, so its height becomes 2fr while the other two stay 1fr.",
+    "Push-to-open runners are used for all three drawers, so no knobs are fitted anywhere."
+   ],
+   "cant": [],
+   "design": {
+    "v": 1,
+    "size": {
+     "w": 0.41,
+     "d": 0.4,
+     "h": 0.63
+    },
+    "base": {
+     "type": "legs",
+     "h": 0.1
+    },
+    "board": {
+     "main": null,
+     "back": null
+    },
+    "rows": [
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "2fr",
+      "fill": "drawer"
+     }
+    ],
+    "runners": "push",
+    "hinges": "soft",
+    "drawerLen": null,
+    "pull": "none",
+    "ledTone": "warm",
+    "holes": []
+   },
+   "want": {
+    "size": {
+     "w": 0.41,
+     "d": 0.4,
+     "h": 0.63
+    },
+    "base": {
+     "type": "none",
+     "h": 0
+    },
+    "pull": "none",
+    "runners": "push",
+    "rows": [
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "2fr",
+      "fill": "drawer"
+     }
+    ]
+   }
+  },
+  {
+   "id": "nightstand-doors",
+   "said": "One cupboard with two doors instead, in solid oak",
+   "after": "nightstand",
+   "name": "Nightstand",
+   "at": "2026-12-19",
+   "model": "deepseek-flash",
+   "notes": [
+    "The cupboard is the whole piece: one door row replaces the three drawers.",
+    "Two doors, since the piece is 41 cm wide inside and a pair is used over 60 cm; one door would also fit.",
+    "Knobs are fitted because the doors are no longer push-to-open.",
+    "The board stays as it is (18 mm pine), since solid oak is not in BOARDS."
+   ],
+   "cant": [
+    "Solid oak is not a board Kobo offers; the nearest is the current pine board."
+   ],
+   "design": {
+    "v": 1,
+    "size": {
+     "w": 0.41,
+     "d": 0.4,
+     "h": 0.63
+    },
+    "base": {
+     "type": "legs",
+     "h": 0.1
+    },
+    "board": {
+     "main": null,
+     "back": null
+    },
+    "rows": [
+     {
+      "h": "1fr",
+      "fill": "door",
+      "doors": 2
+     }
+    ],
+    "runners": "soft",
+    "hinges": "soft",
+    "drawerLen": null,
+    "pull": "knob",
+    "ledTone": "warm",
+    "holes": []
+   },
+   "want": {
+    "size": {
+     "w": 0.41,
+     "d": 0.4,
+     "h": 0.63
+    },
+    "base": {
+     "type": "none",
+     "h": 0
+    },
+    "pull": "knob",
+    "runners": "soft",
+    "rows": [
+     {
+      "h": "1fr",
+      "fill": "door",
+      "doors": 2
+     }
+    ]
+   }
+  },
+  {
+   "id": "chest-on-wheels",
+   "said": "A chest of drawers on wheels, 1 m wide, 45 cm deep and 85 cm high: two open shelves on top and three drawers with knobs",
+   "name": "Chest of drawers on wheels",
+   "want": {
+    "size": {
+     "w": 1,
+     "d": 0.45,
+     "h": 0.85
+    },
+    "base": {
+     "type": "castors",
+     "h": 0.064
+    },
+    "pull": "knob",
+    "runners": "soft",
+    "rows": [
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     }
+    ]
+   }
+  },
+  {
+   "id": "for-a-gap",
+   "said": "A bookcase with five open shelves of the same height, 88 × 34 × 195 cm, for this gap",
+   "picture": "gap.png",
+   "shows": "place",
+   "name": "Bookcase for a gap",
+   "want": {
+    "size": {
+     "w": 0.88,
+     "d": 0.34,
+     "h": 1.95
+    },
+    "base": {
+     "type": "none",
+     "h": 0
+    },
+    "pull": "none",
+    "runners": "soft",
+    "rows": [
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "open"
+     }
+    ]
+   }
+  },
+  {
+   "id": "under-a-window",
+   "said": "A chest with three drawers of the same height, 100 × 38 × 70 cm, to go under this window",
+   "picture": "window.png",
+   "shows": "place",
+   "name": "Chest of drawers under a window",
+   "want": {
+    "size": {
+     "w": 1,
+     "d": 0.38,
+     "h": 0.7
+    },
+    "base": {
+     "type": "legs",
+     "h": 0.1
+    },
+    "pull": "knob",
+    "runners": "soft",
+    "rows": [
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     }
+    ]
+   }
+  },
+  {
+   "id": "to-match",
+   "said": "A bedside table with two drawers of the same height, 45 × 40 × 55 cm, to go with this wardrobe",
+   "picture": "wardrobe.png",
+   "shows": "example",
+   "name": "Bedside table to go with a wardrobe",
+   "want": {
+    "size": {
+     "w": 0.45,
+     "d": 0.4,
+     "h": 0.55
+    },
+    "base": {
+     "type": "legs",
+     "h": 0.08
+    },
+    "pull": "knob",
+    "runners": "soft",
+    "rows": [
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     }
+    ]
+   }
+  },
+  {
+   "id": "handles-like-these",
+   "said": "A chest with five drawers of the same height, 80 × 45 × 100 cm, with handles like these",
+   "picture": "handles.png",
+   "shows": "example",
+   "name": "Chest of drawers with handles from another",
+   "want": {
+    "size": {
+     "w": 0.8,
+     "d": 0.45,
+     "h": 1
+    },
+    "base": {
+     "type": "legs",
+     "h": 0.12
+    },
+    "pull": "handle",
+    "runners": "soft",
+    "rows": [
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     }
+    ]
+   }
+  }
+ ]
+}

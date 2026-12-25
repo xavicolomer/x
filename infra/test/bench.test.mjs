@@ -1,0 +1,185 @@
+/* The bench (tests/bench): that a design is scored as it should be, that a run is kept or put back for the right reasons, that every
+   piece's exploded view is one that can be built, with a hole for every screw, pin, bolt and cam, and that the numbers on its guides are
+   the piece's own. No model is asked: a stand-in answers. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { add, answers, cases, codeOf, fakeLlm, leftOpen, page, run, scored, takeId, verdicts } from '../../tests/bench/bench.mjs';
+import { GRID_SAID, readPng, view, withGrid, writePng } from '../../tests/bench/draw.mjs';
+import { fittings, fixingFaults, flatPack, joints } from '../../tests/bench/fixings.mjs';
+import { get, pieceOf, rightAnswer, takeApart } from '../../tests/bench/kobo.mjs';
+import { cutThrough, section } from '../../tests/bench/section.mjs';
+import { frontOf, judge, score } from '../../tests/bench/score.mjs';
+import { TRIES, saying } from '../../tests/bench/tries.mjs';
+
+const lib = Object.fromEntries(['solveRows', 'layCells', 'doorLeaves'].map(k => [k, get(k)])), all = cases(), said = (list) => list.map(f => f.what), quiet = () => {};
+TRIES.twice = saying('MEASURE TWICE.');                                                              // a correction to try the bench with
+const folder = (t) => { const d = mkdtempSync(join(tmpdir(), 'bench-')); t.after(() => rmSync(d, { recursive: true, force: true })); return d; };
+
+test('a design is right when what you see from the front is', () => {
+  const want = rightAnswer({ kind: 'dresser', size: { w: 1, d: 0.45, h: 0.9 }, base: { type: 'legs', h: 0.12 }, rows: [{ h: '1fr', fill: 'drawer' }, { h: '1fr', fill: 'drawer' }, { h: '1fr', fill: 'drawer' }], pull: 'knob' });
+  const like = (o) => score(JSON.parse(JSON.stringify(get('cleanDesign')({ ...want, ...o }))), want, lib);
+  assert.deepEqual([like({}).front, like({}).right, like({}).diffs], [1, true, []]);
+  assert.equal(like({ base: { type: 'legs', h: 0.1 } }).right, true, 'legs 2 cm shorter still pass');
+  for (const [o, diff] of [[{ rows: want.rows.slice(1) }, '2 drawers, should be 3'], [{ base: { type: 'none', h: 0 } }, 'Stands straight on the floor, should stand on legs'], [{ pull: 'handle' }, 'Handles, should have knobs'],
+    [{ size: { ...want.size, w: 1.04 } }, 'Width 104 cm, should be 100 cm'], [{ rows: [want.rows[0], want.rows[1], { h: '1fr', fill: 'door' }] }, '1 drawer, should be 3']]) {
+    const s = like(o); assert.equal(s.right, false, diff); if (!/1 drawer/.test(diff)) assert.ok(s.diffs.includes(diff), `${diff}: ${s.diffs.join('; ')}`); else assert.ok(s.diffs.includes('2 drawers, should be 3') && s.diffs.some(d => /^\d doors?, should be none$/.test(d)), s.diffs.join('; '));
+  }
+});
+
+test('a right answer Kobo would change is refused, not quietly used', () => {
+  const rows = ['149fr', '150fr', '256fr'].map(h => ({ h, fill: 'open' }));                          // a share over 10fr is cut to 10fr
+  assert.throws(() => rightAnswer({ kind: 'bookcase', size: { w: 0.7, d: 0.3, h: 1.1 }, base: { type: 'none', h: 0 }, rows }, 'shelves'), /shelves: Kobo changes this right answer's rows/);
+  assert.equal(all.length, 65);
+});
+
+test('nobody is marked down for what was never said', () => {
+  assert.deepEqual(leftOpen({ said: 'A chest with three drawers' }), ['base', 'pull', 'runners']);
+  assert.deepEqual(leftOpen({ said: 'A chest on wheels with knobs and soft-close drawers' }), []);
+  assert.deepEqual(leftOpen({ said: 'Una cómoda con patas y tiradores' }), ['runners']);
+  assert.deepEqual(leftOpen({ said: 'Make this', picture: 'a.png' }), ['runners'], 'a picture shows the base and the pulls');
+  assert.deepEqual(leftOpen({ said: 'A chest with handles like these', picture: 'a.png', shows: 'example' }), ['base', 'runners'], 'one of something else doesn’t');
+});
+
+test('a check counts against an answer only if the right answer passes it', () => {
+  const c = all.find(c => c.id === 'chest'), t = { design: c.want, errors: [] };
+  assert.equal(scored(c, t).right, true);
+  const s = scored(c, { ...t, errors: ['made-up'] }); assert.deepEqual([s.right, s.wrong], [false, ['checks']]);
+});
+
+test('a change is kept only when more are right than chance, and nothing breaks', () => {
+  const r = (id, right, held = false) => ({ id, right, held, n: 3 }), ids = 'abcdefgh'.split(''), was = ids.map((id, i) => r(id, i < 2 ? 3 : 0, i > 5));
+  const now = (f) => judge(was, was.map((x, i) => ({ ...x, right: f(x, i) }))).verdict;
+  assert.equal(now((x, i) => (i > 1 && i < 6 ? 3 : x.right)), 'keep');
+  assert.equal(now((x, i) => (i === 2 ? 1 : x.right)), 'unsure', 'one more answer right is chance');
+  assert.equal(now((x, i) => (i ? 3 : 0)), 'back', 'all the others right, but one that always worked broke');
+  assert.deepEqual(judge(ids.map(id => r(id, 3, id > 'd')), ids.map(id => r(id, 'ae'.includes(id) ? 0 : 3, id > 'd'))).lost, ['a', '1 held out'], 'a held-out one is counted, never named');
+  assert.equal(now((x) => x.right), 'unsure');
+  const held = judge(ids.map(id => r(id, 2, id > 'd')), ids.map(id => r(id, id > 'd' ? 1 : 3, id > 'd'))); assert.deepEqual([held.verdict, held.why], ['back', 'the held-out cases got worse']);
+  const q = (list, n) => list.map(x => ({ ...x, q: n(x) }));                                     // a question whose picture or right answer has changed isn't compared
+  assert.equal(judge(q(was, () => 1), q(was.map(x => ({ ...x, right: 0 })), (x) => (x.id < 'c' ? 2 : 1))).verdict, 'unsure', 'the two that always worked are other questions now');
+  assert.match(judge(q(was, () => 1), q(was.map(x => ({ ...x, right: 0 })), () => 2)).why, /^the first run of these questions/);
+});
+
+/* The model can only be marked on what its picture shows: every drawer, door and closed front, a knob or a handle on a piece whose right
+   answer has them and none on one without, and the legs. Until 25 December 2026 every handle was drawn with no size: 10 pieces of the 50
+   showed none, a drawer looked like a door, and the first real run marked DeepSeek down for it. */
+test('each picture shows what its right answer says', () => {
+  for (const c of all.filter(c => c.draw && !c.but)) {
+    const t = takeApart(c.draw), seen = view(t, 512, 512).part, px = new Uint32Array(t.parts.length); for (const p of seen) if (p >= 0) px[p]++;
+    const can = (r) => t.parts.filter((p, i) => p.r === r && px[i] > 20).length, front = frontOf(c.want, lib), n = (k) => front.filter(r => r.kind === k).length;
+    assert.equal(can('front') + can('door'), n('drawer') + n('closed') + n('door'), `${c.id}: its fronts and doors`);
+    assert.equal(can('pull') > 0, c.want.pull !== 'none', `${c.id}: ${c.want.pull}`); if (c.want.pull !== 'none') assert.equal(can('pull'), t.parts.filter(p => p.r === 'pull').length, `${c.id}: each one`);
+    assert.equal(can('leg') > 1, c.want.base.type === 'legs', `${c.id}: its legs`);
+  }
+});
+
+/* Two 18 mm boards and the screw between them: a side (its face across) and a shelf that ends on it, 4 × 40 mm through the one into the
+   other's end. Every other test of the check is this with one thing wrong. */
+const side = { c: [0, 200, 0], b: [18, 400, 300], m: [0, 0, 0], n: 'Side', l: 'A', r: 'carcass', cut: [400, 300, 18] }, shelf = { c: [209, 200, 0], b: [400, 18, 300], m: [0, 0, 0], n: 'Shelf', l: 'C', r: 'carcass', cut: [400, 300, 18] };
+const two = ({ fix = {}, near = {}, far = {}, parts = [side, shelf], more = [] } = {}) => ({ size: [418, 300, 400], shapes: [], parts, moves: [], rows: [], hold: { gaps: [], kinds: { W: { n: 'Wood screw, 4 × 40 mm', bits: [[0, 3.6, 8, 0, 4], [3.6, 18, 4, 0], [18, 40, 4, 1]] } },
+  fix: fix ? [{ k: 'W', c: [-9, 200, 100], a: 0, s: 1, on: 0, pull: -48, ...fix }] : [], holes: [near && { p: 0, c: [-9, 200, 100], a: 0, s: 1, d: 4.5, deep: 18, k: 'W', sink: 8, ...near }, far && { p: 1, c: [9, 200, 100], a: 0, s: 1, d: 2.5, deep: 22, k: 'W', ...far }, ...more].filter(Boolean) } });
+const wrong = (o) => { const t = two(o); return said(fixingFaults(t, t.hold)); };
+
+test('every screw needs its holes, in the right place and the right size', () => {
+  assert.deepEqual(wrong(), []);
+  assert.deepEqual(wrong({ far: null }), ['Wood screw, 4 × 40 mm: no hole for its thread in shelf']);
+  assert.deepEqual(wrong({ near: null }), ['Wood screw, 4 × 40 mm: no hole, or too narrow a one, in side']);
+  assert.deepEqual(wrong({ far: { c: [9, 200, 101] } }), ['Wood screw, 4 × 40 mm: no hole for its thread in shelf'], 'a millimetre out');
+  assert.deepEqual(wrong({ near: { c: [-9, 201, 100] } }), ['Wood screw, 4 × 40 mm: no hole, or too narrow a one, in side'], 'a millimetre out');
+  assert.deepEqual(wrong({ far: { deep: 15 } }), ['Wood screw, 4 × 40 mm: no hole for its thread in shelf'], 'not deep enough');
+  assert.deepEqual(wrong({ near: { sink: 0 } }), ['Wood screw, 4 × 40 mm: no hole, or too narrow a one, in side'], 'no room for its head');
+  assert.deepEqual(wrong({ far: { d: 4.5 } }), ['Wood screw, 4 × 40 mm: no hole for its thread in shelf'], 'too wide for a thread to grip');
+});
+
+test('and a board to go into, a way to reach its head, and wood round its holes', () => {
+  assert.deepEqual(wrong({ parts: [side] , far: null }), ['Wood screw, 4 × 40 mm: goes through side into nothing']);
+  assert.deepEqual(wrong({ parts: [side, shelf, { ...side, c: [-18, 200, 0], n: 'Second side' }], more: [] }).filter(w => /cover/.test(w)), ['Wood screw, 4 × 40 mm: second side cover it, so nobody could tighten it']);
+  assert.deepEqual(wrong({ more: [{ p: 1, c: [20, 209, 100], a: 1, s: -1, d: 5, deep: 12, k: 'x' }] }), ['Two holes meet in shelf: 2.5 mm (wood screw, 4 × 40 mm) and 5 mm (a hole of the maker’s own)']);
+  assert.deepEqual(wrong({ more: [{ p: 1, c: [408, 209, 0], a: 1, s: -1, d: 5, deep: 12, k: 'x' }] }), ['The 5 mm hole for a hole of the maker’s own comes out of shelf']);
+  assert.deepEqual(wrong({ fix: null, near: null, far: null }), ['Nothing holds shelf to side']);
+});
+
+test('a flat-pack joint: cam locks on their bolts and wooden pins, each in its holes', () => {
+  const t = two(), f = flatPack(t), of = (k) => f.holes.filter(h => h.k === k), n = Object.fromEntries(fittings(t, f).map(x => [x.k, x.count]));
+  assert.deepEqual([joints(t).length, n, f.left, fixingFaults(t, f)], [1, { cam18: 2, bolt: 2, pin: 3 }, 0, []]);
+  assert.deepEqual([...new Set(of('cam').map(h => [h.d, h.deep, h.c[0] - 9].join()))], ['15,14,34'], 'Titus: 15 mm across, 14 deep in an 18 mm board, 34 from the joint');
+  assert.deepEqual([...new Set(of('bolt').filter(h => h.p === 0).map(h => [h.d, h.deep].join()))], ['5,12'], 'its bolt, 5 mm, 12 deep in the face');
+  assert.deepEqual([...new Set(of('pin').map(h => [h.d, h.deep, h.p].join()))].sort(), ['8,12,0', '8,20,1'], 'a 30 mm pin in 32 mm of hole');
+  assert.deepEqual(of('pin').filter(h => h.p === 0).map(h => h.c[2]), [-81, 0, 81], 'no more than 150 mm apart');
+  for (const h of f.holes) assert.ok(fixingFaults(t, { ...f, holes: f.holes.filter(x => x !== h) }).length, `the check misses a ${h.k} hole that isn’t there`);
+});
+
+test('the guides in a cut give the piece’s own numbers', () => {
+  const t = two(), f = t.hold.fix[0], texts = (o) => section(t, t.hold, o).els.filter(e => e[0] === 'text').map(e => e[2]), w = texts({ ...cutThrough(t, t.hold, f), wide: 90, focus: f });
+  for (const x of ['Ø4.5', 'Ø2.5', '18', '22', '9']) assert.ok(w.includes(x), `${x} isn’t in ${w.join(' ')}`);
+  assert.match(section(t, t.hold, { ...cutThrough(t, t.hold, f), wide: 90, focus: f }).say, /sizes in mm, each square 1 cm$/);
+  // a drawer slides as far as its runner lets it, and a door swings on its hinge: its width from it, to its hinges' angle
+  const doors = takeApart(pieceOf(all.find(c => c.id === 'nightstand-doors').want)), [m] = doors.moves, whole = section(doors, doors.hold, { k: 1, at: m.c[1] }).els.filter(e => e[0] === 'text').map(e => e[2]);
+  const leaf = doors.parts[m.on[0]]; assert.equal(m.kind, 'swing'); assert.ok(Math.abs(m.r - leaf.cut[1]) < 20 && m.angle > 90, `${m.r} and ${leaf.cut}`);
+  assert.ok(whole.includes(`${m.angle}°`) && whole.includes(`R ${Math.round(m.r) / 10} cm`), whole.join(' '));
+});
+
+test('every piece’s exploded view can be built, and has a hole for everything that holds it', (t) => {
+  const dir = folder(t), { judged, right, faults } = page({ dir, say: quiet });
+  assert.deepEqual([judged.length, right.length, faults], [5, 55, []], 'no board through another, together or apart');
+  // the five answers DeepSeek gave on 19 December: four right, and what's wrong with the sketch's
+  assert.deepEqual(judged.filter(j => !j.score.right).map(j => [j.id, j.score.diffs]), [['sketch', ['Stands on legs, should stand straight on the floor', 'Door 21 cm high, should be 36 cm']]]);
+  let fixings = 0; const cams = new Set();
+  for (const f of readdirSync(join(dir, 'site', 'data'))) {
+    if (f === 'index.json') continue;
+    const p = JSON.parse(readFileSync(join(dir, 'site', 'data', f), 'utf8')), hold = flatPack(p); fixings += hold.fix.length;
+    assert.deepEqual(said(fixingFaults(p, hold)), [], f);
+    for (const c of hold.holes) if (c.k === 'cam') { const b = hold.holes.filter(h => h.p === c.p && h.k === 'bolt' && h.a !== c.a && Math.abs(h.c[3 - c.a - h.a] - c.c[3 - c.a - h.a]) < 0.1).map(h => Math.abs(h.c[h.a] - c.c[h.a])); cams.add(Math.round(Math.min(...b))); }
+  }
+  assert.ok(fixings > 10000, `${fixings} fixings`); assert.deepEqual([...cams].sort(), [34, 35], 'the cam’s middle, from its joint: 34 mm, or 34.5 on a bolt with two ends');
+});
+
+/* What the check finds in Kobo's own drilling, as How it's made gives it today: a knob's screw goes only through the drawer's front, with
+   the box's own front flat behind it, and in a low drawer the front's screws run into the box's (e in cabinetKit, src/kits.js). */
+test('How it’s made drills every Kobo cabinet so it can be put together', { todo: 'the knob’s screw on a drawer, and the screws in a low drawer’s corners' }, () => {
+  const ones = [...get('BASICS').filter(p => get('canTakeApart')(p)), ...all.filter(c => !c.columns && !c.draw).map(c => pieceOf(c.want))], bad = ones.filter(p => { const t = takeApart(p); return fixingFaults(t, t.hold).length; });
+  assert.equal(bad.length, 0, `${bad.length} of ${ones.length} pieces`);
+});
+
+test('a picture’s grid covers nothing but dots, and its numbers are outside it', () => {
+  const w = 300, h = 200, px = Buffer.alloc(w * h * 3, 240), file = writePng(px, w, h), back = readPng(file); assert.ok(back.px.equals(px) && back.w === w && back.h === h);
+  const g = readPng(withGrid(file)), left = g.w - w, at = (x, y) => [...g.px.subarray(3 * (y * g.w + x), 3 * (y * g.w + x) + 3)], red = '214,38,30'; assert.ok(left > 0 && g.h > h);
+  let dots = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = at(left + x, y).join(); if (c === red) dots++; else assert.equal(c, '240,240,240'); }
+  assert.equal(dots, 9 * 14 * 16); assert.equal(at(left + 20, h - 20).join(), red, 'a tenth of its height across and up');
+});
+
+test('a run asks each case, scores it and is set against the last one kept', async (t) => {
+  const dir = folder(t), ledger = join(dir, 'ledger.jsonl'), cs = all.filter(c => ['sketch', 'chest', 'nightstand', 'ikea-10234942'].includes(c.id)), go = (rate, o = {}) => run({ llm: fakeLlm(cs, rate, dir, o.grid), cs, times: 2, dir, ledger, say: quiet, ...o });
+  const good = await go(0); assert.deepEqual([good.right, good.asked, good.verdict.verdict], [8, 8, 'keep']);
+  const bad = await go(1, { tries: ['twice'] }); assert.ok(bad.right < 5); assert.equal(bad.verdict.verdict, 'back');
+  const seen = [], one = fakeLlm(cs, 0, dir, true), grid = await go(0, { grid: true, llm: (m, o) => { seen.push(o.body); return one(m, { body: { ...o.body, text: o.body.text.replace(`. ${GRID_SAID}`, '') } }); } });
+  assert.deepEqual([grid.right, grid.verdict.verdict], [8, 'unsure'], 'no better than the last one kept, the first'); assert.ok(seen.every(b => b.text.endsWith(GRID_SAID) === !!(b.images || []).length), 'only a picture gets the grid, and the line about it');
+  // the same thing asked again is more of its answers, not a change: with the ones it had, it's what the next is set against
+  const again = await go(0); assert.equal(again.verdict.verdict, 'again');
+  const lines = readFileSync(ledger, 'utf8').trim().split('\n').map(l => JSON.parse(l)); assert.deepEqual(lines.map(l => l.verdict), ['keep', 'back', 'unsure', 'again']); assert.equal(lines[0].code, lines[3].code);
+  const built = page({ dir, ledger, out: join(dir, 'site'), say: quiet }), runs = JSON.parse(readFileSync(join(dir, 'site', 'data', 'index.json'), 'utf8')).runs;
+  assert.ok(!built.judged.some(p => p.times), 'the page shows what the kept prompt gets wrong, which is nothing, not what a worse one did'); assert.equal(runs.length, 4);
+});
+test('a correction is tried on the pictures only, away from the live prompt, and said in the record', async (t) => {
+  const { designPrompt } = await import('../lambda/design.mjs'), dir = folder(t), ledger = join(dir, 'ledger.jsonl'), cs = all.filter(c => ['sketch', 'chest'].includes(c.id)), stand = fakeLlm(cs, 0, dir);
+  for (const [k, change] of Object.entries(TRIES)) {
+    const live = (images) => designPrompt({ text: 'a chest', spec: {}, mode: 'new', images }), seen = live(['data:,']), now = change(live(['data:,']), { images: ['data:,'] });
+    assert.deepEqual(change(live([]), { images: [] }), live([]), `${k}: words alone are asked as they always were`);
+    assert.deepEqual([now[0], now[1].content[1]], [seen[0], seen[1].content[1]]); assert.ok(now[1].content[0].text.startsWith(seen[1].content[0].text) && now[1].content[0].text.length > seen[1].content[0].text.length, `${k}: the rules and the picture as they are, and more said after the words`);
+  }
+  const asked = [], llm = (m, o) => { asked.push([o.body.text, JSON.stringify(m)]); return stand(m, o); }, r = await run({ llm, cs, times: 1, dir, ledger, tries: ['twice'], say: quiet });
+  assert.deepEqual(asked.map(([, m]) => m.includes('MEASURE TWICE')).sort(), [false, true]); assert.deepEqual(JSON.parse(readFileSync(ledger, 'utf8')).tries, ['twice']);
+  assert.notEqual(codeOf(['twice']), codeOf()); assert.equal(r.right, 2); await assert.rejects(run({ llm, cs, tries: ['nope'], dir, ledger, say: quiet }), /No correction called nope in tries\.mjs \(twice\)/);
+});
+
+test('a verdict makes a right answer, or a new take', async (t) => {
+  const dir = folder(t), key = (id) => { const a = answers(dir).find(a => a.id === id); return `${id}-${takeId(a)}`; }, rows = [{ id: key('chest'), data: { verdict: 'good' } }, { id: key('sketch'), data: { verdict: 'wrong', comment: 'It stands on the floor' } },
+    { id: key('nightstand'), data: { verdict: 'wrong', comment: ' ' } }, { id: 'nightstand-doors-00000000', data: { verdict: 'good' } }, { id: 'ikea-10234942-aaaaaaaa', data: { verdict: 'wrong', comment: 'The door is too low' } }], was = key('sketch');
+  const done = await verdicts({ llm: fakeLlm(all.filter(c => !c.draw), 0, dir), rows, dir, say: quiet }), by = Object.fromEntries(answers(dir).map(a => [a.id, a]));
+  assert.deepEqual([done.good, done.fixed, done.left.length, done.look], [['chest'], ['sketch'], 2, ['ikea-10234942-aaaaaaaa: not right, "The door is too low"']]);
+  assert.deepEqual(by.chest.want, by.chest.design); assert.deepEqual([by.sketch.asked, by.sketch.design.base.type], [['It stands on the floor'], 'none']); assert.notEqual(key('sketch'), was);
+  await assert.rejects(add({ llm: null, id: 'chest', said: 'Another', dir }), /there already/); await assert.rejects(add({ llm: null, id: '../x', said: 'Another', dir }), /needs --id/);
+});

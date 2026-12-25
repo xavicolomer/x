@@ -149,6 +149,10 @@ Changed since that deploy, not built or deployed yet:
 
 - A vendor's shop that Kobo can't read no longer stops everyone's shops loading (15 December 2026; the owner: "Yes, fix it"). Values of the wrong type in a shop (a product typed "toString", a colour or an id in a list) are dropped as any bad value is, each shop is read on its own so one that still fails is left out, and the search index leaves out the same ones. Before this, one such shop left every visitor's Catalogue waiting for shops.
 
+Deployed on 2026-12-25 (the owner: "Yes"), with Describe it switched on, from a copy without the change above:
+
+- A new piece described with a picture is measured before it's drawn. The model first says whether the picture shows the piece, the place it goes in or an example to match; for the piece it then reads what it stands on, its rows, how far down the picture each line is and its knobs or handles, and makes the design from that. In the bench (`tests/bench`), which puts the app's own prompt to pictures of 38 pieces three times each, 91 of 114 answers are right, from 55. Those pictures are Kobo's own drawings and one sketch: no photo has been tried. Words alone, and changes to a piece, are asked as before.
+
 Not built on 2026-11-29, and never to be described as working:
 
 - The building scale.

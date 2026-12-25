@@ -218,6 +218,16 @@ test('pictures: up to three go to the model as image parts after the words, with
   assert.equal(h.sent.length, 2, 'nothing that failed reached the model');
 });
 
+test('pictures: a new piece from one is measured before it’s drawn; words alone, and a change, are asked as they were', async () => {
+  const pic = `data:image/jpeg;base64,${Buffer.from('a small picture').toString('base64')}`;
+  const h = setup(() => ({ text: JSON.stringify({ look: { shows: 'piece', stands_on: 'floor', rows: ['drawer'], lines: [100, 900, 900], pulls: 'none' }, patch: [{ op: 'replace', path: '/pull', value: 'none' }], seen: 1 }) }));
+  const words = async (more) => { const r = await ask(h, { ...night, ...more }), user = h.sent.at(-1)[1].content; assert.equal(r.status, 200); return [Array.isArray(user) ? user[0].text : user, r.body]; };
+  const [asked, got] = await words({ images: [pic] });
+  assert.match(asked, /PICTURES: 1, after these words\.\n\nLOOK FIRST\. /);
+  assert.deepEqual([got.patch.map(op => op.path), 'look' in got], [['/pull'], false], 'what it read is passed over');
+  for (const more of [{}, { mode: 'change' }, { mode: 'change', images: [pic] }]) assert.doesNotMatch((await words(more))[0], /LOOK FIRST/);
+});
+
 test('pictures: when the model saw none of them, nothing is drawn and the credit goes back; seen or not said, it’s an answer', async () => {
   const pic = `data:image/jpeg;base64,${Buffer.from('a small picture').toString('base64')}`;
   let seen = 0;
