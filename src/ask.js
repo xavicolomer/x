@@ -431,6 +431,7 @@ function askClean(raw, ctx) {
       return { ...(at ? { id: at.o.id, room: at.room } : { kind }), wall: on, side: oneOf(endOf(o.side, on || (at && at.o.wall)), ['left', 'middle', 'right']), ...own };
     });
     a.remove = (Array.isArray(raw.remove) ? raw.remove : given(raw.remove) ? [raw.remove] : []).map(v => ref(v, 'opening')).filter(Boolean).map(e => ({ id: e.o.id, room: e.room }));
+    askGone(ctx, a);
     if (a.remove.some(x => a.openings.some(o => o.id === x.id))) return fail('An opening is both changed and taken out: look at its "kind" in FACTS, and give each id once');
     a.pieces = rows(raw.pieces, ROOM_PIECES, o => {
       const role = oneOf(o.role, FIND_ROLES.map(x => x.id)) || roleOfKind(oneOf(o.kind, Object.keys(KINDS))), want = owned(o, role);
@@ -1390,14 +1391,37 @@ function askElsewhere(ctx, a) {
 /* Whether a room nobody has given yet is drawn with no word of a window, a door or a radiator they spoke of: the model takes one said in
    passing ("a desk by the window on the right wall") or said not to be there ("no windows") for nothing, and Kobo's guess stays. */
 const ASK_MEANT = { window: /\b(windows?|ventanas?|ventanales?|finestr\w*)\b/, door: /\b(doors?|puertas?|porta|portes)\b/, radiator: /\bradia\w+/ };
-const ASK_NONE = '\\b(?:no|not|without|zero|sin|sense|cap|ni|remove|delete|out|quita|elimina|treu)|n.?t';
+const ASK_NONE = '\\b(?:no|not|without|zero|sin|sense|cap|ni|remove|delete|out|quita|elimina|treu|(?:is|are|does|do|has|have)n.?t)';
+// strict, as it decides: "no windows", "without any window", "doesn't have a window", "sin ventanas", "no hi ha cap finestra"
+const ASK_NIL = '\\b(?:no|without|without any|zero|sin|sin ninguna?|sense|sense cap|cap|ni|no hay|no tiene|no te|no hi ha|(?:is|are|does|do|has|have)n.?t(?: have| got)?(?: any| a))';
+const ASK_SIDES = 'front|back|left|right|side|fondo|frente|delante|delantera|izquierda|derecha|fons|davant|esquerra|dreta';
+const askBare = (x) => Object.keys(x).every(k => x[k] === undefined || k === 'id' || k === 'room');
+// "no windows": none at all, not "no window on the left" (up to the next comma or "and")
+const askNone = (said, k) => new RegExp(`${ASK_NIL} (?!(?:${ASK_SIDES}) )(?:\\w+ )?(?:${ASK_MEANT[k].source})(?!(?:(?! and | y | i | but | with |[,.;]).){0,24}\\b(?:${ASK_SIDES})\\b)`).test(said);
+/* What becomes of the window and the door a room came with, by their own words: with none of a kind, those it has go, whether the
+   model takes them out, names them with nothing changed or forgets them. In a room nobody has given yet, one both changed and taken
+   out is changed. */
+function askGone(ctx, a) {
+  const r = a.room && askRoom(ctx.h, a.room);
+  if (!r || ctx.text === undefined) return;
+  // this message and what they answered to it: never an older one, nor Kobo's own words
+  const said = searchText([ctx.text, ...(ctx.answers || []).map(x => x.answer)].join('\n')), blank = roomBlank(r, ctx.drawn), kind = (x) => x.kind || (r.openings.find(o => o.id === x.id) || {}).kind;
+  for (const k of Object.keys(ASK_MEANT)) {
+    if (!askNone(said, k)) continue;
+    const named = a.openings.filter(x => kind(x) === k && askBare(x)).map(x => x.id);
+    a.openings = a.openings.filter(x => !named.includes(x.id));
+    const go = blank ? r.openings.filter(o => o.kind === k && !a.openings.some(x => x.id === o.id)).map(o => o.id) : named;
+    for (const id of go) if (!a.remove.some(x => x.id === id)) a.remove.push({ id, room: r.id });
+  }
+  if (blank) a.remove = a.remove.filter(x => !a.openings.some(o => o.id === x.id && !askBare(o)));
+}
 function askMissed(ctx, a) {
   const r = a.do === 'room' && a.room && askRoom(ctx.h, a.room);
   if (!r || !roomBlank(r, ctx.drawn)) return null;
   const said = searchText(ctx.text), kinds = (list) => list.map(x => x.kind || (r.openings.find(o => o.id === x.id) || {}).kind), sill0 = a.openings.some(o => o.y === 0);
   // taken out only when they say it isn't there ("no door on the front, window on the left" has its window), and one named with nothing
   // changed, when they say it isn't there, was meant to go
-  const none = (k) => hasKey(ASK_MEANT, k) && new RegExp(`(${ASK_NONE})\\W+(\\w+\\W+){0,3}?(${ASK_MEANT[k].source})`).test(said), bare = (x) => Object.keys(x).every(k => x[k] === undefined || k === 'id' || k === 'room');
+  const none = (k) => hasKey(ASK_MEANT, k) && new RegExp(`(${ASK_NONE})\\W+(\\w+\\W+){0,3}?(${ASK_MEANT[k].source})`).test(said), bare = askBare;
   const all = [...kinds(a.openings.filter(x => !bare(x))), ...kinds(a.openings.filter(bare)).filter(k => !none(k)), ...kinds(a.remove).filter(none)];
   return Object.keys(ASK_MEANT).find(k => ASK_MEANT[k].test(said) && !all.includes(k) && !(k === 'door' && sill0)) || null;
 }

@@ -234,7 +234,7 @@ test('a round that’s lost is a message that got no answer, and the chat goes o
   const x = await had('builder'); assert.deepEqual([x.right, x.turns[0].failed, x.turns[0].error], [false, ['(no answer)'], 'the stand-in has nothing left to say']);
 });
 test('every case can be asked: its room is in its home, and each message has something to check', () => {
-  assert.deepEqual([cases.length, cases.filter(c => c.turns).length, cases.filter(c => c.held).length], [127, 25, 9]);
+  assert.deepEqual([cases.length, cases.filter(c => c.turns).length, cases.filter(c => c.held).length], [129, 25, 9]);
   assert.equal(new Set(cases.map(c => c.id)).size, cases.length);
   for (const c of cases) for (const t of c.turns || [c]) { assert.ok(t.text && t.text.length <= 600, c.id); assert.ok(t.leave ? t.asks === true : t.expect.length > 0, `${c.id}: ${t.text}`); for (const e of [...(t.expect || []), ...(t.untrue || [])]) assert.doesNotThrow(() => new Function(`return (${e});`), `${c.id}: ${e}`); }
 });

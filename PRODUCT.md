@@ -158,7 +158,7 @@ Deployed on the evening of 2026-12-25 (the owner: "the ai should also be able to
 - Ask Kobo draws a room from what people say of it ("I have this room, 12 ft by 15 ft, window on the left"), or puts one right: its size, windows, doors and radiators, and what they own in it. What they didn't say is Kobo's guess, and each guess is listed to check. Rooms are rectangles at least 1 m wide; it says it can't draw a fireplace, a column, stairs or a sloped ceiling.
 - Ask Kobo puts one piece where people point or say: a pin beside the message box picks a place in the room. The piece can be like another piece or a product they name, their own at the sizes they give, or one already there, moved. When it can't stand there Kobo says why and how near it could, and "would a 2 m one fit?" is worked out without changing anything.
 - The chat remembers the products it listed last ("the second one") and the place picked, and an answer typed to Kobo's question counts as one.
-- Tested with the real model before going live: 351 of 354 answers right on the 118 messages and chats it was corrected against, and 84 of 108 on 9 chats kept aside. A photo can't go in the chat yet. Not tried on a real phone.
+- Tested with the real model before going live: 357 of 360 answers right on the 120 messages and chats it was corrected against, and about 78% on 9 chats kept aside. A photo can't go in the chat yet. Not tried on a real phone.
 - The privacy page says what the chat now sends; its new version asks the analytics question once more.
 
 Not built on 2026-11-29, and never to be described as working:

@@ -548,7 +548,7 @@ test('askKobo → room: a window they spoke of in passing, or said isn’t there
   const draw = (o = {}) => act('room', { room: 'r1', w: 300, l: 350, ...o }), at = (b) => b.facts.rooms[0].openings.find(o => o.kind === 'window').id;
   const k = newHome(), x = await says(k, k.rooms[0], 'Fa 3 per 3,5 m, amb un radiador sota la finestra de la paret dreta', [draw({ openings: [{ kind: 'radiator', wall: 'right' }] }), (b) => draw({ openings: [{ kind: 'radiator', wall: 'right' }, { id: at(b), wall: 'right' }] })]);
   assert.match(x.sent[1].results[0].error, /spoke of a window/); assert.deepEqual(plain(k.rooms[0].openings.filter(o => o.kind === 'window').map(o => o.wall)), ['right']);
-  const n = newHome(); await says(n, n.rooms[0], '3 x 3.5, no windows', [draw(), (b) => draw({ remove: [at(b)] })]); assert.equal(n.rooms[0].openings.filter(o => o.kind === 'window').length, 0);
+  const n = newHome(); await says(n, n.rooms[0], '3 x 3.5, no windows', [draw()]); assert.equal(n.rooms[0].openings.filter(o => o.kind === 'window').length, 0, 'said there is none: Kobo takes it out itself');
   const g = newHome(); assert.equal((await says(g, g.rooms[0], '3 x 3.5', [draw()])).sent.length, 2, 'nothing said of one: Kobo guesses');
 });
 test('roomOps: the window a room came with is kept when it’s one of the two they say it has', async () => {
@@ -575,10 +575,17 @@ test('askKobo → add: “facing the window” never puts its back to it, whiche
     const x = await says(h, r, text, [act('add', { mine: true, role: 'sofa', w: 160, d: 80, at: 'r1/back' })]); assert.match(JSON.stringify(x.last[0]), new RegExp(`${wall} wall`), text);
   }
 });
-test('askKobo → room: “no windows” with the window only named, not taken out, is asked about once', async () => {
-  const k = newHome(), of = (b, kind) => b.facts.rooms[0].openings.find(o => o.kind === kind).id, draw = (b, o) => act('room', { room: 'r1', w: 300, l: 350, ...o });
-  const y = await says(k, k.rooms[0], '3 x 3.5, door on the left wall, no windows', [(b) => draw(b, { openings: [{ id: of(b, 'window') }, { id: of(b, 'door'), wall: 'left' }] }), (b) => draw(b, { openings: [{ id: of(b, 'door'), wall: 'left' }], remove: [of(b, 'window')] })]);
-  assert.match(y.sent[1].results[0].error, /spoke of a window/); assert.deepEqual(plain(k.rooms[0].openings.map(o => o.kind)), ['door']);
+test('askKobo → room: “no windows” takes the window out itself, whatever the model does with it, and keeps the door it moves', async () => {
+  const of = (b, kind) => b.facts.rooms[0].openings.find(o => o.kind === kind).id, left = (b) => ({ id: of(b, 'door'), wall: 'left' });
+  for (const o of [(b) => ({ openings: [{ id: of(b, 'window') }, left(b)] }), (b) => ({ openings: [left(b)] }), (b) => ({ openings: [left(b)], remove: [of(b, 'window')] }), (b) => ({ openings: [left(b)], remove: [of(b, 'window'), of(b, 'door')] })]) {
+    const k = newHome(); await says(k, k.rooms[0], 'I have this room, 3 by 3.5 m, no windows, door on the left wall', [(b) => act('room', { room: 'r1', w: 300, l: 350, ...o(b) })]);
+    assert.deepEqual(plain(k.rooms[0].openings.map(x => [x.kind, x.wall])), [['door', 'left']]);
+  }
+});
+test('askNone: “no windows” is none at all, not none on one side, nor a word that ends in nt', () => {
+  const none = L.get('askNone'), fold = L.get('searchText'), of = (list) => list.map(t => none(fold(t), 'window'));
+  assert.ok(of(['3 x 3.5, no windows', 'no windows and a door on the left', 'there isn’t a window', 'it doesn’t have any windows', 'sin ventanas, puerta a la izquierda', 'no hi ha cap finestra', 'no real windows']).every(Boolean));
+  assert.ok(of(['front window is 120 wide', 'no window on the left, one on the right', 'no door on the front, window on the left', 'no, window on the left', 'no front window', 'el llit mirant cap a la finestra', 'no hay ventana al fondo', 'not sure where the window is']).every(x => !x));
 });
 test('askKobo → add: like something the catalogue hasn’t got is the nearest to it, and says so', async () => {
   const h = flat(), r = roomOf(h, 'Living room'), chest = allProducts().find(p => /LILLBERGET/.test(p.name)), was = S.cloud;
