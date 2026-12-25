@@ -595,3 +595,14 @@ test('askKobo → add: like something the catalogue hasn’t got is the nearest 
     assert.match((await run('MALM chest of drawers')).note, /has no “MALM chest of drawers”/); assert.equal((await run('LILLBERGET')).note, undefined);
   } finally { S.cloud = was; }
 });
+test('askKobo → add: “under the window” is at the window even when the model says facing; “facing the window” is across from it, and only in this message', async () => {
+  const win = (b) => b.facts.rooms[0].openings.find(o => o.kind === 'window').id, put = async (text, at, o = {}) => {
+    const h = newHome(); await chat(h, [(b) => act('add', { role: 'desk', size: 'small', ...at(b) }), done], { room: h.rooms[0].id, text, ...o }); return ROT_WALL[h.rooms[0].items[0].rot]; };
+  const facing = (b) => ({ at: win(b), side: 'facing' }), old = { history: [{ q: 'a sofa facing the window', a: 'Done.' }] };
+  for (const t of ['put a small desk under the window', 'una mesa pequeña debajo de la ventana', 'una taula petita sota la finestra', 'a small desk in front of the window']) assert.equal(await put(t, facing), 'back', t);
+  assert.equal(await put('a small desk facing the window', facing), 'front'); assert.equal(await put('a small desk against the back wall', () => ({ at: 'r1/back' }), old), 'back', 'an older message says nothing of this one');
+});
+test('askKobo → add: the model is told a piece is the first of its kind, or how many there were', async () => {
+  const h = newHome(), go = async () => (await chat(h, [act('add', { like: 'KALLAX', at: 'r1/back' }), done], { room: h.rooms[0].id, text: 'one like a KALLAX on the back wall' })).last[0].of_these_before;
+  assert.match(await go(), /^none/); assert.match(await go(), /^1 in the room already/);
+});

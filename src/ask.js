@@ -396,7 +396,7 @@ function askClean(raw, ctx) {
     else { const r = askRoom(ctx.h, ctx.open) || (ctx.h.rooms.length === 1 ? ctx.h.rooms[0] : null); if (!r) return fail('Say which room, by its id'); a.at = { room: r.id, to: { at: 'room' } }; }
     if (!a.at) return fail('That place isn’t in the home any more');
     // "facing the window" is across from it: against its own wall a piece turns its back to it
-    if (a.at.to.at === 'wall' && ctx.said !== undefined && ASK_FACES.test(searchText(ctx.said))) {
+    if (a.at.to.at === 'wall' && ctx.text !== undefined && ASK_FACES.test(askNow(ctx))) {
       const win = new Set((roomOpenings(ctx.h, askRoom(ctx.h, a.at.room)) || []).filter(o => o.kind === 'window').map(o => o.wall));
       if (win.has(a.at.to.wall) && !win.has(ACROSS[a.at.to.wall])) a.at.to.wall = ACROSS[a.at.to.wall];
     }
@@ -493,6 +493,9 @@ function furnishClean(list, room, c) {
 const roleOfKind = (k) => { const r = k && FIND_ROLES.find(x => x.kinds.includes(k) && String(x.re) === '/./'); return r ? r.id : undefined; };
 /* An add's place from the thing it names (e: what a fact's id stands for), as furnishAdd takes it: the room, and to. A door between two
    rooms is in both: the one on screen's side, else the side of the room that keeps it. A piece's own place when it's the one going. */
+// this message and what they answered to it, folded: never an older one, nor Kobo's own words
+const askNow = (ctx) => searchText([ctx.text, ...(ctx.answers || []).map(x => x.answer)].join('\n'));
+const ASK_AT_WINDOW = /\b(?:under(?:neath)?|below|beneath|by|at|near|beside|next to|in front of) (?:the |a |my |that )?window|\b(?:bajo|debajo de|junto a|al lado de|cerca de|delante de|frente a|enfrente de) (?:la |una |mi )?ventana|\b(?:sota|al costat de|a prop de|davant(?: de)?) (?:de )?(?:la |una )?finestra/;
 const ASK_FACES = /\bfac(?:es?|ing) (?:the|a|my) window|\b(?:mirando|mire|mirant|miri|de cara|encarad\w) (?:hacia |cap )?(?:a |al? )?(?:la )?(?:ventana|finestra)/;
 const ACROSS = { back: 'front', front: 'back', left: 'right', right: 'left' };
 function addTarget(ctx, e, side, going) {
@@ -502,8 +505,8 @@ function addTarget(ctx, e, side, going) {
   if (e.type === 'wall') return { room: r.id, to: { at: 'wall', wall: e.wall, ...end } };
   if (e.type === 'stretch') return { room: r.id, to: { at: 'run', run: e.run, ...end } };
   if (e.type === 'opening') {
-    // facing a window: against the wall across from it
-    if (side === 'facing') return { room: r.id, to: { at: 'wall', wall: ACROSS[e.o.wall] } };
+    // facing a window: against the wall across from it, unless their words put it at the window ("a desk under the window")
+    if (side === 'facing' && !(ctx.text !== undefined && ASK_AT_WINDOW.test(askNow(ctx)))) return { room: r.id, to: { at: 'wall', wall: ACROSS[e.o.wall] } };
     for (const q of [askRoom(ctx.h, ctx.open), r]) {
       const o = q && roomOpenings(ctx.h, q).find(x => x.id === e.o.id && (q === r ? !x.from : x.from === r.id));
       if (o) return { room: q.id, to: { at: 'opening', o, ...(side === 'left' || side === 'right' ? { side } : {}) } };
@@ -1195,11 +1198,13 @@ async function askAdd(ctx, a) {
   const where = addWhere(r, to, x, a.move ? null : was), it = a.move ? was : { id: newId('i'), x: 0, z: 0, rot: 0, p: cleanProduct(x.p) };
   if (was) from.items = from.items.filter(i => i !== was);
   if (to.at === 'space') r.items = r.items.filter(i => i.id !== to.item);
+  // the facts sent back have it in already, so the model has to be told it wasn't there before ("beside the one already there")
+  const like = r.items.filter(i => i !== it && i.p.name === it.p.name).length;
   r.items = [...r.items, Object.assign(it, { x: x.x, z: x.z, rot: x.rot })];
   ctx.apply('this');
   const tight = addTight(x);
   const assumed = (what.assumed || []).map(k => `${L(x.p[k])} ${{ w: 'wide', d: 'deep', h: 'high' }[k]}`), other = x.p !== first && what.named ? `${addSaid(first)}: ${no || 'another fits there better'}` : '';
-  return { results: { act: 'add', [a.move ? 'moved' : 'put']: addSaid(x.p), room: r.name, where, ...(x.wall && x.p.kind !== 'rug' ? { faces: `the ${WALL_NAMES[ACROSS[x.wall]].toLowerCase()}` } : {}), ...(was && !a.move ? { taken_out: was.p.name } : {}), ...(tight.length ? { tight } : {}), ...(assumed.length ? { assumed: `${assumed.join(', ')}: the person didn’t say` } : {}),
+  return { results: { act: 'add', [a.move ? 'moved' : 'put']: addSaid(x.p), room: r.name, where, ...(a.move ? {} : { of_these_before: like ? `${like} in the room already, and this one more` : 'none: the one in FACTS now is the one just put in, so never “another” or “beside the one there”' }), ...(x.wall && x.p.kind !== 'rug' ? { faces: `the ${WALL_NAMES[ACROSS[x.wall]].toLowerCase()}` } : {}), ...(was && !a.move ? { taken_out: was.p.name } : {}), ...(tight.length ? { tight } : {}), ...(assumed.length ? { assumed: `${assumed.join(', ')}: the person didn’t say` } : {}),
       ...(what.note ? { note: what.note } : {}), ...(other ? { the_closest_couldn_t: other } : {}), ...(others.length ? { would_fit_there_too: others.map(addSaid) } : {}) },
     card: { ...card, p: x.p, item: it.id, instead: null, where, tight, assumed, gone: was && !a.move ? was.p.name : null, other: other ? { p: first, why: no } : null },
     said: `${addPiece(x.p, true)} is ${a.move ? 'there now' : 'in'}${was && !a.move ? `, in place of ${addPiece(was.p)}` : ''}: ${where}.${tight.length ? ` Worth knowing: ${tight.join('; ')}.` : ''} Undo takes it back.` };
@@ -1404,8 +1409,7 @@ const askNone = (said, k) => new RegExp(`${ASK_NIL} (?!(?:${ASK_SIDES}) )(?:\\w+
 function askGone(ctx, a) {
   const r = a.room && askRoom(ctx.h, a.room);
   if (!r || ctx.text === undefined) return;
-  // this message and what they answered to it: never an older one, nor Kobo's own words
-  const said = searchText([ctx.text, ...(ctx.answers || []).map(x => x.answer)].join('\n')), blank = roomBlank(r, ctx.drawn), kind = (x) => x.kind || (r.openings.find(o => o.id === x.id) || {}).kind;
+  const said = askNow(ctx), blank = roomBlank(r, ctx.drawn), kind = (x) => x.kind || (r.openings.find(o => o.id === x.id) || {}).kind;
   for (const k of Object.keys(ASK_MEANT)) {
     if (!askNone(said, k)) continue;
     const named = a.openings.filter(x => kind(x) === k && askBare(x)).map(x => x.id);

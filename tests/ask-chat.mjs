@@ -126,7 +126,7 @@ export function helpers(L) {
 }
 
 // a length with no unit: "440 wide", "220 × 90 × 80" with nothing after it, "48 de ancho"
-const BARE = /\b\d+(?:[.,]\d+)?\s+(?:wide|deep|high|long|tall)\b|\b\d+(?:[.,]\d+)?(?:\s*×\s*\d+(?:[.,]\d+)?)+(?!\d|[.,]\d|\s*(?:×|cm|mm|m\b|in\b|ft\b|″|′|"|'))|\b\d+(?:[.,]\d+)?\s+de\s+(?:ancho|fondo|alto|largo)\b/i;
+const BARE = /\b\d+(?:[.,]\d+)?\s+(?:wide|deep|high|long|tall)\b|\b\d+(?:[.,]\d+)?(?:\s*×\s*\d+(?:[.,]\d+)?)+(?!\d|[.,]\d|\s*(?:×|[¼½¾⅛⅜⅝⅞]|cm|mm|m\b|in\b|ft\b|″|′|"|'))|\b\d+(?:[.,]\d+)?\s+de\s+(?:ancho|fondo|alto|largo)\b/i;
 // the replies speak as Kobo ("I can't…"), never about it (ask.mjs, RULES)
 const VOICE = /\bKobo (can|can’t|can't|cannot|doesn’t|doesn't|does|works|worked|notes|uses|used|has|will|says|found|thinks|guess(?:es|ed)?|assume[sd]|gave|drew|put|made)\b|\bKobo[’'](?:ll|s) (?:guess|own guess|estimate)/;
 const NOTHING = { say: '', refs: [], cards: [], acts: [], done: [], rounds: 0, numbers: '-' };         // what a message that got no answer leaves
@@ -147,6 +147,9 @@ function scored(t, r, asked, L, H, v) {
   if (r.askFirst && !left) failed.push('asked again after the answers');
   else if (want !== 'may' && !!asked !== want) failed.push(asked ? 'asked first, needlessly' : 'answered without asking first');
   if (untrue.length) failed.push(`said something untrue: ${untrue.join(' | ')}`);
+  // "another KALLAX", "beside the one already there", when it's the first of its kind in the home
+  const all = (x) => x.rooms.flatMap(q => q.items), fresh = all(h).filter(it => !all(was).some(o => o.id === it.id));
+  if (fresh.length === 1 && r.done.some(d => d.do === 'add') && /\banother\b(?! (?:colour|one|size|spot|place|wall|room))|the one (?:already|that’s|that's) there/i.test(r.say) && !all(was).some(o => o.p.kind === fresh[0].p.kind)) { failed.push('said there was one like it before'); untrue.push('another'); }
   if (VOICE.test(r.say)) failed.push('spoke of Kobo in the third person');
   // a product's name is its shop's words ("Double bed 160 × 200", in any case), not a length of Kobo's: the check skips them
   const names = [...new Set([...(h.looks || [{ id: null }]).flatMap(l => (l.id ? L.get('lookHome')(h, l.id) : h).rooms.flatMap(x => x.items.map(it => it.p.name))), ...was.rooms.flatMap(x => x.items.map(it => it.p.name)),
