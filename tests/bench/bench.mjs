@@ -223,10 +223,10 @@ export function page({ dir = at('private'), out = join(dir, 'site'), ledger = at
   rmSync(out, { recursive: true, force: true }); mkdirSync(join(out, 'data'), { recursive: true }); mkdirSync(join(out, 'pictures'));
   const cs = new Map(cases(dir).map(c => [c.id, c])), all = answers(dir), faults = [], round = (r) => [r.kind, ...['x0', 'x1', 'y0', 'y1'].map(k => Math.round(r[k] * 1000) / 1000)];
   const put = (id, p, design) => { const t = takeApart(p); for (const f of [...partFaults(t), ...partFaults(t, 1)]) faults.push(`${id}: ${f}`); writeFileSync(join(out, 'data', `${id}.json`), JSON.stringify(t)); return { front: frontOf(design, lib).map(round), base: design.base.type, size: [p.w, p.d, p.h].map(cm), cut: !design.rows.some(r => r.cells) }; };
+  const shot = (a) => { if (a.picture) copyFileSync(pictureFile(a.picture, dir), join(out, 'pictures', a.picture)); return a.picture || null; };
   const judged = all.filter(a => a.design).map(a => {
     const c = cs.get(a.id), s = c ? scored(c, a) : null, d = clean(a.design);
-    if (a.picture) copyFileSync(pictureFile(a.picture, dir), join(out, 'pictures', a.picture));
-    return { id: a.id, take: takeId(a), said: a.said, asked: a.asked || [], after: a.after || null, picture: a.picture || null, at: a.at, notes: a.notes || [], cant: a.cant || [], score: s && { front: s.front, right: s.right, diffs: s.diffs }, ...put(a.id, pieceOf(a.design), d) };
+    return { id: a.id, take: takeId(a), said: a.said, asked: a.asked || [], after: a.after || null, picture: shot(a), at: a.at, notes: a.notes || [], cant: a.cant || [], score: s && { front: s.front, right: s.right, diffs: s.diffs }, ...put(a.id, pieceOf(a.design), d) };
   });
   // and what the prompt that's kept still gets wrong, over all its runs: its newest wrong answer to each question, with the picture it was
   // shown. Not the held-out ones, nor the pieces with columns, which can't be right yet: only how many those are
@@ -238,8 +238,8 @@ export function page({ dir = at('private'), out = join(dir, 'site'), ledger = at
     judged.push({ id: 'run-' + r.id, take: takeId(t), said: c.said, asked: [], after: null, picture: shown ? `run-${r.id}.png` : null, at: runsOf.at(-1).at.slice(0, 10), notes: t.notes, cant: t.cant, score: { front: t.front, right: false, diffs: t.diffs }, times: [r.right, r.n], ...put('run-' + r.id, pieceOf(t.design), clean(t.design)) });
   }
   const right = Object.entries(read(repo('tools/ikea-structures.json')).products).map(([ref, make]) => { const p = withStructure(ref, make), id = ref.split(':').pop(); return { id, take: takeId({ design: designOf(p) }), name: product(ref).name, url: product(ref).url, ...put(id, p, designOf(p)) }; });
-  // and the ones made by hand, for what neither has: a piece on wheels
-  right.unshift(...all.filter(a => !a.design).map(a => ({ id: a.id, take: takeId(a), name: a.name, said: a.said, url: null, ...put(a.id, pieceOf(cs.get(a.id).want), cs.get(a.id).want) })));
+  // and the ones made by hand, for what neither has: each says why it's here
+  right.unshift(...all.filter(a => !a.design).map(a => ({ id: a.id, take: takeId(a), name: a.name, said: a.said, url: null, why: a.why || null, picture: shot(a), ...put(a.id, pieceOf(cs.get(a.id).want), cs.get(a.id).want) })));
   const called = (why) => why.replace(/(ikea-s?\d+)(-but)?/g, (m, id) => ((right.find(r => r.id === id) || {}).name || m).split(' ')[0]);
   const runs = existsSync(ledger) ? readFileSync(ledger, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)).map(({ file, code, grid, tries, dollars, held, ...l }) => ({ ...l, why: called(l.why) })) : [];
   writeFileSync(join(out, 'data', 'index.json'), JSON.stringify({ judged, right, runs, columns: [...cs.values()].filter(c => c.columns).length })); copyFileSync(at('page', 'index.html'), join(out, 'index.html'));

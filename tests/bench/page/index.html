@@ -457,7 +457,7 @@ function words() {
   $('shot').hidden = !p.picture; $('shot').replaceChildren(); $('big-shot').replaceChildren();
   if (p.picture) for (const k of ['shot', 'big-shot']) { const i = el('img'); i.src = `pictures/${p.picture}`; i.alt = 'The picture DeepSeek was given'; $(k).append(i); }
   score.replaceChildren();
-  if (right && !p.url) score.append(el('h3', 'Made by hand'), el('p', 'No IKEA piece in the list has wheels, so this one is here to see whether they come out right.'));
+  if (right && !p.url) score.append(el('h3', 'Made by hand'), ...(p.why ? [el('p', p.why)] : []));
   else if (right) {
     const a = el('a', 'See it at IKEA'), l = el('p'); if (/^https:\/\//.test(p.url)) { a.href = p.url; a.target = '_blank'; a.rel = 'noopener'; }
     l.style.marginTop = '8px'; l.append(a); score.append(el('h3', 'Kobo’s own reading'), el('p', 'Rows, columns and doors read by eye from IKEA’s photos; the parts are Kobo’s. Every run is scored against it, so a mistake here teaches the wrong thing.'), l);

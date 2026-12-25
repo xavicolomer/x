@@ -127,6 +127,10 @@ test('every piece’s exploded view can be built, and has a hole for everything 
   assert.deepEqual([judged.length, right.length, faults], [5, 55, []], 'no board through another, together or apart');
   // the five answers DeepSeek gave on 19 December: four right, and what's wrong with the sketch's
   assert.deepEqual(judged.filter(j => !j.score.right).map(j => [j.id, j.score.diffs]), [['sketch', ['Stands on legs, should stand straight on the floor', 'Door 21 cm high, should be 36 cm']]]);
+  // each piece made by hand says why it's there, and shows the picture it's asked with
+  const hand = right.filter(p => !p.url); assert.equal(hand.length, 5); assert.equal(new Set(hand.map(p => p.why)).size, 5); assert.ok(hand.every(p => /^(No IKEA piece|The picture is) .+\.$/.test(p.why)));
+  assert.deepEqual(hand.filter(p => p.picture).map(p => p.picture).sort(), ['gap.png', 'handles.png', 'wardrobe.png', 'window.png']);
+  for (const p of [...judged, ...right]) if (p.picture) assert.ok(readdirSync(join(dir, 'site', 'pictures')).includes(p.picture), p.picture);
   let fixings = 0; const cams = new Set();
   for (const f of readdirSync(join(dir, 'site', 'data'))) {
     if (f === 'index.json') continue;

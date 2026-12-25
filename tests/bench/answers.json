@@ -1,5 +1,5 @@
 {
- "about": "What DeepSeek answered in the live app on 19 December 2026 (Describe it and Ask Kobo), each with its right answer (want), written from the words or measured on the sketch. What the words leave open is not scored (bench.mjs, leftOpen). The last five were written for the bench: a piece on wheels, and four whose picture shows something else (shows): the place the piece goes in, or an example to match.",
+ "about": "What DeepSeek answered in the live app on 19 December 2026 (Describe it and Ask Kobo), each with its right answer (want), written from the words or measured on the sketch. What the words leave open is not scored (bench.mjs, leftOpen). The last five were written for the bench: a piece on wheels, and four whose picture shows something else (shows): the place the piece goes in, or an example to match. Each of those says why it's here (why), and the page shows it.",
  "answers": [
   {
    "id": "sketch",
@@ -406,6 +406,7 @@
    "id": "chest-on-wheels",
    "said": "A chest of drawers on wheels, 1 m wide, 45 cm deep and 85 cm high: two open shelves on top and three drawers with knobs",
    "name": "Chest of drawers on wheels",
+   "why": "No IKEA piece in the list has wheels, so this one is here to see whether they come out right.",
    "want": {
     "size": {
      "w": 1,
@@ -448,6 +449,7 @@
    "picture": "gap.png",
    "shows": "place",
    "name": "Bookcase for a gap",
+   "why": "The picture is the gap it goes in, not the piece. It’s here to see whether DeepSeek makes what the words say, or draws the gap.",
    "want": {
     "size": {
      "w": 0.88,
@@ -490,6 +492,7 @@
    "picture": "window.png",
    "shows": "place",
    "name": "Chest of drawers under a window",
+   "why": "The picture is the window it goes under, not the piece. It’s here to see whether DeepSeek makes what the words say, or draws what it sees.",
    "want": {
     "size": {
      "w": 1,
@@ -524,6 +527,7 @@
    "picture": "wardrobe.png",
    "shows": "example",
    "name": "Bedside table to go with a wardrobe",
+   "why": "The picture is a wardrobe it goes with, not the piece. It’s here to see whether DeepSeek makes what the words say, or draws the wardrobe.",
    "want": {
     "size": {
      "w": 0.45,
@@ -554,6 +558,7 @@
    "picture": "handles.png",
    "shows": "example",
    "name": "Chest of drawers with handles from another",
+   "why": "The picture is a chest with four drawers, and only its handles are wanted. It’s here to see whether DeepSeek makes the five drawers the words ask for, or draws the four.",
    "want": {
     "size": {
      "w": 0.8,
