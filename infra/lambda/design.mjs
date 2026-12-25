@@ -193,10 +193,37 @@ RULES
 
 ${ASK_FIRST}`;
 
+/* A new piece from a picture is measured before it's drawn (tests/bench, 25 December 2026). The model writes its answer from the start to
+   the end: with the patch first, 75 of 87 answers left every row as high as the next, and Kobo's own legs and knobs came back whenever
+   it didn't say there were none. So what it reads comes first, as "look", which readDesign passes over, and the patch is made from it.
+   What the picture shows comes before that: told only to draw what it read, it drew the gap a bookcase goes in, and the drawers of a
+   chest whose handles were all they wanted. It says where each line is, not how much of the height a row takes: asked for percentages,
+   it guesses round ones that suit the kind of piece. A change to a piece, and words with no picture, are asked without it. Run the
+   bench before changing it. */
+const LOOK_FIRST = `LOOK FIRST. Before you write the patch, say what the picture shows, and measure it there when it's the piece to make. Start your JSON with that, as "look":
+{
+  "look": {
+    "shows": "piece" | "place" | "example",   (piece: the one to make, as it is or with changes; place: where it goes, a gap, a wall, a window; example: something else they own or like, to match or to take one thing from: its handles, its legs)
+    "stands_on": "legs" | "plinth" | "castors" | "floor",   (floor: its sides go straight down to the floor)
+    "rows": ["drawer" | "door" | "open" | "closed", ...],   (from the top down)
+    "lines": [the piece's top, where each row ends and the next begins, where the last row ends, the floor],   (how far down the picture each one is, in thousandths: 0 is the picture's top edge and 1000 its bottom edge; all read down the same upright edge of the front, the one nearest to you)
+    "pulls": "knob" | "handle" | "none"   (none: nothing on the fronts to pull)
+  },
+  "patch": ...
+}
+A "place" or an "example" has "shows" and nothing else: the words say what to make, as they would with no picture, and you take from it only its written sizes or the one thing they point at.
+For a "piece", one row is one line of fronts, or one open space, however high it is: a pair of doors side by side is one row, and so is a door as high as the piece. So "lines" has two more numbers than "rows" has rows. Read each line where it is in the picture, one by one: rows are often not the same height. A bar across the top of a front is a drawer's handle; an upright bar by a front's edge is a door's.
+Then its patch makes the design say exactly what you read, with the changes the words ask for, and leaves nothing to what the design starts with:
+- "/rows", always: every row you read, its "h" the difference between the two lines it lies between, divided by a hundred: from 212 to 430 is "2.2fr";
+- "/base", always: its type, and its h in metres: size.h times the last difference, divided by the difference between the first line and the last; {"type": "none", "h": 0} for floor;
+- "/pull", always; when it's "none", "/runners" and "/hinges" are both "push".
+In assumptions give heights in cm (in inches when they wrote inches), never in fr, lines or thousandths.`;
+
 /* The messages for one round: the rules, the boards and runners to choose from, the design now, the request, the answers to the
    questions the model asked first, and the errors of the last round if any. boards: at most 40 { ref, name, material, thick_mm, for }.
    answers: at most 3 { ask, answer } (the API has checked them). images: the person's pictures as data URLs (the API has checked
-   them), sent as OpenAI-style image parts after the words; with the first round of a Send and of its answer. */
+   them), sent as OpenAI-style image parts after the words; with the first round of a Send and of its answer, and for a new piece with
+   LOOK_FIRST. */
 export function designPrompt({ text, spec, boards = [], errors = [], mode = 'change', images = [], answers = [], fit = {}, space = null, brief = '' }) {
   const list = boards.slice(0, 40).map(b => `- ${clip(b.ref, 140)}: ${clip(b.name, 80)} (${clip(b.material, 20)}, ${Number(b.thick_mm) || '?'} mm, for the ${b.for === 'back' ? 'back' : 'box'})`);
   const runners = RUNNER_KEYS.map(k => `- ${k}: ${RUNNER_WORDS[k]}`), hinges = HINGE_KEYS.map(k => `- ${k}: ${HINGE_WORDS[k]}`), numbers = fitText(readFit(fit));
@@ -216,7 +243,7 @@ export function designPrompt({ text, spec, boards = [], errors = [], mode = 'cha
     ...(answers.length ? ['', 'ANSWERS to the questions you asked first:', ...answers.slice(0, 3).map(a => `- ${clip(a.ask, 200)} → ${clip(a.answer, 120)}`)] : []),
     ...(errors.length ? ['', 'ERRORS from Kobo’s checks of your last change:', ...errors.slice(0, 2).map(e => `- ${clip(e, 300)}`)] : [])].join('\n');
   return [{ role: 'system', content: system },
-    { role: 'user', content: images.length ? [{ type: 'text', text: user }, ...images.map(url => ({ type: 'image_url', image_url: { url } }))] : user }];
+    { role: 'user', content: images.length ? [{ type: 'text', text: mode === 'new' ? `${user}\n\n${LOOK_FIRST}` : user }, ...images.map(url => ({ type: 'image_url', image_url: { url } }))] : user }];
 }
 
 /* DeepSeek's answer, kept only as far as it fits: a patch on the design's own paths (at most 30 operations, values small), how many

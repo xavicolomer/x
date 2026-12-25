@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kobo exploded views</title>
+<meta name="claude:search" content="Kobo's bench for furniture taken apart: each piece designed by an AI from words or a sketch, shown as a 3D exploded view with every screw, wooden pin, cam lock, runner and wheel and the holes they need, and as a cut on a measured grid with centre lines, radii, angles and sizes. Next to it, what differs from the right answer. You mark each one Good or Not right and say what should change. A second list holds 51 right answers. White page, line drawings, one green accent.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<style>
+/* Kobo's own look (DESIGN.md): white in every theme, one green accent, pill buttons, lines instead of shadows */
+:root{color-scheme:light;--ink:#141414;--mute:#6a6a66;--line:#e7e7e4;--fill:#f4f4f2;--stage:#f2f2f0;--green:#2c6b58;--soft:#e8f2ee;--red:#b2391b}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+header,main{max-width:1200px;margin:0 auto;padding:0 16px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;padding-top:16px;padding-bottom:12px}
+header svg{width:28px;height:28px;flex:none}
+h1{font-size:20px;font-weight:600;line-height:1.2;margin:0;flex:1 1 auto}
+h2{font-size:26px;font-weight:600;line-height:1.15;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h3{font-size:16px;font-weight:600;margin:0 0 8px}
+p{margin:0}
+button,textarea,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.seg{display:flex;background:var(--fill);border-radius:999px;padding:3px;flex:1 1 300px;max-width:420px}
+.seg button{flex:1;border:0;background:none;border-radius:999px;min-height:44px;padding:0 14px;font-size:15px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:500;box-shadow:0 0 0 1px var(--line)}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 12px;max-width:1200px;margin:0 auto 4px;scrollbar-width:thin}
+.strip button{flex:none;width:76px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px 4px 4px;display:grid;justify-items:center;gap:4px;font-size:13px;color:var(--mute)}
+.strip button[aria-current=true]{border-color:var(--ink);color:var(--ink)}
+.strip svg.front{height:44px;max-width:60px}
+.mark{display:inline-flex;align-items:center;gap:3px;min-height:20px}
+.mark svg{width:14px;height:14px;flex:none}
+.good{color:var(--green)}.wrong{color:var(--red)}
+.piece{display:grid;gap:20px;padding-bottom:48px}
+.ask{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:start}
+.ask p{color:var(--mute);font-size:15px;margin-top:8px}
+.shot{border:1px solid var(--line);border-radius:10px;background:#fff;padding:4px;line-height:0}
+.shot img{width:88px;height:88px;object-fit:contain}
+.stage{position:relative;background:var(--stage);border:1px solid var(--line);border-radius:10px;height:min(62vh,540px);min-height:360px;overflow:hidden}
+.stage canvas{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+.stage>svg{position:absolute;inset:0;width:100%;height:100%;font-variant-numeric:tabular-nums}
+#over{pointer-events:none}
+.stage.flat{background:#fff}
+.stage>#cut{inset:60px 0;height:calc(100% - 120px);touch-action:pan-y;cursor:zoom-in}
+.stage .none{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;color:var(--mute);background:var(--stage)}
+.tools{position:absolute;inset:8px 8px auto;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.tools.low{inset:auto 8px 8px}
+.tools>*{pointer-events:auto}
+.tools .seg{flex:none;margin-left:auto;background:#fff;border:1px solid var(--line);padding:2px}
+.tools .seg button[aria-pressed=true]{background:var(--fill)}
+.pick{min-height:44px;border:1px solid var(--line);border-radius:999px;background:#fff;padding:0 12px;font-size:16px}
+.switch{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:0 16px 0 10px;border:1px solid var(--line);border-radius:999px;background:#fff;font-weight:400;font-size:15px;cursor:pointer}
+.switch input{appearance:none;width:36px;height:22px;border-radius:11px;background:#8c8c86;position:relative;margin:0;cursor:pointer;transition:background .15s}
+.switch input::before{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+.switch input:checked{background:var(--green)}
+.switch input:checked::before{transform:translateX(14px)}
+.zoom{display:flex;border:1px solid var(--line);border-radius:999px;background:#fff}
+.zoom button{width:46px;height:44px;border:0;background:none;border-radius:999px;font-size:22px;line-height:1}
+.zoom button:disabled{color:#8c8c86;cursor:default}
+.read{min-height:58px;font-size:15px;color:var(--mute);padding-top:10px}
+.read b{color:var(--ink);font-weight:500}
+.slide{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;font-size:15px}
+input[type=range]{accent-color:var(--green);width:100%;height:44px;margin:0}
+section{border-top:1px solid var(--line);padding-top:16px}
+ul{margin:8px 0 0;padding-left:20px}
+li+li{margin-top:4px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:500}
+.btn svg{width:18px;height:18px}
+.btn[aria-pressed=true]{border-color:currentColor}
+.btn.good[aria-pressed=true]{background:var(--soft)}
+.btn.fill{background:var(--green);border-color:var(--green);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+.lab{display:block;font-weight:500;margin:16px 0 6px}
+textarea{width:100%;min-height:88px;border:1px solid #c9c9c4;border-radius:10px;padding:10px 12px;resize:vertical;margin-bottom:8px;background:#fff}
+.say{font-size:15px;color:var(--mute);margin-top:10px;min-height:22px}
+#how-held{width:100%;margin-bottom:12px}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:15px}
+.check svg{width:18px;height:18px;flex:none;margin-top:3px}
+.list{list-style:none;margin:8px 0 0;padding:0}
+.list li+li{margin:0}
+.list button{display:block;width:100%;min-height:44px;text-align:left;border:0;border-bottom:1px solid var(--line);border-left:3px solid transparent;background:none;padding:10px 0 10px 10px;font-size:15px;line-height:1.4}
+.list button[aria-pressed=true]{border-left-color:var(--green);background:var(--soft)}
+.list small{display:block;color:var(--mute);font-size:14px}
+.small{font-size:14px;color:var(--mute);margin-top:10px}
+details{font-size:15px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500;font-size:16px}
+summary::before{content:"";width:8px;height:8px;border-right:2px solid;border-bottom:2px solid;transform:rotate(-45deg);margin-right:10px}
+details[open] summary::before{transform:rotate(45deg)}
+a{color:var(--green);text-underline-offset:3px}
+.runs div{display:grid;grid-template-columns:88px minmax(0,1fr) 72px;gap:12px;align-items:center;font-size:15px;padding:6px 0}
+.runs i{display:block;height:10px;border-radius:5px;background:var(--green)}
+.runs i.no{background:#c9c9c4}
+.runs span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.runs small{grid-column:2/-1;color:var(--mute);font-size:14px;margin-top:-6px}
+dialog{border:0;border-radius:10px;padding:12px;max-width:min(92vw,720px);background:#fff}
+dialog::backdrop{background:#1414148c}
+dialog img{display:block;max-width:100%;max-height:74vh;margin-bottom:12px}
+@media(min-width:900px){
+  .piece{grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);column-gap:40px;align-items:start}
+  .view{grid-column:1;grid-row:1/span 8;position:sticky;top:16px}
+  .stage{height:min(72vh,680px)}
+  .ask,section{grid-column:2}
+  .ask{padding-top:4px}
+}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 48 48" fill="currentColor" role="img" aria-label="Kobo"><path d="M6 6H42V12H6Z"/><path d="M6 18H15.51L6 27.51Z"/><path d="M32.49 18H42V27.51Z"/><path d="M6 42V36L24 18 42 36V42Z"/></svg>
+  <h1>Exploded views</h1>
+  <div class="seg" role="group" aria-label="Which pieces">
+    <button id="tab-judged" aria-pressed="true">DeepSeek’s answers</button>
+    <button id="tab-right" aria-pressed="false">Right answers</button>
+  </div>
+</header>
+<nav class="strip" id="strip" aria-label="Pieces"></nav>
+<main>
+  <article class="piece" id="piece">
+    <div class="ask">
+      <div><h2 id="said">Loading the pieces…</h2><p id="how"></p></div>
+      <button class="shot" id="shot" hidden aria-label="See the picture larger"></button>
+    </div>
+    <div class="view">
+      <div class="stage" id="stage">
+        <canvas id="canvas" tabindex="0" role="img" aria-label="The piece in 3D"></canvas>
+        <svg id="over" aria-hidden="true"></svg>
+        <svg id="cut" role="img" aria-label="The piece cut open" hidden></svg>
+        <div class="none" id="none" hidden></div>
+        <div class="tools">
+          <select class="pick" id="side" aria-label="Which way the cut is seen" hidden><option value="2">From the front</option><option value="1">From above</option><option value="0">From the side</option></select>
+          <div class="seg" role="group" aria-label="How to look at it"><button id="mode-solid" aria-pressed="true">3D</button><button id="mode-cut" aria-pressed="false">Cut</button></div>
+        </div>
+        <div class="tools low">
+          <label class="switch"><input type="checkbox" role="switch" id="guides" checked>Guides</label>
+          <div class="zoom"><button id="less" aria-label="Zoom out">−</button><button id="more" aria-label="Zoom in">+</button></div>
+        </div>
+      </div>
+      <div class="read" id="read" aria-live="polite"></div>
+      <div class="slide" id="slide-solid"><span>Together</span><input type="range" id="apart" min="0" max="100" value="100" aria-label="How far apart, from together to all the way"><span>Apart</span></div>
+      <div class="slide" id="slide-cut" hidden><span id="cut-lo">Front</span><input type="range" id="where" min="0" max="1" step="1" value="0" aria-label="Where it’s cut"><span id="cut-hi">Back</span></div>
+    </div>
+    <section id="score"></section>
+    <section id="judge">
+      <h3>Is this right?</h3>
+      <div class="row">
+        <button class="btn good" id="good" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Good</button>
+        <button class="btn wrong" id="wrong" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>Not right</button>
+      </div>
+      <div id="why" hidden>
+        <label class="lab" for="comment">What should change?</label>
+        <textarea id="comment" placeholder="The doors are taller than the shelves, and it stands on the floor"></textarea>
+        <button class="btn fill" id="save">Save</button>
+      </div>
+      <p class="say" id="say" role="status"></p>
+      <button class="btn" id="next" hidden>Next piece</button>
+    </section>
+    <section id="held" hidden>
+      <h3>What holds it together</h3>
+      <select class="pick" id="how-held" aria-label="How it’s held"><option value="own">Wood screws, as Kobo drills it</option><option value="flat">Cam locks and wooden pins, as flat-packs are</option></select>
+      <p class="check" id="check" role="status"></p>
+      <ul class="list" id="faults"></ul>
+      <ul class="list" id="fittings"></ul>
+      <p class="small" id="gaps"></p>
+    </section>
+    <section id="notes" hidden></section>
+    <section class="runs" id="runs" hidden></section>
+  </article>
+</main>
+<dialog id="big" aria-label="The picture"><div id="big-shot"></div><button class="btn" id="close">Close</button></dialog>
+
+<script type="module">
+import { boardsOf, fittings, fixingFaults, flatPack, wayOf } from './fixings.js';
+import { cutThrough, pen, placeAt, section } from './section.js';
+const $ = (id) => document.getElementById(id), SVG = 'http://www.w3.org/2000/svg';
+// everything from the data files and the database goes in as text, never as markup
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+const shape = (tag, at) => { const e = document.createElementNS(SVG, tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
+const drawn = ([tag, at, text]) => { const e = shape(tag, at); if (text !== undefined) e.textContent = text; return e; };       // a shape of section.js's
+const ICON = { good: 'M20 6 9 17l-5-5', wrong: 'M18 6 6 18M6 6l12 12' }, AX = [0, 1, 2], GREEN = '#2c6b58', still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const icon = (k) => { const s = shape('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }); s.append(shape('path', { d: ICON[k] })); return s; };
+const cm = (mm) => String(Math.round(mm) / 10), lenOf = (kind) => Math.max(...kind.bits.map(b => b[1])), low = (s) => (s ? s[0].toLowerCase() + s.slice(1) : 'a part');
+
+/* A piece's front as a small drawing: what it stands on, drawers with a dot, doors with a line at the edge, open spaces filled. */
+function front(p) {
+  const [w, , h] = p.size, s = shape('svg', { viewBox: `-2 -2 ${w + 4} ${h + 4}`, class: 'front', 'aria-hidden': 'true' }), line = { fill: '#fff', stroke: 'currentColor', 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke' };
+  const R = (r) => ({ x: r[1] * w, y: (1 - r[4]) * h, width: (r[2] - r[1]) * w, height: (r[4] - r[3]) * h }), base = p.front.find(r => r[0] === 'base'), up = base ? base[4] * h : 0;
+  s.append(shape('rect', { x: 0, y: 0, width: w, height: h - up, ...line }));
+  if (base && p.base === 'castors') for (const x of [0.1, 0.9]) s.append(shape('circle', { cx: x * w, cy: h - up / 2, r: up / 2, fill: 'currentColor' }));
+  else if (base) for (const x of p.base === 'legs' ? [0.05, 0.91] : [0.02]) s.append(shape('rect', { x: x * w, y: h - up, width: (p.base === 'legs' ? 0.04 : 0.96) * w, height: up, fill: 'currentColor' }));
+  for (const r of p.front) {
+    if (r[0] === 'base') continue;
+    const b = R(r); s.append(shape('rect', { ...b, ...line, ...(r[0] === 'open' ? { fill: '#e7e7e4' } : {}) }));
+    if (r[0] === 'drawer') s.append(shape('circle', { cx: b.x + b.width / 2, cy: b.y + b.height / 2, r: Math.max(w, h) / 45, fill: 'currentColor' }));
+    if (r[0] === 'door') s.append(shape('circle', { cx: b.x + b.width * (r[1] + r[2] > 1 ? 0.12 : 0.88), cy: b.y + b.height * 0.35, r: Math.max(w, h) / 45, fill: 'currentColor' }));
+  }
+  return s;
+}
+
+/* One finger or the mouse drags, two fingers pinch and move, a still one taps, and ctrl with the wheel zooms. Places are from the node's
+   own corner. */
+function hands(node, { drag, pinch, tap }) {
+  const on = new Map(); let from = null, moved = false, was = null;
+  const two = () => { const [a, b] = [...on.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, far: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; }, spot = (x, y) => { const b = node.getBoundingClientRect(); return [x - b.left, y - b.top]; };
+  node.addEventListener('pointerdown', (e) => { on.set(e.pointerId, { x: e.clientX, y: e.clientY }); node.setPointerCapture(e.pointerId); if (on.size === 1) { from = { x: e.clientX, y: e.clientY }; moved = false; } else { moved = true; was = two(); } });
+  node.addEventListener('pointermove', (e) => {
+    const p = on.get(e.pointerId); if (!p || (!moved && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 6)) return;
+    moved = true; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (on.size === 1) drag(dx, dy, e.shiftKey || !!(e.buttons & 2)); else if (on.size === 2) { const now = two(); pinch(now.far / was.far, now.x - was.x, now.y - was.y, ...spot(now.x, now.y)); was = now; }
+  });
+  const up = (e) => { if (!on.delete(e.pointerId)) return; if (!moved && !on.size && e.type === 'pointerup' && e.button === 0) tap(...spot(e.clientX, e.clientY)); if (on.size === 2) was = two(); };
+  node.addEventListener('pointerup', up); node.addEventListener('pointercancel', up); node.addEventListener('contextmenu', (e) => e.preventDefault());
+  node.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); pinch(Math.exp(-Math.max(-30, Math.min(30, e.deltaY)) * 0.01), 0, 0, ...spot(e.clientX, e.clientY)); }, { passive: false });
+}
+
+/* The exploded view: every part at its place plus its own move times how far apart, its fixings and holes with it. The guides: apart, a
+   centre line along every fixing, from hole to hole; together, the piece's middle, its sizes and how each drawer and door opens; and the
+   sizes of the part that's picked. Drawn only when something changes. picked(got): called with what a tap chose. */
+async function solid(picked) {
+  const canvas = $('canvas'), over = $('over');
+  let T, Fat, renderer;
+  try {
+    const [a, b, c, d] = await Promise.all(['three', 'three/addons/lines/LineSegments2.js', 'three/addons/lines/LineSegmentsGeometry.js', 'three/addons/lines/LineMaterial.js'].map(m => import(m)));
+    T = a; Fat = { ...b, ...c, ...d }; renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  } catch (e) { return null; }
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(28, 1, 10, 90000), key = new T.DirectionalLight(0xffffff, 1.7), ray = new T.Raycaster(), M = new T.Matrix4(), V = new T.Vector3(), S = new T.Vector3();
+  scene.add(new T.HemisphereLight(0xffffff, 0xcfcac0, 2.1), key);
+  const METAL = new Set(['runner', 'hinge', 'pull', 'latch', 'stay', 'bar', 'castor']), NONE = { part: -1, fix: -1, k: null }, along = (a, s) => new T.Vector3(...AX.map(k => (k === a ? s : 0)));
+  let t = null, hold = null, group = null, worn = null, parts = [], kinds = [], discs = [], ways = [], faint = null, bold = null, fit = null, W = 1, H = 1, apart = 1, placed = '', yaw = 0.56, pitch = 0.36, zoom = 1, aim = null, got = NONE, ink = null, frame = 0, play = 0;
+  const wake = () => { frame = frame || requestAnimationFrame(draw); }, moved = (c, i) => c.map((v, k) => v + (i < 0 ? 0 : t.parts[i].m[k] * apart));
+  // the distance that keeps every corner in the picture from any side, so the piece doesn't jump about as it turns
+  function reach(corners, mid, more) {
+    const v = Math.tan(cam.fov * Math.PI / 360), h = v * cam.aspect; let far = 0;
+    for (let a = 0; a < 12; a++) {
+      const y = a * Math.PI / 6, back = [Math.sin(y) * Math.cos(0.4), Math.sin(0.4), Math.cos(y) * Math.cos(0.4)], right = [Math.cos(y), 0, -Math.sin(y)], up = [-Math.sin(y) * Math.sin(0.4), Math.cos(0.4), -Math.cos(y) * Math.sin(0.4)];
+      for (const c of corners) { const d = c.map((x, k) => x - mid[k]), on = (u) => d[0] * u[0] + d[1] * u[1] + d[2] * u[2]; far = Math.max(far, on(back) + Math.abs(on(right)) / h, on(back) + Math.abs(on(up)) / v); }
+    }
+    return far * more;
+  }
+  function measure() {
+    fit = [0, 1].map(e => {
+      const cs = parts.flatMap(({ p, half }) => { const o = p.c.map((v, k) => v + p.m[k] * e); return [0, 1, 2, 3, 4, 5, 6, 7].map(i => o.map((v, k) => v + half[k] * ((i >> k) & 1 ? 1 : -1))); });
+      const mid = AX.map(k => (Math.min(...cs.map(c => c[k])) + Math.max(...cs.map(c => c[k]))) / 2);
+      return { mid, far: e ? reach(cs, mid, 1.06) : Math.max(reach(cs, mid, W / Math.max(W / 2, W - 84)), reach((t.moves || []).flatMap(m => m.path), mid, 1.08)) };
+    });
+  }
+  const far = () => fit[0].far + (fit[1].far - fit[0].far) * apart, centre = () => (aim ? moved(aim.c, aim.on) : fit[0].mid.map((v, k) => v + (fit[1].mid[k] - v) * apart)), perMm = () => H * zoom / (2 * far() * Math.tan(cam.fov * Math.PI / 360));
+  function draw(now) {
+    frame = 0;
+    if (!group || canvas.hidden) return;
+    if (play) { const x = Math.min(1, (now - play) / 1100); apart = x < 0.5 ? 2 * x * x : 1 - 2 * (1 - x) * (1 - x); $('apart').value = Math.round(apart * 100); if (x < 1) wake(); else play = 0; }
+    const at = `${apart} ${perMm()}`; if (placed !== at) { placed = at; place(); }
+    const mid = centre(), r = far();
+    cam.position.set(mid[0] + r * Math.sin(yaw) * Math.cos(pitch), mid[1] + r * Math.sin(pitch), mid[2] + r * Math.cos(yaw) * Math.cos(pitch)); cam.near = r * 0.1; cam.far = r * 4; cam.zoom = zoom; cam.updateProjectionMatrix(); cam.lookAt(...mid);
+    key.position.copy(cam.position).add(new T.Vector3(-r * 0.5, r * 0.7, 0)); key.target.position.set(...mid); key.target.updateMatrixWorld();
+    for (const l of [faint, bold]) { l.visible = $('guides').checked; l.material.dashScale = perMm(); }
+    renderer.render(scene, cam); guides();
+  }
+  // everything that moves as it comes apart; screws and holes too small to see are drawn thicker while they're out
+  function place() {
+    const px = perMm(), wide = (d, want) => 1 + (Math.max(1, Math.min(3.5, want / (d * px))) - 1) * apart;
+    parts.forEach(({ mesh, p }, i) => mesh.position.set(...moved(p.c, i)));
+    for (const { mesh, at, turn, thin } of kinds) { const x = wide(thin, 2.4); at.forEach((i, n) => { const f = hold.fix[i], c = moved(f.c, f.on); c[f.a] += f.s * f.pull * apart; mesh.setMatrixAt(n, M.compose(V.set(...c), turn[n], S.set(x, 1, x))); }); mesh.instanceMatrix.needsUpdate = true; mesh.boundingSphere = null; }
+    for (const { mesh, list } of discs) { list.forEach((d, n) => { const r = d.r * wide(2 * d.r, 2.8); mesh.setMatrixAt(n, M.compose(V.set(...moved(d.c, d.p)), d.turn, S.set(r, r, 1))); }); mesh.instanceMatrix.needsUpdate = true; }
+    const thin = [], thick = [];
+    if (apart > 0.02) for (const w of ways) trail(w, w.f.k === got.k || (got.part >= 0 && (w.f.on === got.part || w.way.some(b => b.i === got.part))) ? thick : thin);
+    else { const [w, d, h] = t.size.map((v, i) => (i < 2 ? v / 2 : v)), o = 40; thin.push(0, h + 1, -d - o, 0, h + 1, d + o, -w - o, h + 1, 0, w + o, h + 1, 0, 0, h + o, d + 1, 0, -o, d + 1); }
+    fill(faint, thin); fill(bold, thick); faint.material.opacity = thick.length ? 0.3 : 0.6;
+  }
+  // a fixing's centre line: along it and the part it moves with, then square across to its hole in each of the other boards
+  function trail({ f, len, way }, out) {
+    const own = way.findIndex(b => b.i === f.on), body = f.c[f.a] + f.s * f.pull * apart, ends = [body, body + f.s * len, ...(own < 0 ? [] : [way[own].from, way[own].to])].sort((x, y) => (x - y) * f.s), spot = (x, i) => { const c = f.c.slice(); c[f.a] = x; return moved(c, i); };
+    const A = spot(ends[0], f.on), B = spot(ends[ends.length - 1], f.on), add = (p, q) => { if (Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]) > 0.5) out.push(...p, ...q); };
+    add(A, B);
+    way.forEach((b, i) => { if (i === own) return; const after = i > own, from = after ? B : A, to = spot(after ? b.from : b.to, b.i), corner = from.slice(); corner[f.a] = to[f.a]; add(from, corner); add(corner, to); });
+  }
+  // lines a pixel or more wide, long dash and dot, with room for so many pieces of line
+  function strand(width, room) {
+    const g = new Fat.LineSegmentsGeometry().setPositions(new Float32Array(6 * room)), m = new Fat.LineMaterial({ color: GREEN, linewidth: width, dashed: true, dashSize: 9, gapSize: 7, transparent: true, depthWrite: false });
+    m.fragmentShader = m.fragmentShader.replace('if ( mod( vLineDistance + dashOffset, dashSize + gapSize ) > dashSize ) discard;', 'float dash = mod( vLineDistance, dashSize + gapSize ) - dashSize; if ( dash > 0. && abs( dash - .5 * gapSize ) > .14 * gapSize ) discard;');
+    const l = new Fat.LineSegments2(g, m); l.computeLineDistances(); l.frustumCulled = false; return l;
+  }
+  function fill(l, at) {
+    const ends = l.geometry.attributes.instanceStart.data, run = l.geometry.attributes.instanceDistanceStart.data, n = at.length / 6;
+    ends.array.set(at); for (let i = 0; i < n; i++) { run.array[2 * i] = 0; run.array[2 * i + 1] = Math.hypot(at[6 * i + 3] - at[6 * i], at[6 * i + 4] - at[6 * i + 1], at[6 * i + 5] - at[6 * i + 2]); }
+    ends.needsUpdate = run.needsUpdate = true; l.geometry.instanceCount = n;
+  }
+  // the flat guides, over the picture: sizes and how it opens
+  function guides() {
+    const els = [];
+    if ($('guides').checked) {
+      const p = pen(els), at = (q) => { V.set(...q).project(cam); return [(V.x + 1) / 2 * W, (1 - V.y) / 2 * H]; }, [w, d, h] = t.size, x = got.part >= 0 && t.parts[got.part];
+      if (apart <= 0.02 && zoom < 2 && !x) { sizes(p, at, [0, h / 2, 0], [w / 2, h / 2, d / 2], (v) => `${cm(v)} cm`); for (const m of t.moves || []) p.opens(m, at); }
+      if (x && x.b) sizes(p, at, moved(x.c, got.part), x.b.map(v => v / 2), (v) => `${Math.round(v * 10) / 10} mm`);
+    }
+    over.replaceChildren(...els.map(drawn));
+  }
+  // a box's three sizes, each along the edge that lies furthest out in the picture
+  function sizes(p, at, c, half, say) {
+    const mid = at(c), corner = (i) => at(c.map((v, k) => v + half[k] * ((i >> k) & 1 ? 1 : -1)));
+    for (const k of AX) {
+      const [e] = [0, 1, 2, 3, 4, 5, 6, 7].filter(i => !((i >> k) & 1)).map(i => { const a = corner(i), b = corner(i | (1 << k)), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [(a[1] - b[1]) / L, (b[0] - a[0]) / L], m = [(a[0] + b[0]) / 2 - mid[0], (a[1] + b[1]) / 2 - mid[1]], out = m[0] * n[0] + m[1] * n[1]; return { a, b, n: out < 0 ? [-n[0], -n[1]] : n, out: Math.abs(out) + (m[1] > 0 ? 1 : 0) }; }).sort((x, y) => y.out - x.out);
+      p.between(e.a, e.b, [e.n[0] * 18, e.n[1] * 18], say(2 * half[k]));
+    }
+  }
+  function size() { const b = $('stage').getBoundingClientRect(); W = Math.max(1, b.width); H = Math.max(1, b.height); renderer.setSize(W, H, false); cam.aspect = W / H; if (parts.length) { measure(); wake(); } }
+  new ResizeObserver(size).observe($('stage')); size();
+  const drop = (o) => { if (!o) return; scene.remove(o); o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); if (x.isInstancedMesh) x.dispose(); }); };
+  function show(piece, h) {
+    drop(group); t = piece; group = new T.Group();
+    const dark = new T.Color(t.color).getHSL({}).l < 0.3; ink = new T.LineBasicMaterial({ color: dark ? 0xb4b2ac : 0x2c2a26 });
+    const shapes = t.shapes.map(s => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(s.p, 3)); g.setIndex(s.i); g.computeVertexNormals(); g.computeBoundingBox(); return g; });
+    parts = t.parts.map(p => {
+      const g = p.b ? new T.BoxGeometry(...p.b) : shapes[p.s].clone(), color = METAL.has(p.r) ? '#a8aaaa' : p.r === 'leg' || /^plinth/i.test(p.n) ? t.trim || t.color : t.color;
+      const mesh = new T.Mesh(g, new T.MeshLambertMaterial({ color, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+      mesh.add(new T.LineSegments(new T.EdgesGeometry(g, 35), ink)); if (p.q) mesh.quaternion.set(...p.q); group.add(mesh);
+      if (!p.b) g.computeBoundingBox();
+      const r = p.b ? 0 : Math.max(...['x', 'y', 'z'].map(k => Math.max(Math.abs(g.boundingBox.min[k]), Math.abs(g.boundingBox.max[k]))));
+      return { p, mesh, color, half: p.b ? p.b.map(v => v / 2) : [r, r, r] };
+    });
+    scene.add(group); measure(); yaw = 0.56; pitch = 0.36; zoom = 1; aim = null; size2();
+    if (still) { apart = 1; play = 0; } else { apart = 0; play = performance.now(); }
+    $('apart').value = apart * 100; dress(h);
+  }
+  // the fixings and the holes, one shape for each kind however many there are
+  function dress(h) {
+    drop(worn); hold = h; worn = new T.Group(); scene.add(worn);
+    const dark = new T.Color(t.color).getHSL({}).l < 0.3, many = (g, m, n) => { const x = new T.InstancedMesh(g, m, Math.max(1, n)); x.count = n; x.frustumCulled = false; worn.add(x); return x; };
+    kinds = Object.entries(h.kinds).map(([k, kind]) => {
+      const at = h.fix.map((f, i) => i).filter(i => h.fix[i].k === k), color = k === 'pin' ? '#c08a4c' : '#8f979c', side = [[0, kind.bits[0][0]], ...kind.bits.flatMap(([a, b, d, , to = d]) => [[d / 2, a], [to / 2, b]]), [0, lenOf(kind)]];
+      return { k, at, color, thin: Math.min(...kind.bits.map(b => b[2])), turn: at.map(i => new T.Quaternion().setFromUnitVectors(along(1, 1), along(h.fix[i].a, h.fix[i].s))), mesh: many(new T.LatheGeometry(side.map(v => new T.Vector2(...v)), 14), new T.MeshLambertMaterial({ color, flatShading: true, side: T.DoubleSide }), at.length) };
+    });
+    // a hole is a dark round just off the face it's in, on both faces when it goes right through, on a wider one where a head sinks in
+    const face = AX.map(a => new T.Quaternion().setFromUnitVectors(along(2, 1), along(a, 1))), spots = h.holes.flatMap(q => {
+      const spot = (x, d, rim) => ({ p: q.p, c: q.c.map((v, k) => (k === q.a ? v + q.s * x : v)), r: d / 2, turn: face[q.a], rim });
+      return [spot(-0.5, q.d), ...(Math.abs(q.deep - t.parts[q.p].b[q.a]) < 0.1 ? [spot(q.deep + 0.5, q.d)] : []), ...(q.sink ? [spot(-0.3, q.sink, true)] : [])];
+    });
+    discs = [false, true].map(rim => { const list = spots.filter(s => !!s.rim === rim); return { list, mesh: many(new T.CircleGeometry(1, 20), new T.MeshBasicMaterial({ color: dark ? (rim ? '#55534e' : '#c9c7c0') : rim ? '#9a8c6c' : '#33291b', side: T.DoubleSide }), list.length) }; });
+    ways = h.fix.map(f => ({ f, len: lenOf(h.kinds[f.k]), way: wayOf(t, h, f) }));
+    faint = strand(1.2, 7 * h.fix.length + 3); bold = strand(2, 7 * h.fix.length + 3); worn.add(faint, bold); choose(null);
+  }
+  const spot = (f) => { const c = moved(f.c, f.on); c[f.a] += f.s * (f.pull * apart + lenOf(hold.kinds[f.k]) / 2); return c; };
+  const nearest = (k) => hold.fix.reduce((m, f, i) => { const d = f.k === k ? cam.position.distanceTo(V.set(...spot(f))) : Infinity; return d < m[0] ? [d, i] : m; }, [Infinity, -1])[1];
+  // a kind of fixing (the one nearest to look at), or one part
+  function choose(what) {
+    got = what ? { ...NONE, ...what } : NONE; placed = ''; if (got.k && got.fix < 0) got.fix = nearest(got.k);
+    const clear = (m, on, o) => { if (m.transparent !== on) Object.assign(m, { transparent: on, depthWrite: !on, opacity: on ? o : 1, needsUpdate: true }); }; clear(ink, !!got.k, 0.4);
+    parts.forEach(({ mesh, color }, i) => { mesh.material.color.set(i === got.part ? GREEN : color); clear(mesh.material, !!got.k, 0.25); }); for (const { k, mesh, color } of kinds) mesh.material.color.set(k === got.k ? GREEN : color);
+    picked(got); wake();
+  }
+  const size2 = () => { canvas.style.touchAction = zoom > 1 ? 'none' : 'pan-y'; $('less').disabled = zoom <= 1; $('more').disabled = zoom >= 14; };
+  const pan = (dx, dy) => { const c = moved([0, 0, 0], aim.on), at = centre(), r = [Math.cos(yaw), 0, -Math.sin(yaw)], u = [-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch)]; aim.c = at.map((v, k) => v - c[k] + r[k] * dx + u[k] * dy); };
+  // towards what's picked, or keeping what's under the fingers where it is
+  function zoomBy(f, x = null, y = null) {
+    const was = perMm(), to = Math.max(1, Math.min(14, zoom * f));
+    if (to < 1.02) { zoom = 1; aim = null; } else {
+      if (x === null && zoom === 1 && got.fix >= 0) { const g = hold.fix[got.fix], c = g.c.slice(); c[g.a] += g.s * lenOf(hold.kinds[g.k]) / 2; aim = { on: g.on, c }; } else if (x === null && zoom === 1 && got.part >= 0) aim = { on: got.part, c: t.parts[got.part].c.slice() };
+      aim = aim || { on: -1, c: centre() }; zoom = to; if (x !== null) { const k = 1 / was - 1 / perMm(); pan((x - W / 2) * k, (H / 2 - y) * k); }
+    }
+    size2(); wake();
+  }
+  const turnBy = (dx, dy) => { yaw -= dx * 0.009 / Math.sqrt(zoom); pitch = Math.max(-0.2, Math.min(1.35, pitch + dy * 0.007 / Math.sqrt(zoom))); wake(); };
+  hands(canvas, {
+    drag: (dx, dy, slide) => { if (slide && aim) { pan(-dx / perMm(), dy / perMm()); wake(); } else turnBy(dx, dy); },
+    pinch: (f, dx, dy, x, y) => { zoomBy(f, x, y); if (aim) pan(-dx / perMm(), dy / perMm()); },
+    tap: (x, y) => {
+      ray.setFromCamera(new T.Vector2(x / W * 2 - 1, 1 - y / H * 2), cam);
+      const on = (l) => ray.intersectObjects(l.map(o => o.mesh), false)[0], hit = (got.k && on(kinds)) || on([...parts, ...kinds]), part = hit ? parts.findIndex(o => o.mesh === hit.object) : -1, kind = hit && kinds.find(o => o.mesh === hit.object); let fix = kind ? kind.at[hit.instanceId] : -1;
+      // a finger is wider than a screw: once zoomed in, the nearest one that isn't behind what was hit
+      if (fix < 0 && zoom >= 2.5) { let near = 16; const deep = hit ? V.copy(hit.point).project(cam).z : 1; hold.fix.forEach((f, i) => { V.set(...spot(f)).project(cam); const d = Math.hypot((V.x + 1) / 2 * W - x, (1 - V.y) / 2 * H - y); if (d < near && (got.k || V.z <= deep + 1e-3)) { near = d; fix = i; } }); }
+      choose(fix >= 0 ? (fix === got.fix ? null : { fix, k: hold.fix[fix].k }) : part >= 0 && part !== got.part ? { part } : null);
+    },
+  });
+  canvas.addEventListener('keydown', (e) => { const by = { ArrowLeft: [-22, 0], ArrowRight: [22, 0], ArrowUp: [0, -17], ArrowDown: [0, 17] }[e.key]; if (by) { e.preventDefault(); turnBy(...by); } else if (e.key === '+' || e.key === '=') zoomBy(1.6); else if (e.key === '-') zoomBy(1 / 1.6); });
+  $('apart').addEventListener('input', (e) => { play = 0; apart = e.target.value / 100; wake(); });
+  return { show, dress, choose, zoomBy, wake: () => { size2(); wake(); }, got: () => got };
+}
+
+/* The piece cut open, flat, with the guides over it (section.js). A slider goes through the places where something is fixed; a tap measures
+   the nearest fixing; what a check found is ringed. told(): called when it's drawn. */
+function sliced(told) {
+  const svg = $('cut'), where = $('where'), by = { k: 2, at: 0, mid: null, wide: null, focus: null, ring: null, what: '' }; let t = null, hold = null, places = [0], box = [0, 0, 1, 1], W = 1, H = 1, say = '', turns = {}, frame = 0;
+  const wake = () => { frame = frame || requestAnimationFrame(draw); }, look = () => ({ px: W, tall: H / W }), whole = () => section(t, hold, { k: by.k, at: by.at, ...look() }).box[2];
+  const names = (f) => [...new Set(boardsOf(t, hold, f).map(i => low(t.parts[i].n)))].join(' and ');
+  // seen from there, cut at `at`, or left to itself where most is fixed; the slider's stops are the places where anything is
+  function side(k, at = null) {
+    const own = hold.fix.map(f => cutThrough(t, hold, f)).filter(c => c.k === k).map(c => c.at), many = new Map(); for (const v of own.length > 1 ? own : hold.fix.map(f => cutThrough(t, hold, f, k).at)) { const r = Math.round(v * 10) / 10; many.set(r, (many.get(r) || 0) + 1); }
+    places = [...many.keys()].sort((a, b) => (k === 2 ? b - a : a - b)); if (!places.length) places = [k === 1 ? t.size[2] / 2 : 0];
+    Object.assign(by, { k, at: at === null ? places.reduce((m, v) => (many.get(v) > many.get(m) ? v : m), places[0]) : at, mid: null, wide: null, focus: null, ring: null, what: '' });
+    where.max = Math.max(1, places.length - 1); where.disabled = places.length < 2; where.value = places.reduce((m, v, i) => (Math.abs(v - by.at) < Math.abs(places[m] - by.at) ? i : m), 0);
+    [$('cut-lo').textContent, $('cut-hi').textContent] = [['Left', 'Right'], ['Floor', 'Top'], ['Front', 'Back']][k]; $('side').value = k; wake();
+  }
+  function draw() {
+    frame = 0; if (!t || svg.hasAttribute('hidden')) return;
+    const b = svg.getBoundingClientRect(); W = Math.max(1, b.width); H = Math.max(1, b.height);
+    const s = section(t, hold, { ...by, ...look(), guides: $('guides').checked });
+    box = s.box; svg.setAttribute('viewBox', box.join(' ')); svg.replaceChildren(...s.els.map(drawn)); svg.style.touchAction = by.wide ? 'none' : 'pan-y'; $('less').disabled = !by.wide; $('more').disabled = !!by.wide && by.wide <= 50;
+    say = `Cut ${[`${cm(by.at + t.size[0] / 2)} cm from its left side`, `${cm(by.at)} cm above the floor`, `${cm(t.size[1] / 2 - by.at)} cm behind the front`][by.k]}, ${s.say}.`; where.setAttribute('aria-valuetext', say); svg.setAttribute('aria-label', say); told();
+  }
+  const zoomBy = (f, x = W / 2, y = H / 2) => {
+    const to = Math.max(50, box[2] / f); if (f < 1 && to >= whole() * 0.98) Object.assign(by, { wide: null, mid: null, focus: null, ring: null, what: '' });
+    else { const mx = box[0] + x * box[2] / W, my = box[1] + y * box[3] / H; by.mid = placeAt(by.k, by.at, mx + (W / 2 - x) * to / W, my + (H / 2 - y) * to / W); by.wide = to; }
+    wake();
+  };
+  const pan = (dx, dy) => { if (!by.wide) return; by.mid = placeAt(by.k, by.at, box[0] + (W / 2 - dx) * box[2] / W, box[1] + (H / 2 - dy) * box[3] / H); wake(); };
+  // one fixing cut open and measured (fix, its number), or a place a check found (what it said, ringed)
+  function open({ fix = -1, cut = null, what = '', k = null }) {
+    const f = hold.fix[fix], c = cut || cutThrough(t, hold, f, k), wide = Math.min(150, by.wide || 150); side(c.k, c.at); Object.assign(by, { mid: c.mid, wide, focus: what ? null : f, ring: what ? c.mid : null, what }); wake();
+  }
+  hands(svg, {
+    drag: pan, pinch: (f, dx, dy, x, y) => { if (f !== 1) zoomBy(f, x, y); pan(dx, dy); },
+    tap: (x, y) => {
+      const q = placeAt(by.k, by.at, box[0] + x * box[2] / W, box[1] + y * box[3] / H); let near = 36, fix = -1;
+      hold.fix.forEach((f, i) => {
+        const [z0, z1] = [f.c[f.a], f.c[f.a] + f.s * lenOf(hold.kinds[f.k])].sort((a, b) => a - b), o = AX.filter(k => k !== f.a && k !== by.k); if (f.a === by.k ? by.at < z0 - 1 || by.at > z1 + 1 : Math.abs(f.c[by.k] - by.at) > 8) return;
+        const d = Math.hypot(...o.map(k => q[k] - f.c[k]), f.a === by.k ? 0 : q[f.a] - Math.max(z0, Math.min(z1, q[f.a]))) * W / box[2]; if (d < near) { near = d; fix = i; }
+      });
+      if (fix >= 0) open({ fix, k: by.k }); else if (by.focus || by.ring) { Object.assign(by, { focus: null, ring: null, what: '' }); wake(); } else zoomBy(2.5, x, y);
+    },
+  });
+  where.addEventListener('input', () => { Object.assign(by, { at: places[where.value], focus: null, ring: null, what: '' }); wake(); });
+  return { side, open, zoomBy, wake, show: (piece, h) => { t = piece; hold = h; turns = {}; side(2); },
+    // one of a kind after another, a different joint each time
+    next: (k) => { const seen = new Set(), list = hold.fix.map((f, i) => i).filter(i => hold.fix[i].k === k && !seen.has(names(hold.fix[i])) && seen.add(names(hold.fix[i]))); turns[k] = ((turns[k] ?? -1) + 1) % list.length; open({ fix: list[turns[k]] }); },
+    say: () => ({ what: by.what || (by.focus ? `${hold.kinds[by.focus.k].n}, in ${names(by.focus) || 'nothing'}` : ''), text: by.what || by.focus ? say : `${say} Tap a joint to measure it.` }) };
+}
+
+const state = { tab: 'judged', at: {}, drafts: {}, open: null, mode: 'solid', held: {} }, cur = { t: null, hold: null, list: [], faults: null, k: null }, said = new Map(), files = new Map();
+let index = null, view = null, flat = null, db = null, saves = 'wait';
+const key = (p) => `${p.id}-${p.take}`, list = () => index[state.tab], now = () => list().find(p => p.id === state.at[state.tab]) || list()[0];
+
+function strip() {
+  $('strip').replaceChildren(...list().map(p => {
+    const v = said.get(key(p)), b = el('button'), m = el('span', undefined, 'mark' + (v ? ' ' + v.verdict : ''));
+    if (v) m.append(icon(v.verdict), v.verdict === 'good' ? 'Good' : 'No'); else m.append('To judge');
+    b.append(front(p), m); b.setAttribute('aria-current', p === now()); b.setAttribute('aria-label', `${p.said || p.name}: ${v ? (v.verdict === 'good' ? 'good' : 'not right') : 'to judge'}`);
+    b.addEventListener('click', () => go(p.id)); return b;
+  }));
+}
+function verdict() {
+  const p = now(), v = said.get(key(p)), open = state.open === key(p) || (v && v.verdict === 'wrong'), left = list().filter(x => !said.has(key(x))).length;
+  for (const k of ['good', 'wrong']) { $(k).setAttribute('aria-pressed', k === 'wrong' ? !!open : !!v && v.verdict === 'good' && !open); $(k).disabled = saves === 'off'; }
+  $('why').hidden = !open;
+  if (document.activeElement !== $('comment')) $('comment').value = state.drafts[key(p)] ?? (v && v.comment) ?? '';
+  $('say').textContent = saves === 'off' ? 'Verdicts can’t be saved in this view. Open the page signed in to Claude.' : saves === 'busy' ? 'Saving…' : saves === 'fail' ? 'That didn’t save. Try again.' : v ? `Saved. ${left ? `${left} left to judge here.` : 'All of these are judged.'}` : p.times ? 'Press Good if it’s close enough: that says the test is too strict.' : '';
+  $('next').hidden = !v || !left;
+}
+function words() {
+  const p = now(), score = $('score'), notes = $('notes'), right = state.tab === 'right';
+  $('said').textContent = p.said ? `“${p.said}”` : p.name;
+  const from = p.after && index.judged.find(x => x.id === p.after);
+  $('how').textContent = right ? `${p.size.map(v => Math.round(v)).join(' × ')} cm` : [from && `A change to “${from.said}”.`, ...p.asked.map(a => `Then: “${a}”.`), p.times ? `Right ${p.times[0]} of ${p.times[1]} times. This is its latest wrong answer.` : `Answered on ${new Date(p.at + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}.`].filter(Boolean).join(' ');
+  $('shot').hidden = !p.picture; $('shot').replaceChildren(); $('big-shot').replaceChildren();
+  if (p.picture) for (const k of ['shot', 'big-shot']) { const i = el('img'); i.src = `pictures/${p.picture}`; i.alt = 'The picture DeepSeek was given'; $(k).append(i); }
+  score.replaceChildren();
+  if (right && !p.url) score.append(el('h3', 'Made by hand'), el('p', 'No IKEA piece in the list has wheels, so this one is here to see whether they come out right.'));
+  else if (right) {
+    const a = el('a', 'See it at IKEA'), l = el('p'); if (/^https:\/\//.test(p.url)) { a.href = p.url; a.target = '_blank'; a.rel = 'noopener'; }
+    l.style.marginTop = '8px'; l.append(a); score.append(el('h3', 'Kobo’s own reading'), el('p', 'Rows, columns and doors read by eye from IKEA’s photos; the parts are Kobo’s. Every run is scored against it, so a mistake here teaches the wrong thing.'), l);
+  } else if (!p.score) score.append(el('h3', 'No right answer yet'), el('p', 'If you say Good, this becomes the right answer.'));
+  else {
+    const h = el('h3', undefined, 'mark ' + (p.score.right ? 'good' : 'wrong')); h.append(icon(p.score.right ? 'good' : 'wrong'), p.score.right ? 'Matches the right answer' : 'Doesn’t match the right answer');
+    score.append(h, el('p', p.score.right && !p.score.diffs.length ? `${Math.round(p.score.front * 100)}% of the front lines up. What’s left out was never asked for.` : `${Math.round(p.score.front * 100)}% of the front lines up.`));
+    if (p.score.diffs.length) { const u = el('ul'); u.append(...p.score.diffs.map(d => el('li', d))); score.append(u); }
+  }
+  const lines = [...(p.notes || []), ...(p.cant || []).map(c => `Couldn’t do: ${c}`)]; notes.hidden = !lines.length; notes.replaceChildren();
+  if (lines.length) { const d = el('details'), u = el('ul'); u.append(...lines.map(x => el('li', x))); d.append(el('summary', 'What it told you'), u); notes.append(d); }
+}
+
+/* The line under the picture: what's picked, or what to do. */
+function read() {
+  const out = $('read'); out.replaceChildren(); if (!cur.t) return;
+  if (state.mode === 'cut') { const s = flat.say(); out.append(...(s.what ? [el('b', s.what), '. '] : []), s.text); return; }
+  const g = view.got(), x = cur.list.find(f => f.k === g.k), p = cur.t.parts[g.part];
+  if (x) out.append(el('b', x.n), `, ${x.count} of them. ${x.holes.length ? `The holes: ${x.holes.join('; ')}.` : ''} Cut shows one opened.`);
+  else if (p) out.append(el('b', p.n || 'Part'), p.cut ? `, ${p.cut.map(v => Math.round(v * 10) / 10).join(' × ')} mm.` : '.');
+  else out.append('Drag to turn it, pinch to zoom. Tap a part or a screw for its size.');
+}
+/* What holds it together: what the check found, then each kind of fixing with the holes it needs. In 3D a kind lights up; cut open, one of
+   them is measured, a different joint each time. */
+function held() {
+  const near = () => $('stage').scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+  $('held').hidden = false; $('how-held').value = cur.how; $('how-held').disabled = !now().cut;
+  $('fittings').replaceChildren(...cur.list.map(x => {
+    const li = el('li'), b = el('button'); b.dataset.k = x.k; b.append(`${x.count} × ${x.n}`, ...(x.holes.length ? [el('small', x.holes.join('; '))] : [])); b.setAttribute('aria-pressed', false);
+    b.addEventListener('click', () => { if (state.mode === 'cut') { flat.next(x.k); mark(x.k); } else view.choose(view.got().k === x.k ? null : { k: x.k }); near(); }); li.append(b); return li;
+  }));
+  const { gaps, left } = cur.hold; $('gaps').textContent = [!now().cut && 'Kobo can’t cut columns yet, so its own screws aren’t offered here.', state.tab === 'right' && cur.how === 'flat' && now().url && 'This is how flat-packs of this kind go together, not IKEA’s own booklet.', gaps.length && `Not drawn: ${gaps.join('; ')}.`, left && `Left out for want of room: ${left} pin${left === 1 ? '' : 's'} or cam${left === 1 ? '' : 's'}.`].filter(Boolean).join(' ');
+  checked(near);
+}
+function checked(near) {
+  const c = $('check'), f = cur.faults; c.replaceChildren(); $('faults').replaceChildren(); c.className = 'check';
+  if (!f) { c.append('Checking every hole…'); return; }
+  c.classList.add(f.length ? 'wrong' : 'good'); c.append(icon(f.length ? 'wrong' : 'good'), el('span', f.length ? `${f.length} thing${f.length === 1 ? '' : 's'} wrong in how Kobo drills it. That’s Kobo’s, not DeepSeek’s. Tap one to see it cut open.` : `All ${cur.hold.fix.length} sit in their holes, and no two holes meet.`));
+  $('faults').append(...f.map(x => { const li = el('li'), b = el('button'); b.append(x.what, el('small', x.n === 1 ? 'Once' : `${x.n} times`)); b.addEventListener('click', () => { flat.open(x); look('cut'); near(); }); li.append(b); return li; }));
+}
+const mark = (k) => { cur.k = k; for (const b of $('fittings').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.k === k); };
+function wear(how, first) {
+  const h = how === 'own' ? cur.t.hold : flatPack(cur.t); Object.assign(cur, { how, hold: h, list: fittings(cur.t, h), faults: null, k: null });
+  flat.show(cur.t, h); if (view) view[first ? 'show' : 'dress'](...(first ? [cur.t, h] : [h])); held(); read();
+  setTimeout(() => { if (cur.hold !== h) return; cur.faults = fixingFaults(cur.t, h); checked(() => $('stage').scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' })); }, first && !still ? 1300 : 60);   // after it has come apart: the largest takes a moment
+}
+function look(mode) {
+  const cut = !view || mode === 'cut'; state.mode = cut ? 'cut' : 'solid';
+  $('stage').classList.toggle('flat', cut); $('canvas').hidden = cut; $('over').toggleAttribute('hidden', cut); $('cut').toggleAttribute('hidden', !cut); $('side').hidden = !cut; $('slide-solid').hidden = cut; $('slide-cut').hidden = !cut;
+  $('mode-solid').setAttribute('aria-pressed', !cut); $('mode-cut').setAttribute('aria-pressed', cut); $('mode-solid').disabled = !view;
+  if (cut) flat.wake(); else view.wake(); read();
+}
+async function go(id, scroll) {
+  const p = list().find(x => x.id === id) || list()[0]; state.at[state.tab] = p.id;
+  try { history.replaceState(null, '', '#' + p.id); } catch (e) { /* no address to keep it in */ }
+  strip(); words(); verdict(); const b = $('strip').querySelector('[aria-current=true]'); if (b) $('strip').scrollTo({ left: b.offsetLeft - $('strip').clientWidth / 2 + 38 });
+  if (scroll) scrollTo({ top: 0 });
+  $('canvas').setAttribute('aria-label', `${p.said || p.name}, taken apart in 3D`);
+  try {
+    if (!files.has(p.id)) files.set(p.id, fetch(`data/${p.id}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }));
+    const t = await files.get(p.id); if (now() !== p) return; $('none').hidden = true; cur.t = t; wear(state.held[p.id] || (p.cut && state.tab === 'judged' ? 'own' : 'flat'), true); look(state.mode);
+  } catch (e) { files.delete(p.id); $('none').hidden = false; $('none').replaceChildren(el('p', 'This piece didn’t load. Tap it again above.')); }
+}
+function tab(k) { state.tab = k; for (const t of ['judged', 'right']) $('tab-' + t).setAttribute('aria-pressed', t === k); go(state.at[k]); }
+function runs() {
+  const r = index.runs; $('runs').hidden = !r.length; if (!r.length) return;
+  const did = { keep: 'Kept', again: 'Asked again', back: 'Put back', void: 'Not counted' };
+  $('runs').replaceChildren(el('h3', 'Runs so far'), el('p', `How many of DeepSeek’s answers were right.${index.columns ? ` ${index.columns} pieces with drawers or doors side by side are left out: Kobo doesn’t offer those yet, so none can be right.` : ''}`, 'small'), ...r.slice(-12).reverse().map(x => {
+    const d = el('div'), of = x.can || x.asked, bar = el('i', undefined, x.verdict === 'keep' || x.verdict === 'again' ? '' : 'no'), w = el('span'); bar.style.width = `${Math.max(1, 100 * x.right / of)}%`; w.append(bar);
+    d.append(el('span', new Date(x.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })), w, el('span', `${x.right} of ${of}`), el('small', `${x.note ? `${x.note[0].toUpperCase()}${x.note.slice(1)}. ` : ''}${did[x.verdict] || 'Not decided'}: ${x.why}.`)); return d;
+  }));
+}
+async function save(verdictIs, comment) {
+  const p = now(); if (!db || saves === 'busy') return;
+  saves = 'busy'; verdict();
+  try { const row = { verdict: verdictIs, comment, piece: p.id, at: new Date().toISOString() }; await db.doc('verdicts/' + key(p)).set(row); said.set(key(p), row); delete state.drafts[key(p)]; if (state.open === key(p)) state.open = null; saves = 'on'; }
+  catch (e) { saves = 'fail'; }
+  strip(); verdict();
+}
+$('tab-judged').addEventListener('click', () => tab('judged')); $('tab-right').addEventListener('click', () => tab('right'));
+$('mode-solid').addEventListener('click', () => look('solid'));
+$('mode-cut').addEventListener('click', () => { const g = view && view.got(); if (g && g.fix >= 0) flat.open({ fix: g.fix }); look('cut'); });
+$('side').addEventListener('change', (e) => flat.side(Number(e.target.value)));
+$('how-held').addEventListener('change', (e) => { state.held[now().id] = e.target.value; wear(e.target.value); look(state.mode); });
+$('guides').addEventListener('change', () => (state.mode === 'cut' ? flat : view).wake());
+$('more').addEventListener('click', () => (state.mode === 'cut' ? flat : view).zoomBy(1.6)); $('less').addEventListener('click', () => (state.mode === 'cut' ? flat : view).zoomBy(1 / 1.6));
+$('good').addEventListener('click', () => { state.open = null; save('good', ''); });
+$('wrong').addEventListener('click', () => { state.open = key(now()); verdict(); $('comment').focus(); });
+$('comment').addEventListener('input', (e) => { state.drafts[key(now())] = e.target.value; });
+$('save').addEventListener('click', () => { const c = $('comment').value.trim(); if (!c) { $('say').textContent = 'Say what should change first: a few words are enough.'; $('comment').focus(); return; } save('wrong', c); });
+$('next').addEventListener('click', () => { const l = list(), i = l.indexOf(now()), p = [...l.slice(i + 1), ...l.slice(0, i)].find(x => !said.has(key(x))); if (p) go(p.id, true); });
+$('shot').addEventListener('click', () => $('big').showModal()); $('close').addEventListener('click', () => $('big').close());
+$('big').addEventListener('click', (e) => { if (e.target === $('big')) $('big').close(); });
+
+async function start(was) {
+  Object.assign(state, was && was.tab ? was : {});
+  try { index = await fetch('data/index.json').then(r => r.json()); } catch (e) { $('said').textContent = 'The pieces didn’t load. Reload the page.'; return; }
+  flat = sliced(() => { if (state.mode === 'cut') read(); }); view = await solid((g) => { mark(g.k); if (cur.t && state.mode === 'solid') read(); });
+  new ResizeObserver(() => flat.wake()).observe($('stage'));
+  // the piece the address names, now and when it changes
+  const named = () => { const id = location.hash.slice(1); for (const k of ['judged', 'right']) if (index[k].some(p => p.id === id)) { state.tab = k; state.at[k] = id; } tab(state.tab); };
+  runs(); named(); addEventListener('hashchange', named);
+  const late = setTimeout(() => { if (saves === 'wait') { saves = 'off'; verdict(); } }, 10000);
+  db = (window.claude && window.claude.use && await window.claude.use('db').catch(() => null)) || null; clearTimeout(late); saves = db ? 'on' : 'off'; verdict();
+  if (db) db.collection('verdicts').onSnapshot((s) => { said.clear(); for (const d of s.docs) { const v = d.data(); if (v && ['good', 'wrong'].includes(v.verdict)) said.set(d.id, { verdict: v.verdict, comment: String(v.comment || '') }); } strip(); verdict(); }, () => { saves = 'off'; verdict(); });
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => state);
+if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
+</script>
+</body>
+</html>

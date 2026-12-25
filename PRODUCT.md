@@ -145,6 +145,10 @@ Deployed on 2026-12-15 (b5d4696, built as a26679b; the owner: "Yes, all of it"),
 - The privacy page's "Searching", in a new version (15 December 2026), so everyone is asked the analytics question once more.
 - The landing page, kobo.design, in English and Spanish (7bdfe7b and 47d9dfc), deployed after the app: Ask Kobo's five skills and Describe it's four chats, recorded again in the app, marked Coming; search under what works today; the questions, the structured data, the sitemap and llms.txt brought up to date.
 
+Deployed on 2026-12-25 (the owner: "Yes"), with Describe it switched on:
+
+- A new piece described with a picture is measured before it's drawn. The model first says whether the picture shows the piece, the place it goes in or an example to match; for the piece it then reads what it stands on, its rows, how far down the picture each line is and its knobs or handles, and makes the design from that. In the bench (`tests/bench`), which puts the app's own prompt to pictures of 38 pieces three times each, 91 of 114 answers are right, from 55. Those pictures are Kobo's own drawings and one sketch: no photo has been tried. Words alone, and changes to a piece, are asked as before.
+
 Not built on 2026-11-29, and never to be described as working:
 
 - The building scale.
