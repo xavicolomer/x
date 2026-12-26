@@ -1380,9 +1380,6 @@ function AsmKindChips({ kit, which, title, kinds }) {
     </>
   );
 }
-/* A paint picked for a piece's work (stacks.jsx): the line goes in the paint's name ("Dux enamel, gloss, Rojo Inglés", as the steps say
-   it), so the shop is the maker's name alone. */
-const asmFinishPaint = (p) => (p ? { ...shopPaint(p), shop: p.shop || '', name: [p.line, p.name].filter(Boolean).join(', ').slice(0, 80) } : null);
 function AsmParts({ kit }) {
   const st = kit.stock, boxed = st.kind === 'box', many = boxed && st.boxes.length > 1, strips = st.kind === 'strips';
   const wholeBy = (letter) => { const pc = asmState && asmState.pieces.find(x => x.whole && x.letter === letter); if (pc) asmWhole(pc.whole); };

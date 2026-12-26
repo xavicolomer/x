@@ -44,11 +44,17 @@ export function openStudio({ units = 'metric', llm, lost = () => {} } = {}) {
   } };
   const say = async (text, how) => { heard = null; await L.get('chatSend')(text, how); return heard || { e: new Error('nothing was sent') }; };
   return { L,
-    open(home, room = null, log = []) { ctx.studio = { home, room, paint: null, mode: 'edit', ask: null }; L.get('chatState')().log.push(...log); },
+    open(home, room = null, log = []) { vm.runInContext('selId = null', ctx); ctx.studio = { home, room, paint: null, mode: 'edit', ask: null }; L.get('chatState')().log.push(...log); },
     tap({ room = null, item = null, wall = null, ...at }) {
       const r = room ? ctx.studio.home.rooms.find(x => x.name === room) : ctx.studio.room, it = item && r.items.find(i => i.p.name === item), { x, z } = { ...(it || { x: 0, z: 0 }), ...at };
       if (item && !it) throw new Error(`there’s no ${item} in ${r.name} to tap`);
       L.get('chatSpot')(L.get('spotOf')({ ...(it ? { item: it.id } : wall ? { room: r.id, wall } : { floor: r.id }), point: { x: r.x + x, y: wall ? 1 : 0, z: r.z + z } }));
+    },
+    // the piece selected in the room, by its name (null: none)
+    select(name) {
+      const it = name && ctx.studio.home.rooms.flatMap(x => (ctx.studio.room && x !== ctx.studio.room ? [] : x.items)).find(i => i.p.name === name);
+      if (name && !it) throw new Error(`there’s no ${name} to select`);
+      vm.runInContext('(v) => { selId = v; }', ctx)(it ? it.id : null);
     },
     send: (text) => say(text),
     answer() {
@@ -106,6 +112,15 @@ export function helpers(L) {
     elsewhere: (was, h, ...names) => { const rest = (q) => JSON.stringify(q.rooms.filter(x => !names.includes(x.name))); return rest(was) === rest(h); },
     // how far apart two pieces of a room are, edge to edge
     apart: (a, b) => { const [w, d] = across(a), [v, e] = across(b); return Math.hypot(Math.max(0, Math.abs(a.x - b.x) - (w + v) / 2), Math.max(0, Math.abs(a.z - b.z) - (d + e) / 2)); },
+    // restyle's: a piece's colour as the room shows it (its family; part: main, trim or front), what's been done to it in words, and
+    // whether every piece is the same product, where it was, whatever its colour (but: roles left out)
+    tint: (it, part) => { const hex = it && get('pieceColour')(it.p, part); return hex ? get('restyleFam')(hex) : null; },
+    hexOf: (it, part) => (it ? get('pieceColour')(it.p, part) : null),
+    lightness: (it, part) => { const hex = it && get('pieceColour')(it.p, part); return hex ? get('hexLab')(hex)[0] : NaN; },
+    workOn: (it) => (it ? get('pieceWork')(it.p) : ''),
+    unmoved: (was, h, name) => { const a = H.pieces(was, name), b = H.pieces(h, name); return a.length === b.length && a.every(i => b.some(j => j.id === i.id && j.p.ref === i.p.ref && H.near(j.x, i.x) && H.near(j.z, i.z))); },
+    // what the message changed the colour or material of, as they are in the home now
+    restyled: (r, h) => r.cards.filter(c => c.kind === 'restyle').flatMap(c => c.rows.map(x => h.rooms.flatMap(q => q.items).find(i => i.id === x.item))).filter(Boolean),
     // room's: the room itself, the one there wasn't before, whether it measures this (either way round), the openings in its walls (its
     // neighbours' too), whether it's next to another, a wall between, whether a door leads from it to that one, how many windows look
     // into another room, and whether all of its pieces are inside it, none on another (a rug lies under them)
@@ -171,10 +186,13 @@ export async function talk(c, st) {
   if (c.empty) for (const x of h.rooms) x.items = [];                  // the rooms as drawn, with nothing in them yet
   st.open(h, h.rooms.find(x => x.name === c.room) || null, (c.history || []).map(x => ({ q: x.q, say: x.a, refs: [], cards: [] })));
   const plain = (v) => copy(JSON.parse(JSON.stringify(v, (k, x) => ((k === 'p' || k === 'product') && x && x.ref ? { ref: x.ref, name: x.name, w: x.w, d: x.d, h: x.h, price: x.price } : x))));
-  const first = copy(h), prev = [], turns = [];
+  const first = copy(h), prev = [], turns = []; let back = null;
   for (const t of c.turns || [c]) {
     if (t.tap) st.tap(t.tap);
-    const was = copy(h), t0 = Date.now();
+    if (t.select !== undefined) st.select(t.select);
+    // Undo pressed: the rooms as the message before left them, as the studio puts them back
+    if (t.undo && back) { h.rooms = copy(back.rooms); st.L.ctx.studio.room = h.rooms.find(x => x.name === c.room) || null; }
+    const was = copy(h), t0 = Date.now(); back = was;
     let { r, e } = await st.send(t.text), asked = null;
     if (r && r.askFirst) {
       asked = r.questions;

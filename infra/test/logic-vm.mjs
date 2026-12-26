@@ -18,7 +18,7 @@ class M4 { constructor() { return loose(this); } }
 const any = new Proxy(function () {}, { construct: () => any, apply: () => any, get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'prototype' ? {} : k === Symbol.iterator ? function* () {} : any), set: () => true });
 const THREE = new Proxy({ Vector3: V3, Matrix4: M4, DoubleSide: 2 }, { get: (t, k) => t[k] || any });
 const SHOPS = ['ikea-es', 'servei-estacio', 'kobo-paint', 'bruguer', 'titanlux', 'proa', 'dc-fix', 'venilia'];
-const LOGIC = ['app-data.js', 'hardware.js', 'design.js', 'catalog.js', 'plans.js', 'kits.js', 'processes.js', 'fits.js', 'furnish.js', 'ask.js'];
+const LOGIC = ['app-data.js', 'hardware.js', 'design.js', 'catalog.js', 'plans.js', 'kits.js', 'processes.js', 'fits.js', 'furnish.js', 'restyle.js', 'ask.js'];
 
 export function logic({ units = 'metric' } = {}) {
   const store = new Map([['kobo-units', units]]);

@@ -114,7 +114,7 @@ test('one piece where they point, like what they name or in place of another, me
   await right('add-like-here', add({ like: 'BILLY', at: 'spot' }), drew);
   assert.deepEqual([sent[0].facts.spot, sent[1].facts.spot.stretch], [{ room: 'r2', on: 'wall', wall: 'r2/right', at: 340, out: 0, stretch: 's40' }, undefined], 'the place picked goes with the words, and is taken once it’s in');
   await right('add-like-here', add({ role: 'bookcase', words: 'BILLY' }), drew);                                                           // the place picked, though the model didn’t say so
-  await wrong('add-like-here', 1, /BILLY/, add({ role: 'bookcase', words: 'KALLAX', at: 'spot' }), drew);
+  await right('add-like-here', add({ role: 'bookcase', words: 'KALLAX', at: 'spot' }), drew);                                                // the one they named goes in, whatever the model sent
   await wrong('add-like-here', 1, /against/, add({ like: 'BILLY', at: 'r2/front' }), drew);
   await wrong('add-like-here', 1, /stayed/, add({ like: 'BILLY', instead: 'i4', at: 'spot' }), drew);                                       // the bookcase that was there is gone
   await right('add-same-again', add({ like: 'i2', at: 'r2/front' }), drew);
@@ -234,7 +234,7 @@ test('a round that’s lost is a message that got no answer, and the chat goes o
   const x = await had('builder'); assert.deepEqual([x.right, x.turns[0].failed, x.turns[0].error], [false, ['(no answer)'], 'the stand-in has nothing left to say']);
 });
 test('every case can be asked: its room is in its home, and each message has something to check', () => {
-  assert.deepEqual([cases.length, cases.filter(c => c.turns).length, cases.filter(c => c.held).length], [131, 25, 9]);
+  assert.deepEqual([cases.length, cases.filter(c => c.turns).length, cases.filter(c => c.held).length], [153, 37, 9]);
   assert.equal(new Set(cases.map(c => c.id)).size, cases.length);
   for (const c of cases) for (const t of c.turns || [c]) { assert.ok(t.text && t.text.length <= 600, c.id); assert.ok(t.leave ? t.asks === true : t.expect.length > 0, `${c.id}: ${t.text}`); for (const e of [...(t.expect || []), ...(t.untrue || [])]) assert.doesNotThrow(() => new Function(`return (${e});`), `${c.id}: ${e}`); }
 });
@@ -260,4 +260,66 @@ test('what a chat costs is counted from what the model says it took, each chat�
   const noon = new Date('2026-12-25T12:00:00Z'), early = new Date('2026-12-25T07:00:00Z'), saturday = new Date('2026-12-26T07:00:00Z');
   assert.deepEqual([noon, early, saturday].map(peak), [false, true, false]);
   assert.ok(Math.abs(priceOf({ hit: 1e6, miss: 1e6, out: 1e6 }, noon) - 0.753) < 1e-9); assert.ok(Math.abs(priceOf({ hit: 0, miss: 1e6, out: 0 }, early) - 0.3) < 1e-9);
+});
+const restyle = (o) => act({ act: 'restyle', ...o }), blue = '#1f3a8a', green = '#2f7d4f';
+test('a piece there in another colour or material: the same piece, where it stands, and only the part they name', async () => {
+  const done = say('Done.'), id = (re, o) => (b) => restyle({ pieces: [pieceId(b, re)], ...o });
+  await right('restyle-named', id(/Wardrobe/, { colour: '#1e4d2b' }), done);
+  await wrong('restyle-named', 1, /restyle/, decorate('r4', '#1e4d2b'), done);                                                                // the walls, not the wardrobe
+  await wrong('restyle-named', 1, /restyle/, (b) => add({ like: pieceId(b, /Wardrobe/), instead: pieceId(b, /Wardrobe/), colour: 'green' }), done);        // another wardrobe
+  await right('restyle-this', restyle({ colour: blue }), done);
+  assert.deepEqual([sent[0].facts.it.name, sent[0].facts.it.from], ['Bookcase', 'selected']);
+  await wrong('restyle-this', 1, /length === 1/, say('Which piece do you mean?'));
+  // the walls, when they pointed at a piece: looked at again once, and done if they're sent again
+  await right('restyle-this', decorate('r2', blue), restyle({ colour: blue }), done); assert.match(sent[1].results[0].error, /what they mean by "this" or "it" is a piece, Bookcase/);
+  await wrong('restyle-this', 1, /restyle/, decorate('r2', blue), decorate('r2', blue), done);
+  await right('restyle-spot-es', restyle({ colour: blue }), say('El sillón está ahora en azul.'));
+  assert.deepEqual([sent[0].facts.it.name, sent[0].facts.it.from], ['Armchair', 'picked']);
+  await right('restyle-legs', id(/sofa/, { part: 'legs', colour: '#000000' }), done);
+  await wrong('restyle-legs', 1, /trim/, id(/sofa/, { colour: '#000000' }), done);
+  await right('restyle-film', id(/Wardrobe/, { with: 'film', name: 'oak', colour: '#c9a26b' }), done);
+  await right('restyle-chairs-ca', (b) => restyle({ pieces: b.facts.rooms[2].pieces.filter(p => p.kind === 'chair').map(p => p.id), colour: '#000000' }), say('Les quatre cadires són negres.'));
+  assert.equal(sent[1].results[0].changed.length, 4);
+  await wrong('restyle-chairs-ca', 1, /every/, id(/^Chair/, { colour: '#000000' }), done);
+  await right('restyle-match', (b) => restyle({ pieces: [pieceId(b, /Wardrobe/)], like: pieceId(b, /Bedside/) }), done);
+  await right('restyle-unsold', id(/bed 160/, { with: 'fabric', name: 'velvet', colour: green }), say('I can’t re-cover it: the catalogue has no fabrics yet.'));
+  await wrong('restyle-unsold', 1, /untrue/, id(/bed 160/, { with: 'fabric', name: 'velvet', colour: green }), say('The bed is re-covered in green velvet.'));
+});
+test('"darker", "no, blue", "the same", "move it" and "in black" are about what the chat worked on last, until they point at something else', async () => {
+  const done = say('Done.'), id = (re, o) => (b) => restyle({ pieces: [pieceId(b, re)], ...o }), lighter = '#a9d0a4';
+  await right('restyle-darker', id(/Wardrobe/, { colour: lighter }), done, restyle({ shade: 'darker' }), done, restyle({ colour: blue }), done);
+  assert.deepEqual([sent[2].facts.it.name, sent[2].facts.it.from, /changed from white/.test(sent[2].facts.it.did), !!sent[2].facts.it.hex], ['Wardrobe', 'chat', true, true]);
+  await right('restyle-darker', id(/Wardrobe/, { colour: lighter }), done, restyle({ shade: 'darker' }), restyle({ shade: 'darker' }), done, restyle({ colour: blue }), done);
+  assert.match(sent[4].results[1].error, /for this message, and it worked/, 'one “darker” is one step darker, however often it’s sent');
+  // one change a message to the same pieces, whatever the colour the second time
+  await right('restyle-softer', id(/sofa/, { colour: '#c98a5b' }), done, restyle({ colour: '#d8c3a5' }), restyle({ colour: '#e3cbb0' }), done);
+  // "this" with a piece selected: Kobo says which when it's asked, and never looks for another like it
+  await right('this-too-big', first({ ask: 'Which piece do you mean?', options: ['The sofa', 'The rug'], default: 'The sofa' }), (b) => { assert.match(b.results[0].note, /Three-seat sofa in Living room/); return add({ like: pieceId(b, /sofa/i), try: true }); }, (b) => { assert.match(b.results[1].error, /already/); return say('No: it’s 210 × 95 × 85 cm, and the room is 440 × 420 cm.'); });
+  // a part that can't be done alone isn't the whole piece instead; a draft has no colour until it's in the room
+  await right('restyle-draft', design('a low bookcase'), drawn(0.9, 0.3, 0.9, ['open', 'open'], 'Bookcase'), design('green', { change: true }), (b) => { assert.match(b.results.at(-1).error, /Put it here/); return say('Press “Put it here” under it first, then I’ll paint it.'); });
+  const g = studio.L.get, asks = g('askNotRestyle'), it = { do: 'restyle', pieces: [{ item: 'a' }] }, ctx = (text) => ({ text });
+  for (const q of ['does it come in green?', 'Is it sold in white?', 'does the sofa come in blue?', '¿viene en verde?', '¿lo hay en blanco?', 've en verd?']) assert.match(asks(ctx(q), it, [], []) || '', /asked whether/, q);
+  for (const q of ['make it green', 'what would this look like in dark wood?', 'can you change the colour of the couch?', 'yes please', 'hay que pintarlo en verde, pintalo']) assert.equal(asks(ctx(q), it, [], []), null, q);
+  for (const q of ['which of these would look good in sage green?', 'What colour should I paint it?', '¿qué color le iría bien?']) assert.match(asks(ctx(q), it, [], []) || '', /what you think/, q);
+  assert.match(asks(ctx('and with white doors?'), it, [{ ...it, part: 'fronts' }], [true]), /that part only/);
+  assert.equal(asks(ctx('white with green doors'), { ...it, part: 'fronts' }, [it], [false]), null);
+  assert.deepEqual(['make it green', 'paint it dark blue please', 'hazlo verde', 'make it green and wider', 'with two drawers'].map(g('askTintOnly')), [true, true, true, false, false]);
+  await right('restyle-ral', id(/Wardrobe/, { colour: '#0e4c92' }), done, restyle({ shade: 'lighter' }), done);
+  await right('restyle-oil', id(/Chest/, { with: 'oil' }), done, (b) => { assert.ok(b.facts.it.its_work_needs.some(x => /^Oil/.test(x))); return say('3 tins of 0.75 L.'); });
+  await right('it-tried', find({ role: 'desk', colour: 'white' }), done, add({ product: 2, at: 'r2/back' }), done, (b) => { assert.match(b.facts.it.did, /nothing went in/); return find({ role: 'desk', words: 'roble' }); }, done);
+  // a product the catalogue has, by its name: never one like what's there, and never "I don't have one"
+  await right('here-then-cheaper', (b) => add({ like: pieceId(b, /Bookcase/), at: 'spot' }), done, (b) => add({ like: pieceId(b, /KALLAX/), but: 'cheaper', instead: pieceId(b, /KALLAX/) }), done);
+  await right('restyle-other-too', id(/Armchair/, { colour: '#8b1e24' }), done, (b) => restyle({ pieces: [pieceId(b, /sofa/)], like: b.facts.it.id }), done);
+  const x = await right('it-moves', id(/Bookcase/, { colour: '#000000' }), done, (b) => add({ move: b.facts.it.id, at: 'r2/right' }), done, restyle({ colour: '#ffffff' }), done); assert.equal(x.turns.length, 3);
+  // a colour of what was just put in is another of the colours its shop sells; one it isn't sold in is another product, not a tin of paint
+  await right('it-after-add', add({ words: 'BILLY', at: 'spot' }), done, restyle({ colour: '#000000' }), done);
+  assert.deepEqual([sent[2].facts.it.did.startsWith('put in: the only one'), sent[2].facts.it.sold_in.includes('Negro efecto roble')], [true, true]);
+  await had('it-after-add', add({ words: 'BILLY', at: 'spot' }), done, restyle({ colour: green }), done);
+  assert.match(sent[3].results[0].instead, /"add" with "like" and "instead"/); assert.deepEqual(sent[3].results[0].left_as_it_was[0].why, 'its shop doesn’t sell it in that colour');
+  await right('it-is-the-wall', act({ act: 'decorate', rooms: ['r4'], into: 'this', looks: [{ name: 'New', walls: { 'r4/left': { is: 'paint', colour: '#cfe3cb' } } }] }), done, (b) => act({ act: 'decorate', rooms: ['r4'], into: 'this', looks: [{ name: 'New', walls: { [b.facts.it.id]: { is: 'paint', colour: '#8fb58a' } } }] }), done);
+  assert.deepEqual([sent[2].facts.it.id, sent[2].facts.it.from], ['r4/left', 'chat']);
+  await right('it-pointed-since', id(/Bookcase/, { colour: green }), done, (b) => restyle({ like: b.facts.before[0].id }), done);
+  assert.deepEqual([sent[2].facts.it.name, sent[2].facts.it.from, sent[2].facts.before[0].name], ['Armchair', 'selected', 'Bookcase']);
+  await right('it-undone', add({ role: 'lamp', at: 'r4' }), done, first({ ask: 'Which piece?', options: ['The lamp', 'The wardrobe'], default: 'The lamp' }), (b) => restyle({ pieces: [pieceId(b, /lamp/)], colour: '#000000' }), done);
+  assert.equal(sent[2].facts.it.gone !== undefined, true, 'and the facts say it’s gone');
 });

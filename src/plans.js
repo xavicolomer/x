@@ -202,6 +202,9 @@ const anyBase = (coats = 1) => cleanPaint({ ref: 'base:any', name: 'Paint under 
 /* The library's ready-made paints (not mixed to a code in the shop), and one of them as a moulding or a rail keeps it. */
 const readyPaints = () => allProducts().filter(p => p.kind === 'paint' && p.paint && !p.paint.mix);
 const shopPaint = (p) => cleanPaint({ ref: p.ref, name: p.name, shop: shopName(p), url: p.url, price: p.price, color: p.color, ...p.paint });
+/* A paint for a piece's work (stacks.jsx, restyle.js): the line goes in the paint's name ("Dux enamel, gloss, Rojo Inglés", as the steps say
+   it), so the shop is the maker's name alone. */
+const furniturePaint = (p) => (p ? { ...shopPaint(p), shop: p.shop || '', name: [p.line, p.name].filter(Boolean).join(', ').slice(0, 80) } : null);
 
 /* A shop's flooring as a room keeps it (cleanFlooring), keeping the room's extra for cuts when it swaps one floor for another. */
 function shopFlooring(p, prev) {

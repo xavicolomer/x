@@ -25,18 +25,6 @@ function workPresetOf(steps) {
   if (own.length === 1 && (own[0].kind === 'film' || own[0].kind === 'fabric')) return own[0].kind;
   return Object.keys(FINISH_PRESETS).find(k => sig(FINISH_PRESETS[k].layers) === sig(own)) || null;
 }
-/* A stack with its own steps replaced by a preset's: the coats after it's put together, a film before (flat; on a piece that comes
-   made, its only step), a fabric by an upholsterer. cover: the film or the fabric. */
-function workWithPreset(st, key, color, cover) {
-  const shared = st.steps.filter(s => WORK_SHARED.includes(s.kind));
-  if (key === 'film') {
-    const at = shared.findIndex(s => s.kind === 'assemble');
-    return { ...st, steps: at < 0 ? [...shared, { kind: 'film', film: cover }] : [...shared.slice(0, at), { kind: 'film', film: cover }, ...shared.slice(at)] };
-  }
-  if (key === 'fabric') return { ...st, steps: [...shared, { kind: 'fabric', fabric: cover, by: { who: 'maker', maker: null } }] };
-  const layers = FINISH_PRESETS[key].layers.map(l => (l.kind === 'paint' ? { ...l, paint: null, color } : { ...l }));
-  return { ...st, steps: [...shared, ...layers] };
-}
 /* The shared steps' order in one stack, given to every other: each keeps its own steps where they are, and its shared ones take the
    new order in the places they had. */
 function workShareOrder(stacks, from) {
@@ -82,7 +70,7 @@ function asmPickFabric(cur, onPick) {
 }
 function asmPickWorkPaint(cur, onPick) {
   pickMaterial({ kind: 'paint', title: 'Paint for the piece', list: readyPaints().filter(p => p.paint.wood), cur,
-    none: ['Any furniture paint', 'An enamel for wood in the colour you choose: Kobo counts the tins, any brand'], onPick: (p) => onPick(asmFinishPaint(p)) });
+    none: ['Any furniture paint', 'An enamel for wood in the colour you choose: Kobo counts the tins, any brand'], onPick: (p) => onPick(furniturePaint(p)) });
 }
 
 /* Who does a maker's step: up to WORK_MAKERS_SHOWN of the makers Kobo checked who offer its service (Makers, pages/makers.jsx,

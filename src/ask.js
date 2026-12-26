@@ -9,7 +9,7 @@
    ===================================================================== */
 /* The actions the model may choose: the same list as ASK_ACTS in infra/lambda/ask.mjs (ask.test.mjs holds them equal), and what a
    sum can add up, the same as SUM_WHATS there. */
-const ASK_ACTS = ['sum', 'pass', 'find', 'design', 'decorate', 'furnish', 'add', 'room'];
+const ASK_ACTS = ['sum', 'pass', 'find', 'design', 'decorate', 'restyle', 'furnish', 'add', 'room'];
 const SUM_WHATS = ['floor', 'walls', 'paint', 'paper', 'flooring', 'mouldings', 'shopping', 'free'];
 /* Answers one message may take, exchanges of the chat sent with it, and the most the facts and the results may weigh, in bytes of
    JSON: the API's own limits (api.mjs: ASK_ROUNDS, ASK_HISTORY, MAX_FACTS, MAX_RESULTS). */
@@ -86,6 +86,42 @@ function askSpot(h, spot) {
   const it = on.find(i => i.id === spot.item) || on[0], space = there.find(i => i.p.kind === SPACE_KIND);
   return { r, x, z, wall, item: it ? it.id : null, space: space ? space.id : null };
 }
+/* The one name of a shop's series in their words ("KALLAX", "billy") that no piece in the home has; null when there's none, or several. */
+function askSeries(ctx) {
+  const words = new Set(searchText(ctx.text).split(/[^a-z0-9]+/)), first = (n) => (/^[A-ZÀ-Þ]{4,}\b/.test(n) ? searchText(n).split(/[^a-z0-9]+/)[0] : null);
+  const hit = [...new Set(allProducts().filter(p => KINDS[p.kind] && p.shop).map(p => first(p.name)).filter(x => x && words.has(x)))];
+  return hit.length === 1 && !ctx.h.rooms.some(r => r.items.some(i => first(i.p.name) === hit[0])) ? hit[0] : null;
+}
+/* ---------- What's being talked about ----------
+   The chat's own memory of what each message was about, so "it", "darker" and "the other one too" are read from what happened and not
+   guessed from the words. Each action leaves a touch: { type: item, wall, room, shown (products listed) or draft (a cabinet drawn),
+   room, item, wall, name, did: what was done to it, in words, hex: its colour then, put: it was put in from the catalogue }, newest
+   first (askTouch), kept with its message (ask.jsx) for as long as the history is. A piece the reply only named counts too.
+   askFocus gives what "it" is now: what the person has selected or picked since the last message (pointed), else what the last action
+   touched, else what is selected or picked; null when nothing is, and { gone } when the last thing touched has been taken out since
+   (Undo): the one before it is never taken for it. before: the others still in the home, newest first, each once. */
+const ASK_BEFORE = 4;
+const touchKey = (t) => (t.type === 'item' ? 'i' + t.item : t.type === 'wall' ? `w${t.room}/${t.wall}` : t.type === 'room' ? 'r' + t.room : t.type);
+/* A touch as it is now: null once what it's about isn't in the home; one put in by a card's Swap it in is the piece that's there. */
+function touchNow(h, t) {
+  if (t.type === 'shown' || t.type === 'draft') return t;
+  const item = t.card ? t.card.item : t.item, r = t.type === 'item' ? h.rooms.find(x => x.items.some(i => i.id === item)) : askRoom(h, t.room);
+  if (!r) return null;
+  if (t.type !== 'item') return t;
+  const it = r.items.find(i => i.id === item), same = !t.hex || pieceColour(it.p, t.part) === t.hex;
+  return { ...t, item, room: r.id, name: it.p.name, ...(same ? {} : { did: 'its colour was changed, and changed again or undone since' }) };
+}
+function askFocus(h, { recent = [], selected = null, spot = null, pointed = null } = {}) {
+  const at = askSpot(h, spot), item = (id, from) => { const r = id && h.rooms.find(x => x.items.some(i => i.id === id)); return r ? { type: 'item', item: id, room: r.id, name: r.items.find(i => i.id === id).p.name, from } : null; };
+  const sel = item(selected, 'selected'), pick = item(at && (at.item || at.space), 'picked'), live = recent.map(t => touchNow(h, t)), last = recent.length ? (live[0] ? { ...live[0], from: 'chat' } : { gone: recent[0].name || 'what you worked on last' }) : null;
+  let it = (pointed === 'spot' && (at ? pick || { none: true } : null)) || (pointed === 'selected' && sel) || last || pick || sel || null;
+  if (it && it.none) it = null;                                          // a bare place picked: "here", and no "it" yet
+  // what was done to the piece they point at, when the chat did something to it
+  if (it && it.from !== 'chat' && it.type) { const t = live.find(x => x && touchKey(x) === touchKey(it)); if (t) it = { ...t, from: it.from }; }
+  const seen = new Set(it && it.type ? [touchKey(it)] : []), before = [];
+  for (const t of live) if (t && !seen.has(touchKey(t)) && t.type !== 'shown' && t.type !== 'draft' && before.length < ASK_BEFORE) { seen.add(touchKey(t)); before.push(t); }
+  return { it, before };
+}
 /* The home as the model sees it, and the short ids that name its parts. Per room: its name, size and floor area, its walls (their
    length and finish), its openings (each door and window once in the home, with the same id in every room it's in: a door between
    two rooms shows in both, with the room it leads to), its pieces (name, kind, role, size, colour family, price, and the wall they
@@ -98,7 +134,7 @@ function askSpot(h, spot) {
    what it names ({ type: room | wall | opening | item | stretch, room, and wall, o, item or run }). */
 // drawn: the ids of the rooms the chat has drawn: theirs, even at the size a home starts with
 const roomBlank = (r, drawn = []) => roomUnsized(r) && !drawn.includes(r.id);
-function homeFacts(h, { room = null, selected = null, shown = [], spot = null, drawn = [] } = {}) {
+function homeFacts(h, { room = null, selected = null, shown = [], spot = null, drawn = [], recent = [], pointed = null } = {}) {
   const ids = new Map(), short = new Map(), count = {};
   // an opening's says what it is (door1, window2, numbered together): with o1 and o2 the model took the window for the door
   const name = (key, prefix, what, of = prefix) => {
@@ -123,7 +159,7 @@ function homeFacts(h, { room = null, selected = null, shown = [], spot = null, d
       const size = { w: askLen(p.w), d: askLen(p.d), h: askLen(p.h) }, wall = on ? { against: `${R}/${on.wall}`, at: [askLen(on.u0), askLen(on.u1)] } : {};
       if (p.kind === SPACE_KIND) { spaces.push({ id, ...size, ...wall }); continue; }
       const role = pieceRole(p);
-      pieces.push({ id, name: p.name, kind: p.kind, ...(role && role !== p.kind ? { role } : {}), ...size, ...wall, ...(HEX.test(p.color || '') ? { colour: furnFam(p) } : {}),
+      pieces.push({ id, name: p.name, kind: p.kind, ...(role && role !== p.kind ? { role } : {}), ...size, ...wall, ...pieceFacts(p),
         ...(typeof p.price === 'number' ? { price: p.price } : {}), ...(p.shop ? { shop: p.shop } : {}), ...(it.locked ? { locked: true } : {}) });
     }
     const holds = (s) => s.u1 - s.u0 >= small.side - 1e-6 && s.dMax >= small.side - 1e-6 && s.hMax >= small.h - 1e-6;
@@ -151,7 +187,11 @@ function homeFacts(h, { room = null, selected = null, shown = [], spot = null, d
   const looks = h.looks ? { n: h.looks.length, max: MAX_LOOKS, names: h.looks.map(l => l.name), open: (h.looks.find(l => l.id === h.look) || h.looks[0]).name } : { n: 1, max: MAX_LOOKS };
   // what decorate can put on a wall now: wallpaper and film only while the catalogue sells some
   const D = decorLists(), finishes = DECOR_IS.filter(x => (x !== 'wallpaper' || D.paper.length) && (x !== 'film' || D.film.length));
-  let facts = { units: askUnits(), area: uAreaUnit(), floor: askArea(homeArea(h)), ...(open ? { open } : {}), ...(sel ? { selected: sel } : {}), ...(here ? { spot: here } : {}), ...(shown.length ? { shown: shown.map(shownFacts) } : {}), looks, finishes, rooms };
+  // what "it" is, and what the chat was about before that
+  const F = askFocus(h, { recent, selected, spot, pointed }), named = (t) => (t.type === 'item' ? short.get('i:' + t.item) : t.type === 'wall' ? `${rid.get(t.room)}/${t.wall}` : rid.get(t.room));
+  const about = (t) => (t.type === 'shown' ? { shown: true, ...(t.tried ? { name: t.tried } : {}), did: t.did } : t.type === 'draft' ? { draft: t.name, did: t.did } : { id: named(t), ...(t.name ? { name: t.name } : {}), ...(t.did ? { did: t.did } : {}), ...(t.hex ? { hex: t.hex } : {}) });
+  const it = F.it && F.it.gone ? { gone: F.it.gone } : F.it ? { ...about(F.it), from: F.it.from, ...(F.it.type === 'item' ? itemFacts(h, F.it) : {}) } : null;
+  let facts = { units: askUnits(), area: uAreaUnit(), floor: askArea(homeArea(h)), ...(open ? { open } : {}), ...(sel ? { selected: sel } : {}), ...(it ? { it } : {}), ...(F.before.length ? { before: F.before.map(about) } : {}), ...(here ? { spot: here } : {}), ...(shown.length ? { shown: shown.map(shownFacts) } : {}), looks, finishes, rooms };
   const shrink = [
     (f) => ({ ...f, rooms: f.rooms.map(x => (x.id === (open || f.rooms[0].id) ? x : { id: x.id, name: x.name, w: x.w, l: x.l, h: x.h, floor: x.floor, more: true })) }),
     (f) => ({ ...f, rooms: f.rooms.map(({ free, ...x }) => x) }),
@@ -159,6 +199,19 @@ function homeFacts(h, { room = null, selected = null, shown = [], spot = null, d
   ];
   for (const s of shrink) if (askBytes(facts) > MAX_FACTS) facts = s(facts);
   return { facts, ids };
+}
+
+/* A piece's colour, by its family, as the room shows it (its work's, when it has some), and what's been done to it. */
+function pieceFacts(p) {
+  const hex = pieceColour(p), work = pieceWork(p);
+  return { ...(hex ? { colour: restyleFam(hex) } : {}), ...(work ? { work } : {}) };
+}
+/* More about the piece they mean: its name, its legs' colour, and the colours or covers its shop sells it in (at most 16). */
+function itemFacts(h, t) {
+  const it = askRoom(h, t.room).items.find(i => i.id === t.item); if (!it || it.p.kind === SPACE_KIND) return {};
+  const sold = soldIn(it.p), buys = pieceWork(it.p) ? restyleBuys(it.p) : [], trim = it.p.trim && pieceColour(it.p, 'trim');
+  return { name: it.p.name, ...(trim ? { legs: restyleFam(trim) } : {}), ...(sold.length ? { sold_in: sold.slice(0, 16), ...(sold.length > 16 ? { and_more: sold.length - 16 } : {}) } : {}),
+    ...(buys.length ? { its_work_needs: buys.map(b => `${b.name}: ${b.sub}`) } : {}) };
 }
 
 /* ---------- Checking the reply's numbers ----------
@@ -203,7 +256,9 @@ function askSources(facts, results, words) {
     else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) walk(v, KEYS[k] || (typeof v === 'number' ? 'any' : null));
   };
   walk(facts, null);
-  for (const s of [...(results || []).map(r => JSON.stringify(r)), ...(words || [])]) for (const n of askNumbers(s)) for (const [v] of n.vals) add(n.kind || 'any', v);
+  // the amounts a piece's work needs are words in the facts, as they are in a result
+  const needs = [facts, facts && facts.was, facts && facts.now].flatMap(f => (f && f.it && f.it.its_work_needs) || []);
+  for (const s of [...(results || []).map(r => JSON.stringify(r)), ...needs, ...(words || [])]) for (const n of askNumbers(s)) for (const [v] of n.vals) add(n.kind || 'any', v);
   const ft = [];
   for (const v of src.length) {
     if (askUnits() === 'cm') ft.push(v / 100, v * 10, v * 100, v / 10);                    // cm as metres and millimetres, and back
@@ -329,6 +384,25 @@ function askClean(raw, ctx) {
     // ideas are new looks; one change can go on the look open
     a.into = looks.length === 1 && raw.into === 'this' ? 'this' : 'new';
     if (given(raw.into) && !['new', 'this'].includes(raw.into)) drop();
+  } else if (raw.act === 'restyle') {
+    // the pieces (none named: the one they mean, askFocus), and what they're to be: a colour, a thing by its name, darker or lighter, or
+    // as another piece is
+    const list = Array.isArray(raw.pieces) ? raw.pieces : given(raw.pieces) ? [raw.pieces] : [], piece = (v) => { const e = ref(v, 'item'), r = e && askRoom(ctx.h, e.room), it = r && r.items.find(i => i.id === e.item); return it && it.p.kind !== SPACE_KIND ? { id: v, room: r.id, item: it.id } : e ? drop() : undefined; };
+    a.pieces = [...new Map(list.slice(0, 12).map(piece).filter(Boolean).map(x => [x.item, x])).values()];
+    const F = ctx.focus ? ctx.focus() : { it: null }, it = F.it && F.it.type === 'item' ? { room: F.it.room, item: F.it.item } : null;
+    if (list.length && !a.pieces.length) return fail('"pieces" are ids of furniture in FACTS ("i4")');
+    if (!a.pieces.length) { if (!it) return fail('Say which piece, by its id in FACTS: ask them if you can’t tell'); a.pieces = [it]; a.meant = true; }
+    a.part = oneOf(raw.part, RESTYLE_PARTS); a.with = oneOf(raw.with, RESTYLE_WITH); a.shade = oneOf(raw.shade, ['darker', 'lighter']); a.named = text(raw.name, 80);
+    a.hex = !given(raw.colour) ? undefined : typeof raw.colour === 'string' && /^#[0-9a-f]{6}$/i.test(raw.colour) ? raw.colour.toLowerCase() : drop();
+    // a RAL code is its own colour, never the model's guess at it
+    const ral = ralSaid(raw.name) || (a.hex && !list.slice(1).length ? ralSaid(ctx.text) : null); if (ral) { a.hex = ral.hex; a.ral = ral.code; a.named = undefined; }
+    a.like = piece(raw.like);
+    if (given(raw.like) && !a.like) return fail('"like" isn’t a piece of furniture in FACTS: give its id from there');
+    // paint only when they spoke of it: "in white" is the white its shop sells, or white as it is, before a tin of paint
+    if (a.with === 'paint' && ctx.said !== undefined && !/paint|pint|enamel|esmalt|lacquer|laca|varnish/.test(ctx.said)) a.with = undefined;
+    if (a.with === 'none' && (a.hex || a.named)) a.with = undefined;    // "white again" is white, not bare
+    if (a.shade) a.hex = undefined;                                    // Kobo works out how much, from the colour it has
+    if (!a.hex && !a.shade && !a.named && !a.like && !['oil', 'varnish', 'none'].includes(a.with)) return fail('Say what it’s to be: a "colour", a "name", a "shade", or "like" another piece');
   } else if (raw.act === 'furnish') {
     // the looks it makes (one an idea), each its rooms and what goes in them (a look with pieces and no rooms: the room open);
     // a budget for each look, only from the person's words, and whether they said to spend it (else it's a ceiling)
@@ -369,6 +443,10 @@ function askClean(raw, ctx) {
     a.size = oneOf(raw.size, FURNISH_SIZES); a.but = oneOf(raw.but, ADD_BUT);
     const want = raw.mine === true ? owned(raw, a.role) : theirs(dims(raw)); if (want) a.want = want;
     a.move = inHome(raw.move); a.instead = a.move ? undefined : inHome(raw.instead); a.product = byNumber(raw.product);
+    // a product they name that the catalogue has and the home hasn't is the one they want: the model puts in "one like" what's there and says
+    // it has none ("Put a KALLAX here")
+    const series = raw.mine !== true && !a.move && !a.product && ctx.text !== undefined ? askSeries(ctx) : null;
+    if (series && !searchText(`${raw.like || ''} ${raw.words || ''}`).includes(series)) { raw = { ...raw, like: series }; a.words = undefined; }
     if (typeof raw.like === 'number') a.like = byNumber(raw.like);
     else if (typeof raw.like === 'string' && /^([irs]|door|window|radiator)\d{1,4}$/.test(raw.like.trim())) a.like = inHome(raw.like.trim());
     else { const w = text(raw.like, 60); if (w) a.like = { words: w }; }
@@ -376,6 +454,9 @@ function askClean(raw, ctx) {
     const lost = ['move', 'instead', 'like', 'product'].find(k => given(raw[k]) && !a[k] && !(k === 'instead' && a.move));
     if (lost === 'product') return fail(ctx.found.length ? `"product" is the number of one found: 1 to ${ctx.found.length}` : '"product" is the number of one found, and none has been: use a ROLE or "words"');
     if (lost) return fail(`"${lost}" isn’t a piece of furniture in FACTS: give its id from there`);
+    // whether the piece they point at fits where it stands: not a search for another like it
+    const mine = raw.try === true && a.like && a.like.item && !want && !a.but && !a.size && !given(raw.at) && ctx.focus && ctx.text !== undefined ? askThis(ctx) : null;
+    if (mine && mine.item === a.like.item) return fail(`${mine.name} is in ${mine.room} already: its size and the room's are in FACTS, so reply from them`);
     if (raw.try === true) a.try = true; else if (given(raw.try) && raw.try !== false) drop();
     if (raw.mine === true) { if (a.role) a.mine = true; else drop(); } else if (given(raw.mine) && raw.mine !== false) drop();
     if (!a.move && !a.product && !a.like && !a.role && !a.words && !a.instead) return fail('Say what to add: a product by its number, "like" a piece or a product, a ROLE, or words from its name');
@@ -719,7 +800,7 @@ async function askFind(ctx, a) {
   const price = (p) => (typeof p.price === 'number' ? euro(p.price) : 'no price');
   const results = { act: 'find', for: askFor(a), ...(byMeaning ? { note: 'No product has those words: these are the nearest by what they mean' } : {}),
     ...(space ? { space: spaceSaid } : {}), found: res.total, items: res.items.map((x, i) => ({ n: base + i + 1, name: x.p.name,
-    shop: x.p.shop, size: uDims(x.p.w, x.p.d, x.p.h), price: price(x.p), ...(x.turned ? { turned: true } : {}), ...(space ? { spare: spare(x.spare) } : {}), ...along(x) })),
+    shop: x.p.shop, size: uDims(x.p.w, x.p.d, x.p.h), price: price(x.p), ...(soldIn(x.p).length > 1 ? { also_sold_in: soldIn(x.p).slice(0, 16) } : {}), ...(x.turned ? { turned: true } : {}), ...(space ? { spare: spare(x.spare) } : {}), ...along(x) })),
     ...(res.near.length ? { near: res.near.map(x => ({ name: x.p.name, shop: x.p.shop, size: uDims(x.p.w, x.p.d, x.p.h), price: price(x.p), over: over(x.over), ...along(x) })) } : {}) };
   // Kobo's own line stands in for a reply that didn't come, over the card that lists them: how many, and the nearest miss when none fit
   const said = res.items.length
@@ -787,13 +868,15 @@ function decorFinish(f, top, c) {
   for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
   return out.is || out.below || out.at !== undefined ? out : null;
 }
-/* The catalogue's wall paints, films and wallpapers with their colours in CIELAB, for the nearest (kept until the catalogue changes). */
+/* The catalogue's wall paints, films and wallpapers, and furniture's paints (wood) and fabrics, with their colours in CIELAB, for the
+   nearest (kept until the catalogue changes). */
 let decorCache = null;
 function decorLists() {
   const all = allProducts();
   if (decorCache && decorCache.all === all) return decorCache;
   const lab = (list) => list.filter(p => HEX.test(p.color || '')).map(p => ({ p, lab: hexLab(p.color) }));
   decorCache = { all, paint: lab(readyPaints().filter(p => !p.paint.wood && !p.paint.tiles)), film: lab(all.filter(p => p.kind === 'film' && coverFromProduct(p, 'film'))),
+    wood: lab(readyPaints().filter(p => p.paint.wood)), fabric: lab(all.filter(p => p.kind === 'fabric' && coverFromProduct(p, 'fabric'))),
     paper: lab(all.filter(p => p.kind === 'wallpaper' && p.wallpaper && p.wallpaper.tile)) };
   return decorCache;
 }
@@ -1209,6 +1292,67 @@ async function askAdd(ctx, a) {
     card: { ...card, p: x.p, item: it.id, instead: null, where, tight, assumed, gone: was && !a.move ? was.p.name : null, other: other ? { p: first, why: no } : null },
     said: `${addPiece(x.p, true)} is ${a.move ? 'there now' : 'in'}${was && !a.move ? `, in place of ${addPiece(was.p)}` : ''}: ${where}.${tight.length ? ` Worth knowing: ${tight.join('; ')}.` : ''} Undo takes it back.` };
 }
+/* ---------- Restyle ----------
+   Pieces already in the room in another colour or material, where they stand (restyle.js works out what that means for each). One
+   change, that Undo takes back. A piece the chat has just put in from the catalogue isn't painted unless they say paint: "in black" of
+   a table that comes in no black means another table, and the model is told so. */
+function restyleWords(x) {
+  const n = x.name || '';
+  return x.is === 'colour' ? (x.shade ? `a shade ${x.shade}` : 'the colour you asked for') : x.is === 'option' ? `${n}, as ${x.shop} sells it` : x.is === 'paint' ? (n ? `painted in ${n}${x.shop ? ` (${x.shop})` : ''}` : 'painted in a furniture paint mixed to that colour')
+    : x.is === 'film' ? `wrapped in ${n} film${x.shop ? ` (${x.shop})` : ''}` : x.is === 'fabric' ? `re-covered in ${n}` : x.is === 'board' ? `cut from ${n}` : x.is === 'none' ? 'as it came, with nothing on it' : x.is === 'oil' ? 'oiled' : 'varnished';
+}
+const RESTYLE_ON = { fronts: 'its fronts', legs: 'its legs', body: 'its body' };
+function askRestyle(ctx, a) {
+  const h = ctx.h, rows = [], not = [], find = (x) => { const r = askRoom(h, x.room), it = r && r.items.find(i => i.id === x.item); return it ? { r, it } : null; };
+  const like = a.like && find(a.like), cover = like ? pieceCover(like.it.p, a.part === 'legs' ? 'trim' : 'main') : null, put = new Set((ctx.recent || []).filter(t => t.put).map(t => (t.card ? t.card.item : t.item)));
+  let swap = false;
+  for (const x of a.pieces) {
+    const f = find(x); if (!f || (like && f.it === like.it)) continue;
+    const { r, it } = f, name = it.p.name, p = it.p;
+    if (it.locked) { not.push({ name, p, why: 'it’s locked in place: untick Lock in place in its panel first' }); continue; }
+    const out = restylePiece(it.p, { part: a.part, with: a.with, hex: a.hex, named: a.named, shade: a.shade, ...(cover ? { cover } : {}) });
+    if (!out.no && !a.with && !a.like && put.has(it.id) && it.p.shop && !it.p.editable && (out.is === 'paint' || out.is === 'film')) { swap = true; not.push({ name, p, why: 'its shop doesn’t sell it in that colour', sold: out.sold }); continue; }
+    if (out.no) { not.push({ name, p, why: out.no, sold: out.sold }); continue; }
+    const part = a.part === 'legs' ? 'trim' : a.part === 'fronts' ? 'front' : 'main', was = pieceColour(it.p, part), price = typeof it.p.price === 'number' ? it.p.price : null, done = pieceWork(it.p);
+    it.p = cleanProduct(out.p);
+    rows.push({ room: r.id, roomName: r.name, item: it.id, p: it.p, name: it.p.name, was, wasWork: done, got: pieceColour(it.p, part) || out.got, asked: out.asked, close: out.close, is: out.is, what: out.name || null, shop: out.shop || null, on: part, part: a.part || null, words: restyleWords({ ...out, shade: a.shade }),
+      note: out.note || '', ready: out.ready || null, buys: ['paint', 'film', 'fabric', 'oil', 'varnish'].includes(out.is) ? restyleBuys(it.p) : [], price: it.p.price, wasPrice: price });
+  }
+  const no = not.map(x => ({ piece: x.name, why: x.why, ...(x.sold && x.sold.length ? { its_shop_sells_it_in: x.sold.slice(0, 16) } : {}) }));
+  const left = not.map(x => `I left ${addPiece(x.p)} as it was: ${x.why}.${x.sold && x.sold.length ? ` It comes in ${andList(x.sold.slice(0, 6))}${x.sold.length > 6 ? ' and more' : ''}.` : ''}`).join(' ');
+  if (!rows.length) return { results: { act: 'restyle', error: 'Nothing changed', left_as_it_was: no, ...(swap ? { instead: 'to give them one that comes in that colour, run "add" with "like" and "instead" its id, and the "colour"; paint it ("with": "paint") only if they said paint' } : {}) }, card: swap ? null : { kind: 'restyle', rows: [], not }, said: left || 'I left the room as it was.' };
+  ctx.apply('this');
+  const money = (x) => (typeof x.price === 'number' && x.wasPrice !== null && Math.abs(x.price - x.wasPrice) > 0.005 ? { price: euro(x.price), it_was: euro(x.wasPrice) } : {});
+  return { results: { act: 'restyle', done: 'just now, by you, for this message: it wasn’t so before', changed: rows.map(x => ({ piece: x.name, room: x.roomName, now: x.words, ...(x.part && RESTYLE_ON[x.part] ? { on: RESTYLE_ON[x.part] } : {}), colour: x.got ? restyleFam(x.got) : undefined, ...(x.was ? { colour_before: restyleFam(x.was) } : {}), it_was_before: x.wasWork || 'as it came, with nothing done to it', ...(x.is === 'colour' && !a.shade ? { match: 'exactly the colour asked for' } : {}), ...(x.close === false ? { match: 'the nearest for sale, not close: say so' } : {}), ...money(x),
+      ...(x.note ? { note: x.note } : {}), ...(x.ready ? { also_sold_ready_made: x.ready } : {}), ...(x.buys.length ? { to_buy: x.buys.map(b => `${b.name}: ${b.sub}`) } : {}) })), ...(no.length ? { left_as_it_was: no } : {}) },
+    card: { kind: 'restyle', rows, not },
+    said: `${rows.length === 1 || rows.every(x => x.words === rows[0].words) ? `${rows.length === 1 ? addPiece(rows[0].p, true) : `${plural(rows.length, 'piece')}`} ${rows.length === 1 ? 'is' : 'are'} changed: ${rows[0].words}` : rows.map(x => `${addPiece(x.p, true)}: ${x.words}`).join('; ')}.${left ? ` ${left}` : ''} Undo takes it back.` };
+}
+/* What an action was about, for the messages after it (askFocus): newest first. */
+function askTouch(ctx, a, out) {
+  const h = ctx.h, c = out.card, name = (id) => (askRoom(h, id) || {}).name;
+  if (a.do === 'add') return c && c.item ? [{ type: 'item', card: c, room: c.room, name: c.p.name, did: c.moved ? `moved: ${c.where}` : `put in${c.gone ? `, in place of ${c.gone}` : ''}${/^none/.test(out.results.of_these_before || '') ? ': the only one of its kind here, so not “another”, and none was there before it' : ''}`, put: !c.moved && !a.mine }]
+    // one that couldn't go in: it's still what they're talking about ("in oak", "a smaller one")
+    : c && c.p ? [{ type: 'shown', name: c.p.name, tried: c.p.name, did: a.try ? 'tried in the room to see whether it fits: it isn’t in' : 'it couldn’t stand there: nothing went in' }] : [];
+  if (a.do === 'restyle') return c ? c.rows.map(x => ({ type: 'item', item: x.item, room: x.room, name: x.name, did: `${x.part && RESTYLE_ON[x.part] ? `${RESTYLE_ON[x.part]} ` : ''}changed${x.was ? ` from ${restyleFam(x.was)}` : ''}: ${x.words}`, hex: x.got, part: x.on })) : [];
+  if (a.do === 'decorate') {
+    if (!c) return [];
+    const L = a.looks[0], keys = Object.keys(L.walls), one = !L.all && keys.length === 1 ? keys[0].split(':') : null, spec = one ? L.walls[keys[0]] : L.all, row = c.looks[0].rows.find(x => x.got), hex = row ? row.got : undefined, did = `decorated${row && row.name ? `: ${row.name}` : ''}`;
+    return one ? [{ type: 'wall', room: one[0], wall: one[1], name: `${WALL_NAMES[one[1]]}, ${name(one[0])}`, did, hex }] : a.rooms.slice(0, 4).map(id => ({ type: 'room', room: id, name: name(id), did: spec || keys.length ? `its walls ${did}` : 'its floor or rail changed', ...(spec || keys.length ? { hex } : {}) }));
+  }
+  if (a.do === 'furnish') return c ? c.looks[0].rooms.slice(0, 4).map(r => ({ type: 'room', room: r.id, name: r.name, did: 'furnished' })) : [];
+  if (a.do === 'room') return c ? [{ type: 'room', room: c.room, name: c.name, did: c.made ? 'drawn' : 'its measures changed' }] : [];
+  if (a.do === 'find') return c && c.items.length ? [{ type: 'shown', name: 'the products listed', did: 'products listed for them to choose from, nothing put in' }] : [];
+  if (a.do === 'design') return c && c.design ? [{ type: 'draft', name: c.name, did: 'a cabinet drawn, not in the room yet' }] : [];
+  if (a.do === 'pass') return a.piece.item ? [{ type: 'item', item: a.piece.item.item, room: a.piece.item.room, name: a.piece.item.name, did: 'checked against a door or a window' }] : [];
+  if (a.do === 'sum') return a.room ? [a.wall ? { type: 'wall', room: a.room, wall: a.wall, name: `${WALL_NAMES[a.wall]}, ${name(a.room)}`, did: 'measured' } : { type: 'room', room: a.room, name: name(a.room), did: 'measured' }] : [];
+  return [];
+}
+/* What a reply that ran nothing was about: the one piece it names, else the one wall or room (refs, askRefs). */
+function askNamed(refs) {
+  for (const type of ['item', 'wall', 'room']) { const x = refs.filter(r => r.type === type); if (x.length) return x.length === 1 ? [{ type, room: x[0].room, ...(x[0].item ? { item: x[0].item } : {}), ...(x[0].wall ? { wall: x[0].wall } : {}), name: x[0].label, did: 'talked about' }] : []; }
+  return [];
+}
 /* ---------- Room ----------
    A room of theirs drawn as they say it is, or one here put right: its size, its windows, doors and radiators (roomOps, app-data.js),
    where it sits beside another, and what they own there, drawn plain at its size (addOwn). What they didn't say is Kobo's guess, and
@@ -1369,7 +1513,7 @@ function askSetRoom(ctx, a) {
       plan: { id: r.id, x: 0, z: 0, w: r.w, l: r.l, openings: roomOpenings(h, r).map(({ kind, wall, off, w }) => ({ kind, wall, off, w })), items: r.items.map(i => ({ x: i.x, z: i.z, rot: i.rot, p: { kind: i.p.kind, w: i.p.w, d: i.p.d } })) } },
     said: `${!was ? `${r.name} is in your home` : `${r.name} is ${fresh ? 'drawn' : 'changed'}`}: ${roomSizeText(r)}.${guessed.length ? ` I guessed ${guessed.join('; ')}. Check them in its panel.` : ''}${notes.map(s => ` ${first(s)}.`).join('')}${out.length ? ` ${addPiece(out[0].p, true)} isn’t in it: ${out[0].why}.` : ''}${over.length ? ` It overlaps ${andList(over)} in the plan now.` : ''} Undo takes it back.` };
 }
-const ASK_RUN = { sum: askSum, pass: askPass, find: askFind, design: askDesign, decorate: askDecorate, furnish: askFurnish, add: askAdd, room: askSetRoom };
+const ASK_RUN = { sum: askSum, pass: askPass, find: askFind, design: askDesign, decorate: askDecorate, restyle: askRestyle, furnish: askFurnish, add: askAdd, room: askSetRoom };
 
 /* ---------- Asking ----------
    The ids the reply names, as chips: each with what it is and a label from the home as it is now. */
@@ -1390,9 +1534,44 @@ const ASK_LOST = 'Kobo’s answer didn’t come back. Send it again.';
 /* Whether an action goes in a room that isn't the one on screen, with nothing in the words to say so: that room's name, for the model to
    look again (once a message: the room may be named in another language). A place picked says which room it is. */
 function askElsewhere(ctx, a) {
-  const id = a.here ? null : a.at ? a.at.room : a.do === 'room' ? a.room : a.space && a.space.room, r = id && ctx.open && id !== ctx.open ? askRoom(ctx.h, id) : null;
+  // a piece that's in another room, while the one on screen has one of its kind; not the one they mean by "it"
+  const other = a.do === 'restyle' && !a.meant && a.pieces.length && ctx.open && a.pieces.every(x => x.room !== ctx.open) ? askRoom(ctx.h, a.pieces[0].room).items.find(i => i.id === a.pieces[0].item) : null, F = other && ctx.focus();
+  const alike = other && !(F.it && F.it.item === other.id) && !F.before.some(t => t.item === other.id) && askRoom(ctx.h, ctx.open).items.some(i => i.p.kind === other.p.kind);
+  const id = a.do === 'restyle' ? (alike ? a.pieces[0].room : null) : a.here ? null : a.at ? a.at.room : a.do === 'room' ? a.room : a.space && a.space.room, r = id && ctx.open && id !== ctx.open ? askRoom(ctx.h, id) : null;
   return r && !searchText(r.name).split(/\s+/).some(w => w.length > 2 && ctx.said.includes(w)) ? r.name : null;
 }
+/* Whether the walls are about to be decorated when "this" or "it" is a piece of furniture they've pointed at or just changed, and they
+   said nothing of a wall, a room or a floor: "paint this navy blue" with the bookcase selected painted the whole room. */
+const ASK_POINTS = /\b(this|it|that|these|those|one|est[eao]s?|es[eao]s?|aquel\w*|aquest\w*|aix[oò]|pinta(lo|la|los|las|l)|hazlo|ponlo|ponla|fes)\b/;
+const ASK_SURFACES = /\b(walls?|rooms?|floors?|flat|home|house|everywhere|place|paneling|panelling|wallpaper|rail|mouldings?|pared(es)?|parets?|habitacion\w*|habitaci\w*|cuarto|sala|salon|suelo|terra|piso|pis|casa|dormitori\w*|cocina|cuina|bedroom|kitchen|hall|nursery|look|ideas?)\b/;
+function askPointed(ctx, a) {
+  if (a.do !== 'decorate' || ctx.said === undefined) return null;
+  const F = ctx.focus(); if (!F.it || F.it.type !== 'item') return null;
+  const words = searchText(ctx.text), named = ctx.h.rooms.some(r => searchText(r.name).split(/\s+/).some(w => w.length > 2 && words.includes(w)));
+  return ASK_POINTS.test(words) && !ASK_SURFACES.test(words) && !named ? F.it : null;
+}
+/* The piece "this" or "it" is, when they point at one and Kobo knows which: null when it doesn't. */
+function askThis(ctx) {
+  const F = ctx.focus(), it = F.it && F.it.type === 'item' ? F.it : null, r = it && askRoom(ctx.h, it.room), x = r && r.items.find(i => i.id === it.item);
+  return x && ASK_POINTS.test(searchText(ctx.text)) ? { item: it.item, name: x.p.name, room: r.name } : null;
+}
+/* Why a change of colour isn't run though it could be; null when it is. "Does it come in green?" asks what's sold, and changing the piece
+   isn't an answer; a part that can't be done on its own ("white doors") isn't the whole piece instead, which would undo what they had. */
+const ASK_SOLD = /\b((does|do|did) (it|this|that|they|these|those|the \w+)( \w+){0,3} (come|exist)|(is|are) (it|this|that|they|these|those|there|the \w+)( \w+){0,3} (sold|available|made|one|ones|any)\b|do they (sell|make|have)|(viene|vienen|existe|existen|hay|venden|lo tienen|la tienen) .*\ben|ve en|venen en|n.?hi ha .*\ben|existeix)\b/;
+const ASK_OPINION = /^(so |and |y |i )?(which|what) (of|one|ones|piece|pieces|colou?rs?)\b.*\b(would|should|could|do you|goes|go|suits?|looks?|works?)\b|^\W*(y )?(cual|cuales|que colou?r|que color|quin|quina|quins|quines) .*(quedaria\w*|iria\w*|pega\w*|combina\w*|quedaria|aniria\w*|recomiendas|recomanes)/;
+function askNotRestyle(ctx, a, done, wrong) {
+  if (a.do !== 'restyle') return null;
+  if (ctx.text !== undefined && ASK_SOLD.test(searchText(ctx.text)) && !/\b(change|make|paint|put|cambia\w*|pinta\w*|pon\w*|canvia\w*|posa\w*)\b/.test(searchText(ctx.text))) return 'Not run: they asked whether it comes so, not for the change. Answer from FACTS (its "sold_in"), and offer it';
+  if (ctx.text !== undefined && ASK_OPINION.test(searchText(ctx.text))) return 'Not run: they asked what you think, not for the change. Answer in a sentence or two, naming the piece or the colour you would pick, and offer to do it';
+  const ids = (x) => JSON.stringify(x.pieces.map(q => q.item).sort());
+  if (!a.part && done.some((x, n) => x.do === 'restyle' && x.part && wrong[n] && ids(x) === ids(a))) return 'Not run: they asked for that part only, and the whole piece would lose what it has now. Reply that the part can’t be done on its own, and offer the whole of it';
+  return null;
+}
+/* Whether a draft is to be changed only in colour ("make it green"): it has none until it's in the room, so drawing it again changes
+   nothing. What's left of their words once the little ones and the colours are out says what else they want. */
+const ASK_TINT = new Set(`make made paint painted it this that in a an the to be please can could you i want would like with dark light pale bright colour color instead and
+  hazlo hazla pintalo pintala ponlo ponla en de color un una por favor claro oscuro mas pinta fes el la black off cream navy sage mint olive`.split(/\s+/));
+const askTintOnly = (t) => { const ws = searchText(t || '').split(/[^a-z0-9]+/).filter(Boolean), tint = new Set(Object.values(FAMILY_WORDS).join(' ').split(' ').concat(['navy', 'sage', 'mint', 'olive', 'cream'])); return ws.some(w => tint.has(w)) && ws.every(w => tint.has(w) || ASK_TINT.has(w)); };
 /* Whether a room nobody has given yet is drawn with no word of a window, a door or a radiator they spoke of: the model takes one said in
    passing ("a desk by the window on the right wall") or said not to be there ("no windows") for nothing, and Kobo's guess stays. */
 const ASK_MEANT = { window: /\b(windows?|ventanas?|ventanales?|finestr\w*)\b/, door: /\b(doors?|puertas?|porta|portes)\b/, radiator: /\bradia\w+/ };
@@ -1448,17 +1627,20 @@ function askFit(results) {
    failed, whether the reply's numbers held (numbers: 'ok', 'fixed' on the second try, or 'replaced' by Kobo's own lines), and how
    long it took. apply(how, id): the word to the studio that the home changed ('look': another look open; 'this': a change to undo; 'room': that too, and the
    room to show). After an add or a room, the next round's facts are the home as it is then. */
-async function askKobo({ home, room = null, selected = null, text, history = [], answers = [], ask: askIn = null, paintTool = null, used = 0, draft = null, found = [], spot = null, drawn: before = [], step = () => {}, apply = () => {} }) {
-  const drawn = before.slice(), t0 = Date.now(), first = homeFacts(home, { room, selected, shown: found, spot, drawn });
+async function askKobo({ home, room = null, selected = null, text, history = [], answers = [], ask: askIn = null, paintTool = null, used = 0, draft = null, found = [], spot = null, drawn: before = [], recent: past = [], pointed = null, step = () => {}, apply = () => {} }) {
+  const drawn = before.slice(), t0 = Date.now(), first = homeFacts(home, { room, selected, shown: found, spot, drawn, recent: past, pointed });
   let { facts, ids } = first;
   // what a design needs: the words and ask id it goes on, the rounds left after the ones asked so far (i: this one's), the draft to change
   let i = 0;
-  const ctx = { h: home, ids, found: found.slice(), carried: found.length > 0, paintTool: paintTool || PAINT_GUESS, text, answers, draft, step, ask: askIn, most: () => ASK_ROUNDS - used - (i + 1), open: room, spot: askSpot(home, spot), drawn, apply };
+  const ctx = { h: home, ids, found: found.slice(), carried: found.length > 0, paintTool: paintTool || PAINT_GUESS, text, answers, draft, step, ask: askIn, most: () => ASK_ROUNDS - used - (i + 1), open: room, spot: askSpot(home, spot), recent: past.slice(), pointed, drawn, apply };
+  ctx.focus = () => askFocus(home, { recent: ctx.recent, selected, spot, pointed: ctx.pointed });
+  const touched = [];
+  const touch = (list) => { if (!list.length) return; touched.unshift(...list); ctx.recent.unshift(...list); ctx.pointed = null; };
   const hist = history.slice(-ASK_HISTORY).map(x => ({ q: String(x.q || '').slice(0, 600), a: String(x.a || '').slice(0, 600) }));
   const words = [text, ...hist.flatMap(x => [x.q, x.a]), ...answers.map(x => `${x.ask} ${x.answer}`)];
   Object.assign(ctx, { words, said: searchText(words.join('\n')), heard: askHeard(words) });
   const results = [], cards = [], said = [], acts = [], done = [], wrong = [];
-  let ask = askIn, credits, model = null, rounds = 0, dropped = 0, checked = false, say = '', refs = [], failed = false, numbers = 'ok', got = false, again = false, looked = false, missed = false;
+  let ask = askIn, credits, model = null, rounds = 0, dropped = 0, checked = false, say = '', refs = [], failed = false, numbers = 'ok', got = false, again = false, looked = false, missed = false, told = false;
   for (; used + i < ASK_ROUNDS; i++) {
     rounds = i + 1;                      // the API counts a round once it's asked, whatever comes back
     step(i ? 'working' : 'asking');
@@ -1473,6 +1655,9 @@ async function askKobo({ home, room = null, selected = null, text, history = [],
     }
     got = true; ask = res.ask || ask; model = res.model || model; ctx.ask = ask;
     if (res.credits !== undefined) credits = res.credits;
+    // asked which piece, when they pointed at one: told once which, and asked to go on (another question is asked again)
+    const it = res.askFirst && !told && !answers.length && used + i + 1 < ASK_ROUNDS ? askThis(ctx) : null;
+    if (it) { told = true; results.push({ note: `Not asked: "this" or "it" is ${it.name} in ${it.room}, as FACTS.it says. Whether it's too big, or fits, is its size against that room's, both in FACTS: reply with them. Ask only for something else you can't tell` }); continue; }
     if (res.askFirst) return { say: '', refs: [], cards, acts, done, questions: res.questions || [], askFirst: true, ask, credits, model, rounds, dropped, failed, numbers, ms: Date.now() - t0 };
     if (res.do) {
       const c = askClean(res.do, ctx);
@@ -1480,6 +1665,15 @@ async function askKobo({ home, room = null, selected = null, text, history = [],
       if (!c.act) { results.push({ act: String(res.do.act || '').slice(0, 20), error: c.error }); continue; }
       const other = looked ? null : askElsewhere(ctx, c.act);
       if (other) { looked = true; results.push({ act: c.act.do, error: `Not run: that’s in ${other}, and the room on screen is ${askRoom(home, ctx.open).name}. If they meant the one on screen, use its ids; if they did say ${other}, send the same again` }); continue; }
+      const meant = looked ? null : askPointed(ctx, c.act);
+      if (meant) { looked = true; results.push({ act: 'decorate', error: `Not run: that’s the walls, and what they mean by "this" or "it" is a piece, ${meant.name}. Run "restyle" for it (with no "pieces"); if they did mean the walls, send the same again` }); continue; }
+      // the same change made again would make it darker still, or say it was made twice
+      // (one part of it after all of it, or some of them after them all, is another change; so is one after taking its work off)
+      const again = c.act.do === 'restyle' && done.findIndex(x => x.do === 'restyle' && x.with !== 'none' && x.part === c.act.part && JSON.stringify(x.pieces.map(q => q.item).sort()) === JSON.stringify(c.act.pieces.map(q => q.item).sort()));
+      if (again !== false && again >= 0 && (!wrong[again] || JSON.stringify(done[again]) === JSON.stringify(c.act))) { results.push({ act: 'restyle', error: wrong[again] ? 'You sent just that already and it couldn’t be done: reply with why, or ask' : 'You changed that a moment ago, for this message, and it worked: tell them it’s done and what it is now, never that it was so already' }); continue; }
+      const not = askNotRestyle(ctx, c.act, done, wrong);
+      if (not) { results.push({ act: 'restyle', error: not }); continue; }
+      if (c.act.do === 'design' && c.act.change && askTintOnly(ctx.text)) { results.push({ act: 'design', error: 'Not run: the draft has no colour of its own yet. Tell them to press "Put it here" under it, and that you’ll paint it once it’s in the room' }); continue; }
       const left = missed ? null : askMissed(ctx, c.act);
       if (left) { missed = true; results.push({ act: 'room', error: `Not run: they spoke of a ${left} and nothing here says what becomes of it. Send it all again with the ${left} in "openings" on the wall they said, or in "remove" if they said there is none; if that wasn’t about this room, send the same again` }); continue; }
       // looks are made once a message: a second decorate would build on the first's (each idea goes in the one action)
@@ -1490,8 +1684,9 @@ async function askKobo({ home, room = null, selected = null, text, history = [],
       if (c.act.do === 'furnish') { const k = cards.findIndex(x => x.kind === 'furnish'); if (k >= 0) cards.splice(k, 1); acts.forEach((x, n) => { if (x === 'furnish') said[n] = ''; }); }
       acts.push(c.act.do); done.push(c.act); results.push(out.results); wrong.push(!!out.results.error); if (out.card) cards.push(out.card); said.push(out.said);
       if (out.credits !== undefined) credits = out.credits;
-      // a room drawn or a piece put in is in the home the next round reads, with ids of its own
-      if (c.act.do === 'add' || c.act.do === 'room') { ({ facts, ids } = homeFacts(home, { room: ctx.open, selected, shown: ctx.carried ? ctx.found : [], spot, drawn })); ctx.ids = ids; ctx.spot = askSpot(home, spot); }
+      touch(askTouch(ctx, c.act, out));
+      // a room drawn, a piece put in or restyled is in the home the next round reads, with ids of its own, and it's what "it" is now
+      if (['add', 'room', 'restyle'].includes(c.act.do)) { ({ facts, ids } = homeFacts(home, { room: ctx.open, selected, shown: ctx.carried ? ctx.found : [], spot, drawn, recent: ctx.recent, pointed: ctx.pointed })); ctx.ids = ids; ctx.spot = askSpot(home, spot); }
       // a design ends the message: its card shows the draft, and its own line says what it is (its rounds were the message's)
       if (c.act.do === 'design') { failed = !!out.failed; break; }
       continue;
@@ -1508,5 +1703,6 @@ async function askKobo({ home, room = null, selected = null, text, history = [],
   }
   // what failed isn't said once the same thing, or a design in its place, came right after it; nor anything twice
   if (!say) say = [...new Set(said.filter((s, n) => s && !(wrong[n] && acts.some((x, m) => m > n && (x === 'design' || (x === acts[n] && !wrong[m]))))))].join(' ') || (failed ? ASK_LOST : ASK_UNCHECKED);
-  return { say, refs, cards, acts, done, questions: [], askFirst: false, ask, credits, model, rounds, dropped, failed, numbers, ms: Date.now() - t0 };
+  if (!touched.length) touched.push(...askNamed(refs));
+  return { say, refs, cards, acts, done, touched, questions: [], askFirst: false, ask, credits, model, rounds, dropped, failed, numbers, ms: Date.now() - t0 };
 }

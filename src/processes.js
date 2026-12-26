@@ -120,6 +120,18 @@ function stackFor(stacks, part) {
   const r = part.role ? by(part.role) : -1;
   return r >= 0 ? r : by('all');
 }
+/* A stack with its own steps replaced by a preset's: the coats after it's put together, a film before (flat; on a piece that comes
+   made, its only step), a fabric by an upholsterer. cover: the film or the fabric. */
+function workWithPreset(st, key, color, cover) {
+  const shared = st.steps.filter(s => WORK_SHARED.includes(s.kind));
+  if (key === 'film') {
+    const at = shared.findIndex(s => s.kind === 'assemble');
+    return { ...st, steps: at < 0 ? [...shared, { kind: 'film', film: cover }] : [...shared.slice(0, at), { kind: 'film', film: cover }, ...shared.slice(at)] };
+  }
+  if (key === 'fabric') return { ...st, steps: [...shared, { kind: 'fabric', fabric: cover, by: { who: 'maker', maker: null } }] };
+  const layers = FINISH_PRESETS[key].layers.map(l => (l.kind === 'paint' ? { ...l, paint: null, color } : { ...l }));
+  return { ...st, steps: [...shared, ...layers] };
+}
 /* The steps of a stack that aren't shared, as a finish (the coats, the sanding and the films; finishSteps, finishLines read it). */
 const stackCoats = (steps) => steps.filter(s => !WORK_SHARED.includes(s.kind));
 
@@ -361,8 +373,11 @@ const SLOT_NAMES = { sofa: ['The cover', 'The legs'], bed: ['The headboard and f
   dresser: ['The body and fronts', 'The legs'], bookcase: ['The shelves and sides', 'The frame'], table: ['The top', 'The legs'],
   chair: ['The seat', 'The frame and legs'], box: ['The body', 'The trim'] };
 const SOFT_KINDS = new Set(['sofa', 'bed']);
+/* A shop's bed is a frame to paint unless the shop says it's upholstered: its surface, else its name (22 of IKEA España's 25 beds are
+   wood, boards or metal; the other three are "tapizado"). Kobo's own bed is drawn upholstered. */
+const softPart = (p) => (p.surface ? hasKey(FABRIC_SURFACES, p.surface) : p.kind === 'bed' && !p.editable ? /tapizad|upholster|entapissat/i.test(p.name || '') : SOFT_KINDS.has(p.kind));
 function productSlots(p) {
-  const n = SLOT_NAMES[p.kind] || SLOT_NAMES.box, soft = p.surface ? hasKey(FABRIC_SURFACES, p.surface) : SOFT_KINDS.has(p.kind);
+  const n = SLOT_NAMES[p.kind] || SLOT_NAMES.box, soft = softPart(p);
   return [{ id: 'main', name: n[0], soft }, { id: 'trim', name: n[1], soft: false }];
 }
 /* The faces of a bought piece's part that its size gives (the shop's width, depth and height, nothing more): a cupboard's front, sides
