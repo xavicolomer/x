@@ -174,6 +174,12 @@ Deployed on the evening of 2026-12-25 (the owner: "the ai should also be able to
 - Tested with the real model before going live: 357 of 360 answers right on the 120 messages and chats it was corrected against, and about 78% on 9 chats kept aside. A photo can't go in the chat yet. Not tried on a real phone.
 - The privacy page says what the chat now sends; its new version asks the analytics question once more.
 
+Deployed on the night of 2026-12-26 (the owner, on pieces that hang on the wall: "Build it", then "Put it live"):
+
+- Kobo designs pieces that hang on the wall: floating shelves, wall cupboards, bedside tables and TV units. Ask Kobo hangs one over a piece, on a wall someone names or at a height they give; in the room it drags along the walls and round the corners, and its panel sets its height.
+- How it's made gives the hanging rail, the wall screws and plugs, where to drill and how to hang it, and Load says what it holds in concrete, solid brick, hollow brick, plasterboard and aerated concrete, from the plug maker's own loads.
+- Not offered on the wall yet: lights and lids. A picture of a wall shelf needs the words too ("floating", "on the wall"), or it's drawn standing. The plug and the wall screw link to their maker's pages: no amazon.es listing was checked. Nobody has hung one of these pieces yet.
+
 Not built on 2026-11-29, and never to be described as working:
 
 - The building scale.

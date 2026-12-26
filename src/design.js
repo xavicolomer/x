@@ -5,7 +5,7 @@
    part, a cut or where a hole goes. Every patch is cleaned (cleanDesign) and checked (designChecks) here, and the checks that fail
    go back to the model to fix (designAsk).
    A design, lengths in metres, rows from the top down:
-     { v: 1, size: {w, d, h}, base: {type: legs|plinth|castors|none, h}, board: {main: <board ref>|null, back: <board ref>|null},
+     { v: 1, size: {w, d, h}, base: {type: legs|plinth|castors|none|wall, h}, board: {main: <board ref>|null, back: <board ref>|null},
        rows: [{h: "1fr"|metres, fill: drawer|open|door|closed, opens?: down|fold, doors?: 1|2, hinge?: left|right, shelves?: 1-3, led?: true}],
        runners: <RUNNERS key>, hinges: <HINGES key>, drawerLen: null|metres, pull: knob|handle|none, ledTone: warm|neutral|cool,
        lid?: true, holes: [{on: top|bottom|back|left|right, u, v, dia}] }
@@ -17,6 +17,9 @@
      against it as it opens: one, or two when it says so or is over 1.2 m across inside; a single one hangs on its hinge side.
    shelves are the loose shelves behind the doors. led: an LED strip under the board above an open or door row, near its front, in
    the design's ledTone. A closed row is shut by a fixed front that never opens.
+   base wall: it hangs on the wall, nothing under it, and h is how high: its underside above the floor (hangsAt; the piece's own size
+   and rows count from its underside). It's screwed to the wall through a rail across its back, under the top; one closed row on the
+   wall is a floating shelf, a hollow board that slides over a batten (wallRail, isShelfBox).
    lid: the top lifts up and back (a chest, a toy box, a console behind a sofa): a strip LID_STRIP deep stays fixed at the back of the
    top, and the rest is the lid, hinged to it by a piano hinge on top and held open by a stay or two (hwLid). Only over a closed or an
    open top row; its knob or handle is on its top, by its front edge.
@@ -29,7 +32,7 @@
    (where How it's made's pickers put them), and the rest, its layout, in p.make.spec (cleanLayout); a piece with no layout is built
    as it always was (pieceDesign), so homes from before keep their pieces.
    ===================================================================== */
-const DESIGN_FILLS = ['drawer', 'open', 'door', 'closed'], DESIGN_OPENS = ['down', 'fold'], DESIGN_LED_TONES = ['warm', 'neutral', 'cool'], DESIGN_BASES = ['legs', 'plinth', 'castors', 'none'], DESIGN_FACES = ['top', 'bottom', 'back', 'left', 'right'];
+const DESIGN_FILLS = ['drawer', 'open', 'door', 'closed'], DESIGN_OPENS = ['down', 'fold'], DESIGN_LED_TONES = ['warm', 'neutral', 'cool'], DESIGN_BASES = ['legs', 'plinth', 'castors', 'none', 'wall'], DESIGN_FACES = ['top', 'bottom', 'back', 'left', 'right'];
 const DESIGN_PULLS = ['knob', 'handle', 'none'], DESIGN_ROWS = 8, DESIGN_HOLES = 6;
 const DESIGN_START = 'basic:dresser';           // a new piece starts as Kobo's chest of drawers, and the model changes it from there (Describe it, Ask Kobo)
 /* The kinds of furniture a structure fits: a box with fronts. Kobo's own cabinets are chests of drawers and bookcases; a product you
@@ -54,10 +57,37 @@ function designHole(o) {
   const at = (v) => (v === 'center' ? 'center' : dClamp(v, 0, 3, 'center'));
   return { on: o.on, u: at(o.u), v: at(o.v), dia: dClamp(o.dia, 0.005, 0.12, 0.05) };
 }
-function designBase(b) {
+/* (size: the piece's, for how high one hangs on the wall when nobody said: WALL_UP, or lower so its top is no higher than WALL_TOP,
+   about as high as people reach. Kobo's own numbers, for the person to change in the room.) */
+const WALL_UP = 1.4, WALL_TOP = 2.1, WALL_MOST = 2.4;
+function designBase(b, size = null) {
   const type = b && DESIGN_BASES.includes(b.type) ? b.type : 'none';
   return { type, h: type === 'legs' ? dClamp(b.h, 0.03, 0.4, 0.1) : type === 'plinth' ? dClamp(b.h, 0.04, 0.2, 0.07)
-    : type === 'castors' ? dClamp(b.h, 0.03, 0.2, hwCastorLow()) : 0 };
+    : type === 'castors' ? dClamp(b.h, 0.03, 0.2, hwCastorLow())
+    : type === 'wall' ? Math.round(dClamp(b.h, 0, WALL_MOST, Math.max(0.3, Math.min(WALL_UP, WALL_TOP - dClamp(size && size.h, 0, WALL_MOST, 0)))) * 1000) / 1000 : 0 };
+}
+/* How much of a design's height is what it stands on: nothing under one on the floor or on the wall. */
+const baseUnder = (s) => (s.base.type === 'none' || s.base.type === 'wall' ? 0 : s.base.h);
+/* How high a piece hangs: its underside above the floor, for one made to hang on the wall; 0 for everything that stands. */
+const hangsAt = (p) => { const b = p && p.make && p.make.spec && p.make.spec.base; return b && b.type === 'wall' && isFinite(b.h) ? b.h : 0; };
+/* A floating shelf: one closed row on the wall. It's a hollow board (top, bottom, sides and front, no back) over a batten. */
+/* A floating shelf drawn low on the wall by nobody's word: the model gives one a bedside table's height now and then (a metre of
+   books 25 cm off the floor). Low is fine when the words say how high, or that it's low, by a bed or under something. */
+const SHELF_LOW = /\b(low|lower|floor|under|below|beneath|bed|bedside|night|bajo|baja|abajo|debajo|suelo|cama|mesita|mesilla|noche|baix|baixa|sota|terra|llit|tauleta|nit)/i;
+function shelfTooLow(s, words) {
+  if (!isShelfBox(s) || s.base.h >= 0.9 || SHELF_LOW.test(words)) return false;
+  return !(words.match(/\d+(?:[.,]\d+)?/g) || []).some(n => [0.01, 0.001, 1, INCH, 12 * INCH].some(k => Math.abs(Number(n.replace(',', '.')) * k - s.base.h) < 0.006));
+}
+const isShelfBox = (s) => s.base.type === 'wall' && s.rows.length === 1 && s.rows[0].fill === 'closed';
+/* What a wall-hung design is screwed to the wall through, for boards t thick, cut from the main board: across the inside, right under
+   the top, against the back: WALL_RAIL high (as high as the top row when that's lower) and fixed in the piece; or a floating shelf's
+   batten (loose: screwed to the wall on its own, the shelf slid over it), as high and as long as the hollow less a little to slide.
+   y0, y1: from the piece's underside; up: how high its screws are. null for one that stands. Kobo's own sizes. */
+const WALL_RAIL = 0.08, WALL_SLIDE = 0.002;
+function wallRail(s, t) {
+  if (s.base.type !== 'wall') return null;
+  const loose = isShelfBox(s), row = Math.max(0.01, solveRows(s, t).rows[0].h), y1 = s.size.h - t, h = loose ? row - WALL_SLIDE : Math.min(WALL_RAIL, row);
+  return { loose, len: s.size.w - 2 * t - (loose ? 2 * WALL_SLIDE : 0), h, y0: y1 - h, y1, up: y1 - h / 2 };
 }
 /* How long the drawers are: null (as long as fits), or 15 cm to 1.2 m. */
 const designDrawerLen = (v) => (isFinite(dNum(v)) ? dClamp(v, 0.15, 1.2, null) : null);
@@ -155,7 +185,7 @@ function cleanLayout(m) {
   if (!m || typeof m !== 'object' || !Array.isArray(m.rows) || !m.rows.length) return null;
   const rows = m.rows.slice(0, DESIGN_ROWS).map(designRow), seen = new Set();
   for (const r of rows) { if (r.id && seen.has(r.id)) delete r.id; else if (r.id) seen.add(r.id); }
-  const out = { base: designBase(m.base), rows, pull: DESIGN_PULLS.includes(m.pull) ? m.pull : 'knob', drawerLen: designDrawerLen(m.drawerLen),
+  const out = { base: designBase(m.base, m.size), rows, pull: DESIGN_PULLS.includes(m.pull) ? m.pull : 'knob', drawerLen: designDrawerLen(m.drawerLen),
     holes: (Array.isArray(m.holes) ? m.holes : []).map(designHole).filter(Boolean).slice(0, DESIGN_HOLES) };
   if (DESIGN_LED_TONES.includes(m.ledTone) && m.ledTone !== 'warm') out.ledTone = m.ledTone;
   if (m.lid === true) out.lid = true;
@@ -167,7 +197,7 @@ function cleanDesign(s) {
   s = s && typeof s === 'object' ? s : {};
   const size = s.size || {}, board = s.board || {};
   const lay = cleanLayout(s) || { base: designBase(null), rows: [{ h: '1fr', fill: 'open' }], pull: 'knob', drawerLen: null, holes: [] };
-  return { v: 1, size: { w: dClamp(size.w, 0.15, 3, 0.45), d: dClamp(size.d, 0.15, 1.2, 0.4), h: dClamp(size.h, 0.15, 2.6, 0.5) },
+  return { v: 1, size: { w: dClamp(size.w, 0.15, 3, 0.45), d: dClamp(size.d, 0.15, 1.2, 0.4), h: dClamp(size.h, lay.base.type === 'wall' ? 0.05 : 0.15, 2.6, 0.5) },
     base: lay.base, board: { main: dRef(board.main), back: dRef(board.back) }, rows: lay.rows,
     runners: Object.prototype.hasOwnProperty.call(RUNNERS, s.runners) ? s.runners : 'soft', hinges: designHinges(s.hinges), drawerLen: lay.drawerLen,
     pull: lay.pull, ledTone: lay.ledTone || 'warm', holes: lay.holes, ...(lay.lid ? { lid: true } : {}) };
@@ -207,7 +237,7 @@ function designToPiece(p, s) {
    whether they fit (cellsOk). ok is false when the rows don't fit. Two rows of drawers stack with no board between them when their
    columns match (a plain row of drawers is one column). */
 function solveRows(s, t) {
-  const baseH = s.base.type === 'none' ? 0 : s.base.h, H = s.size.h, rows = s.rows, n = rows.length, iw = s.size.w - 2 * t;
+  const baseH = baseUnder(s), H = s.size.h, rows = s.rows, n = rows.length, iw = s.size.w - 2 * t;
   const stack = (r) => (r.fill === 'drawer' ? '1' : r.fill === 'cells' && r.cells.every(c => c.fill === 'drawer') ? r.cells.map(c => String(c.w)).join('|') : null);
   const divAfter = rows.map((r, i) => i < n - 1 && !!(stack(r) === null || stack(r) !== stack(rows[i + 1])));
   const inner = H - baseH - 2 * t - divAfter.filter(Boolean).length * t;
@@ -287,7 +317,7 @@ const hingeYs = (leaf, count) => {
    coordinates (x across, y up, z to the front, the floor's centre at 0), the hole's centre, and the box it must keep within. */
 function holeAt(s, o, t, tb) {
   // m: from the hole's centre to the nearest edge or joint it may come, its radius and 15 mm of wood round it
-  const { w, d, h } = s.size, baseH = s.base.type === 'none' ? 0 : s.base.h, sideH = h - baseH - t, r = o.dia / 2, m = r + 0.015;
+  const { w, d, h } = s.size, baseH = baseUnder(s), sideH = h - baseH - t, r = o.dia / 2, m = r + 0.015;
   const pick = (v, mid) => (v === 'center' ? mid : v);
   if (o.on === 'top' || o.on === 'bottom') {
     const x = -w / 2 + pick(o.u, w / 2), z = d / 2 - pick(o.v, d / 2);
@@ -333,7 +363,7 @@ function designChecks(s, ctx) {
   const cw = (c) => c.x1 - c.x0, split = (i) => lay.rows[i].fill === 'cells';
   // a drawer in words: by its row from the top, or, in a split row, as one of that row's
   const drawerIn = (i) => (split(i) ? `A drawer in row ${i + 1}` : `Drawer ${i + 1} from the top`);
-  if (!lay.ok) add('error', 'rows-fit', 'rows', `The rows don’t fit in the body: it’s ${uLen(h - baseH - 2 * t)} inside, less ${uMm(t)} for each board between rows.`);
+  if (!lay.ok && !isShelfBox(s)) add('error', 'rows-fit', 'rows', `The rows don’t fit in the body: it’s ${uLen(h - baseH - 2 * t)} inside, less ${uMm(t)} for each board between rows.`);
   lay.rows.forEach((r, i) => {
     if (!r.cellsOk) add('error', 'cells-fit', `rows/${i}/cells`, `The columns in row ${i + 1} don’t fit: it’s ${uLen(w - 2 * t)} inside, less ${uMm(t)} for each board between columns, and each needs at least ${uLen(0.1, 'in')}.`);
     // the drawer's box is 4 cm lower than its opening (kits.js), so 9 cm is a box 5 cm tall inside: less isn't a drawer anyone uses
@@ -349,12 +379,12 @@ function designChecks(s, ctx) {
   const run = drawers.length ? hwRunner(s, t, tb) : null;
   if (run) {
     // the runners Kobo has for this kind (hardware.js): what the shortest needs, and the length the design asks for
-    const room = d - tb - t;
+    const room = d - tb - run.rail - t;
     if (run.shortestNeed > room + 1e-9) {
       // other kinds of runner may be shorter (Hettich's soft-close start at 30 cm, its ball-bearing ones at 25): said, so the model
       // can change the runners, a default, rather than the depth the person gave
       const fit = Object.keys(RUNNERS).filter(k => k !== run.key && hwRunner({ ...s, runners: k, drawerLen: null }, t, tb).shortestNeed <= room + 1e-9);
-      add('error', 'drawer-depth', 'size/d', `It’s too shallow for ${RUNNERS[run.key].name.toLowerCase()}: the shortest are ${uLen(run.shortest, 'in')}, so it needs to be at least ${uLen(run.shortestNeed + tb + t)} deep.${fit.length
+      add('error', 'drawer-depth', 'size/d', `It’s too shallow for ${RUNNERS[run.key].name.toLowerCase()}: the shortest are ${uLen(run.shortest, 'in')}, so it needs to be at least ${uLen(run.shortestNeed + tb + run.rail + t)} deep.${fit.length
         ? ` ${runnerWords(fit)} runners fit at this depth.` : ''}`);
     }
     else if (!run.ok) add('error', 'drawer-len', 'drawerLen', `Drawers ${uLen(s.drawerLen, 'in')} long are shorter than the shortest ${RUNNERS[run.key].name.toLowerCase()}, ${uLen(run.shortest, 'in')}: make drawerLen at least that.`);
@@ -477,15 +507,39 @@ function designChecks(s, ctx) {
     if (!c.ok) add('error', 'castor-load', 'base', `It would weigh about ${Math.round(kg)} kg, and with what goes in it each castor would carry ${Math.round(c.need)} kg: Kobo’s biggest castors carry ${Math.round(c.load)} kg each. Make it smaller, or stand it on legs.`);
     if (h > 2 * Math.min(w, d)) add('warn', 'castor-tip', 'size', `It’s tall for its footprint to stand on castors: it tips when pushed. Keep it under ${uLen(2 * Math.min(w, d))} tall, or stand it on legs.`);
   }
+  // hung on the wall: a screw that reaches far enough into it, nothing on the piece Kobo can't hang yet, and the plugs' own loads
+  // against what pulls on them (wallPull): an error when not even concrete holds it full, a warning when hollow brick doesn't
+  const rail = wallRail(s, t);
+  if (rail) {
+    const hw = hwWall(t + tb);
+    if (s.lid) add('error', 'wall-lid', 'lid', 'A piece with a lid stands on the floor: leave the lid out, or give it a base.');
+    if (s.rows.some(r => r.led)) add('error', 'wall-led', 'rows', 'Kobo can’t light a piece that hangs on the wall yet: its cable would have to come out between the back and the wall. Leave the lights out.');
+    if (lay.rows.length > 1 && lay.rows[0].fill === 'closed') add('error', 'wall-reach', 'rows/0', 'Its wall screws go in from inside the top row, and a closed row can’t be reached: make the top row open, a door or a drawer.');
+    if (rail.loose && !lay.ok) add('error', 'shelf-low', 'size/h', `A floating shelf is hollow, so its batten and the screws fit inside: make it at least ${lenUp(2 * t + 0.03)} high in this board.`);
+    if (!hw) add('error', 'wall-parts', 'base', 'Kobo has no wall plug and screw to hang a piece with yet: stand it on the floor.');
+    else {
+      if (t + tb > hw.most + 1e-9) add('error', 'wall-screw', 'board/main', `The wall screws go through ${uMm(t + tb)} of board here, and reach far enough into the wall through ${uMm(hw.most)} at most: choose a thinner board.`);
+      const pull = wallPull(s, ctx, rail), full = Math.round(pull.own + pull.goods), holds = (k) => carryVerdict(pull.each, pull.loads[k]) !== 'over';
+      const most = (k) => `${WALL_KINDS[k]} about ${Math.floor(pull.takes(k))} kg`;
+      if (lay.ok && !holds('concrete')) add('error', 'wall-load', 'size', `Full it would weigh about ${full} kg and pull about ${Math.round(pull.each)} kg on each of its ${pull.n} wall plugs, and in concrete they hold ${pull.loads.concrete} kg: make it shallower, ${rail.loose ? 'or taller' : 'or smaller'}.`);
+      else if (lay.ok && !holds('hollow')) add('warn', 'wall-load', 'size', `Full it would weigh about ${full} kg${rail.loose ? ' (a metre of books is 30 kg)' : ''} and pull about ${Math.round(pull.each)} kg on each of its ${pull.n} wall plugs. ${holds('brick') ? 'Concrete and solid brick hold' : 'Concrete holds'} that. In a weaker wall put less on it: ${[...(holds('brick') ? [] : ['brick']), 'hollow', 'plasterboard'].map(most).join(', ')}. Find out what your wall is before you drill.`);
+      if (s.rows.some(r => r.fill === 'door' && r.opens === 'down')) add('warn', 'wall-flap', 'rows', 'Leaning on an open flap pulls on the wall plugs more than what’s inside does, and Kobo’s sum doesn’t count it.');
+    }
+  }
   // the biggest parts against their sheets, either way round
   const fits = (a, b, sh) => Math.max(a, b) <= sh.len + 1e-9 && Math.min(a, b) <= sh.wid + 1e-9;
   if (!fits(w, d, ctx.sheet) || !fits(sideH, d - tb, ctx.sheet)) add('error', 'sheet', 'size', `A part is bigger than a ${uLen(ctx.sheet.len)} × ${uLen(ctx.sheet.wid)} sheet: make it smaller.`);
-  else if (!fits(w, sideH, ctx.backSheet)) add('error', 'sheet-back', 'size', `The back is bigger than a ${uLen(ctx.backSheet.len)} × ${uLen(ctx.backSheet.wid)} sheet: make it smaller.`);
+  else if (tb > 0 && !fits(w, sideH, ctx.backSheet)) add('error', 'sheet-back', 'size', `The back is bigger than a ${uLen(ctx.backSheet.len)} × ${uLen(ctx.backSheet.wid)} sheet: make it smaller.`);
   // holes: inside their board, clear of the boards that meet it, and not where a drawer runs
   s.holes.forEach((o, i) => {
     const at = holeAt(s, o, t, tb), path = `holes/${i}`, dia = uMm(o.dia);
     if (!at.fits) { add('error', 'hole-edge', path, `The ${dia} hole on the ${o.on} is too near an edge or a joint: keep its edge at least ${uMm(0.015)} from the board’s edges and from the boards that meet it.`); return; }
+    if (o.on === 'back' && !(tb > 0)) { add('error', 'hole-back', path, 'A floating shelf has no back to cut a hole in: leave it out.'); return; }
     const across = (a) => at.y + at.r > a.y0 && at.y - at.r < a.y1;
+    // the rail (or the batten) it hangs by, across the back under the top
+    if (rail && (o.on === 'top' ? at.z - at.r < -d / 2 + tb + t : o.on !== 'bottom' && across(rail) && (o.on === 'back' || at.z - at.r < -d / 2 + tb + t))) {
+      add('error', 'hole-rail', path, `The ${dia} hole on the ${o.on} is where the piece is screwed to the wall: move it ${o.on === 'top' ? 'forward' : 'down'}.`); return;
+    }
     if (o.on === 'back' || o.on === 'left' || o.on === 'right') {
       if (lay.dividers.some(across)) add('error', 'hole-divider', path, `The ${dia} hole on the ${o.on} crosses a shelf between two rows: move it up or down.`);
       else if (o.on !== 'back' && hingePlates(s, lay, o.on, t, ctx.material).some(p => at.y + at.r > p.y0 && at.y - at.r < p.y1 && at.z - at.r < p.z1 && at.z + at.r > p.z0))
@@ -511,7 +565,7 @@ function designChecks(s, ctx) {
       }
     }
   });
-  if (tipsOver(w, d, h)) add('warn', 'tip', 'size', `It’s tall for its ${w < d ? 'width' : 'depth'}: fix it to the wall so it can’t tip over.`);
+  if (tipsOver(w, d, h) && !rail) add('warn', 'tip', 'size', `It’s tall for its ${w < d ? 'width' : 'depth'}: fix it to the wall so it can’t tip over.`);
   // the shelves under books, the shallowest there is (behind doors, they're set back by a door's thickness)
   // (in a split row, the widest column that holds things: the board between columns holds the shelf up)
   const holds = cells.filter(c => rowHolds(s, c.ri, c.fill)), span = holds.length ? Math.max(...holds.map(cw)) : w - 2 * t;
@@ -633,15 +687,19 @@ const DESIGN_PATHS = [/^\/size(\/(w|d|h))?$/, /^\/base(\/(type|h))?$/, /^\/board
 /* A whole /size or /board changes what it names and keeps the rest: DeepSeek often sends the three sizes as one object, and once
    only some of them. */
 const DESIGN_MERGED = ['size', 'board'];
+/* Settings a piece may not use, and the rows that do: taking one off changes nothing, and is only a change missed when a row uses it. */
+const DESIGN_IDLE = { '/runners': (c) => c.fill === 'drawer', '/hinges': (c) => c.fill === 'door', '/ledTone': (c) => !!c.led };
 /* A patch applied to a copy of a design, an operation at a time; one that doesn't apply is skipped and counted. Cleaned after.
    Of the design's own parts only the holes (no holes), drawerLen (drawers as long as fit) and the lid (a fixed top) can be removed whole; its rows, size
    and the rest can only be changed. */
 function applyDesignPatch(s, ops) {
   const doc = JSON.parse(JSON.stringify(s));
-  let skipped = 0;
+  let skipped = 0; const idle = [];
   for (const op of Array.isArray(ops) ? ops.slice(0, 30) : []) {
     try {
       if (!op || !['add', 'replace', 'remove'].includes(op.op) || typeof op.path !== 'string' || !DESIGN_PATHS.some(re => re.test(op.path))) throw 0;
+      // the model tidies away the runners of a piece with no drawers, the hinges of one with no doors: nothing is lost by keeping them
+      if (op.op === 'remove' && Object.hasOwn(DESIGN_IDLE, op.path)) { idle.push(op.path); continue; }
       const keys = op.path.split('/').slice(1), last = keys.pop();
       const parent = keys.reduce((x, k) => { if (!x || typeof x !== 'object' || !(k in x)) throw 0; return x[k]; }, doc);
       if (Array.isArray(parent)) {
@@ -660,14 +718,19 @@ function applyDesignPatch(s, ops) {
       }
     } catch (e) { skipped++; }
   }
-  return { design: cleanDesign(doc), skipped };
+  // put on the wall, or taken off it, with no height said: the other kind of base's height means nothing here, so its own usual one
+  const b = doc.base, was = s.base.type === 'wall', saidH = (Array.isArray(ops) ? ops : []).some(op => op && (op.path === '/base/h' || (op.path === '/base' && op.value && op.value.h !== undefined)));
+  if (b && typeof b === 'object' && (b.type === 'wall') !== was && !saidH) delete b.h;
+  const design = cleanDesign(doc), fills = design.rows.flatMap(row => row.cells || [row]);
+  return { design, skipped: skipped + idle.filter(k => fills.some(DESIGN_IDLE[k])).length };
 }
 /* The numbers the checks need, from the boards a design names (kits.js: boardOf, Kobo's basics when it names none), and the space
    it must fit when there is one (limit). */
 function designCtx(s, limit = null) {
   const main = boardOf('main', s.board.main), back = boardOf('back', s.board.back);
   const sheet = (b) => (b ? { len: b.board.len, wid: b.board.wid } : { len: 2.44, wid: 1.22 });
-  return { t: main ? main.board.thick : 0.018, tb: back ? back.board.thick : 0.003, sheet: sheet(main), backSheet: sheet(back), material: main ? main.board.material : 'pine',
+  // a floating shelf has no back board
+  return { t: main ? main.board.thick : 0.018, tb: isShelfBox(s) ? 0 : back ? back.board.thick : 0.003, sheet: sheet(main), backSheet: sheet(back), material: main ? main.board.material : 'pine',
     backMaterial: back ? back.board.material : 'hardboard', ...(limit ? { limit } : {}) };
 }
 /* A space as a limit for designChecks and the API: { w, d, h } in metres, only the sizes it has (a free stretch is as deep as the room
@@ -682,7 +745,7 @@ function designLimit(sp) {
    front board and in front of the back, as drawer-depth reckons it. A space shallower than it goes to the model with it (the API's
    space.drawers), so it knows before it draws rather than from a fix round. */
 function drawersNeed(s, { t, tb }) {
-  return Math.min(...Object.keys(RUNNERS).map(k => hwRunner({ ...s, runners: k, drawerLen: null }, t, tb).shortestNeed)) + tb + t;
+  return Math.min(...Object.keys(RUNNERS).map(k => hwRunner({ ...s, runners: k, drawerLen: null }, t, tb).shortestNeed)) + tb + hwRunner(s, t, tb).rail + t;
 }
 /* The boards and runners the model may choose from: the catalogue's, by ref, as few words as tell them apart. */
 const designBoards = () => [...boardList('main'), ...boardList('back')].slice(0, 40)
@@ -727,6 +790,11 @@ async function designAsk(text, design, { mode = 'change', step = () => {}, image
       const leg = hwLeg(Math.min(0.14, applied.design.size.h * 0.15));
       applied.design = cleanDesign({ ...applied.design, base: { type: 'legs', h: leg.h } });
       koboLegs = { h: leg.h, part: leg.part };
+    }
+    if (mode === 'new' && !rounds && shelfTooLow(applied.design, [text, brief, ...answers.map(a => a.answer)].join(' '))) {
+      const low = uLen(applied.design.base.h, 'in'), { h, ...base } = applied.design.base;
+      applied.design = cleanDesign({ ...applied.design, base });
+      res.assumptions = (res.assumptions || []).filter(a => !a.includes(low));
     }
     // castors are as high as the ones that carry it: Kobo's to set, whatever height the model sent
     applied.design = settleCastors(applied.design, designCtx(applied.design));

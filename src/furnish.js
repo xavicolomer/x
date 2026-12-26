@@ -37,6 +37,14 @@ function mayFront(p, o) {
   return p.h <= o.y + FIT_E;
 }
 
+/* Whether item it, in room r, leaves window o clear: one that hangs on the wall is off it when it's all above or all below the glass;
+   one on the floor as mayFront says. HEADROOM: what hangs at least this high is walked under (Approved Document K's headroom). */
+const HEADROOM = 2;
+function clearsWindow(it, r, o) {
+  const up = itemUp(it, r);
+  return up > 0 && !isWay(o) ? up >= o.y + o.h - FIT_E || up + it.p.h <= o.y + FIT_E : mayFront(it.p, o);
+}
+
 /* ---------- What goes where ----------
    ROT_WALL: the wall a piece's back is to, by its quarter turns (placeInSpace: unturned the back wall, then left, front, right).
    FURNISH_STEP: how far apart the places tried along a wall are, snapWalls' 5 cm. FURNISH_ORDER: the order pieces are placed in,
@@ -173,13 +181,14 @@ function furnishMadeList(pool, role, r, wins) {
    A piece in a layout is an entry: its item, its role, its footprint on the room's plan (box), its frame (fr: the wall its back is
    to, u along that wall from its left end, t out from it), whether it's in the way (solid: not a rug or a space), whether it's a
    seat, and the room it needs (zones: rects every one of which must stay clear, and sides, `need` of which must). */
-const furnishMeet = (a, b) => a.x0 < b.x1 - FIT_E && b.x0 < a.x1 - FIT_E && a.z0 < b.z1 - FIT_E && b.z0 < a.z1 - FIT_E;
+// (y0, y1: from how high to how high, when a rectangle has them; one without is the floor's, up to HEADROOM)
+const furnishMeet = (a, b) => (a.y0 ?? 0) < (b.y1 ?? HEADROOM) - FIT_E && (b.y0 ?? 0) < (a.y1 ?? HEADROOM) - FIT_E && a.x0 < b.x1 - FIT_E && b.x0 < a.x1 - FIT_E && a.z0 < b.z1 - FIT_E && b.z0 < a.z1 - FIT_E;
 const furnishInside = (r, b) => b.x0 >= -r.w / 2 - FIT_E && b.x1 <= r.w / 2 + FIT_E && b.z0 >= -r.l / 2 - FIT_E && b.z1 <= r.l / 2 + FIT_E;
 const furnishBox = (it) => { const f = fp(it); return { x0: it.x - f.w / 2, x1: it.x + f.w / 2, z0: it.z - f.d / 2, z1: it.z + f.d / 2 }; };
 function furnishEntry(r, it, role, extra = {}) {
-  const box = furnishBox(it), wall = ROT_WALL[it.rot % 4], fr = { wall, ...toWall(r, wall, box) };
+  const up = itemUp(it, r), box = { ...furnishBox(it), y0: up, y1: up + it.p.h }, wall = ROT_WALL[it.rot % 4], fr = { wall, ...toWall(r, wall, box) };
   const solid = it.p.kind !== 'rug' && it.p.kind !== SPACE_KIND;
-  return { it, role, box, fr, solid, seat: FURNISH_SEATS.has(role), zones: solid ? furnishZones(r, role, it.p, fr) : null, ...extra };
+  return { it, role, box, fr, solid, seat: FURNISH_SEATS.has(role), zones: solid && !up ? furnishZones(r, role, it.p, fr) : null, ...extra };
 }
 function furnishZones(r, role, p, fr) {
   const c = clearFor(role, p) || {}, z = { all: [], sides: [], need: 0 };
@@ -215,7 +224,7 @@ function furnishOk(ctx, ents, c) {
   if (c.solid) {
     for (const f of ctx.fixed) if (furnishMeet(b, f)) return false;
     for (const e of ents) if (e.solid && furnishMeet(b, e.box)) return false;
-    for (const w of ctx.wins) if (furnishMeet(b, w.strip) && !mayFront(c.it.p, w.o)) return false;
+    for (const w of ctx.wins) if (furnishMeet({ ...b, y0: 0 }, w.strip) && !clearsWindow(c.it, ctx.r, w.o)) return false;
   }
   else if (c.it.p.kind === 'rug') { for (const f of ctx.fixed) if (furnishMeet(b, f)) return false; }      // a door would catch on it
   if (!c.zones && !c.solid) return true;
@@ -266,16 +275,17 @@ function reachCheck(r, solids, starts, targets) {
 /* A layout's ways: each piece that had its room must be reached, and every door, from the first; in a bedroom the window too (AD M
    2.25 a), which counts against a layout but doesn't rule it out: a desk under a window is the person's call. What couldn't be
    reached before anything new went in (ctx.skip) isn't the layout's doing. */
+const furnishStops = (e) => e.solid && !e.seat && e.box.y0 < HEADROOM - FIT_E;
 function furnishReach(ctx, ents) {
   const bed = ents.some(e => ['bed', 'cot', 'day-bed'].includes(e.role));
   const targets = [...ents.filter(e => e.guard && e.zones).map(e => ({ key: e.key, rects: [...e.zones.all, ...e.zones.sides] })), ...(bed ? furnishWinTargets(ctx, ents) : [])];
-  const miss = reachCheck(ctx.r, [...ents.filter(e => e.solid && !e.seat).map(e => e.box), ...ctx.heat], ctx.starts, targets).filter(k => !ctx.skip.has(k));
+  const miss = reachCheck(ctx.r, [...ents.filter(furnishStops).map(e => e.box), ...ctx.heat], ctx.starts, targets).filter(k => !ctx.skip.has(k));
   return { ok: !miss.some(k => !k.startsWith('win:')), win: miss.filter(k => k.startsWith('win:')), miss };
 }
 /* Where a window is reached from: the strip in front of it, or the front of anything lower than its sill standing there (mayFront
    let it): you reach over a chest to open the window above it. */
 function furnishWinTargets(ctx, ents) {
-  return ctx.wins.map((w, i) => ({ key: `win:${i}`, rects: [w.strip, ...ents.filter(e => e.solid && furnishMeet(e.box, w.strip) && mayFront(e.it.p, w.o)).map(e => {
+  return ctx.wins.map((w, i) => ({ key: `win:${i}`, rects: [w.strip, ...ents.filter(e => e.solid && !e.box.y0 && furnishMeet(e.box, w.strip) && mayFront(e.it.p, w.o)).map(e => {
     const v = toWall(ctx.r, w.o.wall, e.box);
     return fromWall(ctx.r, w.o.wall, v.u0, v.u1, v.t1, v.t1 + FURNISH_STEP);
   })] }));
@@ -469,7 +479,7 @@ function furnishRoom(h, r, pieces, pool, opts = {}) {
   const kept = [], removed = [];
   for (const it of r.items) {
     const role = it.p.kind === SPACE_KIND ? null : pieceRole(it.p);
-    if (it.locked || it.p.kind === SPACE_KIND || (keepAll && !asked.has(role))) kept.push(it); else removed.push(it);
+    if (it.locked || it.p.kind === SPACE_KIND || (keepAll && (!asked.has(role) || hangsAt(it.p)))) kept.push(it); else removed.push(it);
   }
   const base = furnishBase(ctx, kept);
   const olds = opts.inPlace && keepAll ? removed.map(it => furnishEntry(r, it, pieceRole(it.p) || it.p.kind)) : [];
@@ -522,7 +532,7 @@ function furnishRoom(h, r, pieces, pool, opts = {}) {
 function furnishBase(ctx, kept) {
   const r = ctx.r, base = kept.map(it => furnishEntry(r, it, pieceRole(it.p) || it.p.kind, { key: `i:${it.id}` }));
   for (const e of base) e.guard = furnishZonesOk(ctx, base, e);
-  ctx.skip = new Set(reachCheck(r, [...base.filter(e => e.solid && !e.seat).map(e => e.box), ...ctx.heat], ctx.starts,
+  ctx.skip = new Set(reachCheck(r, [...base.filter(furnishStops).map(e => e.box), ...ctx.heat], ctx.starts,
     [...base.filter(e => e.guard && e.zones).map(e => ({ key: e.key, rects: [...e.zones.all, ...e.zones.sides] })), ...furnishWinTargets(ctx, base)]));
   if (!base.some(e => ['bed', 'cot', 'day-bed'].includes(e.role))) for (const t of ctx.winTargets) ctx.skip.delete(t.key);
   return base;
@@ -615,7 +625,7 @@ function furnishWhy(ctx, items, sl, why) {
   if (!p) return out;
   const front = (clearFor(sl.role, p) || {}).front || 0;
   if (sl.rel || sl.role === 'rug') return { ...out, need: { w: p.w, d: p.d, h: p.h }, front };
-  const runs = sl.walls.flatMap(w => freeRuns(ctx.h, ctx.r, w, { items })).filter(x => x.dMax >= p.d + front - FIT_E && x.hMax >= p.h - FIT_E);
+  const runs = sl.walls.flatMap(w => freeRuns(ctx.h, ctx.r, w, { items, from: itemUp({ p }, ctx.r) })).filter(x => x.dMax >= p.d + front - FIT_E && x.hMax >= p.h - FIT_E);
   return { ...out, need: { w: p.w, d: p.d, h: p.h }, front, longest: runs.length ? Math.max(...runs.map(x => x.u1 - x.u0)) : null };
 }
 /* What the layout leaves the person to know: a double bed with only one side to get in by (AD M asks for both in the main bedroom),
@@ -813,7 +823,7 @@ function furnishTight(ctx, ents, c) {
 /* How far it's clear in front of an entry: to the first thing across its width (a chair doesn't count: it's moved), or the wall. */
 function furnishGap(ctx, ents, c) {
   const { wall, u0, u1, t1 } = c.fr, deep = wall === 'back' || wall === 'front' ? ctx.r.l : ctx.r.w;
-  const ts = [...ents.filter(e => e.solid && !e.seat).map(e => e.box), ...ctx.heat].map(b => toWall(ctx.r, wall, b)).filter(v => v.u0 < u1 - FIT_E && v.u1 > u0 + FIT_E && v.t0 >= t1 - FIT_E).map(v => v.t0);
+  const ts = [...ents.filter(furnishStops).map(e => e.box), ...ctx.heat].map(b => toWall(ctx.r, wall, b)).filter(v => v.u0 < u1 - FIT_E && v.u1 > u0 + FIT_E && v.t0 >= t1 - FIT_E).map(v => v.t0);
   return Math.max(0, Math.min(deep, ...ts) - t1);
 }
 /* One piece put in a room: lists, the products it may be, the best first, a list after another (the ones much like what was asked for,
@@ -973,7 +983,7 @@ function furnishNo(ctx, ents, sl, p, to) {
     if (e && ['beside', 'left', 'right'].includes(furnishBy(sl.role, e, to.side))) at = [['left', e.fr.u0 - 0.02], ['right', e.fr.u1 + 0.02]].filter(([k]) => !to.side || to.side === k).map(([, u]) => ({ wall: e.fr.wall, u }));
   }
   let best = null;
-  for (const f of at) for (const s of freeRuns(ctx.h, r, f.wall, { items })) {
+  for (const f of at) for (const s of freeRuns(ctx.h, r, f.wall, { items, from: itemUp({ p }, r) })) {
     if (f.u !== null && (f.u < s.u0 - FIT_E || f.u > s.u1 + FIT_E)) continue;
     const free = { w: s.u1 - s.u0, d: s.dMax, h: s.hMax }, over = { w: Math.max(0, p.w - free.w), d: Math.max(0, p.d - free.d), h: Math.max(0, p.h - free.h) }, miss = over.w + over.d + over.h;
     if (!best || miss < best.miss - 1e-9 || (Math.abs(miss - best.miss) < 1e-9 && free.w > best.free.w)) best = { free, over, miss, wall: f.wall };
@@ -982,7 +992,7 @@ function furnishNo(ctx, ents, sl, p, to) {
   // nothing free there, or room enough by the numbers: what the nearest place would stand on
   const c = furnishAims(ctx, ents, sl, p, to).sort((a, b) => a.cost - b.cost)[0];
   if (!c) return null;
-  const hit = (o) => (o.kind === 'window' && !isWay(o) ? c.solid && furnishMeet(c.box, fromWall(r, o.wall, o.off, o.off + o.w, 0, FURNISH_STEP)) && !mayFront(p, o) : furnishMeet(c.box, openingRect(r, o)));
+  const hit = (o) => (o.kind === 'window' && !isWay(o) ? c.solid && furnishMeet({ ...c.box, y0: 0 }, fromWall(r, o.wall, o.off, o.off + o.w, 0, FURNISH_STEP)) && !clearsWindow(c.it, r, o) : furnishMeet(c.box, openingRect(r, o)));
   const on = [...ents.filter(e => c.solid && e.solid && furnishMeet(c.box, e.box)).map(e => ({ on: 'piece', item: e.it })),
     ...[...new Set(roomOpenings(ctx.h, r).filter(hit).map(o => (isWay(o) ? 'door' : o.kind)))].map(k => ({ on: k }))];
   return on.length ? { on } : null;

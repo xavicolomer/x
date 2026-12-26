@@ -98,7 +98,7 @@ function spotOf(hit) {
   const r = f ? f.r : rooms.find(q => q.id === (hit.room || hit.floor)) || (studio.room && near(studio.room) ? studio.room : rooms.find(near));
   if (!r) return null;
   const x = clamp(hit.point.x - r.x, -r.w / 2, r.w / 2), z = clamp(hit.point.z - r.z, -r.l / 2, r.l / 2);
-  if (f && f.it.p.kind !== 'rug') return { room: r.id, x: clamp(x, f.it.x - fp(f.it).w / 2, f.it.x + fp(f.it).w / 2), z: clamp(z, f.it.z - fp(f.it).d / 2, f.it.z + fp(f.it).d / 2), y: f.it.p.kind === SPACE_KIND ? 0 : f.it.p.h, item: f.it.id };
+  if (f && f.it.p.kind !== 'rug') return { room: r.id, x: clamp(x, f.it.x - fp(f.it).w / 2, f.it.x + fp(f.it).w / 2), z: clamp(z, f.it.z - fp(f.it).d / 2, f.it.z + fp(f.it).d / 2), y: f.it.p.kind === SPACE_KIND ? 0 : itemUp(f.it, r) + f.it.p.h, item: f.it.id };
   const off = { back: z + r.l / 2, front: r.l / 2 - z, left: x + r.w / 2, right: r.w / 2 - x }, by = WALL_IDS.reduce((a, b) => (off[b] < off[a] ? b : a));
   const wall = hit.wall || (!f && !hit.floor && off[by] < 0.2 ? by : null);
   if (!wall) return { room: r.id, x, z, y: 0 };
@@ -185,8 +185,10 @@ function chatPlace(c, p, part) {
   if (!studio || studio.mode !== 'edit') return;
   const sp = c.space;
   if (sp && sp.item && findItem(sp.item)) { spacePut(p.ref, sp.item, p); return; }
+  if (sp && sp.hang && hangsAt(p)) { chatHang(sp, p); return; }
   const r = sp && sp.run && studio.home.rooms.find(x => x.id === sp.room);
   if (!r) { addProduct(p.ref, p); if (studio.room) toast('Added to the room. Drag it into place.'); return; }
+  if (hangsAt(p)) { const u = part || sp.run; chatHang({ room: r.id, wall: u.wall, u: (u.u0 + u.u1) / 2 }, p); return; }
   const run = part || sp.run, q = cleanProduct(p), mid = (run.u0 + run.u1) / 2, b = fromWall(r, run.wall, mid - q.w / 2, mid + q.w / 2, 0, q.d);
   const it = { id: newId('i'), x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, rot: ASK_BACKS.indexOf(run.wall), p: q };
   if (!studio.room || studio.room.id !== r.id) focusRoom(r.id);
@@ -194,6 +196,19 @@ function chatPlace(c, p, part) {
   ctx(r); r.items.push(it);
   syncItems(); selectItem(it.id); changed(false);
   toast('It’s in, against the wall. Undo takes it back.');
+}
+
+/* A drawn piece hung where it was asked for: on that wall, as near that place along it as there's free wall at its height (hangSpot). */
+function chatHang(sp, p) {
+  const h = studio.home, r = h.rooms.find(x => x.id === sp.room), q = cleanProduct(p), at = r && hangSpot(h, r, q, { wall: sp.wall, u: sp.u });
+  if (!r) { addProduct(p.ref, p); return; }
+  if (!at) { toast('There’s no free wall for it there any more. Move what’s in the way, or ask for a smaller one.'); return; }
+  const it = { id: newId('i'), x: at.x, z: at.z, rot: at.rot, p: q };
+  if (!studio.room || studio.room.id !== r.id) focusRoom(r.id);
+  track('add_to_room', { item_id: gaRef(p.ref), item_category: p.kind });
+  ctx(r); r.items.push(it);
+  syncItems(); selectItem(it.id); changed(false);
+  toast('It’s up. Drag it along the wall, or set its height in its panel. Undo takes it back.');
 }
 
 /* ---------- The cards: what each action made, drawn from Kobo's own data ---------- */
@@ -279,7 +294,7 @@ function chatHow(p) {
 function ChatDesign({ c }) {
   const p = c.piece, edit = studio && studio.mode === 'edit', facts = useMemo(() => designFacts(p, c.design), [c]);
   const errors = c.checks.filter(x => x.level === 'error'), warns = c.checks.filter(x => x.level === 'warn');
-  const here = c.space && ((c.space.item && findItem(c.space.item)) || c.space.run);
+  const here = c.space && ((c.space.item && findItem(c.space.item)) || c.space.run || c.space.hang);
   return (
     <ChatBox>
       <Box sx={{ maxWidth: 280 }}><DesignPreview p={p} /></Box>

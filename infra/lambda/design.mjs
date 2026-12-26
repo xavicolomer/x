@@ -238,6 +238,21 @@ const LOOK_SIZES = LOOK_FIRST.replace("\n  },\n  \"patch\": ...\n}\n", () => `
 When any of "sizes" is null, draw nothing and ask first: "patch": [], "ask_first": true, and a single question that covers all the sizes that are null. Its options are sizes that kind of piece usually comes in, shaped like the one in the picture (tall and narrow, if that's what it is), never the starting design's. For a place, ask how big the place is, with "options": [] and "default": "": only they can measure it.
 `);
 
+/* What a piece on the wall needs said, and only when the words or the design may be about one (WALL_SAID): everything else is asked
+   just as it was before Kobo hung anything. Sent with every piece, "leave its height out, Kobo has a usual one" taught the model to
+   guess the other sizes too (it asked for a missing size 6 times in 20 where it had asked 12), and "wall" among the bases, or only in
+   LOOK_FIRST, made it read pictures worse (the bench, 26 December 2026: 135, 134 and 140 of 177 right, where 149 were without it the
+   same hour). So a picture of a wall shelf with no such words is still drawn standing.
+   The plugs' own loads are in it (hwWall in src/hardware.js): Kobo counts the plugs. */
+const WALL_SAID = /wall|float|hang|hung|mount|above|over |pared|paret|flot|volad|colg|penj|susp|encima|sobre|damunt|mur\b|wand/i;
+export function wallText(parts) {
+  const plug = parts.find(p => p.kind === 'plug'), L = plug && plug.loads, kg = (k) => (L && typeof L[k] === 'number' ? L[k] : null);
+  return `ON THE WALL\n- "base" may also be {"type": "wall", "h": how high its underside is above the floor, 0.05 to 2.4}: it hangs on the wall, with nothing under it. Its size.h is then the piece's own height, not from the floor, and a hole's v is up from its own bottom. When a picture shows it, its "stands_on" is "wall", and its "/base" {"type": "wall"} with no h worked out.\n- "Floating", "wall-hung", "wall-mounted", "on the wall", "hangs", "over the desk", "above the sofa", "colgado", "flotante", "de pared", "penjat": base type "wall". Its h: what they say; for a shelf or a wall cupboard with no height said, leave h out of the patch, Kobo hangs it at its usual height; for a piece that usually stands (a bedside table, a TV unit, a desk, a chest), the height of its top when it stands less its own height (a bedside table's top is at about 0.5: one 0.25 high hangs at "h": 0.25). A piece that hangs never has legs, a lid, a light ("led") or a drawer deeper than its box; say in unsupported that Kobo can't light one or put a lid on it yet.
+- A floating shelf (one board to put things on, no fronts, nothing under it): base "wall", size.h 0.07 to 0.1 (its thickness), size.d 0.15 to 0.25, and one row, {"h": "1fr", "fill": "closed"}: Kobo makes it hollow and hides what holds it. Two or three floating shelves are as many pieces: draw one. A wall shelf with compartments, or a wall cupboard, is base "wall" with its rows ("open", "door", "drawer"), size.d 0.2 to 0.35, its top row never "closed".`
+    + (kg('concrete') ? `\n- What holds it: wall plugs that each hold ${kg('concrete')} kg in concrete, ${kg('brick')} kg in solid brick, ${kg('hollow')} kg in hollow brick and ${kg('plasterboard')} kg in plasterboard; a deep piece pulls several times its weight on them, so keep one that hangs shallow; Kobo counts them, places them and says what each wall takes` : '');
+}
+const WALL_TEXT = wallText(Array.isArray(hardware.parts) ? hardware.parts : []);
+
 /* The messages for one round: the rules, the boards and runners to choose from, the design now, the request, the answers to the
    questions the model asked first, and the errors of the last round if any. boards: at most 40 { ref, name, material, thick_mm, for }.
    answers: at most 3 { ask, answer } (the API has checked them). images: the person's pictures as data URLs (the API has checked
@@ -246,9 +261,11 @@ When any of "sizes" is null, draw nothing and ask first: "patch": [], "ask_first
 export function designPrompt({ text, spec, boards = [], errors = [], mode = 'change', images = [], answers = [], fit = {}, space = null, brief = '' }) {
   const list = boards.slice(0, 40).map(b => `- ${clip(b.ref, 140)}: ${clip(b.name, 80)} (${clip(b.material, 20)}, ${Number(b.thick_mm) || '?'} mm, for the ${b.for === 'back' ? 'back' : 'box'})`);
   const runners = RUNNER_KEYS.map(k => `- ${k}: ${RUNNER_WORDS[k]}`), hinges = HINGE_KEYS.map(k => `- ${k}: ${HINGE_WORDS[k]}`), numbers = fitText(readFit(fit));
+  const wall = (spec && spec.base && spec.base.type === 'wall') || WALL_SAID.test([text, brief, ...answers.map(a => a.answer)].join(' '));
   const system = `${RULES}\n\nRUNNERS\n${runners.join('\n')}\n\nHINGES\n${hinges.join('\n')}\n\nHARDWARE (what Kobo buys; it picks the part, you choose only the kind)\n${HARDWARE_TEXT}`
     + `\n\nTYPICAL SIZES (width × depth × height, from what IKEA España sells)\n${TYPICAL_TEXT}`
-    + `\n\nBOARDS\n${list.join('\n') || '- (only Kobo’s defaults: leave board.main and board.back null)'}`;
+    + `\n\nBOARDS\n${list.join('\n') || '- (only Kobo’s defaults: leave board.main and board.back null)'}`
+    + (wall ? `\n\n${WALL_TEXT}` : '');
   const user = [`${mode === 'new' ? 'A NEW PIECE, starting from this design' : 'THE DESIGN NOW'}:`, JSON.stringify(spec),
     // a new piece's design is Kobo's placeholder until the model's first patch: its numbers go with the fix rounds only
     ...(numbers && (mode !== 'new' || errors.length) ? ['', "KOBO'S NUMBERS for it:", numbers] : []),

@@ -147,7 +147,7 @@ test('the library: every part from its maker’s page, its numbers in metres and
   const pos = (v, hi) => v === null || v === undefined || (typeof v === 'number' && v > 0 && v <= hi);
   for (const p of lib.parts) {
     const who = `${p.id}`;
-    assert.match(p.id, /^[a-z]+-[\w.-]+$/, who); assert.ok(['runner', 'leg', 'castor', 'handle', 'knob', 'hinge', 'latch', 'stay', 'piano', 'led', 'lock', 'screw'].includes(p.kind), who);
+    assert.match(p.id, /^[a-z]+-[\w.-]+$/, who); assert.ok(['runner', 'leg', 'castor', 'handle', 'knob', 'hinge', 'latch', 'stay', 'piano', 'led', 'lock', 'screw', 'plug'].includes(p.kind), who);
     // a screw may be any maker's (the size a fitting's maker gives): then it has no numbers but its size
     if (p.kind !== 'screw') { assert.ok(p.maker && p.ref && p.name, who); assert.match(p.url, /^https:\/\//, who); }
     assert.match(p.checked, /^\d{4}-\d{2}-\d{2}$/, who);
@@ -169,6 +169,11 @@ test('the library: every part from its maker’s page, its numbers in metres and
         p[k].forEach((a, i) => assert.ok(a.length >= 2 && a.every((v, j) => v > 0 && v < p.lengths[i] && (!j || v > a[j - 1])), `${who}: ${k} ${p.lengths[i]}`));
       }
       if (p.cabinetHoles) assert.ok(['rail', 'side', 'bottom'].includes(p.screwLine.from) && pos(p.screwLine.at, 0.05) && p.screwBefore >= 0 && p.screwBefore < 0.02, `${who}: screw line`);
+    }
+    if (p.kind === 'plug') {
+      for (const k of ['dia', 'len', 'holeDia', 'holeDeep', 'grip', 'spacing']) assert.ok(p[k] && pos(p[k], 0.5), `${who}: ${k}`);
+      assert.deepEqual(Object.keys(p.loads), ['concrete', 'brick', 'hollow', 'plasterboard', 'aerated'], who);
+      assert.ok(Object.values(p.loads).every(v => v && pos(v, 200)), `${who}: loads`);
     }
     if (p.kind === 'lock') assert.ok(p.for.every(k => Object.hasOwn(RUNNERS, k) && RUNNERS[k].under) && p.screws.every(v => pos(v, 0.2)) && pos(p.back, 0.05), who);
     if (p.screws && p.kind === 'hinge') assert.ok(p.screws.length === 2 && p.screws.every(v => pos(v, 0.1)), `${who}: screws`);

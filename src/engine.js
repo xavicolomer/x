@@ -806,6 +806,28 @@ function clampIn(it, x, z) {
   const f = fp(it), lx = -W / 2 + f.w / 2, hx = W / 2 - f.w / 2, lz = -L / 2 + f.d / 2, hz = L / 2 - f.d / 2;
   return { x: lx > hx ? 0 : clamp(x, lx, hx), z: lz > hz ? 0 : clamp(z, lz, hz) };
 }
+/* How high a piece's underside is in room r: on the floor, or where one that hangs on the wall hangs (hangsAt, design.js), lower when
+   its top would go through the ceiling. */
+const itemUp = (it, r) => Math.max(0, Math.min(hangsAt(it.p), (r ? r.h : Infinity) - it.p.h));
+/* The turn that puts a hung piece's back to the wall nearest (x, z), where it's dragged: it stays on its wall until another is
+   clearly nearer, as a window does (planWallAt). */
+function hungTurn(it, r, x, z) {
+  const off = [z + r.l / 2, x + r.w / 2, r.l / 2 - z, r.w / 2 - x], now = it.rot % 4, best = off.reduce((a, v, i) => (v < off[a] ? i : a), 0);
+  return off[now] - off[best] < 0.15 ? now : best;
+}
+const HUNG_WALLS = ['back', 'left', 'front', 'right'];          // by a piece's turn: the wall its back is to (clampItem)
+/* A hung piece put with its middle u along wall wid, from that wall's left end: its turn and place. */
+function hungOn(it, r, wid, u) {
+  const f = frameOf(r, wid), at = f.o.clone().addScaledVector(uDirOf(f.rot), u), rot = HUNG_WALLS.indexOf(wid);
+  return { rot, ...clampItem(r, { ...it, rot, x: at.x, z: at.z }) };
+}
+/* Where a drag holds a hung piece: in 3D, on a wall standing in view, along it from the piece's middle (dragged over the walls you see,
+   as a window is); null in the plan or when its own wall is cut away, where it follows the pointer at its height instead. */
+function hungHold(it, r) {
+  const at = mode === 'plan' ? null : wallAt(r), wid = HUNG_WALLS[it.rot % 4]; if (!at || at.wid !== wid) return null;
+  const f = frameOf(r, wid);
+  return new THREE.Vector3(it.x, 0, it.z).sub(f.o).setY(0).dot(uDirOf(f.rot)) - at.u;
+}
 function snapWalls(it, x, z) {
   const S = 0.05, f = fp(it);
   if (x - f.w / 2 + W / 2 < S) x = -W / 2 + f.w / 2;
@@ -832,7 +854,7 @@ function buildItem(it, room) {
     if (meshes.get(it.id) !== g) return;
     disposeTree(g); g.clear(); g.add(fitModel(src, p));
   }).catch(() => {});
-  g.position.set(it.x, 0, it.z);
+  g.position.set(it.x, itemUp(it, room), it.z);
   g.rotation.y = it.rot * Math.PI / 2;
   v.items.add(g);
   meshes.set(it.id, g);
@@ -848,7 +870,7 @@ function syncItems() {
   for (const [id, g] of meshes) if (!ids.has(id)) { disposeTree(g); g.parent && g.parent.remove(g); meshes.delete(id); }
   syncLamps();
 }
-function placeItem(it) { const g = meshes.get(it.id); if (g) { g.position.set(it.x, 0, it.z); g.rotation.y = it.rot * Math.PI / 2; } }
+function placeItem(it) { const g = meshes.get(it.id); if (g) { g.position.set(it.x, itemUp(it, (findItem(it.id) || {}).r), it.z); g.rotation.y = it.rot * Math.PI / 2; } }
 
 /* ---------- Day and evening ---------- */
 /* A lamp's light (a placed lamp's `light`, cleanLight in app-data.js): its colour as a bulb's colour temperature, and how bright
@@ -918,7 +940,7 @@ function syncLamps() {
 const CAB_LED_CD = 3;                                    // a metre of strip's light in the room, set by eye as the lamps are
 function placeCabLight(sl, r, it) {
   const [x, y, z] = sl.userData.off, a = it.rot * Math.PI / 2, c = Math.cos(a), sn = Math.sin(a);
-  sl.position.set(r.x + it.x + x * c + z * sn, y, r.z + it.z - x * sn + z * c);
+  sl.position.set(r.x + it.x + x * c + z * sn, y + itemUp(it, r), r.z + it.z - x * sn + z * c);
   sl.target.position.copy(sl.position); sl.target.position.y -= 1;
 }
 function syncLampPositions() {
@@ -939,7 +961,7 @@ function showSelection() {
   if (!f || (focus && f.r.id !== focus)) { selBox.visible = false; return; }
   const it = f.it, d = fp(it);
   selBox.visible = true;
-  selBox.position.set(f.r.x + it.x, it.p.h / 2 + 0.005, f.r.z + it.z);
+  selBox.position.set(f.r.x + it.x, itemUp(it, f.r) + it.p.h / 2 + 0.005, f.r.z + it.z);
   selBox.scale.set(d.w + 0.02, Math.max(0.02, it.p.h + 0.01), d.d + 0.02);
 }
 function selectItem(id) { selId = id; showSelection(); engineHooks.onSelect(id); }
@@ -977,6 +999,25 @@ function aim(e) {
   cam.updateMatrixWorld();             // the camera may have moved (a fit, a glide) since the last frame was drawn
   ray.setFromCamera(ndc, cam);
 }
+/* A tap on the wall within a fingertip of a piece that hangs there means the piece: a floating shelf is a few pixels tall on a phone.
+   Its box on screen, at least FINGER across and down. */
+const FINGER = 36, hungV = new THREE.Vector3();
+function hungNear(roomId) {
+  const r = roomById(roomId), px = canvas.clientWidth / 2, py = canvas.clientHeight / 2;
+  let best = null, bestD = Infinity;
+  for (const it of r ? r.items : []) {
+    const g = meshes.get(it.id); if (!hangsAt(it.p) || !g || !shown(g)) continue;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    g.updateWorldMatrix(true, false);
+    for (const x of [-it.p.w / 2, it.p.w / 2]) for (const y of [0, it.p.h]) for (const z of [-it.p.d / 2, it.p.d / 2]) {
+      const v = hungV.set(x, y, z).applyMatrix4(g.matrixWorld).project(cam);
+      x0 = Math.min(x0, v.x * px); x1 = Math.max(x1, v.x * px); y0 = Math.min(y0, v.y * py); y1 = Math.max(y1, v.y * py);
+    }
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, dx = Math.abs(ndc.x * px - cx), dy = Math.abs(ndc.y * py - cy);
+    if (dx <= Math.max(x1 - x0, FINGER) / 2 && dy <= Math.max(y1 - y0, FINGER) / 2 && dx + dy < bestD) { best = it.id; bestD = dx + dy; }
+  }
+  return best;
+}
 const shown = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
 function pick() {
   for (const h of ray.intersectObjects([homeGroup], true)) {
@@ -987,7 +1028,7 @@ function pick() {
     if (o.userData.itemId) return { item: o.userData.itemId, point: h.point };
     if (o.userData.opId) return { op: o.userData.opId, room: o.userData.roomId, point: h.point };
     if (o.userData.frameId) return { frame: o.userData.frameId, room: o.userData.roomId, point: h.point };
-    if (o.userData.wallId) return { wall: o.userData.wallId, room: o.userData.roomId };
+    if (o.userData.wallId) { const near = hungNear(o.userData.roomId); return near ? { item: near, point: h.point } : { wall: o.userData.wallId, room: o.userData.roomId }; }
     return { floor: o.userData.floor, point: h.point };
   }
   return null;
@@ -1050,7 +1091,7 @@ function markSurfaces(list) {
     if (m.it) {
       const d = fp(m.it);
       mesh = new THREE.Mesh(new THREE.BoxGeometry(d.w + 0.02, m.it.p.h + 0.01, d.d + 0.02), markMat);
-      mesh.position.set(m.r.x + m.it.x, m.it.p.h / 2 + 0.005, m.r.z + m.it.z);
+      mesh.position.set(m.r.x + m.it.x, itemUp(m.it, m.r) + m.it.p.h / 2 + 0.005, m.r.z + m.it.z);
     } else {
       const len = m.wid === 'back' || m.wid === 'front' ? m.r.w : m.r.l;
       mesh = new THREE.Mesh(new THREE.PlaneGeometry(len, m.z1 - m.z0), markMat);
@@ -1128,7 +1169,7 @@ canvas.addEventListener('pointerdown', (e) => {
     if (!editable) return;
     const f = findItem(p.item);
     if (f.it.locked) { lockedTry = { what: 'piece', x: e.clientX, y: e.clientY }; return; }
-    drag = { id: p.item, pid: e.pointerId, ox: f.r.x + f.it.x - p.point.x, oz: f.r.z + f.it.z - p.point.z };
+    drag = { id: p.item, pid: e.pointerId, ox: f.r.x + f.it.x - p.point.x, oz: f.r.z + f.it.z - p.point.z, along: hangsAt(f.it.p) ? hungHold(f.it, f.r) : null };
     floorPlane.constant = -p.point.y;
   } else if ((p.op || p.frame) && editable && focus === p.room) {      // a window, door, radiator or moulding: it slides along the walls
     const kind = p.op ? 'op' : 'frame', r = roomById(p.room), t = r && wallThing(r, kind, p.op || p.frame);
@@ -1151,6 +1192,13 @@ canvas.addEventListener('pointermove', (e) => {
   if (lockedTry && Math.hypot(e.clientX - lockedTry.x, e.clientY - lockedTry.y) > 8) { engineHooks.onLocked(lockedTry.what); lockedTry = null; }
   if (drag && e.pointerId === drag.pid) {
     if (drag.kind) { dragThing(e); return; }
+    if (drag.id && drag.along !== null) {                          // a hung piece, over the walls in view
+      const f = findItem(drag.id), at = f && wallAt(f.r); if (!at) return;
+      const to = hungOn(f.it, f.r, at.wid, at.u + drag.along);
+      f.it.rot = to.rot; f.it.x = Math.round(to.x * 100) / 100; f.it.z = Math.round(to.z * 100) / 100;
+      drag.moved = true; placeItem(f.it); showSelection();
+      return;
+    }
     if (!ray.ray.intersectPlane(floorPlane, hit)) return;
     if (drag.room) {
       const r = roomById(drag.room), s = snapRoom(r, hit.x + drag.ox, hit.z + drag.oz);
@@ -1160,8 +1208,10 @@ canvas.addEventListener('pointermove', (e) => {
     }
     const f = findItem(drag.id); if (!f) return;
     ctx(f.r);
-    let c = clampIn(f.it, hit.x + drag.ox - f.r.x, hit.z + drag.oz - f.r.z);
-    c = snapWalls(f.it, c.x, c.z);
+    const px = hit.x + drag.ox - f.r.x, pz = hit.z + drag.oz - f.r.z;
+    let c;
+    if (hangsAt(f.it.p)) { f.it.rot = hungTurn(f.it, f.r, px, pz); c = clampItem(f.r, { ...f.it, x: px, z: pz }); }      // along the walls, and round a corner
+    else { c = clampIn(f.it, px, pz); c = snapWalls(f.it, c.x, c.z); }
     f.it.x = Math.round(c.x * 100) / 100; f.it.z = Math.round(c.z * 100) / 100;
     drag.moved = true;
     placeItem(f.it); showSelection(); syncLampPositions();

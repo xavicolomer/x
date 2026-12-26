@@ -1,7 +1,7 @@
 /* How close a design is to the right one, by what you see from the front: no browser and no model, plain numbers the tests check.
    A design is Kobo's (src/design.js): size, base, rows, pull. lib: that file's solveRows, layCells and doorLeaves. */
 const KINDS = { drawer: ['drawer', 'drawers'], door: ['door', 'doors'], open: ['open space', 'open spaces'], closed: ['closed front', 'closed fronts'] };
-const BASES = { legs: 'on legs', plinth: 'on a plinth', castors: 'on castors', none: 'straight on the floor' };
+const BASES = { legs: 'on legs', plinth: 'on a plinth', castors: 'on castors', none: 'straight on the floor', wall: 'on the wall' };
 const PULLS = { knob: 'knobs', handle: 'handles', none: 'no knobs or handles' };
 
 /* The front as rectangles, from 0 to 1 across and up: every drawer, every door's leaf, every open space and closed front, and the base.
@@ -42,7 +42,7 @@ export function score(got, want, lib, { skip = ['runners'] } = {}) {
   // heights that are out, once the counts are right: against the height of what's scored, one line for each kind and height
   if (facts.every(f => f.ok || !KINDS[f.what])) {
     // without a base to compare, both are measured on the body that was drawn: legs nobody asked about don't make a drawer too short
-    const H = body ? got.size.h - (got.base.type === 'none' ? 0 : got.base.h) : want.size.h, said = new Set();
+    const H = body ? got.size.h - (['none', 'wall'].includes(got.base.type) ? 0 : got.base.h) : want.size.h, said = new Set();
     for (const { i, j } of pair) {
       const a = A[i], b = B[j], g = (b.y1 - b.y0) * H, w = (a.y1 - a.y0) * H, line = `${capital(KINDS[a.kind] ? KINDS[a.kind][0] : 'base')} ${cm(g)} high, should be ${cm(w)}`;
       if (Math.abs(g - w) > Math.max(0.03, 0.15 * w) && !said.has(line)) { said.add(line); diffs.push(line); }

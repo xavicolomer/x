@@ -41,7 +41,10 @@ function hwRunner(s, t, tb) {
   const lens = part && Array.isArray(part.lengths) && part.lengths.length ? part.lengths : RUNNER_STEPS;
   const at_ = (list, i) => (part && Array.isArray(part[list]) ? part[list][i] : undefined);
   const need = (i) => (hwNum(at_('minInside', i)) !== null ? at_('minInside', i) : lens[i] + 0.005);
-  const room = s.size.d - tb - t, cap = hwNum(s.drawerLen) !== null ? s.drawerLen : Infinity;
+  // a piece hung on the wall has its hanging rail, a board thick, across the back of its top row: drawers there stop in front of it,
+  // and all its drawers are made alike
+  const rail = s.base && s.base.type === 'wall' && s.rows[0] && s.rows[0].fill === 'drawer' ? t : 0;
+  const room = s.size.d - tb - rail - t, cap = hwNum(s.drawerLen) !== null ? s.drawerLen : Infinity;
   let at = -1;
   lens.forEach((L, i) => { if (need(i) <= room + 1e-9 && L <= cap + 1e-9 && (at < 0 || L > lens[at])) at = i; });
   const shortest = lens.reduce((a, L, i) => (L < lens[a] ? i : a), 0), i = at < 0 ? shortest : at, len = lens[i];
@@ -49,7 +52,7 @@ function hwRunner(s, t, tb) {
   // where it's screwed at this length (null where the sheet doesn't say): the points from the front (hwRunnerHoles)
   const pts = (list) => { const a = at_(list, i); return Array.isArray(a) && a.length && a.every(v => hwNum(v) !== null) ? a : null; };
   const line = part && part.screwLine && hwNum(part.screwLine.at) !== null ? part.screwLine : null, cab = pts('cabinetHoles');
-  return { key, part, len, ok: at >= 0, gap: part && hwNum(part.gap) !== null ? part.gap : R.gap, railH: part ? hwNum(part.railH) : null,
+  return { key, part, len, rail, ok: at >= 0, gap: part && hwNum(part.gap) !== null ? part.gap : R.gap, railH: part ? hwNum(part.railH) : null,
     reach: t + len, behind: room - len, box, need: need(i), shortest: lens[shortest], shortestNeed: need(shortest),
     ref: (part && (at_('refs', i) || part.ref)) || null, url: (part && (at_('urls', i) || part.url)) || null, amazon: (part && at_('amazon', i)) || null,
     sides: part && Array.isArray(part.sides) ? part.sides : null,
@@ -231,6 +234,7 @@ function pieceKg(s, ctx) {
   const drawers = rows.filter(r => r.fill === 'drawer').length, rowH = (body - 2 * t) / Math.max(1, n);
   const doorRows = rows.filter(r => r.fill === 'door'), loose = doorRows.reduce((a, r) => a + (r.shelves || 0), 0), closed = rows.filter(r => r.fill === 'closed').length;
   let main = 2 * (body - t) * sd + w * d + (w - 2 * t) * sd + divs * (w - 2 * t) * (sd - 0.01);
+  if (s.base.type === 'wall' && !isShelfBox(s)) main += (w - 2 * t) * WALL_RAIL;           // its hanging rail (a batten stays on the wall)
   if (s.base.type === 'plinth') main += 2 * w * baseH + 2 * (d - 0.03 - 2 * t) * baseH;
   // a drawer: its front, two sides and a front and back of the box, each about its row's height less 4 cm, and its bottom
   main += drawers * ((w - 2 * t) * rowH + 2 * (rowH - 0.04) * (sd - 0.02) + 2 * (w - 4 * t) * (rowH - 0.04));
@@ -291,6 +295,46 @@ function drawerHolds(oh, w, t, tb, hr, material, perL) {
   const litres = Math.max(0, bw - 2 * t) * Math.max(0, bd - 2 * t) * Math.max(0, bh - tb) * 1000;
   const box = ((w - 2 * t) * oh + 2 * bd * bh + 2 * (bw - 2 * t) * bh) * t * (BOARD_KG_M3[material] || 650) + bw * bd * tb * (BOARD_KG_M3.hardboard || 900);
   return { litres, kg: litres * perL + box };
+}
+/* ---------- Hung on the wall (a design's base `wall`) ----------
+   One plug and one screw for every wall-hung piece (hardware.json, kind plug: fischer's DuoPower 8 × 40, and the 6 × 70 mm screw
+   fischer makes for it), through the hanging rail and the back into the wall. The loads are the maker's own, for one plug in each kind
+   of wall; docs/CATALOG.md, "Hung on the wall", has the sources and the sum. */
+/* The walls the plug's maker gives a load for, strongest first, in words. */
+const WALL_KINDS = { concrete: 'concrete', brick: 'solid brick', hollow: 'hollow brick', plasterboard: 'plasterboard', aerated: 'aerated concrete' };
+/* What a wall-hung piece is fixed with: the plug, the screw, how thick a board (or a board and a back) the screw goes through and
+   still reaches as far into the wall as the plug needs (most), and the hole in the wall for a screw through `thru` metres of wood:
+   its bit and how deep, past the screw's tip, to the next half centimetre. null when the library has none. */
+function hwWall(thru = 0.021) {
+  const plug = hwParts('plug')[0] || null, screw = hwScrew('screws70');
+  if (!plug || !screw || !plug.loads || [plug.holeDia, plug.holeDeep, plug.grip, plug.spacing, plug.len].some(v => hwNum(v) === null)) return null;
+  const tip = screw.len - thru;
+  return { plug, screw, most: Math.round((screw.len - plug.grip) * 10000) / 10000, dia: plug.holeDia, deep: Math.max(plug.holeDeep, Math.ceil(tip * 200 - 1e-9) / 200) };
+}
+/* Where the plugs go along a rail len long: WALL_END in from each end and evenly between, n of them. */
+const WALL_END = 0.05;
+const wallSpots = (len, n) => { const e = Math.min(WALL_END, len / 4); return Array.from({ length: n }, (_, i) => Math.round((e + (len - 2 * e) * i / (n - 1)) * 10000) / 10000); };
+/* What pulls on a wall-hung piece's plugs (s: a design; ctx: designCtx's; rail: wallRail's, design.js), with useKey (LOAD_USES) on its
+   shelves and top and in its drawers; left out, books on what's a shelf and clothes in the drawers, as the checks take them.
+   own: what it weighs empty; goods: what goes in it; n: how many plugs, the fewest that hold it in hollow brick, at least two, never
+   closer than the plug's spacing allows (count: how many of them count, one when two have to stand closer than that); each: the pull
+   on each, in kg: the weight straight down and, as it hangs out from the wall, a pull straight out at the top that the bottom's back
+   edge pushes against (its middle, half its depth out, over the plugs' height above that edge), shared evenly. takes(kind): what may
+   go in it, in kg, for one kind of wall. */
+function wallPull(s, ctx, rail, useKey = null) {
+  const hw = hwWall(); if (!hw || !rail) return null;
+  const { t, tb } = ctx, lay = solveRows(s, t), iw = s.size.w - 2 * t, shelves = LOAD_USES[useKey] || LOAD_USES.books, inDrawers = LOAD_USES[useKey] || LOAD_USES.clothes;
+  const own = pieceKg(s, ctx), hr = s.rows.some(r => r.fill === 'drawer') ? hwRunner(s, t, tb) : null;
+  const goodsOf = (sh, dr) => sh.perM * s.size.w + lay.rows.reduce((a, r) => a + (r.fill === 'drawer' ? drawerHolds(Math.max(r.h, 0.05), s.size.w, t, tb, hr, ctx.material, dr.perL).litres * dr.perL
+    : r.fill === 'open' || r.fill === 'door' ? sh.perM * iw * (1 + (r.shelves || 0)) : 0), 0);
+  const lean = Math.hypot(1, (s.size.d / 2) / rail.up), most = Math.max(2, Math.floor((rail.len - 2 * WALL_END) / hw.plug.spacing + 1e-9) + 1);
+  const counts = (n) => (n === 2 && rail.len - 2 * Math.min(WALL_END, rail.len / 4) < hw.plug.spacing - 1e-9 ? 1 : n);
+  // how many: from what the checks take it to hold, whatever the Load look is asked about, so the guide's holes never move
+  const full = own + goodsOf(LOAD_USES.books, LOAD_USES.clothes);
+  let n = 2;
+  while (n < most && carryVerdict(full * lean / counts(n), hw.plug.loads.hollow) === 'over') n++;
+  const goods = goodsOf(shelves, inDrawers), count = counts(n);
+  return { own, goods, n, count, lean, each: (own + goods) * lean / count, loads: hw.plug.loads, takes: (kind) => Math.max(0, hw.plug.loads[kind] * count / lean - own) };
 }
 /* A design's castors set by Kobo: base.h becomes the height of the castors that carry it (the model never sets it). */
 function settleCastors(s, ctx) {

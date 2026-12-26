@@ -204,6 +204,8 @@ function styleValues(p, i, nowId) {
 function productMake(m) {
   const spec = m && typeof m === 'object' ? cleanLayout(m.spec) : null;
   if (!spec) return null;
+  // how a shop's product is hung is its maker's to say: Kobo only hangs the pieces it makes
+  if (spec.base.type === 'wall') spec.base = { type: 'none', h: 0 };
   return { spec, ...(hasKey(RUNNERS, m.runners) ? { runners: m.runners } : {}), ...(hasKey(HINGES, m.hinges) ? { hinges: m.hinges } : {}) };
 }
 /* How the products of catalogues Kobo copied in (IKEA's) open, set by an admin from a product's 3D view (settings/structures): a

@@ -104,6 +104,12 @@ function propsSetSize(it, room, k, v) {
   const c = clampItem(room, it); it.x = c.x; it.z = c.z;
   buildItem(it); syncLamps(); showSelection(); changed(false);
 }
+/* How high a piece that hangs on the wall hangs: its underside above the floor. */
+function propsSetUp(it, room, v) {
+  if (it.locked || !hangsAt(it.p) || !(v >= 0 && v <= room.h - it.p.h + 1e-6)) return;
+  it.p.make.spec.base.h = Math.round(v * 1000) / 1000;
+  placeItem(it); syncLampPositions(); showSelection(); changed(false);
+}
 /* A placed product as another of its variants (catalog.js, withVariant): its name, price, link, colour and surface change, so the room
    draws it so and Shopping buys that article; where it stands and how it's turned stay, and so does its size (every variant is it). */
 function propsSetVariant(it, room, product, id) {
@@ -222,6 +228,7 @@ function PropsPiece({ it, room }) {
               <LenField label="Depth" value={p.d} onChange={(v) => propsSetSize(it, room, 'd', v)} min={0.01} max={8} ga="pw" />
               <LenField label="Height" value={p.h} onChange={(v) => propsSetSize(it, room, 'h', v)} min={0.01} max={8} ga="pw" />
             </Stack>
+            {hangsAt(p) > 0 && <LenField label="Height above the floor" value={itemUp(it, room)} onChange={(v) => propsSetUp(it, room, v)} min={0.05} max={Math.max(0.05, Math.min(WALL_MOST, room.h - p.h))} ga="pr:up" />}
             <Stack direction="row" role="group" aria-label="Colour" sx={{ flexWrap: 'wrap', gap: 2, alignItems: 'center', pt: 1 }}>
               {PRESETS.map(([n, c]) => (
                 <Tooltip key={c} title={n}>

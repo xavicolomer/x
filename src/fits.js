@@ -139,25 +139,27 @@ const isWay = (o) => o.kind === 'door' || (o.kind === 'window' && !(o.y > 0.05))
 
 /* What's in the way on the floor plan, as rectangles in the room's own coordinates (x across its width, z along its length, 0 in
    the middle): the furniture (not rugs, not other spaces), each way through's swing (as deep as it is wide), its own and the
-   neighbours' through its walls, and each radiator. it: an item to leave out (the one being placed); h: the home. */
+   neighbours' through its walls, and each radiator, each from how high (y0, y1): a piece that hangs on the wall leaves the floor
+   under it free. it: an item to leave out (the one being placed); h: the home. */
 function spaceBlockers(r, it, h) { return blockersOf(h, r, r.items, it); }
 function blockersOf(h, r, items, skip) {
   const out = [];
   for (const o of items || r.items) {
     if (o === skip || o.p.kind === 'rug' || o.p.kind === SPACE_KIND) continue;
     const f = fp(o);
-    out.push({ x0: o.x - f.w / 2, x1: o.x + f.w / 2, z0: o.z - f.d / 2, z1: o.z + f.d / 2 });
+    const up = itemUp(o, r);
+    out.push({ x0: o.x - f.w / 2, x1: o.x + f.w / 2, z0: o.z - f.d / 2, z1: o.z + f.d / 2, y0: up, y1: up + o.p.h });
   }
   for (const o of roomOpenings(h, r)) if (o.kind !== 'window' || isWay(o)) out.push(openingRect(r, o));
   return out;
 }
-/* A door's swing, or a radiator, as a rectangle on the room's plan. */
+/* A door's swing, or a radiator, as a rectangle on the room's plan, from the floor to its top. */
 function openingRect(r, o) {
-  const W = r.w / 2, L = r.l / 2, deep = isWay(o) ? o.w : RADIATOR_DEPTH, [a, b] = alongWall(r, o);
-  if (o.wall === 'back') return { x0: a, x1: b, z0: -L, z1: -L + deep };
-  if (o.wall === 'front') return { x0: a, x1: b, z0: L - deep, z1: L };
-  if (o.wall === 'left') return { x0: -W, x1: -W + deep, z0: a, z1: b };
-  return { x0: W - deep, x1: W, z0: a, z1: b };
+  const W = r.w / 2, L = r.l / 2, deep = isWay(o) ? o.w : RADIATOR_DEPTH, [a, b] = alongWall(r, o), y = { y0: 0, y1: (o.y || 0) + o.h };
+  if (o.wall === 'back') return { x0: a, x1: b, z0: -L, z1: -L + deep, ...y };
+  if (o.wall === 'front') return { x0: a, x1: b, z0: L - deep, z1: L, ...y };
+  if (o.wall === 'left') return { x0: -W, x1: -W + deep, z0: a, z1: b, ...y };
+  return { x0: W - deep, x1: W, z0: a, z1: b, ...y };
 }
 /* Where an opening is along its wall, low end first: in x for the back and front walls, in z for the left and right ones. Its off is
    measured from the left as you face the wall from inside the room. */
@@ -169,11 +171,11 @@ function alongWall(r, o) {
   return [-L + o.off, -L + o.off + o.w];
 }
 /* The empty box around a space, on the plan: first across the narrower way (the gap between the bed and the wall), then along it, up
-   to whatever is in the way, then as high as the room, or a window's sill when the space stands against a wall under one. null when
+   to whatever is in the way, then as high as the room, what hangs over it, or a window's sill when the space stands against a wall under one. null when
    the space sits on furniture or in a door's way. Returns its middle, size (in the space's own width and depth) and whether a sill
    capped it. Plain numbers in and out: no 3D. h: the home, for the neighbours' doors through its walls. */
 function gapAround(r, it, h) {
-  const W = r.w / 2, L = r.l / 2, E = 0.002, T = 0.01, obs = spaceBlockers(r, it, h);
+  const W = r.w / 2, L = r.l / 2, E = 0.002, T = 0.01, all = spaceBlockers(r, it, h), obs = all.filter(o => !(o.y0 > 0));
   const [fw, fd] = it.rot % 2 ? [it.p.d, it.p.w] : [it.p.w, it.p.d];
   const b = { x0: it.x - fw / 2, x1: it.x + fw / 2, z0: it.z - fd / 2, z1: it.z + fd / 2 };
   const reach = (ax) => {                // the free stretch along ax, for the box's band across it
@@ -194,6 +196,7 @@ function gapAround(r, it, h) {
   if (!ro) return null;
   set(other, ro);
   let top = r.h, sill = false;
+  for (const o of all) if (o.y0 > 0 && o.x0 < b.x1 - E && o.x1 > b.x0 + E && o.z0 < b.z1 - E && o.z1 > b.z0 + E) top = Math.min(top, o.y0);
   for (const o of roomOpenings(h, r)) {
     if (o.kind !== 'window' || !(o.y > 0.05)) continue;
     const touches = o.wall === 'back' ? b.z0 <= -L + T : o.wall === 'front' ? b.z1 >= L - T : o.wall === 'left' ? b.x0 <= -W + T : b.x1 >= W - T;
@@ -260,21 +263,24 @@ function fromWall(r, wid, u0, u1, t0, t1) {
    in front of it, or the opposite wall), hMax high. A box is listed only if it can't grow left or right without getting shallower
    or lower, so a wall with a window has one box under the sill and one each side of it to the ceiling, and one with a door near
    the corner a shallow box there beside a deep one. Narrower than 5 cm (snapWalls' distance) isn't free. opts.items: the pieces to
-   count (default the room's); opts.skip: one to leave out. Plain numbers in and out. */
-const RUN_MIN = 0.05;
+   count (default the room's); opts.skip: one to leave out. Plain numbers in and out.
+   opts.from: how high up it starts, for a piece that hangs on the wall: what ends below that isn't in the way, and hMax is what's
+   free above it. What hangs over a box is its top, as a sill is, when it starts within RUN_OVER of the wall; further out it's
+   counted as in front of it. */
+const RUN_MIN = 0.05, RUN_OVER = 0.6;
 function freeRuns(h, r, wid, opts = {}) {
-  const len = frameLen(r, wid), deep = wid === 'back' || wid === 'front' ? r.l : r.w, E = 0.001;
-  const obs = blockersOf(h, r, opts.items || r.items, opts.skip).map(b => toWall(r, wid, b)).filter(b => b.u1 > E && b.u0 < len - E && b.t1 > E && b.t0 < deep);
-  const sills = roomOpenings(h, r).filter(o => o.wall === wid && o.kind === 'window' && o.y > 0.05);
+  const len = frameLen(r, wid), deep = wid === 'back' || wid === 'front' ? r.l : r.w, E = 0.001, from = opts.from || 0;
+  const obs = blockersOf(h, r, opts.items || r.items, opts.skip).filter(b => b.y1 > from + E).map(b => ({ ...toWall(r, wid, b), y0: b.y0 })).filter(b => b.u1 > E && b.u0 < len - E && b.t1 > E && b.t0 < deep);
+  const sills = roomOpenings(h, r).filter(o => o.wall === wid && o.kind === 'window' && o.y > 0.05 && o.y + o.h > from + E);
   const cuts = [0, len, ...obs.flatMap(b => [b.u0, b.u1]), ...sills.flatMap(o => [o.off, o.off + o.w])]
     .map(v => Math.min(len, Math.max(0, v))).sort((a, b) => a - b).filter((v, i, a) => i === 0 || v - a[i - 1] > E);
   const cells = [];
   for (let i = 0; i + 1 < cuts.length; i++) {
     const a = cuts[i], b = cuts[i + 1], m = (a + b) / 2;
     let d = deep, top = r.h;
-    for (const o of obs) if (o.u0 < m && m < o.u1) d = Math.min(d, Math.max(0, o.t0));
-    for (const o of sills) if (o.off < m && m < o.off + o.w) top = Math.min(top, o.y);
-    cells.push({ a, b, d: d < RUN_MIN ? 0 : d, h: top });
+    for (const o of obs) if (o.u0 < m && m < o.u1) { if (o.y0 > from + E && o.t0 < RUN_OVER) top = Math.min(top, o.y0); else d = Math.min(d, Math.max(0, o.t0)); }
+    for (const o of sills) if (o.off < m && m < o.off + o.w) { if (o.y > from + E) top = Math.min(top, o.y); else d = 0; }
+    cells.push({ a, b, d: d < RUN_MIN || top - from < RUN_MIN ? 0 : d, h: top - from });
   }
   const out = [];
   for (let i = 0; i < cells.length; i++) {
@@ -290,6 +296,27 @@ function freeRuns(h, r, wid, opts = {}) {
   }
   return out;
 }
+/* Where a piece that hangs on the wall can go in room r, at the height it hangs: the place nearest the one asked for, as an item's
+   { x, z, rot, wall, u0 }, or null when no wall has room for it at that height. to: { wall, u } (along it, the piece's middle there),
+   either left out: any wall, its middle. skip: an item to leave out (the piece itself, moved). */
+function hangSpot(h, r, p, to = {}, skip = null) {
+  let best = null;
+  for (const wall of to.wall ? [to.wall] : WALL_IDS) {
+    const from = itemUp({ p }, r), len = frameLen(r, wall), want = to.u === undefined ? len / 2 : to.u;
+    for (const s of freeRuns(h, r, wall, { from, skip })) {
+      if (s.u1 - s.u0 < p.w - FIT_E || s.dMax < p.d - FIT_E || s.hMax < p.h - FIT_E) continue;
+      const u = Math.min(s.u1 - p.w / 2, Math.max(s.u0 + p.w / 2, want)), off = Math.abs(u - want);
+      if (!best || off < best.off - 1e-6) best = { wall, u0: u - p.w / 2, off };
+    }
+  }
+  if (!best) return null;
+  const b = fromWall(r, best.wall, best.u0, best.u0 + p.w, 0, p.d);
+  return { x: mmRound((b.x0 + b.x1) / 2), z: mmRound((b.z0 + b.z1) / 2), rot: ROT_WALL.indexOf(best.wall), wall: best.wall, u0: best.u0 };
+}
+/* How high a piece h high hangs over what stands there, `over` high (0: nothing): Kobo's usual height (WALL_UP, lower for a tall one, as designBase), or WALL_OVER above it
+   when it's taller, and never through the ceiling. */
+const WALL_OVER = 0.3;
+const hangOver = (r, over, h) => Math.max(0, Math.min(Math.max(over ? over + WALL_OVER : 0, Math.min(WALL_UP, WALL_TOP - h)), r.h - h));
 /* A free box as a rectangle on the room's plan, as deep as d (no more than it has). */
 const runRect = (r, run, d) => fromWall(r, run.wall, run.u0, run.u1, 0, Math.min(d ?? run.dMax, run.dMax));
 

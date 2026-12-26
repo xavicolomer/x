@@ -121,6 +121,8 @@ export function helpers(L) {
     unmoved: (was, h, name) => { const a = H.pieces(was, name), b = H.pieces(h, name); return a.length === b.length && a.every(i => b.some(j => j.id === i.id && j.p.ref === i.p.ref && H.near(j.x, i.x) && H.near(j.z, i.z))); },
     // what the message changed the colour or material of, as they are in the home now
     restyled: (r, h) => r.cards.filter(c => c.kind === 'restyle').flatMap(c => c.rows.map(x => h.rooms.flatMap(q => q.items).find(i => i.id === x.item))).filter(Boolean),
+    // how high a drawn piece hangs on the wall, 0 for one that stands
+    hung: (c) => (c && c.piece ? get('hangsAt')(c.piece) : 0),
     // room's: the room itself, the one there wasn't before, whether it measures this (either way round), the openings in its walls (its
     // neighbours' too), whether it's next to another, a wall between, whether a door leads from it to that one, how many windows look
     // into another room, and whether all of its pieces are inside it, none on another (a rug lies under them)

@@ -84,7 +84,7 @@ function askSpot(h, spot) {
   const x = clamp(spot.x, -r.w / 2, r.w / 2), z = clamp(spot.z, -r.l / 2, r.l / 2), wall = WALL_IDS.includes(spot.wall) ? spot.wall : null;
   const there = wall ? [] : r.items.filter(it => it.p.kind !== 'rug' && (it.id === spot.item || furnishOff(furnishBox(it), x, z) < 0.001)), on = there.filter(it => it.p.kind !== SPACE_KIND);
   const it = on.find(i => i.id === spot.item) || on[0], space = there.find(i => i.p.kind === SPACE_KIND);
-  return { r, x, z, wall, item: it ? it.id : null, space: space ? space.id : null };
+  return { r, x, z, wall, item: it ? it.id : null, space: space ? space.id : null, ...(wall && isFinite(spot.y) ? { up: clamp(spot.y, 0, r.h) } : {}) };
 }
 /* The one name of a shop's series in their words ("KALLAX", "billy") that no piece in the home has; null when there's none, or several. */
 function askSeries(ctx) {
@@ -159,7 +159,7 @@ function homeFacts(h, { room = null, selected = null, shown = [], spot = null, d
       const size = { w: askLen(p.w), d: askLen(p.d), h: askLen(p.h) }, wall = on ? { against: `${R}/${on.wall}`, at: [askLen(on.u0), askLen(on.u1)] } : {};
       if (p.kind === SPACE_KIND) { spaces.push({ id, ...size, ...wall }); continue; }
       const role = pieceRole(p);
-      pieces.push({ id, name: p.name, kind: p.kind, ...(role && role !== p.kind ? { role } : {}), ...size, ...wall, ...pieceFacts(p),
+      pieces.push({ id, name: p.name, kind: p.kind, ...(role && role !== p.kind ? { role } : {}), ...size, ...wall, ...hungFacts(h, r, it, on), ...pieceFacts(p),
         ...(typeof p.price === 'number' ? { price: p.price } : {}), ...(p.shop ? { shop: p.shop } : {}), ...(it.locked ? { locked: true } : {}) });
     }
     const holds = (s) => s.u1 - s.u0 >= small.side - 1e-6 && s.dMax >= small.side - 1e-6 && s.hMax >= small.h - 1e-6;
@@ -181,7 +181,7 @@ function homeFacts(h, { room = null, selected = null, shown = [], spot = null, d
   if (at) {
     const R = rid.get(at.r.id), near = (at.wall ? [at.wall] : WALL_IDS).map(wall => ({ wall, v: toWall(at.r, wall, { x0: at.x, x1: at.x, z0: at.z, z1: at.z }) })).sort((a, b) => a.v.t0 - b.v.t0)[0];
     const u = askLen(near.v.u0), out = at.wall ? 0 : askLen(near.v.t0), free = (rooms.find(x => x.id === R).free || []).filter(s => s.wall === `${R}/${near.wall}` && s.at[0] <= u && u <= s.at[1] && out <= s.d).sort((a, b) => b.w - a.w)[0];
-    here = { room: R, on: at.wall ? 'wall' : 'floor', wall: `${R}/${near.wall}`, at: u, out, ...(at.item ? { piece: short.get('i:' + at.item) } : {}), ...(at.space ? { space: short.get('i:' + at.space) } : {}), ...(free ? { stretch: free.id } : {}) };
+    here = { room: R, on: at.wall ? 'wall' : 'floor', wall: `${R}/${near.wall}`, at: u, out, ...(at.up !== undefined ? { up: askLen(at.up) } : {}), ...(at.item ? { piece: short.get('i:' + at.item) } : {}), ...(at.space ? { space: short.get('i:' + at.space) } : {}), ...(free ? { stretch: free.id } : {}) };
   }
   // its looks (decorate makes more, up to MAX_LOOKS): how many, and with more than one their names and the one open
   const looks = h.looks ? { n: h.looks.length, max: MAX_LOOKS, names: h.looks.map(l => l.name), open: (h.looks.find(l => l.id === h.look) || h.looks[0]).name } : { n: 1, max: MAX_LOOKS };
@@ -201,6 +201,18 @@ function homeFacts(h, { room = null, selected = null, shown = [], spot = null, d
   return { facts, ids };
 }
 
+/* Where a piece is on the wall: how high its underside hangs (up), or, for one standing against a wall, the free wall over it where a
+   piece could hang (above: how long that stretch is and how high, from hangOver's height). */
+function hungFacts(h, r, it, on) {
+  if (hangsAt(it.p)) return { up: askLen(itemUp(it, r)) };
+  if (!on || it.p.kind === 'rug' || it.p.h > 1.6) return {};
+  const s = hangRun(h, r, on.wall, (on.u0 + on.u1) / 2, hangOver(r, it.p.h, 0));
+  return s ? { above: { w: askLen(s.u1 - s.u0), h: askLen(s.hMax) } } : {};
+}
+/* The least free wall worth drawing a piece to hang on it for: less, and it goes on another. */
+const HANG_LEAST = 0.3;
+/* The free stretch of a wall from a height up (freeRuns) that a point along it, u, is in: the longest; null when it's taken there. */
+const hangRun = (h, r, wall, u, from) => freeRuns(h, r, wall, { from }).filter(s => s.u0 <= u + 1e-6 && u <= s.u1 + 1e-6).sort((a, b) => (b.u1 - b.u0) - (a.u1 - a.u0) || b.hMax - a.hMax)[0] || null;
 /* A piece's colour, by its family, as the room shows it (its work's, when it has some), and what's been done to it. */
 function pieceFacts(p) {
   const hex = pieceColour(p), work = pieceWork(p);
@@ -298,6 +310,9 @@ function askHeard(words) {
 const ASK_SIDED = /\b(left|right|izquierd|derech|esquerr|dret)/, ASK_GAP = /\b(space|gap|alcove|niche|recess|nook|between|under|fits?|fitting|inside|corner|hole|most|max|than|hueco|espacio|nicho|entre|debajo|bajo|quepa|cabe|caber|rincon|esquina|mas de|maximo|como mucho|forat|espai|raco|sota|capiga|hi cap)/;
 
 /* Words that name a place for a piece to be made (a wall, a room, beside something): with none, it's made to its own sizes. */
+/* Words for a piece that hangs on the wall, and words that say which wall (or that point at one). */
+const ASK_HANGS = /(\b(float|hang|hung|wall ?-?(mount|hung|shel|cup|cab|unit)|on (the|a) wall|above|over the|flotant|colg|penj|de pared|de paret|encima de|sobre (el|la|los|las)|damunt))/;
+const ASK_WHICH = /\b((back|left|right|front|window|door|that|this|other|opposite|end|same)( hand)? (side )?wall|wall (with|by|opposite|behind|facing)|by the|near the|beside|next to|opposite|facing|between|here|there|(esa|esta|aquesta|aquella|otra|altra|misma) pare[dt]|pare[dt] (del?|que|izquierd[ao]|derech[ao]|esquerr[ae]|dreta?)|aqui|ahi|alli|alla|junto|al lado|al costat|cerca|enfrente|davant|entre)\b/;
 const ASK_PLACE = /\b(wall|room|here|there|spot|place|window|door|beside|next|behind|front|bed|sofa|hall|kitchen|pared|habitacion|cuarto|dormitorio|salon|cocina|pasillo|aqui|ahi|alli|ventana|puerta|junto|lado|detras|delante|cama|paret|dormitori|sala|cuina|passadis|aqui|alla|finestra|costat|darrere|davant|llit)/;
 /* A wall's end named by the wall it meets ("near the back"), as left or right of it as you face it from inside. */
 const ASK_ENDS = { left: { front: 'left', back: 'right' }, right: { back: 'left', front: 'right' } };
@@ -330,6 +345,25 @@ function askClean(raw, ctx) {
   // a role's sizes as they said them; of a bed's width they didn't, only whether it's a single or a double
   const owned = (o, role) => { const d = dims(o), w = d && d.w, out = theirs(d); return role === 'bed' && w && !(out && out.w) ? { ...out, sleeps: w < 1.35 ? 1 : 2 } : out; };
   const told = !!(ctx.answers && ctx.answers.length), endOf = (v, w) => (w && ASK_ENDS[w] && ASK_ENDS[w][v]) || v;
+  // where a piece hangs on a wall: over a piece that stands against one, or on a wall, at a place along it, and how high when they said
+  // (or picked it: the spot's own height)
+  // a wall the AI picked itself is no place: any wall of the room with room for it will do (no wall); one for a piece that stands isn't
+  // on the wall at all; and how far along it goes counts only when they said it, or picked the spot
+  const hungOn = (sp, over, on) => {
+    const words = ctx.said === undefined ? null : `${ctx.said}\n${searchText(typeof raw.what === 'string' ? raw.what : '')}`, r = askRoom(ctx.h, (over || on).room);
+    if (words !== null && !over && !ASK_HANGS.test(words)) return drop();
+    const it = over && r.items.find(i => i.id === over.item), w = it ? againstWall(r, it) : null;
+    if (it && (!w || it.p.kind === SPACE_KIND)) return drop();
+    const len = (v, hi) => { const m = numIn(v, 0, top); return m === undefined ? undefined : askMetres(m) <= hi ? askMetres(m) : drop(); }, spot = ctx.spot && ctx.spot.wall ? ctx.spot : null;
+    let up = len(sp.up, WALL_MOST);
+    if (up !== undefined && ctx.heard && !ctx.heard(up) && !(spot && Math.abs(spot.up - up) < 0.006)) { up = undefined; drop(); }
+    const named = !!w || words === null || ASK_WHICH.test(ctx.said) || (!!spot && spot.r.id === r.id && spot.wall === on.wall);
+    if (!named) return { hang: true, room: r.id, ...(up !== undefined ? { up } : {}) };
+    const wall = w ? w.wall : on.wall;
+    let u = w ? (w.u0 + w.u1) / 2 : len(sp.at, frameLen(r, wall));
+    if (!w && u !== undefined && ctx.heard && !ctx.heard(u) && !(spot && spot.wall === wall)) { u = undefined; drop(); }
+    return { hang: true, room: r.id, wall, ...(u !== undefined ? { u } : {}), ...(it ? { over: it.id } : {}), ...(up !== undefined ? { up } : {}) };
+  };
   // where it goes: a free stretch (with its parts) or one of its parts, a space the person marked, or sizes they gave
   const spaceOf = (sp) => {
     if (!sp || typeof sp !== 'object') return given(sp) ? drop() : undefined;
@@ -338,6 +372,8 @@ function askClean(raw, ctx) {
       const s = ref(sp.item, 'item'), r = s && ctx.h.rooms.find(x => x.id === s.room), it = r && r.items.find(i => i.id === s.item);
       return it && it.p.kind === SPACE_KIND ? { id: s.id, room: s.room, item: s.item } : s ? drop() : undefined;
     }
+    const over = ref(sp.over, 'item'), on = ref(sp.wall, 'wall');
+    if (over || on) return hungOn(sp, over, on);
     const d = dims(sp);
     return d ? { dims: d } : drop();
   };
@@ -417,7 +453,7 @@ function askClean(raw, ctx) {
         const room = R && typeof R === 'object' ? ref(R.room, 'room') : drop();
         if (!room) continue;
         if (rooms.some(x => x.room === room.room)) { drop(); continue; }
-        const pieces = furnishClean(R.pieces, room.room, { given, drop, ref, numIn, oneOf });
+        const pieces = furnishClean(R.pieces, room.room, { given, drop, ref, numIn, oneOf, said: ctx.said });
         if (!pieces.length) { drop(); continue; }
         rooms.push({ room: room.room, keep: oneOf(R.keep, ['all', 'none']) || 'all', pieces });
       }
@@ -534,6 +570,7 @@ function askClean(raw, ctx) {
     a.shop = text(raw.shop, 40); a.mattress = numIn(raw.mattress, 40, 250); a.sort = oneOf(raw.sort, ['fills', 'price']);
     const n = numIn(raw.n, 1, 6); a.n = n !== undefined ? Math.round(n) : undefined;
     a.space = spaceOf(raw.space);
+    if (a.space && a.space.hang) { a.space = undefined; drop(); }                 // the catalogue's pieces stand on the floor
     if (!a.role && !a.kind && !a.words && !a.space) return fail('Say what to look for: a role, a kind, words or a space');
   }
   for (const k of Object.keys(a)) if (a[k] === undefined) delete a[k];
@@ -552,6 +589,9 @@ function furnishClean(list, room, c) {
     if (!role && c.given(P.kind)) role = roleOfKind(c.oneOf(P.kind, Object.keys(KINDS)));
     if (!role) { if (c.given(P.role) || c.given(P.kind)) return; c.drop(); return; }
     const pc = { role, size: c.oneOf(P.size, FURNISH_SIZES), colour: c.oneOf(P.colour, PAINT_FAMILIES.map(f => f[0])), maxPrice: c.numIn(P.maxPrice, 1, 100000) };
+    // "medium" is the model's own unless they said it: no class at all then, so a budget may take any size
+    // (with it, "for under €400" came to €443)
+    if (pc.size === 'medium' && c.said !== undefined && !/\b(medium|mid|middling|median|mitja)/.test(c.said)) { delete pc.size; c.drop(); }
     const n = c.numIn(P.count, 1, 6); if (n !== undefined) pc.count = Math.round(n);
     if (c.given(P.sleeps)) { if (role === 'bed') { const v = c.numIn(P.sleeps, 1, 2); if (v !== undefined) pc.sleeps = Math.round(v); } else c.drop(); }
     if (typeof P.wall === 'string' && P.wall.includes('/')) { const w = c.ref(P.wall, 'wall'); if (w && w.room === room) pc.wall = w.wall; else if (w) c.drop(); }
@@ -758,6 +798,21 @@ function askSpace(ctx, sp) {
       : `${WALL_NAMES[s.wall]}, ${r.name}: ${L(space.w)} of free wall, clear ${L(space.d)} out from it and ${L(space.h)} up`;
     short = `the free stretch of the ${WALL_NAMES[s.wall].toLowerCase()} in ${r.name}`;
     limit = { w: space.w, d: space.d, h: space.h };
+  } else if (sp && sp.hang) {
+    // on any wall of the room: nothing to measure until it's drawn
+    if (!sp.wall) return { space: null, spaceSaid: '', runs: null, short: '', limit: null, from: sp.up !== undefined ? sp.up : hangOver(askRoom(ctx.h, sp.room), 0, 0) };
+    // on the wall: from the height it hangs at (theirs, else hangOver's), the free stretch there, up to the ceiling or what hangs above
+    const r = askRoom(ctx.h, sp.room), it = sp.over && r.items.find(i => i.id === sp.over), wall = `${WALL_NAMES[sp.wall].toLowerCase()} in ${r.name}`;
+    const from = sp.up !== undefined ? sp.up : hangOver(r, it ? it.p.h : 0, 0), at = sp.u;
+    const all = freeRuns(ctx.h, r, sp.wall, { from }).sort((a, b) => (b.u1 - b.u0) - (a.u1 - a.u0)), s = at === undefined ? all[0] : hangRun(ctx.h, r, sp.wall, at, from);
+    short = it ? `the wall over ${it.p.name}` : `the ${wall}`;
+    if (!s) return { space: null, spaceSaid: '', runs: null, short, limit: null, taken: { short, from } };
+    // hardly any wall free there, and nothing it must go over: on another wall of the room, and the reply says so
+    if (!it && s.u1 - s.u0 < HANG_LEAST) return { space: null, spaceSaid: '', runs: null, short: '', limit: null, from, narrow: `Only ${L(s.u1 - s.u0)} of ${short} is free at that height, so it goes on another wall` };
+    space = { w: s.u1 - s.u0, d: s.dMax, h: s.hMax, wall: true };
+    spaceSaid = `${short}: ${L(space.w)} of free wall from ${L(from)} up`;
+    limit = { w: space.w, d: space.d, h: space.h };
+    return { space, spaceSaid, runs, short, limit: designLimit(limit), from };
   } else if (sp && sp.item) {
     const r = askRoom(ctx.h, sp.room), it = r.items.find(i => i.id === sp.item);
     space = { w: it.p.w, d: it.p.d, h: it.p.h, wall: false };
@@ -815,13 +870,17 @@ async function askFind(ctx, a) {
 async function askDesign(ctx, a) {
   const draft = a.change ? ctx.draft : null, got = askSpace(ctx, a.space);
   // a change keeps the draft's space unless the words name another
-  const limit = a.space ? got.limit : draft ? draft.limit : null, where = a.space || (draft && draft.space) || null, short = a.space ? got.short : draft ? draft.short : '';
+  const limit = a.space ? got.limit : draft ? draft.limit : null, where = (got.narrow ? { hang: true, room: a.space.room } : a.space) || (draft && draft.space) || null, short = a.space ? got.short : draft ? draft.short : '';
   const most = ctx.most();
   if (most < 1) return { results: { act: 'design', error: 'no rounds left' }, card: null, said: 'That needs a message of its own: ask me again to draw it.' };
-  const base = cleanProduct(allProducts().find(p => p.ref === DESIGN_START));
+  if (got.taken) return { results: { act: 'design', error: `no free wall there: something is on ${got.short} from ${uLen(got.taken.from, 'in')} up` }, card: null,
+    said: `There’s no free wall there: something is already on ${got.short} from ${uLen(got.taken.from, 'in')} up.` };
+  const base = cleanProduct(allProducts().find(p => p.ref === DESIGN_START)), hang = a.space && a.space.hang ? (got.narrow ? { hang: true, room: a.space.room, ...(a.space.up !== undefined ? { up: a.space.up } : {}) } : a.space) : null;
+  // one for the wall starts there, so the model has only its size and what's in it to choose
+  const from = draft ? draft.design : pieceDesign(base), start = hang ? cleanDesign({ ...from, base: { type: 'wall', h: got.from } }) : from;
   let r;
   try {
-    r = await designAsk(ctx.text, draft ? draft.design : pieceDesign(base), { mode: draft ? 'change' : 'new', ask: ctx.ask, limit, brief: a.brief || '', most,
+    r = await designAsk(ctx.text, start, { mode: draft ? 'change' : 'new', ask: ctx.ask, limit, brief: a.brief || '', most,
       answers: ctx.answers, step: (w) => ctx.step(w === 'fixing' ? 'fixing' : 'drafting') });
   } catch (e) {
     return { results: { act: 'design', error: 'lost' }, card: null, said: 'I couldn’t draw it just now. Ask me again in a moment.', failed: true };
@@ -831,14 +890,19 @@ async function askDesign(ctx, a) {
     // rare (the brief says to draw at once): the line asks, and the next message answers with the words
     return { results: { act: 'design', asks: qs }, card: null, credits: r.credits, said: `Before I draw it, tell me in your next message: ${qs.join(' ')}` };
   }
-  const name = r.name || (draft && draft.name) || base.name, piece = designToPiece({ ...base, name }, r.design), { w, d, h } = r.design.size;
+  // how high it hangs is Kobo's to set when it's over something, or theirs; else as the draft has it (a bedside table's hangs low)
+  if (hang && (hang.over || hang.up !== undefined) && r.design.base.type === 'wall') {
+    const room = askRoom(ctx.h, hang.room), it = hang.over && room.items.find(i => i.id === hang.over);
+    r.design.base.h = Math.round((hang.up !== undefined ? Math.min(hang.up, Math.max(0, room.h - r.design.size.h)) : hangOver(room, it ? it.p.h : 0, r.design.size.h)) * 1000) / 1000;
+  }
+  const name = r.name || (draft && draft.name) || base.name, piece = designToPiece({ ...base, name }, r.design), { w, d, h } = r.design.size, up = hangsAt(piece);
   const errors = r.checks.filter(c => c.level === 'error');
   const card = { kind: 'design', design: r.design, name, piece, limit, space: where, short, checks: r.checks, assumptions: r.assumptions, unsupported: r.unsupported,
     skipped: r.skipped, fixLost: r.fixLost };
   const said = errors.length
     ? `Here’s a draft of ${name}, ${uDims(w, d, h)}, but it doesn’t pass my checks yet: ${errors[0].msg} Tell me what to change.`
-    : `Here’s a draft: ${name}, ${uDims(w, d, h)}${short ? `, for ${short}` : ''}.`;
-  return { results: { act: 'design', name, size: uDims(w, d, h), errors: errors.map(c => c.msg) }, card, said, credits: r.credits };
+    : `Here’s a draft: ${name}, ${uDims(w, d, h)}${short ? `, for ${short}` : ''}${up ? `. It hangs ${uLen(up, 'in')} above the floor` : ''}.${got.narrow ? ` ${got.narrow}.` : ''}`;
+  return { results: { act: 'design', name, size: uDims(w, d, h), ...(up ? { hangs: `${uLen(up, 'in')} above the floor` } : {}), errors: errors.map(c => c.msg) }, card, said, credits: r.credits };
 }
 /* ---------- Decorate ----------
    A look the model describes, made from Kobo's own catalogue: each colour becomes the nearest wall paint (never a line sold for

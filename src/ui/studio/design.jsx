@@ -19,7 +19,11 @@ function describeDialog(target = null, done = null, space = null) {
 function designApply(it, room, design) {
   if (it.locked) return;
   ctx(room);
+  const stood = !hangsAt(it.p), on = againstWall(room, it);
   it.p = designToPiece(it.p, design);
+  // one that stood and now hangs: to the free wall nearest where it was
+  const up = stood && hangsAt(it.p) && hangSpot(studio.home, room, it.p, on ? { wall: on.wall, u: (on.u0 + on.u1) / 2 } : {}, it);
+  if (up) Object.assign(it, { x: up.x, z: up.z, rot: up.rot });
   const c = clampItem(room, it); it.x = c.x; it.z = c.z;
   buildItem(it); syncLamps(); showSelection(); changed(false);
 }
@@ -45,15 +49,15 @@ function designFacts(p, s) {
     const n = doorLeaves(s, r, c.t).length;
     return r.opens === 'down' ? 'flap' : r.opens === 'fold' ? (n > 2 ? 'folding doors' : 'folding door') : n > 1 ? 'doors' : 'door';
   };
-  const base = { none: () => 'On the floor', plinth: () => `A plinth, ${uLen(s.base.h, 'in')}`,
+  const base = { none: () => 'On the floor', wall: () => `On the wall, its underside ${uLen(s.base.h, 'in')} above the floor`, plinth: () => `A plinth, ${uLen(s.base.h, 'in')}`,
     // bought parts to the millimetre, as How it's made lists them ("7.5 cm", not "8 cm")
     legs: () => { const l = hwLeg(s.base.h); return `Legs, ${uLen(l.h, 'cut')}${ref(l.part)}`; },
     castors: () => { const k = hwCastorAt(s.base.h); return `Castors, ${uLen(s.base.h, 'cut')}${ref(k.plain)}`; } }[s.base.type];
   return [
     ['Size', uDims(s.size.w, s.size.d, s.size.h)],
-    ['From the top', rows.map(r => `${fill(r)}${r.led ? ', lit' : ''} ${uLen(r.h, 'in')}`).join(', ')],
+    !isShelfBox(s) && ['From the top', rows.map(r => `${fill(r)}${r.led ? ', lit' : ''} ${uLen(r.h, 'in')}`).join(', ')],
     ['Base', base()],
-    ['Boards', [main && main.name, back && back.name].filter(Boolean).join(' and ')],
+    ['Boards', [main && main.name, !isShelfBox(s) && back && back.name].filter(Boolean).join(' and ')],
     drawers && ['Runners', `${RUNNERS[s.runners].chip}, ${uLen(run.len, 'in')}${ref(run.part, run.ref)}`],
     hg && ['Hinges', `${HINGES[hg.key].chip}, ${hg.angle}°${ref(hg.part)}`],
     fo && ['Centre hinges', `${fo.angle}°${ref(fo.part)}`],

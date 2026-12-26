@@ -12,6 +12,7 @@ class V3 {
   clone() { return new V3(this.x, this.y, this.z); }
   add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; }
   sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; }
+  addScaledVector(v, k) { this.x += v.x * k; this.y += v.y * k; this.z += v.z * k; return this; }
   dot(v) { return this.x * v.x + this.y * v.y + this.z * v.z; }
 }
 class M4 { constructor() { return loose(this); } }

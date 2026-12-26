@@ -363,6 +363,8 @@ function asmFit() {
 /* Go to a step (0 is All): the pieces glide to e, or, by default, apart (in All, at least partly, or as far as the kit asks). */
 function asmGoStep(s, e) {
   const st = asmState; if (!st) return;
+  const opens = (k) => (k && st.kit.steps[k - 1].opens) || [];          // open on a step that works behind them, shut again after it
+  asmPlay(opens(st.step), 0); asmPlay(opens(s), 1);
   st.step = s; st.setStep(s);
   asmTo(e ?? (s ? 1 : Math.max(st.e, st.kit.apart || 0.6)));
 }
@@ -1611,10 +1613,20 @@ function AsmLoadCard({ loads, onUse, phone }) {
         </Stack>
       )) : (
         <Stack direction="row" spacing={1.5} sx={{ alignItems: 'flex-start' }}>
-          {dot('ok', '5px')}<Typography variant="body2" sx={{ m: 0 }}>All of it carries {use.name.toLowerCase()} fine.</Typography>
+          {dot('ok', '5px')}<Typography variant="body2" sx={{ m: 0 }}>{loads.walls ? 'Its boards carry' : 'All of it carries'} {use.name.toLowerCase()} fine.</Typography>
         </Stack>
       )}
       {bad.length > shown.length && <Typography variant="caption" color="text.secondary">and {bad.length - shown.length} more in amber or red on the model</Typography>}
+      {loads.walls && (
+        <Box>
+          <Typography variant="body2" sx={{ m: 0 }}>{`On the wall: what it holds, by what the wall is made of${loads.walls[0].goods ? `. Full, it’s about ${loads.walls[0].goods} kg` : ''}`}</Typography>
+          <Stack direction="row" component="ul" sx={{ flexWrap: 'wrap', columnGap: 3, rowGap: 0.5, m: 0, mt: 1, p: 0, listStyle: 'none' }}>
+            {loads.walls.map(w => (
+              <Stack key={w.kind} component="li" direction="row" spacing={1} sx={{ alignItems: 'center' }}>{dot(w.verdict)}<Typography variant="caption">{w.name}: {w.kg < 1 ? 'no' : <Num>{w.kg} kg</Num>}</Typography></Stack>
+            ))}
+          </Stack>
+        </Box>
+      )}
       <Stack direction="row" sx={{ flexWrap: 'wrap', columnGap: 3, rowGap: 0.5, alignItems: 'center' }}>
         {['ok', 'watch', 'over'].map(v => <Stack key={v} direction="row" spacing={1} sx={{ alignItems: 'center' }}>{dot(v)}<Typography variant="caption">{ASM_LOAD_SAYS[v]}</Typography></Stack>)}
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>{dot('unknown')}<Typography variant="caption">Not checked</Typography></Stack>

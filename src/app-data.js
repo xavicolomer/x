@@ -799,7 +799,10 @@ function roomOps(r, list, gone = [], others = []) {
 function clampItem(r, it) {
   const f = it.rot % 2 ? { w: it.p.d, d: it.p.w } : { w: it.p.w, d: it.p.d };
   const lx = -r.w / 2 + f.w / 2, hx = r.w / 2 - f.w / 2, lz = -r.l / 2 + f.d / 2, hz = r.l / 2 - f.d / 2;
-  return { x: lx > hx ? 0 : clamp(it.x, lx, hx), z: lz > hz ? 0 : clamp(it.z, lz, hz) };
+  const at = { x: lx > hx ? 0 : clamp(it.x, lx, hx), z: lz > hz ? 0 : clamp(it.z, lz, hz) };
+  // one that hangs on the wall has its back to it: the wall its turn names (back, left, front, right)
+  if (hangsAt(it.p)) { const k = it.rot % 4; if (k % 2) at.x = k === 1 ? lx : hx; else at.z = k ? hz : lz; }
+  return at;
 }
 /* A layout file downloaded from the earlier single-room planner, or one of its own room files (app 'nido-room': FROM_NIDO). */
 function fromPlannerFile(text) {

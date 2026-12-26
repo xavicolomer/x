@@ -112,7 +112,7 @@ test('one piece where they point, like what they name or in place of another, me
   await right('chip-room-lamp', add({ role: 'lamp' }), drew);
   await wrong('chip-room-lamp', 1, /roleOf/, find({ role: 'lamp' }), say('These are the floor lamps.'));
   await right('add-like-here', add({ like: 'BILLY', at: 'spot' }), drew);
-  assert.deepEqual([sent[0].facts.spot, sent[1].facts.spot.stretch], [{ room: 'r2', on: 'wall', wall: 'r2/right', at: 340, out: 0, stretch: 's40' }, undefined], 'the place picked goes with the words, and is taken once it’s in');
+  assert.deepEqual([sent[0].facts.spot, sent[1].facts.spot.stretch], [{ room: 'r2', on: 'wall', wall: 'r2/right', at: 340, out: 0, up: 100, stretch: 's40' }, undefined], 'the place picked goes with the words, and is taken once it’s in');
   await right('add-like-here', add({ role: 'bookcase', words: 'BILLY' }), drew);                                                           // the place picked, though the model didn’t say so
   await right('add-like-here', add({ role: 'bookcase', words: 'KALLAX', at: 'spot' }), drew);                                                // the one they named goes in, whatever the model sent
   await wrong('add-like-here', 1, /against/, add({ like: 'BILLY', at: 'r2/front' }), drew);
@@ -234,7 +234,7 @@ test('a round that’s lost is a message that got no answer, and the chat goes o
   const x = await had('builder'); assert.deepEqual([x.right, x.turns[0].failed, x.turns[0].error], [false, ['(no answer)'], 'the stand-in has nothing left to say']);
 });
 test('every case can be asked: its room is in its home, and each message has something to check', () => {
-  assert.deepEqual([cases.length, cases.filter(c => c.turns).length, cases.filter(c => c.held).length], [153, 37, 9]);
+  assert.deepEqual([cases.length, cases.filter(c => c.turns).length, cases.filter(c => c.held).length], [170, 38, 9]);
   assert.equal(new Set(cases.map(c => c.id)).size, cases.length);
   for (const c of cases) for (const t of c.turns || [c]) { assert.ok(t.text && t.text.length <= 600, c.id); assert.ok(t.leave ? t.asks === true : t.expect.length > 0, `${c.id}: ${t.text}`); for (const e of [...(t.expect || []), ...(t.untrue || [])]) assert.doesNotThrow(() => new Function(`return (${e});`), `${c.id}: ${e}`); }
 });
