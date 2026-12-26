@@ -323,10 +323,10 @@ test('designPrompt: without boards the model is told to keep Kobo’s defaults',
 test('chatLlm: posts an OpenAI-style request with thinking off, and a slow answer is a timeout', async () => {
   const real = globalThis.fetch, calls = [];
   try {
-    globalThis.fetch = async (url, init) => { calls.push({ url, init }); return { ok: true, json: async () => ({ model: 'deepseek-flash-0', choices: [{ message: { content: '{"patch":[]}' } }] }) }; };
+    globalThis.fetch = async (url, init) => { calls.push({ url, init }); return { ok: true, json: async () => ({ model: 'deepseek-flash-0', usage: { prompt_tokens: 9, prompt_cache_hit_tokens: 4, completion_tokens: 2 }, choices: [{ message: { content: '{"patch":[]}' } }] }) }; };
     const llm = chatLlm({ key: async () => 'k-1', model: 'deepseek-flash' });
     const out = await llm([{ role: 'user', content: 'hi' }]);
-    assert.deepEqual(out, { text: '{"patch":[]}', model: 'deepseek-flash-0' });
+    assert.deepEqual(out, { text: '{"patch":[]}', model: 'deepseek-flash-0', tokens: { in: 9, cached: 4, out: 2 } });
     assert.equal(calls[0].url, 'https://api.deepseek.com/chat/completions');
     assert.equal(calls[0].init.headers.authorization, 'Bearer k-1');
     const body = JSON.parse(calls[0].init.body);

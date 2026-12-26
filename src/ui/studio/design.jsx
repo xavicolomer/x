@@ -91,9 +91,10 @@ const CREDIT_KINDS = { allowance: 'This month’s free credits', spend: 'Describ
 const creditKind = (x) => (x.kind === 'spend' && x.what === 'ask' ? 'Ask Kobo' : CREDIT_KINDS[x.kind] || 'Credits');
 function creditsDialog() { if (designOn()) showDialog(({ close }) => <CreditsDialog close={close} />); }
 
-/* Under Send: what's left, and when there's none, when more come. Admins have no wallet, so nothing shows. */
+/* Under Send: what's left, and when there's none, when more come. Admins have no wallet and no limit. */
 function CreditsLine({ wallet, note = 'A Send uses one; answering Kobo’s questions and fixing what didn’t fit are free.' }) {
-  if (!wallet || wallet.unlimited || wallet.free === undefined) return null;
+  if (wallet && wallet.unlimited) return <Typography variant="body2" color="text.secondary">Unlimited credits: you’re one of Kobo’s admins.</Typography>;
+  if (!wallet || wallet.free === undefined) return null;
   const bought = wallet.bought > 0 ? `, and ${wallet.bought} bought` : '';
   return (
     <Typography variant="body2" color={creditsOut(wallet) ? 'error' : 'text.secondary'}>
@@ -144,16 +145,26 @@ function CreditsDialog({ close }) {
 const DESIGN_PICS = 3;                          // a message's pictures (api.mjs: DESIGN_PICTURES)
 /* A picture as the API takes it: at most 1024 px on its longest side, a JPEG under about 500 KB. Drawing it on a canvas and encoding
    it again also leaves its location and the rest of its EXIF behind. Throws when the browser can't read the file. */
-async function designPicture(file) {
+async function designPicture(file, side = 1024, most = 680 * 1024) {
   const bmp = await createImageBitmap(file);
-  const k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+  const k = Math.min(1, side / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
   const g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
   if (bmp.close) bmp.close();
-  for (const q of [0.82, 0.7, 0.55]) { const url = c.toDataURL('image/jpeg', q); if (url.length <= 680 * 1024) return url; }
+  for (const q of [0.82, 0.7, 0.55]) { const url = c.toDataURL('image/jpeg', q); if (url.length <= most) return url; }
   throw new Error('too big');
 }
+/* What a message came to, kept with it (runtime-aws.js, chats): the reply, the piece with the checks it failed, and a picture of what
+   Kobo drew (shot: a promise of one, as a blob; a picture that can't be made is left out). Never waited for, and never said when it fails. */
+const chatMade = (o, shot = null) => {
+  if (!S.cloud.design.chats) return;
+  S.cloud.design.chats.made(async () => {
+    let picture; try { const b = shot && await shot(); if (b) picture = await designPicture(b, 720, 150 * 1024); } catch (e) { /* kept without it */ }
+    return { ...o, ...(picture ? { picture } : {}) };
+  }).catch(() => {});
+};
+const designShot = (piece) => async () => (await fetch(await productPreview(piece, '3q'))).blob();
 
 function DesignPictures({ pics, setPics, busy }) {
   if (!pics.length) return null;
@@ -256,6 +267,7 @@ function DescribeDialog({ target, close, done, space = null }) {
       const r = await designAsk(t, from, { mode, images, answers, ask, step, limit: fit && fit.limit });
       track('design', { mode, rounds: r.rounds, ok: !r.checks.some(c => c.level === 'error'), pictures: images.length, asked: r.askFirst ? 1 : 0, answered: answers.length ? 1 : 0 });
       credit(r.credits);
+      if (!r.askFirst) { const nm = r.name || (res && res.name) || base.name; chatMade({ name: nm, design: r.design, checks: r.checks.filter(c => c.level === 'error').map(c => c.msg) }, designShot(designToPiece({ ...base, name: nm }, r.design))); }
       if (gone.current) return;
       setText('');
       if (r.askFirst) {                 // pictures wait with the questions: the answer sends them again
@@ -348,7 +360,7 @@ function DescribeDialog({ target, close, done, space = null }) {
       {working}
       <Typography variant="body2" color="text.secondary">
         An AI service reads what you write and the pictures you add (without their location), with the piece’s sizes and boards; never
-        your name or your homes. Kobo keeps no pictures, and works out every part, cut and hole itself. <Link href="privacy.html" target="_blank" rel="noopener" data-ga="design-privacy">Privacy ↗</Link>
+        your name or your homes. Kobo keeps what you write and what it makes of it, to put right what it gets wrong, but not your pictures; after 90 days the link to your account is deleted. It works out every part, cut and hole itself. <Link href="privacy.html" target="_blank" rel="noopener" data-ga="design-privacy">Privacy ↗</Link>
       </Typography>
     </KoboDialog>
   );

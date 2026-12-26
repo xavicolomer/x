@@ -105,7 +105,14 @@ function AppHeader({ route }) {
 /* Signed in: your avatar, opening your menu. Signed out on the web: Sign in. Offline or on claude.ai: where your homes are kept. */
 function Account() {
   useKobo();
-  const [anchor, setAnchor] = useState(null);
+  const [anchor, setAnchor] = useState(null), [wallet, setWallet] = useState(null);
+  const open = !!anchor;
+  useEffect(() => {                                 // asked for each time the menu opens: a message may have used one since
+    if (!open || !S.uid || !designOn()) return undefined;
+    let gone = false;
+    S.cloud.design.wallet().then(w => { if (!gone) setWallet(w); }).catch(() => { if (!gone) setWallet(null); });
+    return () => { gone = true; };
+  }, [open, S.uid]);
   if (!S.connected) return null;
   if (S.cloud && !S.uid) return <Button variant="contained" size="small" onClick={() => S.cloud.signIn()} data-ga="sign-in">Sign in</Button>;
   if (!S.cloud) return <Typography variant="body2" color="text.secondary" sx={{ display: { xs: 'none', md: 'block' } }}>{S.offline ? 'Offline · saved in this browser' : (S.me && S.me.name) || ''}</Typography>;
@@ -126,7 +133,7 @@ function Account() {
         {S.isAdmin && [item('open-admin', 'Admin', () => go('admin')), item('open-settings', 'Settings', () => settingsDialog()),
           item('open-explore', 'Explore’s hero and ads', () => exploreDialog()), item('open-feedback', 'Feedback people sent', () => feedbackList()), <Divider key="d" />]}
         {item('open-units', 'Units…', () => unitsDialog())}
-        {designOn() && item('open-credits', 'AI credits…', () => creditsDialog())}
+        {designOn() && item('open-credits', <><Box component="span" sx={{ flex: 1, mr: 4 }}>AI credits…</Box><Typography component="span" variant="body2" color="text.secondary">{creditsSaid(wallet)}</Typography></>, () => creditsDialog())}
         {analyticsAsks() && item('open-privacy', 'Privacy and cookies…', () => privacyDialog())}
         <MenuItem component="a" href={KOBO_INSTAGRAM} target="_blank" rel="noopener" data-ga="open-instagram" onClick={close}>Kobo on Instagram ↗</MenuItem>
         {item('sign-out', 'Sign out', () => S.cloud.signOut())}
@@ -134,6 +141,8 @@ function Account() {
     </>
   );
 }
+/* What's left in the AI wallet, free and bought together; admins have no wallet and no limit. Nothing until it's known. */
+const creditsSaid = (w) => (!w ? '' : w.unlimited ? 'Unlimited' : isFinite(w.free + w.bought) ? `${w.free + w.bought} left` : '');
 /* Initials for an avatar: the first letters of the first two words of a name. */
 const initialsOf = (name) => String(name || '?').trim().split(/\s+/).map(w => [...w][0] || '').join('').slice(0, 2).toUpperCase() || '?';
 

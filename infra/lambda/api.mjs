@@ -30,6 +30,8 @@
      USER#<sub>      WALLET                  their AI credits: this month's free ones and the ones they bought   month, free, bought, rev, updatedAt
      USER#<sub>      LEDGER#<time>#<rand>    one move of credits: the month's allowance, a Send, a refund   at, kind, n, what, from, ask, month, expiresAt
      USER#<sub>      ASK#<id>                a Send that took a credit: its fix rounds are free   h (the text's SHA-256), rounds, expiresAt
+     CHAT#<yyyy-mm>  <dd>#<chat>#<ms or made>  what someone asked Kobo's AI, its answers and what was made of them, never whose (chats.mjs)
+     USER#<sub>      CHAT#<chat>             whose chat that is, for 90 days; GSI1 = CHATWHO#<yyyy-mm> / chat; and NOCHATS, theirs not to be kept
    Documents are stored as JSON strings: the app validates and cleans everything it reads.
    expiresAt (seconds) is the table's time to live: DynamoDB deletes invites and versions some time after it passes, so the API
    checks it too. An invite's link holds a random token; the table keeps only its SHA-256, so the table alone opens nothing.
@@ -50,6 +52,7 @@ import { designPrompt, readDesign, readFit, readSpace, chatLlm } from './design.
 import { askPrompt, readAsk, MAX_FACTS, MAX_RESULTS, ASK_HISTORY, ASK_TOKENS } from './ask.mjs';
 import { MAX_PIECE_PICTURES, PICTURE_DAY, PICTURE_BYTES, pictureVerdict, readCheck, refusalFor } from './pictures.mjs';
 import { BUILTIN_SHOPS, listShops } from './catalogue.mjs';
+import { chatRow, madeRow, chatPage, chatLink, chatId, newChat, linkKey as chatKey, noChats } from './chats.mjs';
 export { BUILTIN_SHOPS };           // the catalogues that ship with the app (catalogue.mjs), which GET /api/shops lists
 
 const MAX_DOC = 350 * 1024;              // DynamoDB items are at most 400 KB
@@ -217,6 +220,18 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
       } catch (e) { if (!refused(e)) throw e; }
     }
     return false;
+  };
+  // a round with the model, kept so what Kobo gets wrong can be put right (chats.mjs), unless they asked for theirs not to be; one that
+  // can't be kept never stops the answer. Gives the message's id for its later rounds (the app sends it back as chat), or null
+  const keepChat = async (u, row) => {
+    try {
+      if (await get(noChats(u.sub))) return null;
+      const id = chatId(row.body.chat), had = id && await get(chatKey(u.sub, id));
+      const link = live(had) ? had : chatLink(u.sub, newChat(), now());
+      if (link !== had) await put(link);
+      await put(chatRow({ chat: link.chat, at: link.at, now: now(), ...row }));
+      return link.chat;
+    } catch (e) { console.error('chat not kept', e && e.name); return null; }
   };
   const countDesign = (sub) => countDay(sub, 'DESIGN#', DESIGN_DAY);
   const refused = (e) => e && (e.name === 'ConditionalCheckFailedException' || e.name === 'TransactionCanceledException');
@@ -969,21 +984,26 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
           try { out = await llm(designPrompt({ text, spec, boards, errors, images, answers, fit: readFit(b.fit), mode: b.mode === 'new' ? 'new' : 'change',
             space: readSpace(b.space), brief: typeof b.brief === 'string' ? b.brief.trim() : '' })); } catch (e) {
             await giveBack();
+            await keepChat(u, { what: 'design', ms: Date.now() - t0, body: b, error: e && e.timeout ? 'timeout' : 'failed' });
             if (e && e.timeout) return fail(504, 'That took too long; try again');
             console.error('design', e && e.message);                  // never what the person wrote
             return fail(502, 'Couldn’t draft it just now; try again');
           }
           // the model is never named to people: its id goes to the log (with how long it took, never the text), not to the app
           let r;
-          try { r = readDesign(out && out.text); } catch (e) { await giveBack(); return fail(502, 'Couldn’t read the answer; try again'); }
+          try { r = readDesign(out && out.text); } catch (e) {
+            await giveBack(); await keepChat(u, { what: 'design', ms: Date.now() - t0, body: b, out, error: 'unreadable' });
+            return fail(502, 'Couldn’t read the answer; try again');
+          }
           const ms = Date.now() - t0;
+          const chat = await keepChat(u, { what: 'design', ms, body: b, out, error: images.length && r.seen === 0 ? 'pictures not seen' : '' });
           console.log(JSON.stringify({ design: { model: out && out.model, ms, dropped: r.dropped, fix: !!ask && !from, pictures: images.length, seen: r.seen, askFirst: r.askFirst } }));
           // pictures sent and none seen: whatever came back was drawn from the words alone, so it isn't charged and isn't shown
           if (images.length && r.seen === 0) {
             await giveBack();
             return json(422, { error: 'The AI service couldn’t see your pictures. Write their sizes in words, or send it again without them', credits: u.admin ? null : credits(walletNow(await get(walletKey(u.sub)))) });
           }
-          return json(200, { ...r, ms, ask, credits: u.admin ? null : credits(walletNow(await get(walletKey(u.sub)))) });
+          return json(200, { ...r, ms, ask, chat, credits: u.admin ? null : credits(walletNow(await get(walletKey(u.sub)))) });
         }
         // ----- Ask Kobo: one round with the model, counted (ask.mjs); the app runs the action it picks and sends the results back -----
         case 'POST /api/me/ask': {
@@ -1009,17 +1029,33 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
           let out;
           try { out = await llm(askPrompt({ text, facts, history, results, answers }), { maxTokens: ASK_TOKENS }); } catch (e) {
             await giveBack();
+            await keepChat(u, { what: 'ask', ms: Date.now() - t0, body: b, error: e && e.timeout ? 'timeout' : 'failed' });
             if (e && e.timeout) return fail(504, 'That took too long; try again');
             console.error('ask', e && e.message);                     // never what the person wrote or their home
             return fail(502, 'Couldn’t answer just now; try again');
           }
           let r;
           try { r = readAsk(out && out.text); } catch (e) { r = null; }
-          if (!r || (!r.do && !r.say && !r.askFirst)) { await giveBack(); return fail(502, 'Couldn’t read the answer; try again'); }
-          const ms = Date.now() - t0;
+          const ms = Date.now() - t0, lost = !r || (!r.do && !r.say && !r.askFirst);
+          const chat = await keepChat(u, { what: 'ask', ms, body: b, out, error: lost ? 'unreadable' : '' });
+          if (lost) { await giveBack(); return fail(502, 'Couldn’t read the answer; try again'); }
           // the model's id, how long it took, the action's kind and what was dropped: never the words, the home or the reply
           console.log(JSON.stringify({ ask: { model: out && out.model, ms, act: r.do ? r.do.act : r.askFirst ? 'ask-first' : 'reply', dropped: r.dropped, fix: !!ask && !from, round: results.length } }));
-          return json(200, { ...r, ms, ask, credits: u.admin ? null : credits(walletNow(await get(walletKey(u.sub)))) });
+          return json(200, { ...r, ms, ask, chat, credits: u.admin ? null : credits(walletNow(await get(walletKey(u.sub)))) });
+        }
+        // ----- what a kept message came to: the reply and the piece they were shown, and a picture Kobo drew of it (chats.mjs), once -----
+        case 'POST /api/me/chats/{id}': {
+          const id = chatId(p.id), link = id && await get(chatKey(u.sub, id));
+          if (!live(link)) return fail(404, 'No such message');
+          const row = madeRow({ chat: id, at: link.at, body: readBody(ev) });
+          if (!row) return fail(400, 'That isn’t what a message comes to');
+          try { await put(row, { ConditionExpression: 'attribute_not_exists(PK)' }); } catch (e) { if (!refused(e)) throw e; }
+          return json(200, { ok: true });
+        }
+        case 'GET /api/chats': {
+          if (!u.admin) return fail(403, 'Only Kobo’s admins read what people ask it');
+          const q = ev.queryStringParameters || {};
+          return json(200, await chatPage({ now: now(), before: typeof q.before === 'string' ? q.before : '', page: (input) => db.send(new QueryCommand({ TableName: table, ...input })) }));
         }
         // ----- the AI wallet: what's left this month, and the last moves -----
         case 'GET /api/me/wallet': {
@@ -1075,6 +1111,7 @@ export const ROUTES = [
   ['GET', '/api/me/maker', true], ['PUT', '/api/me/maker', true], ['DELETE', '/api/me/maker', true], ['POST', '/api/makers/{id}/report', true],
   ['GET', '/api/admin/makers', true], ['PUT', '/api/admin/makers/{id}', true],
   ['POST', '/api/me/design', true], ['POST', '/api/me/ask', true], ['GET', '/api/me/wallet', true],
+  ['POST', '/api/me/chats/{id}', true], ['GET', '/api/chats', true],
 ];
 
 /* In Lambda: the real clients, configured from the environment. Email goes through SES when the stack set MAIL_FROM (infra/README.md,

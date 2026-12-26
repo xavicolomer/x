@@ -311,12 +311,25 @@ function awsRuntime(cfg) {
     review: (id, body) => api('PUT', `/admin/makers/${enc(id)}`, body),
     saveServices: (services) => api('PUT', '/settings/services', { doc: { services } }),
   };
+  /* A message to the AI, kept to put right what Kobo gets wrong (infra/lambda/chats.mjs): its rounds, which carry the same words, go
+     under the id the first one came back with (chat), and made() adds what the message came to, once (make: worked out only when the
+     message is kept; { say, name, design, checks, picture }). list(): Kobo's admins read them, a page at a time. */
+  let talk = null;
+  const round = async (path, body) => {
+    const r = await api('POST', path, talk && talk.text === body.text ? { ...body, chat: talk.id } : body);
+    talk = r.chat ? { text: body.text, id: r.chat } : null;
+    return r;
+  };
+  const chats = {
+    async made(make) { const t = talk; talk = null; if (t) await api('POST', `/me/chats/${enc(t.id)}`, await make()); },
+    list: (before = '') => api('GET', `/chats${before ? `?before=${enc(before)}` : ''}`),
+  };
   return {
     use: async (name) => ({ db, user, assets, downloads }[name] || null),
     ready: finishSignIn, signIn, signOut, sharing, pieces, ratings, lists, feedback, makers, contact: typeof cfg.contact === 'string' ? cfg.contact : '',
     // Describe it (src/design.js, designAsk) and Ask Kobo (src/ask.js, askKobo, chat): one round with the model through the API,
     // signed in, paid from the AI wallet (wallet: what's left this month and the last moves); only when the site has it on
-    design: cfg.design === true ? { ask: (body) => api('POST', '/me/design', body), chat: (body) => api('POST', '/me/ask', body), wallet: () => api('GET', '/me/wallet') } : null,
+    design: cfg.design === true ? { ask: (body) => round('/me/design', body), chat: (body) => round('/me/ask', body), chats, wallet: () => api('GET', '/me/wallet') } : null,
     // Search by meaning (infra/lambda/search.mjs; meaningSearch in fits.js): the products nearest the words, { v, hits: [[ref,
     // score]] }. The same for everyone, so it goes without the account, and CloudFront keeps each answer; only when the site has it on
     search: cfg.search === true ? async (words) => {

@@ -1,7 +1,8 @@
 /* =====================================================================
    Admin (#admin), for Kobo's admins: makers waiting for a check (a checklist, then a decision for each service, a note that goes in
    the email), the ones reported, hidden or due again after a year, and the list of services makers pick from (extended and
-   retired, never removed). The other admin tools are in the account menu. What's shared with the Makers page (makerClean,
+   retired, never removed). Chats: what people asked Kobo's AI, what it answered and what it made (AdminChats). The other admin tools are in
+   the account menu. What's shared with the Makers page (makerClean,
    makerServiceName, the reason texts) is in makers.jsx.
    ===================================================================== */
 let adminTab = 'makers', adminQueue = null, adminRev = 0;
@@ -26,7 +27,7 @@ function AdminPage() {
       </PageBody>
     );
   }
-  const head = <PageHeader title="Admin" intro="Makers wait here for a check before they’re on the Makers page. Feedback, Explore’s hero and ads, and Settings are in your account’s menu." />;
+  const head = <PageHeader title="Admin" intro="Makers wait here for a check before they’re on the Makers page, and Chats shows what people asked Kobo’s AI and what it made. Feedback, Explore’s hero and ads, and Settings are in your account’s menu." />;
   if (err) return <PageBody area="admin">{head}<EmptyState title="Couldn’t load Admin">Check that you’re signed in as an admin, and try again.</EmptyState></PageBody>;
   if (!adminQueue) return <PageBody area="admin">{head}<Loading /></PageBody>;
   const waiting = adminQueue.makers.filter(x => x.why !== 'hidden' && x.why !== 'recheck').length;
@@ -36,8 +37,9 @@ function AdminPage() {
       <Tabs value={adminTab} onChange={(e, v) => adminSetTab(v)} aria-label="Admin" sx={{ mb: 5, borderBottom: 1, borderColor: 'divider' }}>
         <Tab value="makers" label={`Makers${waiting ? ` (${waiting})` : ''}`} data-ga="adm-tab:makers" />
         <Tab value="services" label="Services" data-ga="adm-tab:services" />
+        {designOn() && S.cloud.design.chats && <Tab value="chats" label="Chats" data-ga="adm-tab:chats" />}
       </Tabs>
-      {adminTab === 'makers' ? <AdminMakers /> : <AdminServices />}
+      {adminTab === 'makers' ? <AdminMakers /> : adminTab === 'chats' ? <AdminChats /> : <AdminServices />}
     </PageBody>
   );
 }
@@ -72,6 +74,103 @@ function AdminMakers() {
       ))}
       {!sections.length && <EmptyState title="Nobody to check">New applications, reported makers and yearly checks show up here, and you get an email.</EmptyState>}
     </Stack>
+  );
+}
+
+/* ---------- Chats: what people asked Kobo's AI, what it answered and what it made of it (infra/lambda/chats.mjs) ----------
+   The newest first, a page at a time. A person is a short code while their account is still linked (90 days), then only the day is left.
+   What's shown comes from people and from the model: words go on as text, a design through cleanDesign, a picture only as a JPEG's data. */
+const CHAT_PIC = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
+const chatWords = (v) => (typeof v === 'string' ? v : v === undefined || v === null ? '' : JSON.stringify(v));
+/* An action's result in lines: Kobo's own words and figures, a list's things on a line each. */
+function chatResultLines(x) {
+  const one = (v) => (Array.isArray(v) ? v.map(one).join(', ') : v && typeof v === 'object' ? Object.entries(v).filter(([, w]) => w !== null && w !== '').map(([k, w]) => `${k}: ${one(w)}`).join('; ') : String(v));
+  return Object.entries(x || {}).filter(([k, v]) => k !== 'act' && v !== null && v !== '' && !(Array.isArray(v) && !v.length))
+    .flatMap(([k, v]) => (Array.isArray(v) && v.some(w => w && typeof w === 'object') ? [`${k}:`, ...v.map(w => `· ${one(w)}`)] : [`${k}: ${one(v)}`]));
+}
+function chatMadePiece(made) {
+  if (!made || !made.design) return null;
+  try {
+    const base = cleanProduct(allProducts().find(p => p.ref === DESIGN_START)), design = cleanDesign(made.design);
+    return { piece: designToPiece({ ...base, name: str(made.name, 80, base.name) }, design), design };
+  } catch (e) { return null; }
+}
+
+function AdminChats() {
+  const [chats, setChats] = useState([]), [next, setNext] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(false), [wrong, setWrong] = useState(false);
+  const live = useRef(true);
+  const more = async (before) => {
+    setBusy(true); setErr(false);
+    try { const r = await S.cloud.design.chats.list(before); if (live.current) { setChats(c => (before ? [...c, ...(r.chats || [])] : r.chats || [])); setNext(r.next || null); } }
+    catch (e) { if (live.current) setErr(true); } finally { if (live.current) setBusy(false); }
+  };
+  useEffect(() => { live.current = true; more(''); return () => { live.current = false; }; }, []);
+  const shown = wrong ? chats.filter(c => c.wrong) : chats;
+  return (
+    <Stack spacing={4} sx={{ maxWidth: 760 }}>
+      <Stack direction="row" spacing={3} useFlexGap sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        <Typography variant="body2" color="text.secondary">People’s own words: don’t share them or put them in the code.</Typography>
+        <FormControlLabel label="Only ones to look at" sx={{ ml: 0 }} control={<Switch size="small" checked={wrong} onChange={(e) => setWrong(e.target.checked)} data-ga="adm-chats-wrong" />} />
+      </Stack>
+      {shown.map(c => <AdminChat key={c.chat} c={c} />)}
+      {busy && <Loading />}
+      {err && <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => more(next || '')} data-ga="adm-chats-again">Try again</Button>}>Couldn’t load the chats just now.</Alert>}
+      {!busy && !err && !shown.length && <EmptyState title={wrong && chats.length ? 'None of these went wrong' : 'No chats yet'}>{wrong && chats.length ? 'Load older ones, or show them all.' : 'What people ask Kobo, and what it makes, shows up here.'}</EmptyState>}
+      {!busy && !err && next && <Box><Button variant="outlined" onClick={() => more(next)} data-ga="adm-chats-more">Show older</Button></Box>}
+    </Stack>
+  );
+}
+
+function AdminChat({ c }) {
+  const made = c.made, got = useMemo(() => chatMadePiece(made), [made]), facts = useMemo(() => (got ? designFacts(got.piece, got.design) : []), [got]);
+  const last = c.rounds[c.rounds.length - 1] || {}, say = (made && made.say) || last.say || '';
+  const when = c.at ? new Date(c.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : new Date(`${c.day}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const answers = (c.rounds.find(r => r.answers.length) || { answers: [] }).answers, pictures = Math.max(0, ...c.rounds.map(r => r.pictures));
+  const asks = !made ? last.questions || [] : [], uniq = (k) => [...new Set(c.rounds.flatMap(r => r[k]))];
+  const errors = [...c.rounds.map(r => r.error).filter(Boolean), ...((made && made.checks) || [])], cant = uniq('unsupported'), assumed = uniq('assumptions');
+  // each round's results repeat the ones before: the last round's are them all
+  const results = c.rounds.reduce((a, r) => (r.results.length >= a.length ? r.results : a), []);
+  return (
+    <Paper variant="outlined" component="article" sx={{ p: 4 }}>
+      <Stack spacing={3}>
+        <Typography variant="caption" color="text.secondary">
+          {`${when} · ${c.who ? `person ${c.who}` : 'no longer linked to anyone'} · ${c.rounds.some(r => r.what === 'ask') ? 'Ask Kobo' : 'Describe it'}${pictures ? ` · ${pictures === 1 ? 'a picture' : `${pictures} pictures`} sent, not kept` : ''}`}
+        </Typography>
+        <Box sx={{ alignSelf: 'flex-end', maxWidth: '88%', bgcolor: K.surface2, borderRadius: 2.5, px: 3, py: 2 }}>
+          <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{c.text}</Typography>
+          {answers.map((a, i) => <Typography key={i} variant="body2" color="text.secondary" sx={{ mt: 1, overflowWrap: 'anywhere' }}>{`${chatWords(a && a.ask)} ${chatWords(a && a.answer)}`}</Typography>)}
+        </Box>
+        {say && <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{say}</Typography>}
+        {asks.length > 0 && <Stack spacing={1}><Typography variant="caption" color="text.secondary">Kobo asked first, and got no answer</Typography><DesignList items={asks.map(q => chatWords(q && q.ask))} /></Stack>}
+        {made && strIs(CHAT_PIC, made.picture) && <Box component="img" src={made.picture} alt={got ? `The piece Kobo drew: ${got.piece.name}` : 'The room as Kobo left it'} sx={{ width: '100%', maxWidth: 480, borderRadius: 2.5, display: 'block', bgcolor: K.surface2 }} />}
+        {got && (
+          <Stack spacing={1}>
+            <Typography variant="body2" component="h3" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{got.piece.name}</Typography>
+            {facts.map(([k, v]) => <PropsRow key={k} label={k}>{k === 'Size' || k === 'To make' ? <Num>{v}</Num> : v}</PropsRow>)}
+            <Box sx={{ ml: -1 }}><Button size="small" startIcon={<Rotate3dIcon size={14} />} onClick={() => chatHow(got.piece)} data-ga="adm-chat-how">See it in 3D</Button></Box>
+          </Stack>
+        )}
+        {errors.length > 0 && <Alert severity="error"><AlertTitle>What went wrong</AlertTitle><DesignList items={errors.map(chatWords)} /></Alert>}
+        {cant.length > 0 && <Alert severity="info"><AlertTitle>What Kobo said it can’t make</AlertTitle><DesignList items={cant} /></Alert>}
+        {(results.length > 0 || assumed.length > 0) && (
+          <Accordion disableGutters elevation={0} sx={{ bgcolor: 'transparent', '&::before': { display: 'none' } }}>
+            <AccordionSummary expandIcon={<ChevronDownIcon size={16} />} sx={{ px: 0 }} data-ga="adm-chat-worked"><Typography variant="body2">What Kobo worked out</Typography></AccordionSummary>
+            <AccordionDetails sx={{ px: 0 }}>
+              <Stack spacing={3}>
+                {results.map((x, i) => (
+                  <Box key={i}>
+                    {x && x.act && <Typography variant="caption" color="text.secondary">{chatWords(x.act)}</Typography>}
+                    {chatResultLines(x).map((l, j) => <Typography key={j} variant="body2" sx={{ overflowWrap: 'anywhere' }}>{l}</Typography>)}
+                  </Box>
+                ))}
+                {assumed.length > 0 && <Stack spacing={1}><Typography variant="caption" color="text.secondary">What it assumed</Typography><DesignList items={assumed} /></Stack>}
+              </Stack>
+            </AccordionDetails>
+          </Accordion>
+        )}
+        <Typography variant="caption" color="text.secondary">{`${(c.ms / 1000).toFixed(1)} s · ${c.tokens.toLocaleString('en-GB')} tokens · $${c.dollars.toFixed(4)}`}</Typography>
+      </Stack>
+    </Paper>
   );
 }
 

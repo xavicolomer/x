@@ -8,7 +8,7 @@
    with others to swap in, pieces already there in another colour or material, and a room of theirs drawn as they described it with what Kobo guessed. The pin beside the message box
    picks a place in the room for the message to mean by "here" or "this" (chatSpot). The ids
    the reply names are chips that open that room, wall, door or piece. Web only, signed in and in edit mode, when Describe it is on (designOn: one switch and one key for both). The
-   chat lives only as long as the studio (studio.ask): never saved, logged or sent anywhere but the AI service; analytics counts
+   chat lives on screen only as long as the studio (studio.ask); the API keeps each round, and what it came to (infra/lambda/chats.mjs); analytics counts
    the action's kind and how many rounds, never the words.
    ===================================================================== */
 // draft: the words in the field; made: the last piece the chat drew ({ design, name, limit, space, short }), for a message that changes it;
@@ -115,6 +115,15 @@ function spotName(at) {
   return `${room}${uLen(n.t, 'in')} from the ${WALL_NAMES[n.wall].toLowerCase()}`;
 }
 
+/* The room as a message left it, for the kept chat: the view on screen once it's drawn. None when a wall or a floor has a picture of
+   their own on it (one with no product's ref), as Kobo never keeps those. */
+const CHAT_DREW = ['look', 'furnish', 'add', 'room', 'restyle'];
+const ownPicture = (v) => !!v && typeof v === 'object' && ((typeof v.src === 'string' && v.src.startsWith('/_blob/') && !v.ref) || Object.values(v).some(ownPicture));
+async function chatShot(st) {
+  await texturesSettled();
+  return studio !== st || st.home.rooms.some(r => ownPicture([r.walls, r.frames, r.floor, r.flooring])) ? null : captureCover();
+}
+
 /* One message, or the answers to the questions Kobo asked first (answers, with the same words and its ask id: free; used: the rounds
    that ask id has had; typed: what was typed to answer them, back in the field if it doesn't get there). Returns true when an answer
    came. */
@@ -145,6 +154,8 @@ async function chatSend(text, { answers = [], ask = null, used = 0, typed = '' }
       for (const c of put) track('add_to_room', { item_id: gaRef(c.p.ref), item_category: c.p.kind });
       if (r.cards.some(c => c.kind === 'add' && c.item && c.here)) chatSpot(null);      // a spot is for one piece
       const d = r.cards.find(c => c.kind === 'design');                 // the next message may change it
+      chatMade({ say: r.say, ...(d ? { name: d.name, design: d.design, checks: d.checks.filter(c => c.level === 'error').map(c => c.msg) } : {}) },
+        d ? designShot(d.piece) : r.cards.some(c => CHAT_DREW.includes(c.kind)) ? () => chatShot(st) : null);
       if (d) A.made = { design: d.design, name: d.name, limit: d.limit, space: d.space, short: d.short };
     }
     return true;
@@ -572,7 +583,7 @@ function ChatPane() {
       <CreditsLine wallet={A.wallet} note="A message uses one; answering Kobo’s questions is free." />
       <Typography variant="caption" color="text.secondary">
         An AI service reads what you write, the chat’s last few messages and this home’s measurements, with its rooms’, looks’ and pieces’ names
-        and what’s on its walls; never your name, your account or the home’s name. Kobo works out every figure itself. <Link href="privacy.html" target="_blank" rel="noopener" data-ga="ask-privacy">Privacy ↗</Link>
+        and what’s on its walls; never your name, your account or the home’s name. Kobo works out every figure itself, and keeps your chats and what it makes, to put right what it gets wrong; after 90 days the link to your account is deleted. <Link href="privacy.html" target="_blank" rel="noopener" data-ga="ask-privacy">Privacy ↗</Link>
       </Typography>
     </Stack>
   );

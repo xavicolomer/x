@@ -159,6 +159,12 @@ Deployed on 2026-12-26 (the owner: "1 and 2", then "Put it live"):
 - A home saved with odd values (a name every object has as a kind, a colour in a list) opens with those values dropped, as shops have since 15 December.
 - A new piece described with a picture is asked for its size when neither the words nor the picture give it. In the bench it asks 33 times of 33 when a size is missing and never when none is (195 answers), and 149 of 177 answers are right, from 127. Not tried with a photo.
 
+Deployed on the evening of 2026-12-26 (the owner: "you should be able the converations in the server with any user to improve the engine", then "Put it live"):
+
+- Kobo keeps what people ask it, what it answers and what it makes of it (Ask Kobo and Describe it: the reply, the piece's design, a picture of the piece or the room), with the tokens, the time and any error, to find what it gets wrong. The chats stay; the link to the account is deleted after 90 days (the owner: "why 90 days, we need that data", then "Keep, without the name"). None of people's own pictures, names or emails. The notes under both boxes and the privacy page say so, and anyone can ask for theirs not to be kept; the page's new version asks the analytics question once more.
+- Admins see them in Admin, under Chats: what someone wrote, the reply, the picture, the piece in 3D and what went wrong (the owner: "we need to see the results, so chat and what it was generated").
+- What's left in the AI wallet shows in the account menu ("26 left"), and "Unlimited" for admins, there, in the chat and in Describe it.
+
 Deployed on the evening of 2026-12-25 (the owner: "the ai should also be able to understand 'i have this room' or 'add a thing like xxx on this spot'", then "Put it live"):
 
 - Ask Kobo draws a room from what people say of it ("I have this room, 12 ft by 15 ft, window on the left"), or puts one right: its size, windows, doors and radiators, and what they own in it. What they didn't say is Kobo's guess, and each guess is listed to check. Rooms are rectangles at least 1 m wide; it says it can't draw a fireplace, a column, stairs or a sloped ceiling.

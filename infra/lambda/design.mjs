@@ -291,7 +291,8 @@ export function readDesign(answer) {
     assumptions: words(o.assumptions), questions, unsupported: words(o.unsupported), askFirst, seen };
 }
 
-/* An OpenAI-style chat endpoint (DeepSeek's, or in development any gateway): llm(messages) -> { text, model }. Thinking is off:
+/* An OpenAI-style chat endpoint (DeepSeek's, or in development any gateway): llm(messages) -> { text, model,
+   tokens: { in, cached, out } }. Thinking is off:
    reading a request needs none, and with it on DeepSeek took minutes. Gives up after timeoutMs (the HTTP API stops at 30 s; 0: never).
    maxTokens: the answer's budget, which a model that thinks spends on its thinking too; a call may ask for more ({ maxTokens }: Ask
    Kobo's ASK_TOKENS), never less. */
@@ -304,8 +305,9 @@ export function chatLlm({ base = 'https://api.deepseek.com', key, model, timeout
         body: JSON.stringify({ model, messages, temperature: 0.1, max_tokens: Math.max(maxTokens, opts.maxTokens || 0), response_format: { type: 'json_object' },
           ...(thinkingOff ? { thinking: { type: 'disabled' } } : {}) }) });
       if (!r.ok) { const e = new Error(`model ${r.status}`); e.status = r.status; throw e; }
-      const j = await r.json();
-      return { text: j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content, model: j.model || model };
+      const j = await r.json(), n = j.usage || {};
+      return { text: j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content, model: j.model || model,
+        tokens: { in: n.prompt_tokens || 0, cached: n.prompt_cache_hit_tokens || 0, out: n.completion_tokens || 0 } };
     } catch (e) {
       if (e.name === 'AbortError') { const t = new Error('timeout'); t.timeout = true; throw t; }
       throw e;
