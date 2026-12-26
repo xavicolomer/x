@@ -31,7 +31,7 @@ const FB_KINDS = { idea: 'An idea', problem: 'Something’s wrong', praise: 'Som
 const KOBO_INSTAGRAM = 'https://www.instagram.com/app.kobo.design/';
 function fbWhere() {
   const r = parseRoute(location.hash);
-  return '/' + r.page + (r.guide ? ' · How it’s made' : '');
+  return '/' + r.page + (r.guide ? ' · How it’s made' : r.studio ? ' · a home open' : '');
 }
 function feedbackDialog(start = 'idea') {             // start: the kind it opens on (a refused picture's "tell us": problem)
   if (!S.cloud || !S.cloud.feedback) { toast('Feedback is sent from Kobo on the web.'); return; }

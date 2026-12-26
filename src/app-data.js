@@ -118,7 +118,7 @@ function defaultFinish(over) {
 function cleanPaint(m) {
   if (!m || typeof m !== 'object' || typeof m.ref !== 'string' || !m.ref) return null;
   return { ref: str(m.ref, 140), name: str(m.name, 80, 'Paint'), shop: str(m.shop, 60), url: safeUrl(m.url), price: num(m.price, 0, 100000, null),
-    color: HEX.test(m.color || '') ? m.color : null, code: str(m.code, 40), tinL: num(m.tinL, 0.1, 30, 4), coverage: num(m.coverage, 2, 25, 10), coats: num(m.coats, 1, 4, 2),
+    color: strIs(HEX, m.color) ? m.color : null, code: str(m.code, 40), tinL: num(m.tinL, 0.1, 30, 4), coverage: num(m.coverage, 2, 25, 10), coats: num(m.coats, 1, 4, 2),
     mix: !!m.mix,                         // mixed to order: a shop's base paint tinted to the code the person typed
     ...(m.wood ? { wood: true } : {}),    // sold for wood (an enamel), not for walls: kept only when it is (catalog.js, the paint type's surfaces)
     ...(num(m.recoat, 0.5, 336, null) ? { recoat: num(m.recoat, 0.5, 336, null) } : {}),   // hours before its next coat (a finish's steps)
@@ -132,7 +132,7 @@ const paintKey = (m) => m.ref + (m.mix ? '|' + String(m.code || '').trim().toLow
 const defaultZone = (over) => ({ f: defaultFinish(), ...over });       // a wall, or one part of a split wall: its finish (mouldings are the room's own objects)
 const defaultWall = () => ({ layout: 'whole', split: 1.0, rail: true, trim: null, trimPaint: null, railStyle: 'straight', railSize: 0.09, railM: null, lo: defaultZone(), hi: defaultZone() });
 function cleanImg(m) {
-  if (!m || typeof m !== 'object' || !BLOB.test(m.src || '')) return null;
+  if (!m || typeof m !== 'object' || !strIs(BLOB, m.src)) return null;
   return { src: m.src, aspect: num(m.aspect, 0.05, 20, 1), width: num(m.width, 5, 400, 60), mural: !!m.mural, name: str(m.name, 120, 'Wallpaper'),
     ref: str(m.ref, 120), shop: str(m.shop, 60), url: safeUrl(m.url), price: num(m.price, 0, 100000, null), unit: m.unit === 'm2' ? 'm2' : 'roll',
     rollW: num(m.rollW, 10, 300, 53), rollL: num(m.rollL, 50, 5000, 1005) };
@@ -141,8 +141,8 @@ function cleanFinish(src, def) {
   const f = { ...def };
   if (!src || typeof src !== 'object') return f;
   if (FIN_TYPES.some(([t]) => t === src.type)) f.type = src.type;
-  for (const k of ['color', 'color2']) if (HEX.test(src[k] || '')) f[k] = src[k];
-  if (PATTERNS[src.pattern]) f.pattern = src.pattern;
+  for (const k of ['color', 'color2']) if (strIs(HEX, src[k])) f[k] = src[k];
+  if (hasKey(PATTERNS, src.pattern)) f.pattern = src.pattern;
   f.tile = num(src.tile, 5, 300, f.tile); f.board = num(src.board, 3, 60, f.board); f.imgW = num(src.imgW, 5, 400, f.imgW);
   f.img = cleanImg(src.img);
   f.paint = f.type === 'paint' || f.type === 'panel' ? cleanPaint(src.paint) : null;
@@ -167,11 +167,11 @@ const LINKED = ['style', 'w', 'h', 'moulding', 'mould', 'paint', 'inner'];
 const frameLen = (r, wid) => (wid === 'back' || wid === 'front' ? r.w : r.l);
 function cleanFrame(f, r) {
   if (!f || typeof f !== 'object' || !WALL_IDS.includes(f.wall)) return null;
-  const len = frameLen(r, f.wall), idOk = (v) => /^[\w-]{1,40}$/.test(v || '');
-  const w = Math.min(num(f.w, 0.05, 15, 0.6), len), h = Math.min(num(f.h, 0.05, 5, 0.6), r.h), mould = HEX.test(f.mould || '') ? f.mould : null;
+  const len = frameLen(r, f.wall), idOk = (v) => strIs(/^[\w-]{1,40}$/, v);
+  const w = Math.min(num(f.w, 0.05, 15, 0.6), len), h = Math.min(num(f.h, 0.05, 5, 0.6), r.h), mould = strIs(HEX, f.mould) ? f.mould : null;
   return { id: idOk(f.id) ? f.id : newId('f'), link: idOk(f.link) ? f.link : newId('k'), wall: f.wall,
     u: clamp(num(f.u, -1, 16, 0), 0, Math.max(0, len - w)), v: clamp(num(f.v, -1, 6, 0.2), 0, Math.max(0, r.h - h)), w, h,
-    style: FRAME_NAMES[f.style] ? f.style : 'mould', moulding: cleanMoulding(f.moulding), mould, paint: mould ? cleanPaint(f.paint) : null,
+    style: hasKey(FRAME_NAMES, f.style) ? f.style : 'mould', moulding: cleanMoulding(f.moulding), mould, paint: mould ? cleanPaint(f.paint) : null,
     inner: f.inner ? cleanFinish(f.inner, defaultFinish()) : null };
 }
 /* Make frame f like frame a (they're linked): the shared values copied, its own place kept inside its wall. */
@@ -210,7 +210,7 @@ function legacyFrames(r, wid, raw) {
 }
 function cleanWall(w) {
   const d = defaultWall(); w = w && typeof w === 'object' ? w : {};
-  const trim = HEX.test(w.trim || '') ? w.trim : null;                // the rail's colour (null: white, like the skirting) and its paint
+  const trim = strIs(HEX, w.trim) ? w.trim : null;                // the rail's colour (null: white, like the skirting) and its paint
   return { layout: w.layout === 'split' ? 'split' : 'whole', split: num(w.split, 0.2, 3, d.split), rail: w.rail !== false,
     trim, trimPaint: trim ? cleanPaint(w.trimPaint) : null, railStyle: RAIL_STYLES.some(([k]) => k === w.railStyle) ? w.railStyle : 'straight',
     railSize: num(w.railSize, 0.04, 0.3, 0.09), railM: cleanMoulding(w.railM), lo: cleanZone(w.lo, d.lo), hi: cleanZone(w.hi, d.hi) };
@@ -279,7 +279,7 @@ function cleanFinishLayers(f) {
     }
     if (out.some(x => x.kind === l.kind)) continue;
     const [lo, hi, d] = FINISH_KINDS[l.kind].coats, layer = { kind: l.kind, coats: typeof l.coats === 'number' && isFinite(l.coats) ? clamp(Math.round(l.coats), lo, hi) : d };
-    if (l.kind === 'paint') { layer.paint = cleanPaint(l.paint); layer.color = (layer.paint && layer.paint.color) || (HEX.test(l.color || '') ? l.color : '#f6f5f1'); }
+    if (l.kind === 'paint') { layer.paint = cleanPaint(l.paint); layer.color = (layer.paint && layer.paint.color) || (strIs(HEX, l.color) ? l.color : '#f6f5f1'); }
     out.push(layer);
   }
   out.sort((a, b) => FINISH_ORDER.indexOf(a.kind) - FINISH_ORDER.indexOf(b.kind) || (a.grit || 0) - (b.grit || 0));
@@ -326,9 +326,9 @@ const STEP_MAKER = /^[\w-]{1,60}$/;          // a maker's id, as Makers keeps it
 function cleanCover(m, kind) {
   if (!m || typeof m !== 'object' || typeof m.ref !== 'string' || !m.ref) return null;
   const out = { ref: str(m.ref, 140), name: str(m.name, 80, kind === 'film' ? 'Film' : 'Fabric'), shop: str(m.shop, 60), url: safeUrl(m.url), price: num(m.price, 0, 100000, null),
-    color: HEX.test(m.color || '') ? m.color : '#c8b49a', code: str(m.code, 40),
+    color: strIs(HEX, m.color) ? m.color : '#c8b49a', code: str(m.code, 40),
     surface: hasKey(kind === 'film' ? FILM_SURFACES : FABRIC_SURFACES, m.surface) ? m.surface : kind === 'film' ? 'foil' : 'weave' };
-  if (BLOB.test(m.src || '')) Object.assign(out, { src: m.src, aspect: num(m.aspect, 0.05, 20, 1), repeat: num(m.repeat, 0.02, 5, 0.5) });
+  if (strIs(BLOB, m.src)) Object.assign(out, { src: m.src, aspect: num(m.aspect, 0.05, 20, 1), repeat: num(m.repeat, 0.02, 5, 0.5) });
   if (kind === 'film') Object.assign(out, { rollW: num(m.rollW, 0.1, 3, 0.45), rollL: num(m.rollL, 0.5, 100, 2) });
   else out.width = num(m.width, 0.3, 4, 1.4);
   return out;
@@ -346,11 +346,11 @@ function cleanWorkStep(s) {
   const K = WORK_KINDS[s.kind], out = { kind: s.kind };
   if (s.kind === 'sand') { if (!FINISH_GRITS.includes(s.grit)) return null; out.grit = s.grit; }
   if (K.coats) { const [lo, hi, d] = K.coats; out.coats = typeof s.coats === 'number' && isFinite(s.coats) ? clamp(Math.round(s.coats), lo, hi) : d; }
-  if (s.kind === 'paint') { out.paint = cleanPaint(s.paint); out.color = (out.paint && out.paint.color) || (HEX.test(s.color || '') ? s.color : '#f6f5f1'); }
+  if (s.kind === 'paint') { out.paint = cleanPaint(s.paint); out.color = (out.paint && out.paint.color) || (strIs(HEX, s.color) ? s.color : '#f6f5f1'); }
   if (s.kind === 'film' || s.kind === 'fabric') { const c = cleanCover(s[s.kind], s.kind); if (!c) return null; out[s.kind] = c; }
   if (s.kind === 'fabric') { const m = num(s.metres, 0.1, 100, null); if (m) out.metres = Math.round(m * 10) / 10; }
   const b = s.by && typeof s.by === 'object' ? s.by : null;
-  if (b && (b.who === 'maker' || (b.who === 'shop' && s.kind === 'cut'))) out.by = b.who === 'maker' ? { who: 'maker', maker: STEP_MAKER.test(b.maker || '') ? b.maker : null } : { who: 'shop' };
+  if (b && (b.who === 'maker' || (b.who === 'shop' && s.kind === 'cut'))) out.by = b.who === 'maker' ? { who: 'maker', maker: strIs(STEP_MAKER, b.maker) ? b.maker : null } : { who: 'shop' };
   return out;
 }
 /* A piece's stacks: at most WORK_STACKS of WORK_STEPS steps, each with an id, the parts it goes on and its steps; a shared step is kept
@@ -359,7 +359,7 @@ function cleanStacks(list) {
   if (!Array.isArray(list)) return null;
   const out = [], ids = new Set();
   for (const x of list.slice(0, WORK_STACKS)) {
-    if (!x || typeof x !== 'object' || !STACK_ID.test(x.id || '') || ids.has(x.id)) continue;
+    if (!x || typeof x !== 'object' || !strIs(STACK_ID, x.id) || ids.has(x.id)) continue;
     const on = [...new Set((Array.isArray(x.on) ? x.on : []).filter(t => typeof t === 'string' && WORK_TARGET.test(t)))].slice(0, 40);
     const steps = [];
     for (const s of (Array.isArray(x.steps) ? x.steps : []).slice(0, WORK_STEPS)) {
@@ -379,10 +379,10 @@ const hingeOf = (p) => { const k = p && p.make && p.make.hinges; return Object.p
 function cleanFlooring(m) {
   if (!m || typeof m !== 'object' || typeof m.ref !== 'string' || !m.ref) return null;
   return { ref: str(m.ref, 140), name: str(m.name, 80, 'Flooring'), shop: str(m.shop, 60), url: safeUrl(m.url), price: num(m.price, 0, 100000, null),
-    src: BLOB.test(m.src || '') ? m.src : null, aspect: num(m.aspect, 0.05, 20, 1), width: num(m.width, 10, 1000, 100), color: HEX.test(m.color || '') ? m.color : '#c8b49a',
-    pack: num(m.pack, 0.05, 100, null), surface: FLOOR_SURFACES[m.surface] ? m.surface : 'wood', extra: num(m.extra, 0, 50, 10) };
+    src: strIs(BLOB, m.src) ? m.src : null, aspect: num(m.aspect, 0.05, 20, 1), width: num(m.width, 10, 1000, 100), color: strIs(HEX, m.color) ? m.color : '#c8b49a',
+    pack: num(m.pack, 0.05, 100, null), surface: hasKey(FLOOR_SURFACES, m.surface) ? m.surface : 'wood', extra: num(m.extra, 0, 50, 10) };
 }
-const mouldSize = (m) => ({ face: num(m.face, 0.003, 0.3, 0.02), depth: num(m.depth, 0.002, 0.1, 0.01), len: num(m.len, 0.3, 6, 2.4), shape: MOULD_SHAPES[m.shape] ? m.shape : 'flat' });
+const mouldSize = (m) => ({ face: num(m.face, 0.003, 0.3, 0.02), depth: num(m.depth, 0.002, 0.1, 0.01), len: num(m.len, 0.3, 6, 2.4), shape: hasKey(MOULD_SHAPES, m.shape) ? m.shape : 'flat' });
 /* A shop's moulding chosen for panel frames or a rail: its size, strip length and price, enough to draw it and count strips. */
 function cleanMoulding(m) {
   if (!m || typeof m !== 'object' || typeof m.ref !== 'string' || !m.ref) return null;
@@ -461,10 +461,10 @@ const cleanTrim = (t) => (t && typeof t === 'object' && strIs(HEX, t.color) ? { 
 const VARIANT_ID = /^[\w-]{1,40}$/;
 function cleanProduct(p) {
   p = p && typeof p === 'object' ? p : {};
-  const kind = KINDS[p.kind] || MATERIALS[p.kind] || p.kind === SPACE_KIND ? p.kind : 'box', make = cleanMake(p.make);      // a space to fill: spaces.js
+  const kind = hasKey(KINDS, p.kind) || hasKey(MATERIALS, p.kind) || p.kind === SPACE_KIND ? p.kind : 'box', make = cleanMake(p.make);      // a space to fill: spaces.js
   const cot = kind === 'cot' ? cleanCot(p.cot) : null;
   return { kind, name: str(p.name, 80, 'Item'), w: num(p.w, 0.05, 8, 0.6), d: num(p.d, 0.05, 8, 0.6), h: num(p.h, 0.004, 4, 0.6),
-    color: HEX.test(p.color || '') ? p.color : '#d4dad5', photo: ASSET.test(p.photo || '') ? p.photo : null, model: ASSET.test(p.model || '') ? p.model : null,
+    color: strIs(HEX, p.color) ? p.color : '#d4dad5', photo: strIs(ASSET, p.photo) ? p.photo : null, model: strIs(ASSET, p.model) ? p.model : null,
     price: num(p.price, 0, 1000000, null), url: safeUrl(p.url), shop: str(p.shop, 60), shopId: str(p.shopId, 80), ref: str(p.ref, 140),
     editable: !!p.editable, ...(make ? { make } : {}), ...(cot ? { cot } : {}), ...surfaceFields(p) };
 }
@@ -497,15 +497,15 @@ const OP_KINDS = { window: 'Window', door: 'Door', radiator: 'Radiator' }, MAX_R
 const ROOM_OP_SIZES = { window: { w: 1.2, h: 1.3, y: 0.9 }, door: { w: 0.82, h: 2.03, y: 0 }, radiator: { w: 0.8, h: 0.6, y: 0.12 } };
 function cleanRoom(src) {
   src = src && typeof src === 'object' ? src : {};
-  const r = { id: /^[\w-]{1,40}$/.test(src.id || '') ? src.id : newId('room'), x: num(src.x, -80, 80, 0), z: num(src.z, -80, 80, 0), name: str(src.name, 60, 'Untitled room'), notes: str(src.notes, 600), w: num(src.w, 1, 15, 3.5), l: num(src.l, 1, 15, 4), h: num(src.h, 2, 5, 2.5),
-    floor: FLOORS[src.floor] ? src.floor : 'oak', flooring: cleanFlooring(src.flooring), evening: !!src.evening, ...(src.lockMeasures ? { lockMeasures: true } : {}), openings: [], walls: {}, items: [],
-    updatedAt: num(src.updatedAt, 0, 1e14, 0), published: !!src.published, cover: ASSET.test(src.cover || '') ? src.cover : null,
-    from: src.from && typeof src.from === 'object' && OWNER_ID.test(src.from.owner || '') && PART_ID.test(src.from.id || '') ? { owner: src.from.owner, id: src.from.id, name: str(src.from.name, 60) } : null };
+  const r = { id: strIs(/^[\w-]{1,40}$/, src.id) ? src.id : newId('room'), x: num(src.x, -80, 80, 0), z: num(src.z, -80, 80, 0), name: str(src.name, 60, 'Untitled room'), notes: str(src.notes, 600), w: num(src.w, 1, 15, 3.5), l: num(src.l, 1, 15, 4), h: num(src.h, 2, 5, 2.5),
+    floor: hasKey(FLOORS, src.floor) ? src.floor : 'oak', flooring: cleanFlooring(src.flooring), evening: !!src.evening, ...(src.lockMeasures ? { lockMeasures: true } : {}), openings: [], walls: {}, items: [],
+    updatedAt: num(src.updatedAt, 0, 1e14, 0), published: !!src.published, cover: strIs(ASSET, src.cover) ? src.cover : null,
+    from: src.from && typeof src.from === 'object' && strIs(OWNER_ID, src.from.owner) && strIs(PART_ID, src.from.id) ? { owner: src.from.owner, id: src.from.id, name: str(src.from.name, 60) } : null };
   for (const o of Array.isArray(src.openings) ? src.openings.slice(0, 30) : []) {
-    if (!o || !OP_KINDS[o.kind] || !WALL_IDS.includes(o.wall)) continue;
+    if (!o || !hasKey(OP_KINDS, o.kind) || !WALL_IDS.includes(o.wall)) continue;
     const len = o.wall === 'back' || o.wall === 'front' ? r.w : r.l;
     const w = num(o.w, 0.2, len, 0.9), h = num(o.h, 0.1, r.h, o.kind === 'door' ? 2.03 : 1.2);
-    r.openings.push({ id: ITEM_ID.test(o.id || '') ? o.id : newId('o'), kind: o.kind, wall: o.wall, off: Math.min(num(o.off, 0, len, 0.3), Math.max(0, len - w)), w, h,
+    r.openings.push({ id: strIs(ITEM_ID, o.id) ? o.id : newId('o'), kind: o.kind, wall: o.wall, off: Math.min(num(o.off, 0, len, 0.3), Math.max(0, len - w)), w, h,
       y: o.kind === 'door' ? 0 : Math.min(num(o.y, 0, r.h, 0.9), Math.max(0, r.h - h)) });
   }
   for (const wid of WALL_IDS) r.walls[wid] = cleanWall(src.walls && src.walls[wid]);
@@ -514,8 +514,8 @@ function cleanRoom(src) {
   for (const it of Array.isArray(src.items) ? src.items.slice(0, 200) : []) {
     if (!it || typeof it !== 'object') continue;
     const p = cleanProduct(it.p);
-    if (MATERIALS[p.kind]) continue;
-    r.items.push({ id: ITEM_ID.test(it.id || '') ? it.id : newId('i'), x: num(it.x, -10, 10, 0), z: num(it.z, -10, 10, 0), rot: [0, 1, 2, 3].includes(it.rot) ? it.rot : 0, p, ...(it.locked ? { locked: true } : {}),
+    if (hasKey(MATERIALS, p.kind)) continue;
+    r.items.push({ id: strIs(ITEM_ID, it.id) ? it.id : newId('i'), x: num(it.x, -10, 10, 0), z: num(it.z, -10, 10, 0), rot: [0, 1, 2, 3].includes(it.rot) ? it.rot : 0, p, ...(it.locked ? { locked: true } : {}),
       ...(typeof it.piece === 'string' && /^[\w-]{1,60}$/.test(it.piece) ? { piece: it.piece } : {}),        // the project it was published as
       ...(p.kind === 'lamp' ? cleanLight(it.light) : {}) });
   }
@@ -613,9 +613,9 @@ function cleanHome(src) {
   for (const r of rooms) { if (ids.has(r.id)) r.id = newId('room'); ids.add(r.id); delete r.evening; delete r.published; delete r.cover; delete r.updatedAt; delete r.from; delete r.notes; }
   linkFrames(rooms);
   return { v: 2, name: str(src.name, 60, rooms[0].name), rooms, ...cleanLooks(src, rooms), evening: !!src.evening, seams: !!src.seams, recent: cleanRecent(src.recent), updatedAt: num(src.updatedAt, 0, 1e14, 0), published: !!src.published,
-    cover: ASSET.test(src.cover || '') ? src.cover : null, ...(src.coverPicked && ASSET.test(src.cover || '') ? { coverPicked: true } : {}),   // its owner chose this view: publishing keeps it
+    cover: strIs(ASSET, src.cover) ? src.cover : null, ...(src.coverPicked && strIs(ASSET, src.cover) ? { coverPicked: true } : {}),   // its owner chose this view: publishing keeps it
     ...(src.asKobo === true ? { asKobo: true } : {}),       // an admin publishes it as Kobo's own (the API checks they're one)
-    from: src.from && typeof src.from === 'object' && OWNER_ID.test(src.from.owner || '') && PART_ID.test(src.from.id || '') ? { owner: src.from.owner, id: src.from.id, name: str(src.from.name, 60) } : null };
+    from: src.from && typeof src.from === 'object' && strIs(OWNER_ID, src.from.owner) && strIs(PART_ID, src.from.id) ? { owner: src.from.owner, id: src.from.id, name: str(src.from.name, 60) } : null };
 }
 /* ---------- Looks: the same home decorated in different ways ----------
    Every look shares the home's rooms as they're measured: size, place, height, name, windows, doors and radiators. Each has its
@@ -653,7 +653,7 @@ function cleanLooks(src, rooms) {
   if (!Array.isArray(src.looks)) return {};
   const out = [], ids = new Set();
   for (const l of src.looks.slice(0, 40).filter(x => x && typeof x === 'object').slice(0, MAX_LOOKS)) {
-    let id = /^[\w-]{1,40}$/.test(l.id || '') ? l.id : ''; if (!id || ids.has(id)) id = newId('look'); ids.add(id);
+    let id = strIs(/^[\w-]{1,40}$/, l.id) ? l.id : ''; if (!id || ids.has(id)) id = newId('look'); ids.add(id);
     out.push({ id, name: str(l.name, 40).trim() || `Look ${out.length + 1}`, rooms: l.rooms && typeof l.rooms === 'object' && !Array.isArray(l.rooms) ? l.rooms : null });
   }
   if (out.length < 2) return {};
@@ -961,13 +961,13 @@ function cleanPiece(src) {
   src = src && typeof src === 'object' ? src : {};
   const p = cleanProduct(src.p);
   return { v: 1, kind: 'piece', name: str(src.name, 60).trim() || p.name, notes: str(src.notes, 1200), p,
-    cover: ASSET.test(src.cover || '') ? src.cover : null, offers: cleanPieceOffers(src.offers), updatedAt: num(src.updatedAt, 0, 1e14, 0) };
+    cover: strIs(ASSET, src.cover) ? src.cover : null, offers: cleanPieceOffers(src.offers), updatedAt: num(src.updatedAt, 0, 1e14, 0) };
 }
 /* A line of Explore's list of pieces, from the server: who, and the summary its owner sent. */
 function cleanPieceSummary(x) {
-  if (!x || typeof x !== 'object' || !/^[\w-]{1,80}$/.test(x.owner || '') || !/^[\w-]{1,60}$/.test(x.id || '')) return null;
+  if (!x || typeof x !== 'object' || !strIs(/^[\w-]{1,80}$/, x.owner) || !strIs(/^[\w-]{1,60}$/, x.id)) return null;
   const s = x.summary && typeof x.summary === 'object' ? x.summary : {};
-  return { owner: x.owner, id: x.id, ownerName: str(x.ownerName, 60), name: str(s.name, 60, 'Piece'), cover: ASSET.test(s.cover || '') ? s.cover : null,
+  return { owner: x.owner, id: x.id, ownerName: str(x.ownerName, 60), name: str(s.name, 60, 'Piece'), cover: strIs(ASSET, s.cover) ? s.cover : null,
     w: num(s.w, 0.05, 5, 0.6), d: num(s.d, 0.05, 5, 0.4), h: num(s.h, 0.05, 5, 0.8), rating: cleanRating(x.rating), updatedAt: num(x.updatedAt, 0, 1e14, 0),
     house: x.house === true, saves: saveCount(x.saves),       // Kobo's own; how many people saved it (the server's counts, like ratings)
     // the products it's made from (a whole KALLAX), by their catalogue refs: a product's guide lists what's made with it
@@ -992,18 +992,18 @@ const cleanRating = (r) => {
 const DAY = /^\d{4}-\d{2}-\d{2}$/, SLOT_ID = /^[\w-]{1,40}$/;
 const dayOf = (v) => (typeof v === 'string' && DAY.test(v) ? v : '');
 function cleanPick(x) {
-  if (!x || typeof x !== 'object' || (x.kind !== 'home' && x.kind !== 'piece') || !/^[\w-]{1,80}$/.test(x.owner || '') || !/^[\w-]{1,60}$/.test(x.id || '')) return null;
+  if (!x || typeof x !== 'object' || (x.kind !== 'home' && x.kind !== 'piece') || !strIs(/^[\w-]{1,80}$/, x.owner) || !strIs(/^[\w-]{1,60}$/, x.id)) return null;
   return { kind: x.kind, owner: x.owner, id: x.id };
 }
 function cleanExplore(src) {
   src = src && typeof src === 'object' ? src : {};
   const list = (v) => (Array.isArray(v) ? v.slice(0, 40) : []).filter(x => x && typeof x === 'object');
-  const seasons = list(src.seasons).map((s, i) => ({ id: SLOT_ID.test(s.id || '') ? s.id : `season-${i + 1}`, title: str(s.title, 60).trim(), text: str(s.text, 200).trim(),
+  const seasons = list(src.seasons).map((s, i) => ({ id: strIs(SLOT_ID, s.id) ? s.id : `season-${i + 1}`, title: str(s.title, 60).trim(), text: str(s.text, 200).trim(),
     from: dayOf(s.from), to: dayOf(s.to),
     picks: (Array.isArray(s.picks) ? s.picks.slice(0, 40) : []).map(cleanPick).filter((p, j, a) => p && a.findIndex(q => q && q.kind === p.kind && q.owner === p.owner && q.id === p.id) === j).slice(0, 8) }))
     .filter(s => s.title);
-  const ads = list(src.ads).map((a, i) => { const url = safeUrl(a.url); return { id: SLOT_ID.test(a.id || '') ? a.id : `ad-${i + 1}`, sponsor: str(a.sponsor, 60).trim(), title: str(a.title, 60).trim(),
-    text: str(a.text, 140).trim(), image: ASSET.test(a.image || '') ? a.image : null, url: url && /^https:\/\//i.test(url) ? url : null, from: dayOf(a.from), to: dayOf(a.to) }; })
+  const ads = list(src.ads).map((a, i) => { const url = safeUrl(a.url); return { id: strIs(SLOT_ID, a.id) ? a.id : `ad-${i + 1}`, sponsor: str(a.sponsor, 60).trim(), title: str(a.title, 60).trim(),
+    text: str(a.text, 140).trim(), image: strIs(ASSET, a.image) ? a.image : null, url: url && /^https:\/\//i.test(url) ? url : null, from: dayOf(a.from), to: dayOf(a.to) }; })
     .filter(a => a.sponsor && a.title && a.url);
   return { seasons, ads };
 }

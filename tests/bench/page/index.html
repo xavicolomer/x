@@ -524,10 +524,10 @@ async function go(id, scroll) {
 function tab(k) { state.tab = k; for (const t of ['judged', 'right']) $('tab-' + t).setAttribute('aria-pressed', t === k); go(state.at[k]); }
 function runs() {
   const r = index.runs; $('runs').hidden = !r.length; if (!r.length) return;
-  const did = { keep: 'Kept', again: 'Asked again', back: 'Put back', void: 'Not counted' };
+  const did = { keep: 'Kept', again: 'More answers', back: 'Put back', void: 'Not counted' };
   $('runs').replaceChildren(el('h3', 'Runs so far'), el('p', `How many of DeepSeek’s answers were right.${index.columns ? ` ${index.columns} pieces with drawers or doors side by side are left out: Kobo doesn’t offer those yet, so none can be right.` : ''}`, 'small'), ...r.slice(-12).reverse().map(x => {
     const d = el('div'), of = x.can || x.asked, bar = el('i', undefined, x.verdict === 'keep' || x.verdict === 'again' ? '' : 'no'), w = el('span'); bar.style.width = `${Math.max(1, 100 * x.right / of)}%`; w.append(bar);
-    d.append(el('span', new Date(x.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })), w, el('span', `${x.right} of ${of}`), el('small', `${x.note ? `${x.note[0].toUpperCase()}${x.note.slice(1)}. ` : ''}${did[x.verdict] || 'Not decided'}: ${x.why}.`)); return d;
+    d.append(el('span', new Date(x.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })), w, el('span', `${x.right} of ${of}`), el('small', `${x.note ? `${x.note[0].toUpperCase()}${x.note.slice(1)}. ` : ''}${did[x.verdict] || 'Not decided'}: ${x.why}.${x.fresh === 0 ? ' Nothing was asked again: every answer had been given already, to the same words.' : x.fresh < x.asked ? ` ${x.fresh} of the answers are new.` : ''}`)); return d;
   }));
 }
 async function save(verdictIs, comment) {

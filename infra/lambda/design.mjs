@@ -219,11 +219,30 @@ Then its patch makes the design say exactly what you read, with the changes the 
 - "/pull", always; when it's "none", "/runners" and "/hinges" are both "push".
 In assumptions give heights in cm (in inches when they wrote inches), never in fr, lines or thousandths.`;
 
+/* A picture with no size came back at the size Kobo starts a new piece with, every time. The rules ask first about a size nobody gave
+   (ASK_FIRST), but the one about pictures says to keep the design's. So the sizes are written down first, each only if somebody wrote it,
+   and one that's missing is asked for. Not said where asking is no use: with the answers there, for a space the app has measured, or
+   from Ask Kobo's chat, which has asked already. Nor when the words give all three sizes (sized): said to every picture, it made the
+   pieces that had theirs come out worse (94 of 126 right in the bench, from 103, their heights further off). */
+const NUM = '\\d+(?:[.,]\\d+)?(?:\\s*(?:mm|cm|m|in|inch(?:es)?|ft|["”″\'’]))?', BY = '\\s*(?:[×x*]|by|por)\\s*';
+const THREE = new RegExp(NUM + BY + NUM + BY + '\\d', 'i'), EACH = ['wide|width|across|ancho|anchura', 'deep|depth|fondo|profundo|profundidad', 'high|height|tall|alto|altura']
+  .map(w => new RegExp(`${NUM}\\s*(?:\\w+\\s+)?(?:${w})\\b|\\b(?:${w})\\b\\D{0,12}\\d`, 'i'));
+/* Whether the words give width, depth and height: three numbers joined ("80 × 45 × 90 cm", "80 por 45 por 90"), or a number by each one's
+   own word ("30 inches wide, 18 deep and 40 tall", "ancho 80, fondo 45, alto 90"). */
+export const sized = (text) => THREE.test(text) || EACH.every(re => re.test(text));
+const LOOK_SIZES = LOOK_FIRST.replace("\n  },\n  \"patch\": ...\n}\n", () => `
+  },
+  "sizes": {"w": metres or null, "d": metres or null, "h": metres or null},   (how big to make the piece: what the words say, else what's written on the picture, on the piece or on the place it goes in. When both say, the words win, with no question. When the words leave it to you ("you choose", "any size"), the size that kind of piece usually is, and say so in your assumptions. Else null: never a size you judge by eye, and never the starting design's, or one worked out from it ("twice as wide"): that's only Kobo's placeholder)
+  "patch": ...
+}
+When any of "sizes" is null, draw nothing and ask first: "patch": [], "ask_first": true, and a single question that covers all the sizes that are null. Its options are sizes that kind of piece usually comes in, shaped like the one in the picture (tall and narrow, if that's what it is), never the starting design's. For a place, ask how big the place is, with "options": [] and "default": "": only they can measure it.
+`);
+
 /* The messages for one round: the rules, the boards and runners to choose from, the design now, the request, the answers to the
    questions the model asked first, and the errors of the last round if any. boards: at most 40 { ref, name, material, thick_mm, for }.
    answers: at most 3 { ask, answer } (the API has checked them). images: the person's pictures as data URLs (the API has checked
    them), sent as OpenAI-style image parts after the words; with the first round of a Send and of its answer, and for a new piece with
-   LOOK_FIRST. */
+   LOOK_FIRST, or LOOK_SIZES when nobody has given its size. */
 export function designPrompt({ text, spec, boards = [], errors = [], mode = 'change', images = [], answers = [], fit = {}, space = null, brief = '' }) {
   const list = boards.slice(0, 40).map(b => `- ${clip(b.ref, 140)}: ${clip(b.name, 80)} (${clip(b.material, 20)}, ${Number(b.thick_mm) || '?'} mm, for the ${b.for === 'back' ? 'back' : 'box'})`);
   const runners = RUNNER_KEYS.map(k => `- ${k}: ${RUNNER_WORDS[k]}`), hinges = HINGE_KEYS.map(k => `- ${k}: ${HINGE_WORDS[k]}`), numbers = fitText(readFit(fit));
@@ -242,8 +261,9 @@ export function designPrompt({ text, spec, boards = [], errors = [], mode = 'cha
     ...(images.length ? ['', `PICTURES: ${images.length}, after these words.`] : []),
     ...(answers.length ? ['', 'ANSWERS to the questions you asked first:', ...answers.slice(0, 3).map(a => `- ${clip(a.ask, 200)} → ${clip(a.answer, 120)}`)] : []),
     ...(errors.length ? ['', 'ERRORS from Kobo’s checks of your last change:', ...errors.slice(0, 2).map(e => `- ${clip(e, 300)}`)] : [])].join('\n');
+  const look = answers.length || space || brief || sized(text) ? LOOK_FIRST : LOOK_SIZES;
   return [{ role: 'system', content: system },
-    { role: 'user', content: images.length ? [{ type: 'text', text: mode === 'new' ? `${user}\n\n${LOOK_FIRST}` : user }, ...images.map(url => ({ type: 'image_url', image_url: { url } }))] : user }];
+    { role: 'user', content: images.length ? [{ type: 'text', text: mode === 'new' ? `${user}\n\n${look}` : user }, ...images.map(url => ({ type: 'image_url', image_url: { url } }))] : user }];
 }
 
 /* DeepSeek's answer, kept only as far as it fits: a patch on the design's own paths (at most 30 operations, values small), how many

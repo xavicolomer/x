@@ -91,6 +91,7 @@ function pagePath(hash = location.hash) {
   let m;
   if ((m = /^piece=[\w-]+\/([\w-]+)$/.exec(h))) return '/piece/' + m[1];
   if ((m = /^make=([\w-]+)\/([\w-]+)$/.exec(h))) return `/make/${m[1]}/${m[2]}`;
+  if ((m = /^(home|edit|shared)=/.exec(h))) return '/studio/' + { home: 'view', edit: 'edit', shared: 'shared' }[m[1]];      // a home open: its kind, never whose or which
   if (/^join=/.test(h)) return '/join';
   if (/^list=/.test(h)) return '/shared-list';
   if (/^saved\//.test(h)) return '/saved/list';

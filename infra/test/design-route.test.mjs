@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeHandler, DESIGN_DAY, FREE_MONTH, ASK_ROUNDS } from '../lambda/api.mjs';
-import { designPrompt, readDesign, readSpace, chatLlm } from '../lambda/design.mjs';
+import { designPrompt, readDesign, readSpace, chatLlm, sized } from '../lambda/design.mjs';
 import { FakeDb } from '../dev/fake-db.mjs';
 
 /* Describe it's route (POST /api/me/design) with a pretend model: llm(messages) answers with what the test gives it, and keeps the
@@ -226,6 +226,16 @@ test('pictures: a new piece from one is measured before it’s drawn; words alon
   assert.match(asked, /PICTURES: 1, after these words\.\n\nLOOK FIRST\. /);
   assert.deepEqual([got.patch.map(op => op.path), 'look' in got], [['/pull'], false], 'what it read is passed over');
   for (const more of [{}, { mode: 'change' }, { mode: 'change', images: [pic] }]) assert.doesNotMatch((await words(more))[0], /LOOK FIRST/);
+});
+
+test('pictures: a new piece with no size is asked for it, and only where asking is any use', () => {
+  // once it's answered, for a space the app has measured, or from the chat, which has asked, it's no use; nor on a change, or with the three sizes said
+  const body = { text: 'a chest', spec: {}, mode: 'new', images: ['data:,'] };
+  const asks = (o) => { const u = designPrompt({ ...body, ...o })[1].content; return /"sizes": \{"w"/.test(Array.isArray(u) ? u[0].text : u); };
+  assert.deepEqual([{}, { text: 'a chest, 80 cm wide' }, { answers: [{ ask: 'What size?', answer: '80 cm' }] }, { space: { w: 1 } }, { brief: 'a chest' }, { mode: 'change' }, { images: [] }, { text: 'a chest, 80 × 45 × 90 cm' }].map(asks),
+    [true, true, false, false, false, false, false, false]);
+  for (const said of ['Make this, 80 × 45 × 90 cm', '80x45x90', '32 by 18 by 36 inches', '30" x 18" x 40"', '30 inches wide, 18 deep and 40 tall', '1,20 m de ancho, 40 cm de fondo y 75 cm de alto', 'ancho 80, fondo 45, alto 90', '80 por 45 por 90']) assert.ok(sized(said), said);
+  for (const said of ['Make this', 'Make this, 105 cm wide', 'Make this, 90 × 200', 'With 3 drawers and 2 doors, 80 cm wide', 'In 18 mm plywood, 80 cm wide and 90 cm high', 'Wide, deep and tall, with 3 drawers', 'As high as my desk, 75 cm', 'Hazme este mueble']) assert.ok(!sized(said), said);
 });
 
 test('pictures: when the model saw none of them, nothing is drawn and the credit goes back; seen or not said, it’s an answer', async () => {

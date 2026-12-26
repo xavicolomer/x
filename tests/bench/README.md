@@ -13,7 +13,7 @@ The model only says what the piece is: its size, its rows from the top, what it 
 
 **The whole system.** The model doesn't learn. What gets better is the prompt, the examples, the checks and Kobo's code:
 
-1. `run` asks every piece three times and scores each answer against its right one.
+1. `run` asks every question until it has three answers, and scores each against its right one.
 2. Its summary says what goes wrong most: the base, the drawers, the heights.
 3. Make one correction: to what the model is asked in `tries.mjs`, or to the checks (`src/design.js`) or the builder (`src/kits.js`).
 4. `run` again, with `--try` naming the correction and `--note` saying what changed. It answers Keep it, Put it back or Not yet.
@@ -26,8 +26,9 @@ From the repo's root:
 
 ```bash
 node tests/bench/bench.mjs page                                  # builds the page into private/site/
-node tests/bench/bench.mjs run --note "what the live app asks"    # 65 questions, three times each
-node tests/bench/bench.mjs run --try name --note "what it changes" # a correction in tries.mjs
+node tests/bench/bench.mjs run --note "what the live app asks"    # 77 questions, until each has three answers
+node tests/bench/bench.mjs run --try name --note "what it changes" # a correction in tries.mjs: only the questions it changes
+node tests/bench/bench.mjs run --again --note "the same again"    # three more answers to each, when it's too close to call
 node tests/bench/bench.mjs run --grid --note "dots to measure by"
 node tests/bench/bench.mjs run --only sketch,chest               # a quick look, not recorded
 node tests/bench/bench.mjs add --id desk --said "A desk, 120 cm wide, two drawers" --picture desk.jpg
@@ -44,20 +45,25 @@ The page is a private artifact on claude.ai, with a small database for the verdi
 - Four more whose picture shows something else (`shows` in `answers.json`): the gap a bookcase goes in, the window a chest goes under, a wardrobe to go with, and a chest whose handles they like. The words say what to make.
 - IKEA's 50 pieces whose structure Kobo has. Kobo draws the picture from the right answer, so no shop's photo is needed. 18 of them have columns, which the prompt doesn't offer yet, so none of those can be right: the page leaves them out of the score.
 - Five of IKEA's pieces again, with words that change what the picture shows ("but on wheels"). The words should win.
+- Eleven pictures with a size missing: a chest drawn from the front with no depth, a gap and a wardrobe with no sizes, and eight of IKEA's pieces with words that give none ("Make this") or only the width. It has to ask, once, and gets the piece's real size for an answer (`asks` in `answers.json`; `may` where asking or not is as good). A twelfth has its sizes written on the picture, so asking is needless, as it is everywhere else.
 
-14 of IKEA's pieces are held out: scored and counted, but never named, left off the page and out of the summary of what went wrong, so the prompt isn't fitted to the pictures it's tested on.
+14 of IKEA's pieces, and four of those with no size, are held out: scored and counted, but never named, left off the page and out of the summary of what went wrong, so the prompt isn't fitted to the pictures it's tested on.
 
 There are no photos in it, and only one sketch of a piece: IKEA's pieces are Kobo's own drawings, clean and on a plain ground. People will send photos and sketches, so the score says how well the model reads a clear picture, not theirs. `add` puts one in.
 
 ## When it's right, and when a change is kept
 
-`score.mjs` compares what you see from the front: each drawer, door, open space and the base, by how much they overlap, and the size and the pulls. What the words never said isn't counted. `rightEnough` decides when that's right, and is the owner's rule to write; until then, every fact right and 80% of the front.
+`score.mjs` compares what you see from the front: each drawer, door, open space and the base, by how much they overlap, and the size and the pulls. What the words never said isn't counted. An answer is wrong too when it never asked for a size nobody gave, asked with nothing missing, or asked twice. `rightEnough` decides when that's right, and is the owner's rule to write; until then, every fact right and 80% of the front.
 
 The same words get different answers, so one run proves little. `judge` keeps a change only when the difference is bigger than chance, nothing that was always right is now always wrong, and the held-out pieces didn't get worse.
 
-Two runs of the same prompt and code count as one, with both runs' answers together: the second is marked Asked again. A question whose words, picture or right answer has changed starts again, and isn't compared with its old answers. A run the bench itself spoiled can be marked `"verdict": "void"` in `ledger.jsonl` by hand, saying why: it stays on the page as Not counted.
+An answer counts for every prompt that asks its question in the same words, as long as the same model gave it and Kobo reads it the same way. So:
 
-When a kept correction moves into the live prompt, the next run asks nearly what the last one kept did, so it usually comes out Not yet. Mark it `"verdict": "keep"` by hand, saying why, and what comes after is set against what people get.
+- A correction is asked only the questions it changes, which costs less, and one it doesn't touch can't be lost to chance.
+- New questions are asked alone, and join the answers the last kept already has ("More answers").
+- When a kept correction moves into the live prompt word for word, `run` finds every question asked already, and costs nothing.
+
+A question whose words, picture or right answer has changed starts again. A run the bench itself spoiled can be marked `"verdict": "void"` in `ledger.jsonl` by hand, saying why: it stays on the page as Not counted.
 
 ## How a piece is held together
 
@@ -110,12 +116,20 @@ In the model's answers (25 December 2026, `deepseek-flash`; the 38 pieces withou
 - **What it costs.** About 0.03 US cents a question, from 0.02, and at most a few tenths of a second. One of the 38 pieces, right three times of three before, is right two times of three now.
 - **Still wrong.** Heights, in 13 of the 16 wrong answers left to look at, by 3 to 10 cm: low plinths read too high, long legs too short. The sketch, every time: its empty top shelf comes back as a closed front (saying what "open" means didn't help, nor did saying that written words win).
 
-On 19 December it also asked first only about half the time, and gave four doors for "two doors". Asked by hand on the 25th, with the prompt of then and with the new one:
+When a size is missing (the same day; 11 such pictures and everything else, three times each):
 
-- With a picture and no sizes, it never asked for them. It kept the size Kobo starts with, and said so.
-- A picture of a table came back as a box on legs, without a word that Kobo can't make tables.
+| What it's asked | Size missing: it asked, of 33 | Right, of 33 | Everything else right, of 144 | |
+|---|---|---|---|---|
+| The app's prompt now | 6 | 6 | 121 | |
+| `sizes`: writes down the sizes somebody gave, and asks for the ones nobody did | 33 | 28 | 112 | Put back: one piece that always worked never does now |
+| The same, only when the words don't give all three sizes | 33 | 28 | 121 | Kept, in the app's code since 26 December |
 
-The bench asks none of these yet.
+- **Why it didn't ask.** Two rules said opposite things: ask first for a new piece's sizes, and never take a size from a photo, keep the design's. So it kept the 96 × 50 × 90 cm Kobo starts with.
+- **What `sizes` does.** After what it sees and before its change, it writes each size as the words or the picture give it, or null. One null and it asks, in one question. For a gap or a wall it asks for that place's size, usually with nothing to pick from, as only they can measure it.
+- **Why not always.** Pieces whose words had all three sizes came out worse with it, their heights further off, and they've nothing to gain. Kobo reads the words for that itself (`sized` in design.mjs).
+- **Asked by hand.** "You choose the size": it takes a usual one and says so. "Twice as wide": it asks, since nobody said how wide it was. "As high as my desk, 75 cm": it asks for the other two. Two pictures, the piece and its gap: the gap's sizes. An answer with only the width: the rest stays Kobo's starting size, and it says so.
+
+Not in the bench yet: "two doors" sometimes gives four, and a picture of a table comes back as a box on legs, without a word that Kobo can't make tables.
 
 In the bench itself: until the first run it drew every handle with no size (10 of IKEA's 50 pieces), so the model was marked down for handles nobody could see. That run is Not counted, and a test now holds each picture to its right answer.
 
@@ -127,4 +141,4 @@ Tables, chairs, beds, sofas and sliding doors: the design language has no words 
 
 `private/` is never in the repo: the runs, the owner's pictures and verdicts, the page. `ledger.jsonl`, one line a run, can be: it has counts and notes, no pictures.
 
-A full run is 195 questions, about 6 US cents off peak and twice that at peak (01:00 to 04:00 and 06:00 to 10:00 UTC, Monday to Friday), and takes about a minute. `run` prints what it cost by DeepSeek's own count of tokens, at [its prices](https://api-docs.deepseek.com/quick_start/pricing) of 25 December 2026.
+All 77 questions, three times each, cost about 8 US cents off peak and twice that at peak (01:00 to 04:00 and 06:00 to 10:00 UTC, Monday to Friday), and take about a minute and a half; a correction costs its share of them. `run` prints what it cost by DeepSeek's own count of tokens, at [its prices](https://api-docs.deepseek.com/quick_start/pricing) of 25 December 2026.

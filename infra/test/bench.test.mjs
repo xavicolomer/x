@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { add, answers, cases, codeOf, fakeLlm, leftOpen, page, run, scored, takeId, verdicts } from '../../tests/bench/bench.mjs';
+import { add, answers, cases, fakeLlm, leftOpen, page, run, scored, takeId, verdicts, wording } from '../../tests/bench/bench.mjs';
 import { GRID_SAID, readPng, view, withGrid, writePng } from '../../tests/bench/draw.mjs';
 import { fittings, fixingFaults, flatPack, joints } from '../../tests/bench/fixings.mjs';
 import { get, pieceOf, rightAnswer, takeApart } from '../../tests/bench/kobo.mjs';
@@ -32,7 +32,7 @@ test('a design is right when what you see from the front is', () => {
 test('a right answer Kobo would change is refused, not quietly used', () => {
   const rows = ['149fr', '150fr', '256fr'].map(h => ({ h, fill: 'open' }));                          // a share over 10fr is cut to 10fr
   assert.throws(() => rightAnswer({ kind: 'bookcase', size: { w: 0.7, d: 0.3, h: 1.1 }, base: { type: 'none', h: 0 }, rows }, 'shelves'), /shelves: Kobo changes this right answer's rows/);
-  assert.equal(all.length, 65);
+  assert.equal(all.length, 77);
 });
 
 test('nobody is marked down for what was never said', () => {
@@ -47,6 +47,22 @@ test('a check counts against an answer only if the right answer passes it', () =
   const c = all.find(c => c.id === 'chest'), t = { design: c.want, errors: [] };
   assert.equal(scored(c, t).right, true);
   const s = scored(c, { ...t, errors: ['made-up'] }); assert.deepEqual([s.right, s.wrong], [false, ['checks']]);
+});
+
+/* A new piece whose size nobody gave has to be asked about before it's drawn; one that has its sizes doesn't, and a change to a piece can
+   go either way. The question is answered with the piece's own size, so what's drawn after it is scored like any other. */
+test('it has to ask for a size nobody gave, and only then', async () => {
+  const q = (ask) => ({ questions: [{ ask, options: [], default: '' }] }), of = (id, t) => { const c = all.find(c => c.id === id), s = scored(c, { design: c.want, errors: [], ...t }); return [s.right, s.wrong, s.diffs[0]]; };
+  for (const id of ['chest-front', 'gap-plain', 'to-match-plain', 'ikea-80242627-size', 'ikea-90392046-size']) {
+    assert.deepEqual(of(id, { questions: [] }), [false, ['asking'], 'Never asked for the size nobody had given'], id);
+    assert.deepEqual(of(id, q('What colour should it be?')).slice(0, 2), [false, ['asking']], `${id}: something else isn’t the size`);
+    for (const ask of ['What size should it be?', 'How deep should it be?', '¿Qué medidas debe tener?', '¿De qué tamaño lo quieres?']) assert.equal(of(id, q(ask))[0], true, `${id}: ${ask}`);
+    assert.deepEqual(of(id, { ...q('How wide?'), again: true })[2], 'Asked again after its questions were answered');
+  }
+  for (const id of ['sketch', 'gap-written', 'for-a-gap', 'ikea-80242627', 'ikea-90392046-but']) { assert.equal(of(id, { questions: [] })[0], true, id); assert.deepEqual(of(id, q('How wide?')), [false, ['asking'], 'Asked with nothing missing: “How wide?”'], id); }
+  for (const id of ['nightstand', 'nightstand-doors']) assert.deepEqual([of(id, q('How wide?'))[0], of(id, {})[0]], [true, true], `${id}: either way`);
+  assert.deepEqual(all.filter(c => c.asks && c.asks !== 'may').map(c => c.asks === ['w', 'd', 'h'].map(k => Math.round(c.want.size[k] * 1000) / 10).join(' × ') + ' cm'), Array(11).fill(true), 'what the person answers is the right answer’s size');
+  assert.equal(all.filter(c => c.held && c.asks).length, 4);
 });
 
 test('a change is kept only when more are right than chance, and nothing breaks', () => {
@@ -67,7 +83,7 @@ test('a change is kept only when more are right than chance, and nothing breaks'
    answer has them and none on one without, and the legs. Until 25 December 2026 every handle was drawn with no size: 10 pieces of the 50
    showed none, a drawer looked like a door, and the first real run marked DeepSeek down for it. */
 test('each picture shows what its right answer says', () => {
-  for (const c of all.filter(c => c.draw && !c.but)) {
+  for (const c of all.filter(c => c.draw && !c.but && !c.asks)) {
     const t = takeApart(c.draw), seen = view(t, 512, 512).part, px = new Uint32Array(t.parts.length); for (const p of seen) if (p >= 0) px[p]++;
     const can = (r) => t.parts.filter((p, i) => p.r === r && px[i] > 20).length, front = frontOf(c.want, lib), n = (k) => front.filter(r => r.kind === k).length;
     assert.equal(can('front') + can('door'), n('drawer') + n('closed') + n('door'), `${c.id}: its fronts and doors`);
@@ -124,12 +140,12 @@ test('the guides in a cut give the piece’s own numbers', () => {
 
 test('every piece’s exploded view can be built, and has a hole for everything that holds it', (t) => {
   const dir = folder(t), { judged, right, faults } = page({ dir, say: quiet });
-  assert.deepEqual([judged.length, right.length, faults], [5, 55, []], 'no board through another, together or apart');
+  assert.deepEqual([judged.length, right.length, faults], [5, 59, []], 'no board through another, together or apart');
   // the five answers DeepSeek gave on 19 December: four right, and what's wrong with the sketch's
   assert.deepEqual(judged.filter(j => !j.score.right).map(j => [j.id, j.score.diffs]), [['sketch', ['Stands on legs, should stand straight on the floor', 'Door 21 cm high, should be 36 cm']]]);
   // each piece made by hand says why it's there, and shows the picture it's asked with
-  const hand = right.filter(p => !p.url); assert.equal(hand.length, 5); assert.equal(new Set(hand.map(p => p.why)).size, 5); assert.ok(hand.every(p => /^(No IKEA piece|The picture is) .+\.$/.test(p.why)));
-  assert.deepEqual(hand.filter(p => p.picture).map(p => p.picture).sort(), ['gap.png', 'handles.png', 'wardrobe.png', 'window.png']);
+  const hand = right.filter(p => !p.url); assert.equal(hand.length, 9); assert.equal(new Set(hand.map(p => p.why)).size, 9); assert.ok(hand.every(p => /^(No IKEA piece|The picture is|The sketch has|The same words)\b.+\.$/.test(p.why)));
+  assert.deepEqual(hand.filter(p => p.picture).map(p => p.picture).sort(), ['chest-front.png', 'gap-plain.png', 'gap.png', 'gap.png', 'handles.png', 'wardrobe.png', 'wardrobe.png', 'window.png']);
   for (const p of [...judged, ...right]) if (p.picture) assert.ok(readdirSync(join(dir, 'site', 'pictures')).includes(p.picture), p.picture);
   let fixings = 0; const cams = new Set();
   for (const f of readdirSync(join(dir, 'site', 'data'))) {
@@ -158,25 +174,47 @@ test('a picture’s grid covers nothing but dots, and its numbers are outside it
 test('a run asks each case, scores it and is set against the last one kept', async (t) => {
   const dir = folder(t), ledger = join(dir, 'ledger.jsonl'), cs = all.filter(c => ['sketch', 'chest', 'nightstand', 'ikea-10234942'].includes(c.id)), go = (rate, o = {}) => run({ llm: fakeLlm(cs, rate, dir, o.grid), cs, times: 2, dir, ledger, say: quiet, ...o });
   const good = await go(0); assert.deepEqual([good.right, good.asked, good.verdict.verdict], [8, 8, 'keep']);
-  const bad = await go(1, { tries: ['twice'] }); assert.ok(bad.right < 5); assert.equal(bad.verdict.verdict, 'back');
+  const bad = await go(1, { tries: ['twice'] }); assert.deepEqual([bad.right, bad.asked, bad.fresh, bad.verdict.verdict], [4, 8, 4, 'back'], 'the two with no picture are asked the same, so they keep their answers');
   const seen = [], one = fakeLlm(cs, 0, dir, true), grid = await go(0, { grid: true, llm: (m, o) => { seen.push(o.body); return one(m, { body: { ...o.body, text: o.body.text.replace(`. ${GRID_SAID}`, '') } }); } });
   assert.deepEqual([grid.right, grid.verdict.verdict], [8, 'unsure'], 'no better than the last one kept, the first'); assert.ok(seen.every(b => b.text.endsWith(GRID_SAID) === !!(b.images || []).length), 'only a picture gets the grid, and the line about it');
   // the same thing asked again is more of its answers, not a change: with the ones it had, it's what the next is set against
-  const again = await go(0); assert.equal(again.verdict.verdict, 'again');
+  assert.equal((await go(0)).fresh, 0, 'it has its answers'); const again = await go(0, { again: true }); assert.deepEqual([again.right, again.asked, again.fresh, again.verdict.verdict], [16, 16, 8, 'again']);
   const lines = readFileSync(ledger, 'utf8').trim().split('\n').map(l => JSON.parse(l)); assert.deepEqual(lines.map(l => l.verdict), ['keep', 'back', 'unsure', 'again']); assert.equal(lines[0].code, lines[3].code);
   const built = page({ dir, ledger, out: join(dir, 'site'), say: quiet }), runs = JSON.parse(readFileSync(join(dir, 'site', 'data', 'index.json'), 'utf8')).runs;
   assert.ok(!built.judged.some(p => p.times), 'the page shows what the kept prompt gets wrong, which is nothing, not what a worse one did'); assert.equal(runs.length, 4);
 });
+test('a question is asked only in words it hasn’t been asked in, and its answers count wherever those are used', async (t) => {
+  const dir = folder(t), ledger = join(dir, 'ledger.jsonl'), old = all.filter(c => ['sketch', 'chest'].includes(c.id)), cs = [...old, ...all.filter(c => ['chest-front', 'gap-plain', 'gap-written', 'ikea-80242627-size'].includes(c.id))], said = [], lines = () => readFileSync(ledger, 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  const good = fakeLlm(cs, 0, dir), never = (m, o) => good(m, { body: { ...o.body, answers: [{}] } }), nobody = () => assert.fail('asked again'), go = (o) => run({ cs, times: 2, dir, ledger, say: (s) => said.push(s), ...o });      // never: draws at once, as DeepSeek does with a picture
+  assert.equal((await go({ llm: never, cs: old })).verdict.verdict, 'keep');
+  // new questions: they alone are asked, and count with the answers the kept prompt has
+  const more = await go({ llm: never }); assert.deepEqual([more.right, more.asked, more.fresh, more.why, more.verdict.verdict], [6, 12, 8, { asking: 6 }, 'again']);
+  assert.ok(said.includes('  asked for the size nobody had given: 0 of 6; asked with nothing missing: 0 of 6'), said.join('\n'));
+  assert.equal((await go({ llm: nobody })).fresh, 0, 'they’ve all been asked now'); assert.equal(lines().length, 2, 'and nothing is written for that');
+  // a correction: what it changes (here, all with a picture), set against what the kept prompt gave
+  const now = await go({ llm: good, tries: ['twice'] }); assert.deepEqual([now.right, now.asked, now.fresh, now.verdict.verdict, now.verdict.won], [12, 12, 10, 'keep', ['chest-front', 'gap-plain', 'ikea-80242627-size']]);
+  assert.ok(now.results.find(r => r.id === 'chest-front').takes.every(t => t.questions.length === 1 && t.design.size.d === 0.45), 'drawn at the size the question was answered with');
+  assert.ok(said.includes('  asked for the size nobody had given: 6 of 6; asked with nothing missing: 0 of 6'), said.join('\n'));
+  // the same said to fewer of them: each has been asked in those words already, by one prompt or the other
+  const c = cs.find(c => c.id === 'chest-front'), one = { twice: TRIES.twice, once: (m, b) => (b.text === c.said ? m : TRIES.twice(m, b)) }; TRIES.once = one.once; t.after(() => { delete TRIES.once; });
+  assert.deepEqual([wording(c, ['once']) === wording(c), wording(c, ['twice']) === wording(c), wording(cs[0], ['once']) === wording(cs[0], ['twice'])], [true, false, true]);
+  const part = await go({ llm: nobody, tries: ['once'] }); assert.deepEqual([part.right, part.asked, part.fresh, part.verdict.verdict, part.verdict.lost], [10, 12, 0, 'back', ['chest-front']]);
+  assert.equal(lines().length, 4); await go({ llm: nobody, tries: ['once'] }); assert.equal(lines().length, 4, 'once is enough');
+  // another model's answers never count with these: all of them, or none
+  const other = (m, o) => good(m, o).then(r => ({ ...r, model: 'another' })), few = await go({ llm: other, cs: [...cs, all.find(c => c.id === 'nightstand')], tries: ['twice'] });
+  assert.deepEqual([few.verdict.verdict, (await go({ llm: other, tries: ['twice'], again: true })).asked], ['void', 12]);
+});
 test('a correction is tried on the pictures only, away from the live prompt, and said in the record', async (t) => {
   const { designPrompt } = await import('../lambda/design.mjs'), dir = folder(t), ledger = join(dir, 'ledger.jsonl'), cs = all.filter(c => ['sketch', 'chest'].includes(c.id)), stand = fakeLlm(cs, 0, dir);
   for (const [k, change] of Object.entries(TRIES)) {
-    const live = (images) => designPrompt({ text: 'a chest', spec: {}, mode: 'new', images }), seen = live(['data:,']), now = change(live(['data:,']), { images: ['data:,'] });
-    assert.deepEqual(change(live([]), { images: [] }), live([]), `${k}: words alone are asked as they always were`);
-    assert.deepEqual([now[0], now[1].content[1]], [seen[0], seen[1].content[1]]); assert.ok(now[1].content[0].text.startsWith(seen[1].content[0].text) && now[1].content[0].text.length > seen[1].content[0].text.length, `${k}: the rules and the picture as they are, and more said after the words`);
+    const live = (images) => designPrompt({ text: 'a chest', spec: {}, mode: 'new', images }), seen = live(['data:,']), now = change(live(['data:,']), { mode: 'new', images: ['data:,'] });
+    assert.deepEqual(change(live([]), { mode: 'new', images: [] }), live([]), `${k}: words alone are asked as they always were`);
+    const words = (m) => m[1].content[0].text.split('LOOK FIRST');
+    assert.deepEqual([now[0], now[1].content[1], words(now)[0]], [seen[0], seen[1].content[1], words(seen)[0]], `${k}: the rules, the picture and the words as they are`); assert.ok(words(now)[1].length > words(seen)[1].length, `${k}: more said after them`);
   }
   const asked = [], llm = (m, o) => { asked.push([o.body.text, JSON.stringify(m)]); return stand(m, o); }, r = await run({ llm, cs, times: 1, dir, ledger, tries: ['twice'], say: quiet });
   assert.deepEqual(asked.map(([, m]) => m.includes('MEASURE TWICE')).sort(), [false, true]); assert.deepEqual(JSON.parse(readFileSync(ledger, 'utf8')).tries, ['twice']);
-  assert.notEqual(codeOf(['twice']), codeOf()); assert.equal(r.right, 2); await assert.rejects(run({ llm, cs, tries: ['nope'], dir, ledger, say: quiet }), /No correction called nope in tries\.mjs \(twice\)/);
+  for (const c of all) assert.equal(wording(c, ['twice']) === wording(c), !(c.draw || c.picture), c.id); assert.equal(r.right, 2); await assert.rejects(run({ llm, cs, tries: ['nope'], dir, ledger, say: quiet }), /No correction called nope in tries\.mjs \((\w+, )*twice\)/);
 });
 
 test('a verdict makes a right answer, or a new take', async (t) => {

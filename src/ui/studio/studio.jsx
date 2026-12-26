@@ -15,9 +15,12 @@ const studioStage = () => document.getElementById('stage-host');
 
 /* ---------- Opening and closing ---------- */
 function openStudio(st) {
+  const wasVersion = !!(studio && studio.version);
   studio = st;
   histReset();
-  trackPage('/studio/' + (st.version ? 'version' : st.share ? 'shared' : st.mode === 'edit' ? 'edit' : 'view'));     // its kind, never its name
+  studioGo(st);                         // its address (router.jsx), which counts the page too
+  if (st.version) trackPage('/studio/version'); else if (wasVersion) trackPage();     // a version has its home's address
+  st.under = studioFrom;
   const one = st.home.rooms.length === 1;
   studio.room = st.focus ? st.home.rooms.find(r => r.id === st.focus) || null : one ? st.home.rooms[0] : null;
   studio.saveText = null;
@@ -46,30 +49,36 @@ function focusRoom(id) {
   setFocus(studio.room && studio.room.id);
   render();
 }
-async function openViewer(owner, id) {
-  if (!S.db) return;
+/* at: opened by its address (StudioHost), which may have changed by the time the home comes. */
+async function openViewer(owner, id, at = null) {
+  if (!S.db) { if (at) studioMissing('Couldn’t open that home here.'); return; }
   toast('Opening…');
-  let r = null; try { r = await fetchPublished(owner, id); } catch (e) {}
-  if (!r) { toast('That room is no longer published.'); return; }
+  let r = null, failed = false;
+  try { r = await fetchPublished(owner, id); } catch (e) { failed = true; }
+  if (at && hashNow() !== at) return;
+  if (!r) { const msg = failed ? 'Couldn’t open it. Try again.' : 'That home isn’t in Explore any more.'; if (at) studioMissing(msg); else toast(msg); return; }
   toast('');
   nameHints.set(`home|${owner}|${id}`, r.name);
   openStudio({ mode: 'view', owner, id, home: r, tab: 'list' });
 }
 /* A home someone shared with you, as it is now on the server: to change, or to look at (as a published one). studio.share says
    whose it is and what you can do; studio.rev is the revision your saves start from. */
-async function openShared(owner, id) {
-  const sh = S.cloud && S.cloud.sharing; if (!sh) return;
+async function openShared(owner, id, at = null) {
+  const sh = S.cloud && S.cloud.sharing; if (!sh || (at && !S.uid)) { if (at) studioMissing('Sign in to open a home someone shared with you.'); return; }
   toast('Opening…');
   let r = null;
   try { r = await sh.open(owner, id); }
   catch (e) {
+    if (at && hashNow() !== at) return;
     const gone = e && (e.status === 403 || e.status === 404);
     toast(e && e.status === 404 ? 'Its owner deleted this home.' : e && e.status === 403 ? 'This home isn’t shared with you any more.' : 'Couldn’t open it. Try again.');
     if (gone) { S.shared.delete(`${owner}/${id}`); if (studio && studio.share && studio.id === id) closeStudio(); else render(); }
+    if (at) studioMissing();
     return;
   }
+  if (at && hashNow() !== at) return;
   toast('');
-  if (!r || !r.doc) return;
+  if (!r || !r.doc) { if (at) studioMissing('Couldn’t open it. Try again.'); return; }
   if (r.role === 'owner') { openEditor(id); return; }             // your own home, from one of your own invites
   const share = { owner, role: r.role === 'edit' ? 'edit' : 'view', ownerName: str(r.ownerName, 60) || 'Someone' }, home = cleanHome(r.doc), rev = num(r.rev, 0, 1e12, 0);
   S.shared.set(`${owner}/${id}`, { ...share, id, home, rev });
@@ -77,8 +86,11 @@ async function openShared(owner, id) {
   openStudio({ mode: share.role === 'edit' ? 'edit' : 'view', id, owner, share, rev, home, focus: keep && keep.room ? keep.room.id : null,
     tab: share.role === 'edit' ? 'room' : 'list', node: null, wall: 'back', part: 'lo' });
 }
-function closeStudio() {
-  if (studio && studio.version) { const back = studio.version.back; setTool('select'); openStudio(back); return; }      // a version: back to the home
+/* An address whose home can't open: say why, and show the page under it. */
+function studioMissing(msg) { if (msg) toast(msg); if (!studio) studioLeave(); }
+/* fromRoute: the address has changed already (Back, a link to another page), so it's left as it is. */
+function closeStudio(fromRoute = false) {
+  if (studio && studio.version && fromRoute !== true) { const back = studio.version.back; setTool('select'); openStudio(back); return; }      // a version: back to the home
   if (studio && studio.mode === 'edit') flushSave();
   setTool('select');
   hideRoom(); studio = null; histReset();
@@ -88,7 +100,7 @@ function closeStudio() {
   endNames();
   closeAllDialogs();
   render();
-  trackPage();                                          // back on the page it opened from
+  if (fromRoute !== true) studioLeave();                // back to the page it opened from
 }
 
 /* ---------- Changes, saving and undo ---------- */
@@ -356,8 +368,28 @@ function sheetTo(s, how) {
 const raiseSheet = () => { if (studioPhone() && sheet.at === 'low') sheetTo('half'); };
 
 /* ---------- The studio's chrome ---------- */
-function StudioHost() {
-  useKobo();
+/* The studio follows the address: a home's opens it (a link, Forward, the page loaded again), and any other closes it, but for a
+   guide's, which opens over it (a KALLAX's, from a project made with one). Back with a dialog or a guide open over the home closes only that, and the home keeps its place. */
+function StudioHost({ route }) {
+  const on = useKobo() >= 0 && S.connected, a = route.studio, wait = !!a && a.kind === 'edit' && !S.ready.drafts;
+  useEffect(() => {
+    const now = parseRoute().studio, h = hashNow();        // as it is, which may be ahead of route
+    if (!now) {
+      studioLeft = null;
+      if (!studio || parseRoute().guide) return;
+      const guide = asmNow && !asmNow.kit.route;
+      if ((h || 'explore') === studio.under && (guide || dialogStack.length)) { if (dialogStack.length) closeAllDialogs(); else closeAssembly(); studioGo(studio); return; }
+      if (guide) asmNow = null;
+      closeStudio(true);
+      return;
+    }
+    if ((studio && studioHash(studio) === h) || !on || wait || studioLeft === h) return;
+    if (studio && studio.mode === 'edit') flushSave();
+    if (now.kind === 'home') openViewer(now.owner, now.id, h);
+    else if (now.kind === 'shared') openShared(now.owner, now.id, h);
+    else if (S.drafts.has(now.id)) openEditor(now.id);
+    else studioMissing(S.cloud && !S.uid ? 'Sign in to open your home.' : 'That home isn’t in My homes.');
+  }, [route, on, wait]);
   return studio ? <Studio /> : null;
 }
 /* A round button over the room: white, with a shadow; a toggle when pressed is given. */
@@ -471,6 +503,7 @@ function StudioActions() {
   const cloud = !!(S.cloud && S.cloud.sharing && S.uid && !S.local), canPub = !S.local && S.db;
   const more = [];
   const add = (id, label, act, danger) => more.push({ id, label, act, danger });
+  if (S.cloud && !st.share && !st.version && (edit ? h.published && S.uid : true)) add('st-link', 'Copy its link', () => copyHomeLink(edit ? S.uid : st.owner, st.id));
   if (st.version) add('st-copy2', 'Copy to my homes', copyToMine);
   else if (edit && cloud && !st.share) { add('st-share', 'Share…', () => shareDialog(st)); add('st-vers', 'Versions', () => versionsDialog(st)); }
   else if (edit && st.share) { add('st-vers', 'Versions', () => versionsDialog(st)); add('st-copy2', 'Copy to my homes', copyToMine); }
@@ -512,7 +545,7 @@ function StudioActions() {
       await publish(st.id, h, picked ? null : await captureCover());
       track('publish', { content_type: 'home', rooms: h.rooms.length });
       const lk = h.looks && h.looks.find(l => l.id === h.look);        // one look goes to Explore: the one you're in
-      toast(`${lk ? `Published as the look ${lk.name}; the others stay with you.` : 'Published.'} ${picked ? 'It’s in Explore with the picture you chose.' : 'It’s in Explore with a picture of this view.'}`);
+      toast(`${lk ? `Published as the look ${lk.name}; the others stay with you.` : 'Published.'} ${picked ? 'It’s in Explore with the picture you chose.' : 'It’s in Explore with a picture of this view.'}${S.cloud ? ' Copy its link from the menu.' : ''}`);
     } catch (er) { trackFail('publish_failed'); toast('Couldn’t publish. Check your access and try again.'); }
     st.saveText = null; setBusy(false); render();
   };
@@ -546,6 +579,11 @@ function UndoRedo() {
       <Tooltip title="Redo"><span><IconButton aria-label="Redo" disabled={!canRedo()} onClick={() => histStep(false)} data-ga="st-redo"><Redo2Icon size={20} /></IconButton></span></Tooltip>
     </Stack>
   );
+}
+/* A published home's address, to send to someone: it opens for anyone, signed in or not. */
+function copyHomeLink(owner, id) {
+  const url = `${location.origin}${location.pathname}#home=${owner}/${id}`;
+  navigator.clipboard.writeText(url).then(() => toast('Link copied. Anyone can open it.'), () => toast(url));
 }
 /* Someone's published home, one shared with you, or a version, as a home of your own to change. */
 async function copyToMine() {

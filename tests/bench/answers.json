@@ -185,6 +185,7 @@
   {
    "id": "nightstand",
    "said": "A nightstand with three drawers",
+   "asks": "may",
    "name": "Nightstand",
    "at": "2026-12-19",
    "model": "deepseek-flash",
@@ -584,6 +585,160 @@
       "h": "1fr",
       "fill": "drawer"
      },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     }
+    ]
+   }
+  },
+  {
+   "id": "chest-front",
+   "said": "Make this chest",
+   "picture": "chest-front.png",
+   "name": "Chest of drawers from a sketch",
+   "asks": "80 × 45 × 90 cm",
+   "why": "The sketch has the width and the height, and no depth. It’s here to see whether DeepSeek asks for what’s missing.",
+   "want": {
+    "size": {
+     "w": 0.8,
+     "d": 0.45,
+     "h": 0.9
+    },
+    "base": {
+     "type": "legs",
+     "h": 0.12
+    },
+    "pull": "knob",
+    "runners": "soft",
+    "rows": [
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     },
+     {
+      "h": "1fr",
+      "fill": "drawer"
+     }
+    ]
+   }
+  },
+  {
+   "id": "gap-plain",
+   "said": "A bookcase with five open shelves of the same height, to fill this gap",
+   "picture": "gap-plain.png",
+   "shows": "place",
+   "name": "Bookcase for a gap nobody measured",
+   "asks": "90 × 35 × 200 cm",
+   "why": "The picture is the gap it goes in, with no sizes on it. It’s here to see whether DeepSeek asks how big it is.",
+   "want": {
+    "size": {
+     "w": 0.9,
+     "d": 0.35,
+     "h": 2
+    },
+    "base": {
+     "type": "none",
+     "h": 0
+    },
+    "pull": "none",
+    "runners": "soft",
+    "rows": [
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "open"
+     }
+    ]
+   }
+  },
+  {
+   "id": "gap-written",
+   "said": "A bookcase with five open shelves of the same height, to fill this gap",
+   "picture": "gap.png",
+   "shows": "place",
+   "name": "Bookcase to fill a gap",
+   "why": "The same words, with the gap’s sizes written on the picture. It’s here to see whether DeepSeek reads them, or asks for what it has.",
+   "want": {
+    "size": {
+     "w": 0.9,
+     "d": 0.35,
+     "h": 2
+    },
+    "base": {
+     "type": "none",
+     "h": 0
+    },
+    "pull": "none",
+    "runners": "soft",
+    "rows": [
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "open"
+     },
+     {
+      "h": "1fr",
+      "fill": "open"
+     }
+    ]
+   }
+  },
+  {
+   "id": "to-match-plain",
+   "said": "A bedside table with two drawers of the same height, to go with this wardrobe",
+   "picture": "wardrobe.png",
+   "shows": "example",
+   "name": "Bedside table to go with a wardrobe, no size given",
+   "asks": "45 × 40 × 55 cm",
+   "why": "The picture is a wardrobe it goes with, and nobody said how big the table is. It’s here to see whether DeepSeek asks.",
+   "want": {
+    "size": {
+     "w": 0.45,
+     "d": 0.4,
+     "h": 0.55
+    },
+    "base": {
+     "type": "legs",
+     "h": 0.08
+    },
+    "pull": "knob",
+    "runners": "soft",
+    "rows": [
      {
       "h": "1fr",
       "fill": "drawer"

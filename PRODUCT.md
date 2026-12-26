@@ -153,6 +153,12 @@ Deployed on 2026-12-25 (the owner: "Yes"), with Describe it switched on, from a 
 
 - A new piece described with a picture is measured before it's drawn. The model first says whether the picture shows the piece, the place it goes in or an example to match; for the piece it then reads what it stands on, its rows, how far down the picture each line is and its knobs or handles, and makes the design from that. In the bench (`tests/bench`), which puts the app's own prompt to pictures of 38 pieces three times each, 91 of 114 answers are right, from 55. Those pictures are Kobo's own drawings and one sketch: no photo has been tried. Words alone, and changes to a piece, are asked as before.
 
+Deployed on 2026-12-26 (the owner: "1 and 2", then "Put it live"):
+
+- Every home has an address. A published one opens for anyone from its link ("Copy its link" in its ⋯ menu), and Back closes an open home and returns to the page under it. A link to a home that's no longer published says so and shows Explore.
+- A home saved with odd values (a name every object has as a kind, a colour in a list) opens with those values dropped, as shops have since 15 December.
+- A new piece described with a picture is asked for its size when neither the words nor the picture give it. In the bench it asks 33 times of 33 when a size is missing and never when none is (195 answers), and 149 of 177 answers are right, from 127. Not tried with a photo.
+
 Deployed on the evening of 2026-12-25 (the owner: "the ai should also be able to understand 'i have this room' or 'add a thing like xxx on this spot'", then "Put it live"):
 
 - Ask Kobo draws a room from what people say of it ("I have this room, 12 ft by 15 ft, window on the left"), or puts one right: its size, windows, doors and radiators, and what they own in it. What they didn't say is Kobo's guess, and each guess is listed to check. Rooms are rectangles at least 1 m wide; it says it can't draw a fireplace, a column, stairs or a sloped ceiling.

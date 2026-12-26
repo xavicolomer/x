@@ -163,10 +163,10 @@ function Toaster() {
     anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }} role="status" />;
 }
 
-/* The page the address names; under a guide, the page the guide was opened from (guideFrom, guide/assembly.jsx). */
+/* The page the address names; under a guide or a home, the page it was opened from (routeShown, router.jsx). */
 function PageFor({ route: addr }) {
   useKobo();
-  const route = addr.guide ? parseRoute('#' + guideFrom) : addr;
+  const route = routeShown(addr);
   if (!S.connected) return <PageBody><LinearProgress aria-label="Loading" sx={{ maxWidth: 240, mx: 'auto', mt: 20 }} /></PageBody>;
   switch (route.page) {
     case 'rooms': return <HomesPage route={route} />;
@@ -187,7 +187,7 @@ function App() {
       <AppHeader route={route} />
       <Box component="main"><PageFor route={route} /></Box>
       <GuideHost route={route} />
-      <StudioHost />
+      <StudioHost route={route} />
       <ConsentBar />
       <Toaster />
       <DialogHost />
