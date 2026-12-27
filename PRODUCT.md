@@ -114,6 +114,10 @@ Live since 2026-12-08 (2140c8e, built as 4b21d0e; the owner: "it should be the s
 - How the hardware works: the Catalogue's Hardware page explains hinges, runners, wheels, legs, shelf supports, rails and joints, each with a drawing that moves, what's drilled for it, what to check when buying, and its maker's numbers.
 - Metal frames (27 December 2026): shelves on four posts, a clothes rack, or a table, desk or bench on two end frames, from words. Three kinds of tube to pick from in How it's made (square pushed together, round clamped, slotted aluminium bolted), with sizes and colours; Kobo works out each bar, its cut, its connectors, the steps, the shopping and what it carries. Or steel tube cut and welded (square, rectangular or round), with legs that lean or cross at an angle they choose and diagonals across the back; its cuts are drawn with their angles, and the welding can go to a maker. No drawers, doors or wheels, and nothing that only leans on the wall.
 
+Live since the night of 2026-12-27 (the owner: "Build them", then "Put it live"):
+
+- Sliding doors on Kobo's own cabinets, from words or in "How it opens": two or three across the whole width, for sideboards, TV benches, wall cupboards and wardrobes. How it's made slides them, cuts and drills for a bought kit, and lists it in Shopping. No drawers behind them and no soft close; a full-height wardrobe can be about 120 cm wide.
+
 Live since 2026-12-09 (c83b9a3, built as ae6b657; the owner: "Yes, all of it"):
 
 - IKEA's 15 most popular chests of drawers and 10 most popular wardrobes with hinged doors open their drawers and doors, each read from IKEA's own photos and product page. Wardrobes with sliding doors, and the ones with a tall door beside a stack of drawers, are still 3D only.

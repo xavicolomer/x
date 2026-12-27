@@ -66,7 +66,7 @@ export function openStudio({ units = 'metric', llm, lost = () => {} } = {}) {
 /* What a case's expect and untrue can use: r the message's result (askKobo's: say, done, cards, refs…), h the home as it is after it,
    was the home before it, first the home before the chat, prev the results of the messages before, and these. */
 export function helpers(L) {
-  const get = L.get, lib = Object.fromEntries(['solveRows', 'layCells', 'doorLeaves'].map(k => [k, get(k)])), WALLS = ['back', 'front', 'left', 'right'];
+  const get = L.get, lib = Object.fromEntries(['solveRows', 'layCells', 'doorCells', 'doorLeaves'].map(k => [k, get(k)])), WALLS = ['back', 'front', 'left', 'right'];
   const role = get('pieceRole'), space = get('SPACE_KIND'), fam = (hex) => get('paintFamily')(hex), room = (h, name) => h.rooms.find(x => x.name === name), across = (it) => (it.rot % 2 ? [it.p.d, it.p.w] : [it.p.w, it.p.d]);
   const H = {
     did: (r, act, what) => r.done.some(a => a.do === act && (!what || a.what === what)),

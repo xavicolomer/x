@@ -17,11 +17,13 @@ class V3 {
 }
 class M4 { constructor() { return loose(this); } }
 const any = new Proxy(function () {}, { construct: () => any, apply: () => any, get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'prototype' ? {} : k === Symbol.iterator ? function* () {} : any), set: () => true });
-const THREE = new Proxy({ Vector3: V3, Matrix4: M4, DoubleSide: 2 }, { get: (t, k) => t[k] || any });
+const STANDIN = new Proxy({ Vector3: V3, Matrix4: M4, DoubleSide: 2 }, { get: (t, k) => t[k] || any });
 const SHOPS = ['ikea-es', 'servei-estacio', 'kobo-paint', 'bruguer', 'titanlux', 'proa', 'dc-fix', 'venilia'];
 const LOGIC = ['app-data.js', 'hardware.js', 'frame.js', 'weld.js', 'design.js', 'catalog.js', 'plans.js', 'kits.js', 'frame-kit.js', 'hw-guide.js', 'processes.js', 'fits.js', 'furnish.js', 'restyle.js', 'ask.js'];
 
-export function logic({ units = 'metric' } = {}) {
+export function logic({ units = 'metric', shapes = null } = {}) {
+  // shapes: three itself, for its real vectors and geometry (a kit's pieces measured where they stand); what draws stays a stand-in
+  const THREE = shapes ? new Proxy({}, { get: (t, k) => (typeof k === 'string' && /^(Vector|Matrix|Euler|Quaternion|Box3|Shape|Path)|Geometry$|Attribute$|^DoubleSide$/.test(k) ? shapes[k] : any[k]) }) : STANDIN;
   const store = new Map([['kobo-units', units]]);
   const ctx = vm.createContext({ THREE, localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
     navigator: { language: 'en-GB' }, window: any, document: any, requestAnimationFrame() {}, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }),

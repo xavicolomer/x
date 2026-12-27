@@ -168,7 +168,7 @@ In the bench itself: until the first run it drew every handle with no size (10 o
 
 ## Not covered
 
-Chairs, beds, sofas, tables that aren't on metal, and sliding doors: the design language has no words for them. IKEA's catalogue has 229 products; the language fits 89 of them, and 98 more are tables, beds, sofas and chairs.
+Chairs, beds, sofas, and tables that aren't on metal: the design language has no words for them. (Sliding doors have words since 27 December 2026, and no pieces here yet.) IKEA's catalogue has 229 products; the language fits 89 of them, and 98 more are tables, beds, sofas and chairs.
 
 ## What's private, and what a run costs
 

@@ -92,7 +92,7 @@ Left out because nothing on them opens: the changing tables SNIGLAR and GULLIVER
 
 A door hung on the board between two columns opens only square to the front when the column beside it has doors or drawers (`DOOR_BESIDE` in kits.js), as the doors of a real one do: past square it leans over that column's front and meets the door or drawer coming out of it. It's Kobo's own rule from the geometry, not a maker's number; it stops the PAX / FORSAND pairs' doors passing through each other (the owner's report, 9 December 2026), and the 3-door BRIMNES, RAKKESTAD and KLEPPSTAD and FJÄLLBO's middle door from swinging into their neighbours. Live since 9 December 2026 (82dd523, built as cb0d9af).
 
-Left out until the structure can say them: the shoe cabinets above, the four wardrobes with sliding doors (KLEPPSTAD, RAKKESTAD, HAUGA, ANKARUDDEN), and VILHATTEN and VISTHUS, whose tall door stands beside a stack of drawers (rows go across the whole piece). Every one passes the editor's checks (`STR_CHECKS`) and opens as many drawers and doors as its photo shows.
+Left out until the structure can say them: the shoe cabinets above, the four wardrobes with sliding doors (KLEPPSTAD, RAKKESTAD, HAUGA, ANKARUDDEN; the structure can say them since 27 December 2026, below), and VILHATTEN and VISTHUS, whose tall door stands beside a stack of drawers (rows go across the whole piece). Every one passes the editor's checks (`STR_CHECKS`) and opens as many drawers and doors as its photo shows.
 
 ### Columns
 
@@ -101,6 +101,28 @@ A Kobo cabinet's row can be split into 2 to 4 columns (27 December 2026; `column
 - **What holds it**: box screws down through the board over it and up through the piece's bottom, and dowels where it stands on a shelf: AMIG's 8 × 30 mm (22190). How deep each dowel goes is `dowelHoles` in `src/kits.js`, from wolfcraft's dowel guide ([page 6](https://www.wolfcraft.com/fileadmin/users/redakteur/redakteur_upload/Projekte/Holverbindungen/Fibeln/Duebelf_0914_ES_Ansicht.pdf)): in a board's face at most two thirds of its thickness, the rest in the end of the other, 2 to 3 mm deeper than the dowel. The guide gives 8 mm dowels for wood 15 to 18 mm thick.
 - **Shelves inside a column** stand on Hettich's Duplo supports (46642), 5 mm pins.
 - **Not possible**: more than 4 columns, drawers of different heights in one column, and a column with two different things one above the other when the column beside it is one tall thing. A cabinet over 122 cm both ways can't be made either: its back is one sheet (`sheet-back`).
+
+### Sliding doors (27 December 2026)
+
+A row can have two or three doors that slide across its whole width (`opens: 'slide'` on a door row, or on a split row to slide in front of all its columns, which are then open). `hwSlide` picks the kit, and each door's size comes from the kit's own sums. Both are Mantion's, sold by slidup.com:
+
+| | SLID'UP 100 | SLID'UP 130 |
+|---|---|---|
+| Doors | 2, up to 9 kg each | 2 or 3, up to 70 kg each |
+| How they run | hang on gliders from rails under the board above | on wheels at their foot, with guides at their head |
+| Picked | first, while the doors are light enough and its rails long enough | for anything the small one can't take |
+| Sheet | NM-SU100 (10-2022), screw sizes from the 2016 US sheet | NM-SU130 (02-2022) |
+
+- **Read off the drawings, not written on them:** `hardware.json` says which numbers, part by part (`about`).
+- **Not published:** pilot holes, the rails' holes on the 100, the screws' sizes and the tallest door on the 130, soft close on either. The guide says so where it matters, and its pilots there are Kobo's own (Fabory's table, by material).
+- **Depth:** shelves, boards between columns and hanging rails stop 5 mm behind the doors and their kit (`behindDoors`).
+- **Pull:** a knob would catch the other door, so each has a round pull sunk into it, SU5172 (`hwRecess`), `SLIDE_PULL` in from its outer edge.
+- **Kobo's own numbers:** two doors up to `SLIDE_TWO` across and three over, unless they say; `SLIDE_GAP` between two doors passing; `SLIDE_PULL` and `SLIDE_REACH`.
+- **Checks** (`slideChecks`): the board's thickness, the door's weight, the rail's length, how narrow, short or shallow the piece may be, shelves behind, and the sag of the board that carries them.
+- **Not made:** drawers behind sliding doors, soft close, push to open, sliding doors over one column only.
+- **How wide:** the back is one sheet, so a piece over 122 cm both ways can't be made yet, whatever its doors. A full-height wardrobe is at most about 120 cm wide.
+
+Nobody has built one. The four IKEA wardrobes left out above can be described now; none has been yet.
 
 ### Hanging rails
 

@@ -43,6 +43,16 @@ const HW_ENTRIES = [
     how: ['Two short arms meet at a round joint. They fold as the lid shuts and straighten as it lifts.', 'The joint is stiff on purpose. A screw in its middle makes it stiffer: turn it until the lid stays where you leave it.'],
     drill: ['Two pilots in the lid and two in the side, at set distances from the hinge line.'],
     look: ['The lid’s weight and depth: a deep lid pulls harder than a short one of the same weight.', 'Room inside for the folded arms.'] },
+  { id: 'sliding-hung', group: 'doors', name: 'Hanging sliding doors', slide: ['Shut', 'Open'], is: (p) => p.kind === 'slider' && p.type === 'hung',
+    say: 'Two light doors that hang from rails and pass one behind the other.',
+    how: ['Two rails are screwed side by side under the board above. Each door has a glider at both ends of its top edge that runs in its own rail.', 'A small guide on the board below keeps the doors upright. Nothing carries weight down there.', 'A stop on the back of the front door meets the other door, so neither goes so far that you can’t reach its pull.'],
+    drill: ['Pilots under the board above, for the rails’ screws.', 'A pilot down into each door’s top edge for each glider. It has to be straight, or the screw splits the board.'],
+    look: ['The weight of one door: thicker or taller boards soon pass the limit.', 'The rail’s length, and how much of the depth the two doors take from the shelves behind them.', 'Only half of the opening is ever open.'] },
+  { id: 'sliding-rolling', group: 'doors', name: 'Rolling sliding doors', slide: ['Shut', 'Open'], is: (p) => p.kind === 'slider' && p.type === 'rolling',
+    say: 'Heavy doors on wheels, for wardrobes. The weight goes to the bottom.',
+    how: ['Two wheels at the foot of each door run on a rail on the board below and carry it.', 'Two guides at its head run along a rail under the board above and keep it upright.', 'Turning each wheel’s plate raises or lowers that corner, so the door hangs level even when the cabinet isn’t.', 'A clip at the rail’s end holds the wheel, so the door stays shut.'],
+    drill: ['The rails: a hole through every 25 cm or so, widened for the screw’s head.', 'Pilots in the backs of the doors for the plates, never right through.'],
+    look: ['The weight of one door, and whether the kit is for two doors or three.', 'The depth it takes, wheels included.', 'The height of the opening along its whole length: the sheet says how much it may vary.'] },
   { id: 'side-runners', group: 'drawers', name: 'Ball-bearing runners', slide: ['Shut', 'Open'], is: (p) => p.kind === 'runner' && ['ball', 'soft', 'push'].includes(p.type),
     say: 'Steel rails on both sides of the drawer. It comes all the way out.',
     how: ['Each runner is three rails, one inside the other, on rows of steel balls.', 'The outer rail is screwed to the cabinet and the inner one to the drawer. The middle one lets the drawer come out as far as the runner is long.', 'Soft-close ones catch the drawer near the end and draw it in. Push-to-open ones spring it out.'],
@@ -148,6 +158,11 @@ const HW_ENTRIES = [
     how: ['A screw can’t hold in brick or plaster. The plug goes in the hole first.', 'The screw forces it open against the hole. In a hollow wall it bunches up behind instead.'],
     drill: ['A hole the plug’s size, deeper than the plug, with the dust cleaned out.'],
     look: ['What your wall is made of: the same plug holds several times more in concrete than in plasterboard.', 'The screw’s thickness and length for that plug.'] },
+  { id: 'recessed-pull', group: 'pulls', name: 'Recessed pull', slide: ['Apart', 'Fitted'], is: (p) => p.kind === 'recess',
+    say: 'A shallow metal cup sunk into the door, so another door can pass in front of it.',
+    how: ['It sits in a blind round hole in the door’s face.', 'Your fingers catch its inside edge to push the door along. Only its thin rim stands proud.'],
+    drill: ['One blind hole in the front of the door, as wide as the cup and as deep, not right through.'],
+    look: ['How far its rim stands out, against the gap between the two doors.', 'The door’s thickness: the hole must leave some board behind it.'] },
   { id: 'handle', group: 'pulls', name: 'Handle or knob', slide: ['Apart', 'Fitted'], is: (p) => p.kind === 'handle' || p.kind === 'knob',
     say: 'Held by machine screws from behind the front.',
     how: ['The screws go through the front from the inside and into threads in the handle.', 'A handle has two, a set distance apart. A knob has one.'],
@@ -192,6 +207,13 @@ function hwFacts(p) {
       if (p.plateHoles) add('Plate’s screws', `${mm_(p.plateHoles[0])} apart, ${mm_(p.plateHoles[1])} from the front edge`);
       break;
     case 'piano': add('Length', `${len(p.len)}, cut to size`); add('Width open', mm_(p.width)); add('Screws every', mm_(p.pitch)); screws(); break;
+    case 'slider':
+      add('Rails', hwList(p.lengths.map(len))); add('Carries', `${kg(p.load)} a door`); add('Doors', p.doorsFor.some(n => n.includes(3)) ? '2, or 3 on the longer rails' : '2'); add('Door’s thickness', hwRange(p.door, mm_));
+      add('Doors cover each other by', mm_(p.overlap)); add('A door is lower than its opening by', mm_(p.less)); if (p.level) add('The opening’s height may vary by', `up to ${mm_(p.level)}`);
+      if (p.type === 'rolling') add('Tallest door', null);
+      add('Its screws', p.screws ? `included, ${p.screws.map(s => `${Math.round(s.d * 10000) / 10} × ${Math.round(s.len * 1000)} mm`).join(' and ')}` : 'included, sizes not given'); add('Pilots for them', null);
+      break;
+    case 'recess': add('Across', mm_(p.dia)); add('Hole', `${mm_(p.hole)}, ${mm_(p.deep)} deep`); add('Its rim sticks out', mm_(p.out)); break;
     case 'latch': add('Length', mm_(p.len)); add('Gap behind the door', mm_(p.gap)); add('Holds with', p.magnet ? 'a magnet' : 'a catch'); screws(); break;
     case 'stay':
       add('Door’s or lid’s thickness', hwRange(p.door, mm_));

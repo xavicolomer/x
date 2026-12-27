@@ -14,7 +14,7 @@ import { cutThrough, section } from '../../tests/bench/section.mjs';
 import { frontOf, judge, score } from '../../tests/bench/score.mjs';
 import { TRIES, saying } from '../../tests/bench/tries.mjs';
 
-const lib = Object.fromEntries(['solveRows', 'layCells', 'doorLeaves'].map(k => [k, get(k)])), all = cases(), said = (list) => list.map(f => f.what), quiet = () => {};
+const lib = Object.fromEntries(['solveRows', 'layCells', 'doorCells', 'doorLeaves'].map(k => [k, get(k)])), all = cases(), said = (list) => list.map(f => f.what), quiet = () => {};
 TRIES.twice = saying('MEASURE TWICE.');                                                              // a correction to try the bench with
 const folder = (t) => { const d = mkdtempSync(join(tmpdir(), 'bench-')); t.after(() => rmSync(d, { recursive: true, force: true })); return d; };
 

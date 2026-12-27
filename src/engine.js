@@ -479,16 +479,17 @@ function buildCabinet(p) {
   const doorPull = !(HINGES[s.hinges] || HINGES.soft).push && s.pull !== 'none';
   // a split row's boards between its columns, set back like the shelves
   for (const c of layCells(lay)) if (c.tray) { const T = trayAt(s, c, t); if (T) put(g, box(T.w, t, T.len, m), T.x, T.y, T.z0 - T.len / 2); }
-  for (const v of columnBoards(s, lay)) put(g, box(t, v.y1 - v.y0, d - 0.01, m), (v.x0 + v.x1) / 2, (v.y0 + v.y1) / 2, 0.005);
+  for (const v of columnBoards(s, lay)) { const gap = columnIn(s, lay, v, t); put(g, box(t, v.y1 - v.y0, d - 0.01 - gap, m), (v.x0 + v.x1) / 2, (v.y0 + v.y1) / 2, 0.005 - gap / 2); }
   // each row's columns (a row not split is one across the inside, rowCells): x is a column's centre, cw its width. What the gaps round
   // the fronts show is close behind them, and dark, when nothing else tells the fronts apart (no knobs or handles)
   const plain = s.pull === 'none', behind = plain ? 0.004 : t + 0.002, gapM = plain ? dark : inside;
   for (const r of layCells(lay)) {
     const x = (r.x0 + r.x1) / 2, cw = r.x1 - r.x0, pull = drawerPull ? hwPull(s.pull, cw - 0.004) : null;
     // a hanging rail under the board above, across the column, in the middle of the inside's depth (RAIL_DROP, railGeo)
-    if (r.rail) put(g, new THREE.Mesh(railGeo(cw), metal), x, r.y1 - RAIL_DROP, (designCtx(s).tb - (r.fill === 'door' ? t : 0)) / 2);
+    if (r.rail) put(g, new THREE.Mesh(railGeo(cw), metal), x, r.y1 - RAIL_DROP, (designCtx(s).tb - doorDeep(s, r, t)) / 2);
     // an open column's loose shelves
-    if (r.fill === 'open' && r.shelves) for (const b of innerShelves(r, t)) put(g, box(cw - 0.001, t, d - 0.02, m), x, r.y0 + b + t / 2, 0.005);
+    if (r.fill === 'open' && r.shelves) for (const b of innerShelves(r, t)) { const gap = behindDoors(s, r, t); put(g, box(cw - 0.001, t, d - 0.02 - gap, m), x, r.y0 + b + t / 2, 0.005 - gap / 2); }
+    if (r.fill === 'door' && r.opens === 'slide') continue;                   // drawn below
     if (r.fill === 'door') {
       put(g, box(cw, r.h, 0.004, gapM, false), x, (r.y0 + r.y1) / 2, d / 2 - behind);       // what the gaps round the doors show
       // each leaf (a door, a flap, a folding door's two), and the knob or handle on the leaves that have one: by a door's free edge,
@@ -514,6 +515,26 @@ function buildCabinet(p) {
     if (pull && s.pull === 'handle') put(g, new THREE.Mesh(handleGeo(pull.centres, pull.proj), metal), x, r.y1 - HANDLE_DROP, d / 2);
     else if (pull) put(g, new THREE.Mesh(new THREE.CylinderGeometry(pull.dia / 2, pull.dia / 2, pull.proj, 16).rotateX(Math.PI / 2), dark), x, y, d / 2 + pull.proj / 2);
   }
+  // the sliding doors, one in front of the next as their kit places them, each with its pull sunk into it; and the rails the small kit's
+  // hang from, which show over them
+  for (const r of doorCells(lay)) if (r.opens === 'slide') {
+    const S = slideOf(s, r, t), rp = hwRecess(), own = String(p.ref || '').startsWith('basic:');      // a shop's product isn't built with Kobo's kit
+    if (!S) continue;
+    const slid = doorLeaves(s, r, t);
+    // a line of shadow where one passes in front of the next: seen square on, they'd read as one board
+    for (const [i, a] of slid.entries()) {
+      const b = slid[i + 1], front = b && (a.z < b.z ? a : b);
+      if (b) put(g, box(0.004, a.h, 0.001, dark, false), front === a ? a.x1 + 0.002 : b.x0 - 0.002, (a.y0 + a.y1) / 2, d / 2 - (front === a ? b : a).z + 0.0005);
+    }
+    for (const [li, lf] of slid.entries()) {
+      const z = d / 2 - lf.z, at = slidePull(lf), rim = rp ? rp.dia / 2 : 0.02, out = rp ? rp.out : 0.002;
+      put(g, box(lf.w, lf.h, t, on('door', `door:${ids[r.ri]}:${li}`)), (lf.x0 + lf.x1) / 2, (lf.y0 + lf.y1) / 2, z - t / 2);
+      if (!own) continue;
+      put(g, new THREE.Mesh(new THREE.CylinderGeometry(rim, rim, out, 24).rotateX(Math.PI / 2), metal), at.x, at.y, z + out / 2);
+      put(g, new THREE.Mesh(new THREE.CircleGeometry(rim * 0.75, 24), dark), at.x, at.y, z + out + 0.0003);
+      if (S.part.type === 'hung' && li < 2) put(g, box(r.x1 - r.x0, S.part.rail.h, S.part.rail.w, metal, false), (r.x0 + r.x1) / 2, r.y1 - S.part.rail.h / 2, z - t / 2);
+    }
+  }
   const legM = s.base.type === 'legs' ? trimM(p, m) : null;
   if (s.base.type === 'legs') for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.015, b, 14), legM);
@@ -531,7 +552,7 @@ function buildCabinet(p) {
   if (s.base.type === 'wall') for (const r of [...lay.rows.filter(x => x.led), ...(s.under ? [null] : [])]) {
     const L = hwStick(r ? w - 2 * t - 0.02 : w - 0.02);
     if (!L) continue;
-    const glow = paintM('#eeede9', 0.4), sh = L.part.h, z = d / 2 - (r && r.cells.some(c => c.fill === 'door') ? t : 0) - 0.02 - L.part.w / 2, y = r ? r.y1 : 0;
+    const glow = paintM('#eeede9', 0.4), sh = L.part.h, z = d / 2 - (r ? Math.max(...r.cells.map(c => doorDeep(s, c, t))) : 0) - 0.02 - L.part.w / 2, y = r ? r.y1 : 0;
     put(g, box(L.len, sh, L.part.w, glow, false), 0, y - sh / 2, z).userData.strip = { mat: glow, color: new THREE.Color(...LAMP_TONES[s.ledTone || 'warm'][2]), y: y - sh, z, len: L.len, h: r ? r.h : 0.5 };
   }
   for (const f of fixedSpots(s, lay, t)) for (const at of f.at) {
@@ -544,7 +565,7 @@ function buildCabinet(p) {
     const pw = (led.profile && hwNum(led.profile.w)) || 0.018, ph = (led.profile && hwNum(led.profile.h)) || 0.011, glow = paintM('#eeede9', 0.4);
     const color = new THREE.Color(...LAMP_TONES[led.tone][2]);
     for (const r of lay.rows) if (r.led) {
-      const z = (r.cells.some(c => c.fill === 'door') ? d / 2 - t : d / 2) - 0.02 - pw / 2;
+      const z = d / 2 - Math.max(...r.cells.map(c => doorDeep(s, c, t))) - 0.02 - pw / 2;
       put(g, box(led.len, ph, pw, glow, false), 0, r.y1 - ph / 2, z).userData.strip = { mat: glow, color, y: r.y1 - ph, z, len: led.len, h: r.h };
     }
   }

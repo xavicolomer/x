@@ -15,7 +15,9 @@ export function frontOf(design, lib, { body = false, t = 0.018 } = {}) {
   const lay = lib.solveRows(design, t), { w, h } = design.size, y0 = body ? lay.baseH : 0, out = [];
   const add = (kind, r) => out.push({ kind, x0: r.x0 / w + 0.5, x1: r.x1 / w + 0.5, y0: (r.y0 - y0) / (h - y0), y1: (r.y1 - y0) / (h - y0) });
   if (!body && lay.baseH > 0) add('base', { x0: -w / 2, x1: w / 2, y0: 0, y1: lay.baseH });
+  for (const c of lib.doorCells(lay).filter(c => c.over)) for (const leaf of lib.doorLeaves(design, c, t)) add('door', leaf);       // doors that slide over columns
   for (const c of lib.layCells(lay)) {
+    if (c.slid) continue;
     if (c.fill === 'door') for (const leaf of lib.doorLeaves(design, c, t)) add('door', leaf);
     else add(c.fill, c);
   }

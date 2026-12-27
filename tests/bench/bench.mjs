@@ -29,7 +29,7 @@ import { meter, purse } from '../meter.mjs';
 
 const here = fileURLToPath(new URL('./', import.meta.url)), at = (...p) => join(here, ...p), repo = (f) => join(here, '..', '..', f);
 const read = (f, or) => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : or), write = (f, o) => writeFileSync(f, JSON.stringify(o, null, 1) + '\n');
-const lib = { ...Object.fromEntries(['solveRows', 'layCells', 'doorLeaves'].map(k => [k, get(k)])), frame: frameSeen }, clean = (d) => JSON.parse(JSON.stringify(get('cleanDesign')(d)));
+const lib = { ...Object.fromEntries(['solveRows', 'layCells', 'doorCells', 'doorLeaves'].map(k => [k, get(k)])), frame: frameSeen }, clean = (d) => JSON.parse(JSON.stringify(get('cleanDesign')(d)));
 const hash = (v, n = 8) => createHash('sha1').update(typeof v === 'string' ? v : JSON.stringify(v)).digest('hex').slice(0, n), cm = (m) => Math.round(m * 1000) / 10;
 export const takeId = (a) => hash(a.design || a.want);
 

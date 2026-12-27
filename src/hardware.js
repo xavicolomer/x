@@ -227,6 +227,25 @@ function hwFold() {
   const part = hwParts('hinge').find(p => p.type === 'fold') || null;
   return { part, door: part && Array.isArray(part.door) ? part.door : [0.016, null], cup: (part && hwNum(part.cup)) || 0.035, angle: (part && hwNum(part.angle)) || 180 };
 }
+/* The kit that a row of sliding doors runs on (kind slider; docs/CATALOG.md, "Sliding doors"), for an opening iw across and ih high with
+   doors t thick of a material (BOARD_KG_M3's keys), n of them (2 or 3; else 2 up to SLIDE_TWO across and 3 over, Kobo's own number): the
+   small one, whose doors hang from the board above on gliders, while they're light enough and its rails long enough; else the big one,
+   on wheels. Each door is w wide and h high, as the maker's sheet works them out, and weighs kg. at: its length's place in the kit's
+   lists. pitch: from the front of one door to the front of the other. depth: how much of the cabinet's depth the doors and the kit take.
+   wrong: what no kit takes ('thin', 'thick', 'long', 'heavy'), else null. null with no kits. */
+const SLIDE_TWO = 2.1, SLIDE_GAP = 0.004;        // SLIDE_GAP: the least between two doors passing, for the pull’s 2 mm rim
+function hwSlide(iw, ih, t, material, n) {
+  const count = n === 2 || n === 3 ? n : iw > SLIDE_TWO + 1e-9 ? 3 : 2, kits = hwParts('slider').slice().sort((a, b) => a.load - b.load);
+  const with_ = (part) => {
+    const w = (iw + (count - 1) * part.overlap) / count, h = ih - part.less, kg = doorKg({ w, h }, t, material), len = iw - (hwNum(part.rail.less) ?? 0);
+    const at = part.lengths.findIndex((l, i) => l >= len - 1e-9 && part.doorsFor[i].includes(count)), pitch = Math.max(part.pitch[0], part.pitch[1] === null ? 0 : part.pitch[1] + t);
+    return { part, n: count, w, h, kg, at, rail: len, pitch, depth: part.front + pitch + t + part.back, wrong: t < part.door[0] - 1e-6 ? 'thin' : pitch - t < SLIDE_GAP - 1e-9 ? 'thick' : at < 0 ? 'long' : kg > part.load ? 'heavy' : null };
+  };
+  const all = kits.map(with_);
+  return all.find(k => !k.wrong) || all[all.length - 1] || null;
+}
+// the pull sunk into a sliding door: a knob would catch the door beside it
+const hwRecess = () => hwParts('recess')[0] || null;
 /* How many hinges a door doorH high (metres) that weighs doorKg needs; null when it's past what hinges like these carry. It sets the
    hinges in Shopping, the ones drawn in How it's made, and the check that a door can be hung (design.js, hinge-count). */
 function hingeCount(doorH, doorKg) {
@@ -279,7 +298,8 @@ function pieceKg(s, ctx) {
   // a drawer: its front, two sides and a front and back of the box, each about its row's height less 4 cm, and its bottom
   main += drawers * ((w - 2 * t) * rowH + 2 * (rowH - 0.04) * (sd - 0.02) + 2 * (w - 4 * t) * (rowH - 0.04));
   // a door row: its doors across the opening, and the loose shelves behind them; a closed row: its fixed front across the opening
-  main += (doorRows.length + closed) * (w - 2 * t) * rowH + loose * (w - 2 * t) * (sd - 0.02);
+  // (sliding doors lie over each other a little, and in front of a split row they cross all of it)
+  main += (doorRows.length + closed + rows.filter(r => r.fill === 'cells' && r.opens === 'slide').length) * (w - 2 * t) * rowH + loose * (w - 2 * t) * (sd - 0.02);
   let back = w * (body - t) + drawers * (w - 2 * t) * (sd - 0.02);
   for (const r of split) {
     main += r.vdivs.length * r.h * (sd - 0.01);

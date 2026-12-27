@@ -43,7 +43,7 @@ export function pen(els, line = 1) {
   // how something opens (a move of takeApart's), on: where a place in the piece shows: a drawer's way out, a door's radius, its angle and its edge's path
   const opens = (m, on) => {
     const path = m.path.map(on), last = path[path.length - 1], say = ([x, y], text, o = {}) => words(x, y + type * 0.35, text, { fill: MID, 'text-anchor': 'middle', ...o });
-    if (m.kind === 'slide') {
+    if (m.kind === 'slide' || m.kind === 'glide') {
       const [a, b] = path, L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], tip = (x) => `M${s(b)}L${s([b[0] - (d[0] * 7 + d[1] * x) * line, b[1] - (d[1] * 7 - d[0] * x) * line])}`, up = Math.abs(d[1]) > 0.7;
       stroke(`M${s(a)}L${s(b)}${tip(4)}${tip(-4)}`, green); say([(a[0] + b[0]) / 2 + (up ? 8 * line : 0), (a[1] + b[1]) / 2 - (up ? 0 : 11 * line)], `${cm(m.r)} cm`, up ? { 'text-anchor': 'start' } : {}); return;
     }
@@ -63,7 +63,7 @@ export function pen(els, line = 1) {
    guides: false for the bare cut; room: how many pixels to keep clear round the whole piece, across and up and down. */
 export function section(t, hold, { k, at, mid = null, wide = null, tall = 0.8, ring = null, px = 420, focus = null, guides = true, room = [112, 84] }) {
   const P = t.parts, V = VIEWS[k], els = [], at2 = (q) => [q[V.u], V.down ? q[V.v] : -q[V.v]], size = [t.size[0], t.size[2], t.size[1]];
-  const moves = wide ? [] : (t.moves || []).filter(m => m.lo[k] <= at && m.hi[k] >= at && (m.kind === 'slide' ? k !== 2 : m.a === k));
+  const moves = wide ? [] : (t.moves || []).filter(m => m.lo[k] <= at && m.hi[k] >= at && (m.kind === 'slide' ? k !== 2 : m.kind === 'glide' ? k !== 0 : m.a === k));
   // the window: the one asked for, or the whole piece with the ways its doors and drawers open and room round it for its sizes
   const all = [[-size[V.u] / 2, V.down ? -size[2] / 2 : -size[1]], [size[V.u] / 2, V.down ? size[2] / 2 : 0], ...moves.flatMap(m => m.path.map(at2))], [xa, ya, xz, yz] = [Math.min(...all.map(p => p[0])), Math.min(...all.map(p => p[1])), Math.max(...all.map(p => p[0])), Math.max(...all.map(p => p[1]))];
   const line = wide ? wide / px : Math.max((xz - xa) / (px - room[0]), (yz - ya) / (px * tall - room[1])), w = line * px, h = w * tall, [cx, cy] = wide && mid ? at2(mid) : [(xa + xz) / 2, (ya + yz) / 2], x0 = cx - w / 2, y0 = cy - h / 2;

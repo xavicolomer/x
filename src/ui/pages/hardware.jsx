@@ -135,6 +135,39 @@ function HwLidStay({ p, t, label }) {
     </HwSvg>
   );
 }
+/* Sliding doors: from the front, not to scale, and cut from front to back at the head and the foot, to scale (k: how many units a mm). */
+function HwSliding({ p, t, label }) {
+  const W = 400, H = 226, P = hwPens(W), hung = p.type === 'hung', bt = 18, k = 1.5, pitch = Math.max(p.pitch[0], p.pitch[1] === null ? 0 : p.pitch[1] + bt / 1000) * 1000;
+  const X = 14, Y = 34, w = 170, h = 122, dw = w / 2 + 6, run = (w - dw - 12) * t, F = 232, top = 42, foot = 180, d = [0, 1].map(i => F + (p.front * 1000 + i * pitch) * k), th = bt * k, y1 = top + p.above * 1000 * k, y0 = foot - p.below * 1000 * k;
+  const R = p.rail, rw = R.w * 1000 * k, rh = R.h * 1000 * k, far = d[1] + th, back = (i) => d[i] + th;
+  // the big kit's flat rails: each one's front edge and where its track stands on it
+  const flat = hung ? [] : [back(0) + R.behind * 1000 * k, back(0) + R.behind * 1000 * k + rw], track = hung ? [] : [flat[0] + R.track * 1000 * k, flat[1] + rw - R.track * 1000 * k], wr = hung ? 0 : p.wheels.dia * 500 * k;
+  return (
+    <HwSvg w={W} h={H} label={label}>
+      {P.wood(X - 7, Y - 7, w + 14, h + 14)}<rect x={X} y={Y} width={w} height={h} fill={HW_INK.dark} opacity=".5" />
+      {P.door(X + w - dw, Y + 5, dw, h - 7)}{P.metal(X, Y, w, 4)}{!hung && P.metal(X, Y + h - 3, w, 3)}
+      <g transform={`translate(${run} 0)`}>{P.door(X, Y + 5, dw, h - 7)}{P.dot(X + 10, Y + h / 2, 5)}{t < 0.9 && P.arrow(X + 26, Y + h / 2, 30, 0)}</g>{t < 0.75 && P.dot(X + w - 10, Y + h / 2, 5)}
+      {P.text(X + w / 2, Y + h + 26, 'From the front')}
+      {P.wood(F - 6, top - 24, far - F + 60, 24)}{P.wood(F - 6, foot, far - F + 60, 24)}
+      {d.map((x, i) => <g key={i}>{P.door(x, y1, th, 50)}{P.door(x, y0 - 50, th, 50)}<path d={`M${x} ${y1 + 50}v${y0 - y1 - 100}M${x + th} ${y1 + 50}v${y0 - y1 - 100}`} stroke={HW_INK.woodLine} strokeDasharray={`${3 * P.u} ${3 * P.u}`} {...P.line} /></g>)}
+      {hung ? d.map((x, i) => <g key={i}>{P.metal(x + (th - rw) / 2, top, rw, rh)}{P.metal(x + th / 2 - p.glider.w * 500 * k, top + rh * 0.4, p.glider.w * 1000 * k, y1 - top - rh * 0.4)}{P.metal(back(i) + 1, foot - 21, 4, 21)}</g>)
+        : d.map((x, i) => <g key={i}>{P.metal(flat[i], top, rw, R.flat * 1000 * k)}{P.metal(track[i] - 3, top, 6, rh)}{P.metal(back(i), y1 + 7, 3, 42)}{P.metal(back(i) + 3, y1 - 1, track[i] - back(i), 9)}
+          {P.metal(flat[i], foot - R.flat * 1000 * k, rw, R.flat * 1000 * k)}{P.metal(track[i] - 3, foot - rh, 6, rh)}{P.metal(back(i), y0 - 50, 3, 44)}{P.metal(track[i] - 8, foot - 5 - 2 * wr, 16, 2 * wr - 2, { rx: 3 })}</g>)}
+      {hung && <>{P.metal(d[0] - 7, foot - 21, 4, 21)}{P.metal(d[0] - 7, foot - 4, back(1) - d[0] + 12, 4)}</>}
+      {P.size(d[0], top - 28, d[1], top - 28, hwMm(pitch / 1000))}{P.text((F + far) / 2 + 20, H - 4, 'Cut through, front on the left')}
+    </HwSvg>
+  );
+}
+function HwRecessed({ p, t, label }) {
+  const W = 130, H = 76, P = hwPens(W), x = W / 2, y = 34, a = p.hole * 1000, b = p.dia * 1000, d = p.deep * 1000, o = p.out * 1000, s = hwMix(16, 0, t);
+  return (
+    <HwSvg w={W} h={H} label={label}>
+      {P.door(4, y, W - 8, 18)}{P.hole(x - a / 2, y, a, d)}
+      <path transform={`translate(0 ${-s})`} d={`M${x - b / 2} ${y - o}H${x - a / 2 + 4}V${y + d - 1.4}H${x + a / 2 - 4}V${y - o}H${x + b / 2}V${y}H${x + a / 2 - 0.4}V${y + d}H${x - a / 2 + 0.4}V${y}H${x - b / 2}Z`} fill={HW_INK.metal} stroke={HW_INK.dark} {...P.line} />
+      {P.size(x - a / 2, H - 8, x + a / 2, H - 8, hwMm(p.hole))}{P.text(20, y + 11, 'Door', { fill: K.fg })}
+    </HwSvg>
+  );
+}
 /* Runners from the side, over a view from the front of one corner: where the rail is and the gap it needs. */
 function HwRunner({ p, t, label }) {
   const under = p.type === 'hidden' || p.type === 'hiddenPush', roll = p.type === 'rollers', L0 = p.lengths.includes(0.45) ? 0.45 : p.lengths[0], i = p.lengths.indexOf(L0), L = L0 * 1000;
@@ -448,10 +481,10 @@ function HwLight({ p, t, label }) {
     </HwSvg>
   );
 }
-const HW_ART = { 'cup-hinge': HwCupHinge, 'centre-hinge': HwCentreHinge, 'piano-hinge': HwPiano, 'push-latch': HwLatch, 'flap-stay': HwFlapStay, 'lid-stay': HwLidStay, 'side-runners': HwRunner, 'hidden-runners': HwRunner, 'roller-runners': HwRunner,
+const HW_ART = { 'cup-hinge': HwCupHinge, 'centre-hinge': HwCentreHinge, 'piano-hinge': HwPiano, 'push-latch': HwLatch, 'flap-stay': HwFlapStay, 'lid-stay': HwLidStay, 'sliding-hung': HwSliding, 'sliding-rolling': HwSliding, 'recessed-pull': HwRecessed, 'side-runners': HwRunner, 'hidden-runners': HwRunner, 'roller-runners': HwRunner,
   'tray-slides': HwTray, castor: HwCastor, leg: HwLeg, 'shelf-pin': HwPin, 'shelf-rod': HwRod, bracket: HwBracket, upright: HwUpright, 'hanging-rail': HwRail, 'coat-hook': HwHook, 'towel-rail': HwTowel, 'push-tube': HwPushTube, 'clamp-tube': HwClampTube, 'slot-tube': HwSlotTube, 'weld-tube': HwWeldTube, dowel: HwDowel, cam: HwCam, screw: HwScrew, plug: HwPlug, handle: HwHandle, light: HwLight };
 /* Where a card's drawing stands: part way, where what it does shows best. */
-const HW_CARD_AT = { 'cup-hinge': 0.55, 'centre-hinge': 0.45, 'piano-hinge': 0.5, 'push-latch': 1, 'flap-stay': 0.6, 'lid-stay': 0.65, 'side-runners': 0.55, 'hidden-runners': 0.55, 'roller-runners': 0.8, 'tray-slides': 0.5, castor: 0, 'shelf-pin': 0.4, 'shelf-rod': 0.45, upright: 0.5, 'hanging-rail': 1, 'coat-hook': 0.4, 'towel-rail': 0.6, 'push-tube': 0.45, 'clamp-tube': 0.35, 'slot-tube': 0.35, 'weld-tube': 1, dowel: 0.35, cam: 0.75, screw: 0.55, plug: 0.6, handle: 0.4, light: 1 };
+const HW_CARD_AT = { 'cup-hinge': 0.55, 'centre-hinge': 0.45, 'piano-hinge': 0.5, 'push-latch': 1, 'flap-stay': 0.6, 'lid-stay': 0.65, 'sliding-hung': 0.45, 'sliding-rolling': 0.45, 'recessed-pull': 0.4, 'side-runners': 0.55, 'hidden-runners': 0.55, 'roller-runners': 0.8, 'tray-slides': 0.5, castor: 0, 'shelf-pin': 0.4, 'shelf-rod': 0.45, upright: 0.5, 'hanging-rail': 1, 'coat-hook': 0.4, 'towel-rail': 0.6, 'push-tube': 0.45, 'clamp-tube': 0.35, 'slot-tube': 0.35, 'weld-tube': 1, dowel: 0.35, cam: 0.75, screw: 0.55, plug: 0.6, handle: 0.4, light: 1 };
 /* The parts a drawing can be of: the light's is of its channel, the cam's of the cam. */
 const hwDrawn = (e) => { const list = hwEntryParts(e).map(x => x.p); return e.id === 'light' ? list.filter(p => p.type === 'profile') : e.id === 'cam' ? list.filter(p => p.kind === 'cam') : e.id === 'slot-tube' ? list.filter(p => p.kind === 'profile' && p.size[1] === p.size[0]) : e.id === 'push-tube' ? list.filter(p => p.kind === 'connector') : list; };
 

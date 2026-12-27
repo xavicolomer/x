@@ -6,12 +6,12 @@
    are icon buttons named in their tooltips; the dialog's Save is the one filled button.
    ===================================================================== */
 const STR_FILLS = { drawer: 'A drawer', open: 'Open', door: 'Doors', closed: 'A closed front' };
-const STR_OPENS = { side: 'To the side', down: 'Drops down (a flap)', fold: 'Folding' };
+const STR_OPENS = { side: 'To the side', down: 'Drops down (a flap)', fold: 'Folding', slide: 'They slide' };
 const STR_BASES = { legs: 'Legs', plinth: 'A plinth', castors: 'Castors', none: 'The floor' };
 const STR_PULLS = { knob: 'Knobs', handle: 'Handles', none: 'Neither' };
 /* The checks that matter on a piece Kobo doesn't cut: what would draw wrong, not what Kobo would have made another way (its sheets,
    screws, hinges and runners are Kobo's, not the shop's). Rows that don't fit stop it being saved; the rest are said. */
-const STR_CHECKS = new Set(['rows-fit', 'cells-fit', 'drawer-opening', 'drawer-width', 'door-short', 'door-narrow', 'door-shelves', 'lid-row', 'rail-short']);
+const STR_CHECKS = new Set(['rows-fit', 'cells-fit', 'drawer-opening', 'drawer-width', 'door-short', 'door-narrow', 'door-shelves', 'lid-row', 'rail-short', 'slide-narrow', 'slide-short', 'slide-depth']);
 const STR_STOPS = new Set(['rows-fit', 'cells-fit']);
 // a split row's columns, from the left (CELL_AT in kits.js names them in the 3D view)
 const STR_COLS = [[1, 'One across'], [2, 'Two'], [3, 'Three'], [4, 'Four']];
@@ -24,9 +24,11 @@ function strSplit(r, n) {
   const keep = (c) => ({ fill: c.fill, ...(c.fill === 'door' && c.doors ? { doors: c.doors } : {}), ...(c.fill === 'door' && c.hinge ? { hinge: c.hinge } : {}),
     ...(c.shelves ? { shelves: c.shelves } : {}), ...(c.drawers ? { drawers: c.drawers } : {}), ...(c.rail ? { rail: true } : {}) });
   const head = { h: r.h, ...(r.id ? { id: r.id } : {}), ...(r.led ? { led: true } : {}) };
-  const now = r.fill === 'cells' ? r.cells : [{ w: '1fr', ...keep(r) }];
-  if (n === 1) return { ...head, ...keep(now[0]) };
-  return { ...head, fill: 'cells', cells: Array.from({ length: n }, (_, i) => (now[i] ? { ...now[i] } : { w: '1fr', ...keep(now[now.length - 1]) })) };
+  // doors that slide go across the whole row, whatever it's split into behind them
+  const slid = r.opens === 'slide' ? { opens: 'slide', ...(r.doors ? { doors: r.doors } : {}) } : null;
+  const now = r.fill === 'cells' ? r.cells : [{ w: '1fr', ...keep(r), ...(slid ? { fill: 'open', doors: undefined } : {}) }];
+  if (n === 1) return { ...head, ...keep(now[0]), ...(slid ? { fill: 'door', ...slid } : {}) };
+  return { ...head, fill: 'cells', ...(slid || {}), cells: Array.from({ length: n }, (_, i) => (now[i] ? { ...now[i] } : { w: '1fr', ...keep(now[now.length - 1]) })) };
 }
 
 /* A structure to start from, for a piece of this kind and height: a chest's drawers about every 25 cm, a bookcase's shelves about
@@ -127,14 +129,16 @@ function StrRow({ r, i, n, solved, onSet, onMove, onDrop }) {
         {!split && pick('What it is', r.fill, Object.entries(STR_FILLS), (v) => onSet({ fill: v }), 'str-fill')}
         {pick('Its height', fixed ? 'set' : 'share', [['share', 'Shares what’s left'], ['set', 'Set']], (v) => onSet({ h: v === 'set' ? Math.round((solved ? solved.h : 0.2) * 1000) / 1000 : '1fr' }), 'str-h')}
         {fixed && <LenField label="Height" value={r.h} min={0.03} max={2.5} onChange={(v) => onSet({ h: v })} ga="str-h-set" />}
-        {door && pick('They open', opens, Object.entries(STR_OPENS), (v) => onSet({ opens: v === 'side' ? undefined : v }), 'str-opens')}
-        {door && opens !== 'down' && pick(opens === 'fold' ? 'Folding doors' : 'Doors', r.doors || 'auto', [['auto', 'By its width'], [1, 'One'], [2, 'Two']], (v) => onSet({ doors: v === 'auto' ? undefined : v }), 'str-doors')}
-        {door && opens !== 'down' && r.doors === 1 && pick('It hangs on the', r.hinge || 'left', [['left', 'Left'], ['right', 'Right']], (v) => onSet({ hinge: v }), 'str-hinge')}
+        {door && pick('They open', opens, Object.entries(STR_OPENS), (v) => onSet({ opens: v === 'side' ? undefined : v, ...((v === 'slide') !== (opens === 'slide') ? { doors: undefined } : {}) }), 'str-opens')}
+        {split && pick('In front of it all', opens === 'slide' ? 'slide' : 'none', [['none', 'Nothing'], ['slide', 'Sliding doors']], (v) => onSet((row) => ({ ...row, opens: v === 'slide' ? v : undefined, doors: undefined, ...(v === 'slide' ? { cells: row.cells.map(c => ({ ...c, fill: 'open' })) } : {}) })), 'str-slide')}
+        {opens === 'slide' && pick('Sliding doors', r.doors || 'auto', [['auto', 'By its width'], [2, 'Two'], [3, 'Three']], (v) => onSet({ doors: v === 'auto' ? undefined : v }), 'str-doors')}
+        {door && opens !== 'down' && opens !== 'slide' && pick(opens === 'fold' ? 'Folding doors' : 'Doors', r.doors || 'auto', [['auto', 'By its width'], [1, 'One'], [2, 'Two']], (v) => onSet({ doors: v === 'auto' ? undefined : v }), 'str-doors')}
+        {door && opens !== 'down' && opens !== 'slide' && r.doors === 1 && pick('It hangs on the', r.hinge || 'left', [['left', 'Left'], ['right', 'Right']], (v) => onSet({ hinge: v }), 'str-hinge')}
         {door && !r.rail && pick('Shelves inside', r.shelves || 0, [[0, 'None'], [1, 'One'], [2, 'Two'], [3, 'Three']], (v) => onSet({ shelves: v || undefined, shelfAt: undefined }), 'str-shelves')}
       </Box>
       {split && (
         <Stack spacing={2}>
-          {r.cells.map((c, j) => <StrCell key={j} c={c} j={j} n={r.cells.length} solved={solved && solved.cells.find(x => x.i === j)} onSet={(patch) => setCell(j, patch)} />)}
+          {r.cells.map((c, j) => <StrCell key={j} c={c} j={j} slid={opens === 'slide'} n={r.cells.length} solved={solved && solved.cells.find(x => x.i === j)} onSet={(patch) => setCell(j, patch)} />)}
         </Stack>
       )}
       {(r.fill === 'open' || door) && (
@@ -148,13 +152,13 @@ function StrRow({ r, i, n, solved, onSet, onMove, onDrop }) {
 }
 /* One column of a split row: what it is, its width (a share of what the boards between leave, or set), and what that fill has. */
 const STR_COL_AT = { 2: ['On the left', 'On the right'], 3: ['On the left', 'In the middle', 'On the right'], 4: ['Far left', 'Centre left', 'Centre right', 'Far right'] };
-function StrCell({ c, j, n, solved, onSet }) {
+function StrCell({ c, j, n, solved, slid, onSet }) {
   const fixed = typeof c.w === 'number', door = c.fill === 'door', pick = strPick;
   return (
     <Box component="section" aria-label={STR_COL_AT[n][j]} sx={{ bgcolor: 'grey.50', borderRadius: 2, p: 3, display: 'flex', flexDirection: 'column', gap: 3 }}>
       <Typography variant="body2" component="h5" sx={{ fontWeight: 600 }}>{STR_COL_AT[n][j]}</Typography>
       <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: 'minmax(0,1fr)', sm: 'repeat(3, minmax(0,1fr))' } }}>
-        {pick('What it is', c.fill, Object.entries(STR_FILLS), (v) => onSet({ fill: v }), 'str-cell-fill')}
+        {!slid && pick('What it is', c.fill, Object.entries(STR_FILLS), (v) => onSet({ fill: v }), 'str-cell-fill')}
         {pick('Its width', fixed ? 'set' : 'share', [['share', 'Shares what’s left'], ['set', 'Set']], (v) => onSet({ w: v === 'set' ? Math.round((solved ? solved.x1 - solved.x0 : 0.3) * 1000) / 1000 : '1fr' }), 'str-cell-w')}
         {fixed && <LenField label="Width" value={c.w} min={0.1} max={3} onChange={(v) => onSet({ w: v })} ga="str-cell-w-set" />}
         {door && pick('Doors', c.doors || 'auto', [['auto', 'By its width'], [1, 'One'], [2, 'Two']], (v) => onSet({ doors: v === 'auto' ? undefined : v }), 'str-cell-doors')}

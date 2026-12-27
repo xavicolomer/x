@@ -147,7 +147,7 @@ test('the library: every part from its maker’s page, its numbers in metres and
   const pos = (v, hi) => v === null || v === undefined || (typeof v === 'number' && v > 0 && v <= hi);
   for (const p of lib.parts) {
     const who = `${p.id}`;
-    assert.match(p.id, /^[a-z]+-[\w.-]+$/, who); assert.ok(['runner', 'leg', 'castor', 'handle', 'knob', 'hinge', 'latch', 'stay', 'piano', 'led', 'lock', 'screw', 'plug', 'pin', 'dowel', 'rail', 'hook', 'towel', 'stick', 'tray', 'profile', 'connector'].includes(p.kind), who);
+    assert.match(p.id, /^[a-z]+-[\w.-]+$/, who); assert.ok(['runner', 'leg', 'castor', 'handle', 'knob', 'hinge', 'latch', 'stay', 'piano', 'led', 'lock', 'screw', 'plug', 'pin', 'dowel', 'rail', 'hook', 'towel', 'stick', 'tray', 'profile', 'connector', 'slider', 'recess'].includes(p.kind), who);
     const longer = (a) => a.length && a.every((v, i) => pos(v, 3) && v && (!i || v > a[i - 1]));
     if (p.kind === 'rail') assert.ok(longer(p.lengths) && p.refs.length === p.lengths.length && p.section.every(v => pos(v, 0.06)) && p.end.plate > 0 && p.end.holeStep < p.end.h && p.loadPerM > 0, who);
     // a frame's tube: its section and how long it's sold; slotted profile with its maker's own weight and stiffness (about each axis)
@@ -167,6 +167,15 @@ test('the library: every part from its maker’s page, its numbers in metres and
       if (p.type === 'clamp') { assert.ok(p.cut > p.tube[0] / 2 && p.cut < p.reach && p.flange.length === 4 && p.flangeHole < p.flange[2], who); assert.deepEqual(Object.keys(p.refs), ['tee', 'elbow', 'corner', 'through', 'flange'], who); }
       if (p.type === 'bracket') assert.ok(p.legs.length === 2 && p.thick < p.legs[0] && p.hole < p.wide, who);
     }
+    // a sliding door kit: every length with its own article and how many doors it takes; what the sheet works a door out from
+    if (p.kind === 'slider') {
+      assert.ok(['hung', 'rolling'].includes(p.type) && longer(p.lengths) && [p.refs, p.urls, p.doorsFor].every(a => a.length === p.lengths.length), who);
+      assert.ok(p.doorsFor.every(a => a.length && a.every(n => n === 2 || n === 3)) && p.load > 0 && p.door[0] >= 0.01, who);
+      for (const k of ['overlap', 'less', 'above', 'below', 'back']) assert.ok(p[k] > 0 && pos(p[k], 0.1), `${who}: ${k}`);
+      assert.ok(Math.abs(p.above + p.below - p.less) < 1e-9 && p.front >= 0 && p.pitch[0] > 0 && p.rail.w > 0 && p.rail.h > 0, who);
+      assert.ok(p.type === 'hung' ? p.glider && p.guide && p.stop && p.screws : p.guides && p.wheels && p.clips && p.railHoles.n.length === p.lengths.length, `${who}: what holds it`);
+    }
+    if (p.kind === 'recess') assert.ok(p.hole < p.dia && p.deep > p.out && pos(p.dia, 0.1), who);
     if (p.kind === 'hook') assert.ok(p.size.length === 3 && p.holeStep < p.plate[0] && p.load > 0, who);
     if (p.kind === 'towel') assert.ok(pos(p.len, 1) && p.proj > 0 && p.flange > 0 && [1, 2].includes(p.mounts) && pos(p.load, 50), who);
     if (p.kind === 'stick') assert.ok(longer(p.lengths) && p.refs.length === p.lengths.length && p.lm.length === p.lengths.length && p.h > 0, who);

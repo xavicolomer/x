@@ -61,11 +61,11 @@ function movesOf(kit, parts, from) {
   const pose = get('movePose'), turned = (at, q) => { const v = q.map((x, i) => x - at.from[i]), c = Math.cos(at.angle), s = Math.sin(at.angle), [x, y, z] = v; return (at.axis === 'y' ? [c * x + s * z, y, c * z - s * x] : [x, c * y - s * z, s * y + c * z]).map((x, i) => x + at.to[i]); };
   return (kit.moves || []).map((mv, i) => {
     const mine = parts.map((p, n) => n).filter(n => from[n] && from[n].act === i && parts[n].cut), on = mine.filter(n => parts[n].r !== 'box' && parts[n].r !== 'back'); if (mv.kind === 'light' || !on.length) return null;
-    const slide = mv.kind === 'slide', a = slide ? 2 : mv.kind === 'flap' || mv.kind === 'lid' ? 0 : 1, lo = [0, 1, 2].map(k => Math.min(...on.map(n => parts[n].c[k] - parts[n].b[k] / 2))), hi = [0, 1, 2].map(k => Math.max(...on.map(n => parts[n].c[k] + parts[n].b[k] / 2)));
+    const slide = mv.kind === 'slide' || mv.kind === 'glide', a = mv.kind === 'glide' ? 0 : slide ? 2 : mv.kind === 'flap' || mv.kind === 'lid' ? 0 : 1, lo = [0, 1, 2].map(k => Math.min(...on.map(n => parts[n].c[k] - parts[n].b[k] / 2))), hi = [0, 1, 2].map(k => Math.max(...on.map(n => parts[n].c[k] + parts[n].b[k] / 2)));
     const way = (n, q) => Array.from({ length: slide ? 2 : 19 }, (_, j) => turned(pose(mv, from[n], slide ? j : j / 18), q.map(v => v / 1000)).map(mm)), far = (w) => Math.hypot(...w[w.length - 1].map((v, k) => v - w[0][k]));
     const path = slide ? way(on[0], [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, hi[2]]) : on.flatMap(n => [0, 1, 2, 3].map(j => way(n, parts[n].c.map((v, k) => (k === a ? v : v + parts[n].b[k] / 2 * ((k === (a + 1) % 3 ? j & 1 : j & 2) ? 1 : -1)))))).sort((x, y) => far(y) - far(x))[0];
     const c = path[0].slice(); if (a === 1) { c[0] = mm(mv.x); c[2] = mm(mv.z); } else if (a === 0) { c[1] = mm(mv.y); c[2] = mm(mv.z); }
-    return { n: mv.name, kind: mv.kind, a, c, r: slide ? mm(mv.dist) : mm(Math.hypot(...path[0].map((v, k) => v - c[k])) / 1000), angle: slide ? 0 : mv.angle, path, lo, hi, on };
+    return { n: mv.name, kind: mv.kind, a, c, r: slide ? mm(Math.abs(mv.dist)) : mm(Math.hypot(...path[0].map((v, k) => v - c[k])) / 1000), angle: slide ? 0 : mv.angle, path, lo, hi, on };
   }).filter(Boolean);
 }
 /* What Kobo holds it with (fixings.mjs has the shape): the screws it places and every hole its boards' drawings give. from: the kit's

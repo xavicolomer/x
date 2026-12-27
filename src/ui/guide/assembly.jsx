@@ -471,8 +471,10 @@ function asmSunFor({ box, size, wall }) {
 let asmMoveAnim = 0;
 function asmPlay(which, to) {
   const st = asmState; if (!st || !st.open.length) return;
-  const t0 = performance.now();
-  for (const i of which) if (i >= 0 && i < st.open.length && st.openTo[i] !== to) { st.openTo[i] = to; st.go[i] = { from: st.open[i], t0 }; }
+  const t0 = performance.now(), send = (list, end) => { for (const i of list) if (i >= 0 && i < st.open.length && st.openTo[i] !== end) { st.openTo[i] = end; st.go[i] = { from: st.open[i], t0 }; } };
+  // of a row's sliding doors, only one is open at a time (movesTogether, kits.js)
+  const { go, shut } = to ? movesTogether(st.kit.moves, which) : { go: which, shut: [] };
+  send(shut, 0); send(go, to);
   if (st.setMoving) st.setMoving([...st.openTo]);
   cancelAnimationFrame(asmMoveAnim);
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -491,7 +493,7 @@ function asmPlay(which, to) {
   asmMoveAnim = requestAnimationFrame(tick);
 }
 /* Each kind of move's icons, shut and open (or off and on). */
-const ASM_MOVE_ICONS = { slide: [PanelBottomCloseIcon, PanelBottomOpenIcon], swing: [DoorClosedIcon, DoorOpenIcon], fold: [DoorClosedIcon, DoorOpenIcon],
+const ASM_MOVE_ICONS = { slide: [PanelBottomCloseIcon, PanelBottomOpenIcon], swing: [DoorClosedIcon, DoorOpenIcon], glide: [DoorClosedIcon, DoorOpenIcon], fold: [DoorClosedIcon, DoorOpenIcon],
   flap: [PanelTopCloseIcon, PanelTopOpenIcon], lid: [PackageIcon, PackageOpenIcon], light: [LightbulbOffIcon, LightbulbIcon] };
 /* The ray under the pointer, and the piece it meets first (and where), so a drawer behind a side panel isn't reached through it. */
 function asmRay(e) {
@@ -1889,7 +1891,7 @@ function AsmBody({ now, phone, page }) {
               minHeight: 44, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 999 }}>
               {opens.length > 1 && (
                 <FormControlLabel label="Open it all" title="Or tap a part to open or shut it"
-                  control={<Switch size="small" checked={opens.every(i => moving[i] === 1)} data-ga="asm-open-all" onChange={(e, on) => asmPlay(opens, on ? 1 : 0)} />}
+                  control={<Switch size="small" checked={opens.every(i => moving[i] === 1 || (moves[i].kind === 'glide' && opens.some(j => moves[j].row === moves[i].row && moving[j] === 1)))} data-ga="asm-open-all" onChange={(e, on) => asmPlay(opens, on ? 1 : 0)} />}
                   sx={{ m: 0, mr: 1, gap: 1, '& .MuiFormControlLabel-label': { fontSize: 12, fontWeight: 700, color: 'text.secondary' } }} />
               )}
               {moves.map((m, i) => {

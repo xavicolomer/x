@@ -33,7 +33,7 @@ function designApply(it, room, design, finish = []) {
    boards have prices. */
 function designFacts(p, s, finish = '') {
   if (s.frame) return tubeFrameFacts(p, s, finish);
-  const c = designCtx(s), lay = solveRows(s, c.t), rows = lay.rows, cells = layCells(lay), drawers = cells.some(r => r.fill === 'drawer'), doorRow = cells.find(r => r.fill === 'door');
+  const c = designCtx(s), lay = solveRows(s, c.t), rows = lay.rows, cells = layCells(lay), drawers = cells.some(r => r.fill === 'drawer'), allDoors = doorCells(lay), doorRow = allDoors.find(r => r.opens !== 'slide'), slides = allDoors.filter(r => r.opens === 'slide').map(r => slideOf(s, r, c.t)).filter(Boolean);
   // every door row hangs on the design's hinges (a flap along its bottom edge); a flap's stays and a folding door's centre hinges too
   const fh = rows.some(r => r.opens === 'down') && hwFlap(), fo = rows.some(r => r.opens === 'fold') && hwFold();
   const main = boardOf('main', s.board.main), back = boardOf('back', s.board.back);
@@ -48,6 +48,7 @@ function designFacts(p, s, finish = '') {
   // a lid: its piano hinge and its stays, by their maker and ref
   const lidHw = s.lid && hwLid();
   const fill = (r) => {
+    if (r.opens === 'slide') { const S = slideOf(s, allDoors[allDoors.findIndex(x => x.ri === rows.indexOf(r))], c.t), n = S ? S.n : 2; return `${n} sliding doors${r.fill === 'cells' ? ` over ${r.cells.filter(x => !x.k).length} columns` : r.rail ? ' over a hanging rail' : ''}`; }
     if (r.fill === 'cells') return `${r.cells.filter(x => !x.k).map(x => (x.of ? `${x.of} drawers` : fill({ ...x, cells: null }))).join(' | ')},`;       // its columns, from the left
     if (r.rail) return r.fill === 'door' ? `${doorLeaves(s, r, c.t).length > 1 ? 'doors' : 'door'} over a hanging rail` : 'hanging rail';
     if (r.fill !== 'door') return r.fill === 'drawer' ? 'drawer' : r.fill === 'closed' ? 'closed' : 'open';
@@ -70,6 +71,7 @@ function designFacts(p, s, finish = '') {
     finish && ['Finish', finish],
     drawers && ['Runners', `${RUNNERS[s.runners].chip}, ${uLen(run.len, 'in')}${ref(run.part, run.ref)}`],
     hg && ['Hinges', `${HINGES[hg.key].chip}, ${hg.angle}°${ref(hg.part)}`],
+    ...[...new Map(slides.map(S => [`${S.part.id}|${S.at}`, S])).values()].map(S => ['Sliding doors', `${S.part.maker} ${S.part.refs[S.at] || S.part.ref}, up to ${S.part.load} kg a door, with recessed pulls`]),
     fo && ['Centre hinges', `${fo.angle}°${ref(fo.part)}`],
     fh && ['Flap stays', fh.stay ? ref(fh.stay).slice(3) : 'any'],
     lidHw && ['Lid', `Lifts up on a piano hinge${ref(lidHw.piano)}, held by stays${ref(lidHw.stay)}`],
