@@ -203,7 +203,7 @@ function styleValues(p, i, nowId) {
    it's shown in 3D only. */
 function productMake(m) {
   const spec = m && typeof m === 'object' ? cleanLayout(m.spec) : null;
-  if (!spec) return null;
+  if (!spec || spec.frame) return null;      // a metal frame is one Kobo works out, never how a shop's product opens
   // how a shop's product is hung is its maker's to say: Kobo only hangs the pieces it makes
   if (spec.base.type === 'wall') spec.base = { type: 'none', h: 0 };
   return { spec, ...(hasKey(RUNNERS, m.runners) ? { runners: m.runners } : {}), ...(hasKey(HINGES, m.hinges) ? { hinges: m.hinges } : {}) };

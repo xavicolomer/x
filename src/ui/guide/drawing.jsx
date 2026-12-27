@@ -13,7 +13,7 @@ const partBit = (m) => `${unum(Math.round(m * 10000) / 10, 1)} mm`;
 const PART_BITS = [3, 5, 8, 10, 15, 20, 35, 50];
 const PART_FACE_NAMES = { outside: 'outside', inside: 'inside', top: 'top', underside: 'underside', front: 'front', back: 'back' };
 // a part with nothing to drill, as the dialog and the PDF say it
-const PART_BARE = 'Nothing to drill in this one: it’s pinned on, as its step says.';
+const partBare = (d) => (d.weld ? 'Nothing to drill in this one.' : d.tube ? 'Nothing to drill in this one: its fittings hold it.' : 'Nothing to drill in this one: it’s pinned on, as its step says.');
 // what a part's holes into its edges are, and when the screws' holes are drilled, as the dialog and the PDF say it
 const PART_EDGES = 'Dashed lines in from an edge are holes into that edge, in the middle of its thickness.';
 const PART_JOINTS = 'The holes for a screw drilled at assembly aren’t drilled now: each is drilled through the clearance hole in the part screwed to it, once the two are clamped, so they line up.';
@@ -63,6 +63,19 @@ function MmField({ label, value, onChange, min = 0, max, ga, mm: always, autoFoc
    right from its first edge, v up from its second, both edges drawn heavier. Holes on the other face are dashed; a hole right through
    is filled; a hole into an edge (a screw's, kits.js jointPilot) is two dashed lines in from that edge, as deep as it goes. Each hole's distances are written along the bottom (u) and the left (v), those too close to the last one left to the
    table. pick(id, e): a press on one of the maker's holes (to drag it). */
+/* A welded frame's tube whose ends aren't cut square: seen from the side its cuts slope across (tubeOutline, frame-kit.js), its longest
+   side at the top, with each end's angle. */
+function TubeSvg({ d }) {
+  const f = d.frame, W = 360, M = 40, T = 40, o = tubeOutline(f, W - 2 * M, 62), x0 = (W - o.w) / 2, H = T + o.h + 30, y = T - 12, deg = (i) => (f.ends.cope[i] ? 'hollowed' : f.ends.deg[i] ? degSaid(f.ends.deg[i]) : 'square'), font = { font: `600 10px ${K.mono}` };
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ maxHeight: '40vh', display: 'block' }} role="img" aria-label={`${d.label}: ${uLen(f.len, 'cut')} long. ${f.ends.said}`}>
+      <path d={`M${x0 + o.top[0]} ${y}H${x0 + o.top[1]}M${x0 + o.top[0]} ${y - 4}v8M${x0 + o.top[1]} ${y - 4}v8`} fill="none" stroke={K.fg} strokeWidth=".7" />
+      <text x={W / 2} y={y - 6} textAnchor="middle" fill={K.fg} style={font}>{partMm(f.len)}</text>
+      {o.parts.map((p, i) => <path key={i} transform={`translate(${x0} ${T})`} d={`M${p.map(q => q.join(' ')).join('L')}Z`} fill={K.surface} stroke={K.fg} strokeWidth="1.2" strokeLinejoin="round" />)}
+      {[0, 1].map(i => <text key={i} x={i ? x0 + o.w : x0} y={T + o.h + 17} textAnchor={i ? 'end' : 'start'} fill={K.accent} style={font}>{deg(i)}</text>)}
+    </svg>
+  );
+}
 function PartSvg({ d, holes, sel, pick, svgRef, edit }) {
   const W = 360, ML = 60, MR = 34, MT = 24, MB = 66, f = d.frame;
   const k = Math.min((W - ML - MR) / f.len, 230 / f.wid), pw = f.len * k, ph = f.wid * k, H = MT + ph + MB, x0 = ML, yb = MT + ph;
@@ -135,7 +148,7 @@ function AsmPartDialog({ kit0, first, close }) {
   const all = kit ? partDrawings(kit) : [], d = all.find(x => x.keys.includes(at));
   useEffect(() => { if (!d) close(); }, [!d]);
   if (!d) return null;
-  const f = d.frame, edit = !!kit.choose && !!asmNow && asmNow.kit === kit;
+  const f = d.frame, edit = !!kit.choose && !!asmNow && asmNow.kit === kit && !d.tube;       // a frame's tubes take no holes but Kobo's (cleanPartHoles)
   const alike = all.filter(x => x.letter === d.letter && x.name === d.name);
   const holes = d.holes.map(o => (drag && o.kind === 'mine' && o.id === drag.id ? { ...o, u: drag.u, v: drag.v } : o));
   const ownList = d.holes.filter(o => o.kind === 'mine').map(({ id, face, u, v, dia, depth }) => ({ id, face, u, v, dia, depth }));
@@ -182,7 +195,7 @@ function AsmPartDialog({ kit0, first, close }) {
     return `${side ? `${side}, ` : ''}${uLen(x.frame.len, 'cut')} × ${uLen(x.frame.wid, 'cut')}${x.count > 1 ? ` (× ${x.count})` : ''}${x.holes.some(o => o.kind === 'mine') ? ', with your holes' : ''}`;
   };
   // the part's timeline in the guide's 3D, from the sheet it's cut from (assembly.jsx, asmTimelineOpen): the dialog makes way for it
-  const timed = !!asmNow && asmNow.kit === kit && !!kit.work && !!kit.stock && kit.stock.kind === 'sheets';
+  const timed = !d.tube && !!asmNow && asmNow.kit === kit && !!kit.work && !!kit.stock && kit.stock.kind === 'sheets';
   const seeMade = () => { close(); asmTimelineOpen(at); };
   return (
     <KoboDialog title={`${d.label}${d.count > 1 ? ` × ${d.count}` : ''}`} onClose={close} full area="part-drawing" cancel={null}
@@ -199,14 +212,14 @@ function AsmPartDialog({ kit0, first, close }) {
         </TextField>
       )}>
       <Box>
-        <PartSvg d={d} holes={holes} sel={sel} pick={pick} svgRef={svgRef} edit={edit} />
+        {d.frame.ends ? <TubeSvg d={d} /> : <PartSvg d={d} holes={holes} sel={sel} pick={pick} svgRef={svgRef} edit={edit} />}
         <AsmNote sx={{ mt: 2 }}>
-          {`${uLen(f.len, 'cut')} × ${uLen(f.wid, 'cut')}, ${mm(f.t)} mm thick${d.count > 1 ? `: make ${d.count} like this` : ''}. Seen from its ${PART_FACE_NAMES[f.faces[1]]} face, measured from its ${edgeName(0)} (on the left) and its ${edgeName(1)} (at the bottom), the heavy lines; dashed holes are drilled from the ${PART_FACE_NAMES[f.faces[0]]} face, filled ones go right through.`}
+          {`${d.tube ? `${uLen(f.len, 'cut')} long${f.ends && !f.ends.cope[0] && !f.ends.cope[1] ? ' on its longest side' : ''}` : `${uLen(f.len, 'cut')} × ${uLen(f.wid, 'cut')}, ${mm(f.t)} mm thick`}${d.count > 1 ? `: make ${d.count} like this` : ''}.${f.ends ? ` ${f.ends.said}. An angle is off a square cut, as a mitre saw’s scale has it.` : ''}${d.tube && !holes.length ? '' : ` Seen from its ${PART_FACE_NAMES[f.faces[1]]} face, measured from its ${edgeName(0)} (on the left) and its ${edgeName(1)} (at the bottom), the heavy lines; dashed holes are drilled from the ${PART_FACE_NAMES[f.faces[0]]} face, filled ones go right through.`}`}
         </AsmNote>
         <AsmNote sx={{ mt: 1 }}>
-          {!holes.length && !(d.marks || []).length && `${PART_BARE} `}
+          {!holes.length && !(d.marks || []).length && `${partBare(d)} `}
           {/* only where the 3D lets them drag (asmDragOf: someone's own piece in the studio, with its design) */}
-          {holes.some(o => o.kind !== 'mine') && (edit && kit.design ? 'Kobo’s holes, in black, come from the design: drag a shelf or a door in the 3D to move them. ' : 'Kobo’s holes, in black, come from the design. ')}
+          {holes.some(o => o.kind !== 'mine') && (edit && kit.design && !kit.tubes ? 'Kobo’s holes, in black, come from the design: drag a shelf or a door in the 3D to move them. ' : 'Kobo’s holes, in black, come from the design. ')}
           {holes.some(o => o.edge) && `${PART_EDGES} `}
           {holes.some(o => o.kind === 'joint') && `${PART_JOINTS} `}
           {holes.some(o => o.sink) && `${PART_SINK} `}

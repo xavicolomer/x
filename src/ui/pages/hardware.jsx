@@ -4,7 +4,7 @@
    The drawings are cut through or seen from the side, in millimetres, from the part's own published sizes; what goes on inside a
    mechanism is simplified, and the page says so. A drawing is a function of the part (p) and how far its slider is (t, 0 to 1).
    ===================================================================== */
-const HW_ICONS = { doors: DoorOpenIcon, drawers: GripHorizontalIcon, wheels: CircleDotIcon, shelves: RulerDimensionLineIcon, joints: BoltIcon, pulls: LightbulbIcon };
+const HW_ICONS = { doors: DoorOpenIcon, drawers: GripHorizontalIcon, wheels: CircleDotIcon, shelves: RulerDimensionLineIcon, frames: FrameIcon, joints: BoltIcon, pulls: LightbulbIcon };
 const HW_INK = { wood: '#e6d3b1', woodLine: '#a58a5c', door: '#d3b988', metal: '#c3cac7', dark: '#7d8884', wall: '#e3e1dc', wallLine: '#aaa69c', hole: '#fffdf8' };
 const hwMix = (a, b, t) => a + (b - a) * t, hwPart = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));      // how far t is from a to b
 const hwRad = (d) => d * Math.PI / 180;
@@ -308,6 +308,77 @@ function HwTowel({ p, t, label }) {
     </HwSvg>
   );
 }
+/* The three ways a metal frame holds together. A tube is drawn cut open along its length: its two walls, and what goes in between. */
+const hwTubeCut = (P, x, y, long, d, w, up = false) => (up
+  ? <g>{P.metal(x, y, w, long)}{P.metal(x + d - w, y, w, long)}<path d={`M${x + w} ${y}H${x + d - w}M${x + w} ${y + long}H${x + d - w}`} stroke={HW_INK.dark} {...P.line} /></g>
+  : <g>{P.metal(x, y, long, w)}{P.metal(x, y + d - w, long, w)}<path d={`M${x} ${y + w}V${y + d - w}M${x + long} ${y + w}V${y + d - w}`} stroke={HW_INK.dark} {...P.line} /></g>);
+function HwPushTube({ p, t, label }) {
+  const W = 230, H = 150, P = hwPens(W), k = (v) => v * 1000, d = k(p.body || p.size[0]), w = k(p.tube ? p.tube[1] : p.wall), plug = p.plug ? k(p.plug) : d - 2 * w, arm = p.arm ? k(p.arm) : d * 1.8, x = 34, y = 30, s = hwMix(arm + 16, 0, t), rib = (i) => arm * (i + 1) / 6;
+  return (
+    <HwSvg w={W} h={H} label={label}>
+      <rect x={x + d} y={y + (d - plug) / 2} width={arm} height={plug} rx="2" fill={HW_INK.dark} /><rect x={x + (d - plug) / 2} y={y + d} width={plug} height={arm} rx="2" fill={HW_INK.dark} />
+      {[0, 1, 2, 3, 4].map(i => <g key={i} stroke={HW_INK.metal} strokeWidth={P.u}><path d={`M${x + d + rib(i)} ${y + (d - plug) / 2}v${plug}`} /><path d={`M${x + (d - plug) / 2} ${y + d + rib(i)}h${plug}`} /></g>)}
+      <rect x={x} y={y} width={d} height={d} rx="1.5" fill={HW_INK.dark} stroke={HW_INK.dark} {...P.line} />
+      {hwTubeCut(P, x, y + d, H - y - d - 4, d, w, true)}
+      <g transform={`translate(${s} 0)`}>{hwTubeCut(P, x + d, y, 100, d, w)}</g>
+      {t < 0.98 && P.arrow(x + d + s + 60, y + d + 16, -26, 0)}{P.size(x, y - 6, x + d, y - 6, hwMm(d / 1000))}
+      {P.text(W - 6, H - 8, 'The tubes, cut open', { textAnchor: 'end' })}
+    </HwSvg>
+  );
+}
+function HwClampTube({ p, t, label }) {
+  const W = 270, H = 170, P = hwPens(W), k = (v) => v * 1000, d = k(p.tube[0]), out = k(p.reach), deep = k(p.deep), cut = k(p.cut), cx = 70, cy = 78, th = 5, s = hwMix(out + 14, 0, hwPart(t, 0, 0.6)), turn = hwMix(9, 0, hwPart(t, 0.6, 1)), sock = d + 2 * th;
+  // the grub screw in the socket's wall: backed out until the rail is in, then turned down onto it
+  const grub = (x, y) => <g><rect x={x - 5} y={y} width="10" height={th} fill={HW_INK.hole} /><g transform={`translate(0 ${-turn})`}><rect x={x - 4} y={y - 4} width="8" height={th + 4} fill={K.clay} /><path d={`M${x - 4} ${y - 1}h8M${x - 4} ${y + 2}h8`} stroke={HW_INK.hole} strokeWidth={P.u} /></g>{P.text(x + 10, y - 9, 'Grub screw', { textAnchor: 'start' })}</g>;
+  return (
+    <HwSvg w={W} h={H} label={label}>
+      {P.metal(cx - d / 2, 4, d, H - 8)}
+      <g transform={`translate(${s} 0)`}>{P.metal(cx + cut, cy - d / 2, 112, d)}</g>
+      <path d={`M${cx - d / 2 - th} ${cy - deep / 2}h${sock}v${deep / 2 - sock / 2}H${cx + out}v${sock}H${cx + d / 2 + th}v${deep / 2 - sock / 2}h${-sock}Z`} fill={HW_INK.dark} fillOpacity="0.55" stroke={HW_INK.dark} {...P.line} />
+      {grub(cx + (d / 2 + th + out) / 2 + 3, cy - sock / 2)}
+      <path d={`M${cx} ${cy - deep / 2 - 6}V${cy + deep / 2 + 36}`} stroke={K.muted} strokeWidth={0.8 * P.u} strokeDasharray={`${5 * P.u} ${3 * P.u}`} />
+      {t > 0.55 ? P.size(cx, cy + deep / 2 + 26, cx + cut, cy + deep / 2 + 26, '') : P.arrow(cx + s + 118, cy + d / 2 + 16, -28, 0)}
+      {t > 0.55 && P.text(cx + cut + 8, cy + deep / 2 + 30, `${hwMm(p.cut)} from the post’s middle`, { textAnchor: 'start', fill: K.accent })}
+    </HwSvg>
+  );
+}
+function HwSlotTube({ p, t, label }) {
+  const W = 250, H = 160, P = hwPens(W), a = p.size[0] * 1000, b = 40, x = 18, y = 26, slot = p.slot * 1000, s = hwMix(34, 0, hwPart(t, 0, 0.5)), up = hwMix(20, 0, hwPart(t, 0.5, 1)), top = y + b, L = 18, th = 3, cx = 200, cy = 74, q = 2.4;
+  const slotLine = (x1, y1, w, h) => <rect x={x1} y={y1} width={w} height={h} fill={HW_INK.dark} fillOpacity="0.45" />;
+  const face = <path d={`M${-slot / 2} -10v2h-3v2.2l3.4 3.4h${slot - 0.8}l3.4 -3.4v-2.2h-3v-2Z`} fill={HW_INK.hole} stroke={HW_INK.dark} strokeWidth={0.5} />;
+  return (
+    <HwSvg w={W} h={H} label={label}>
+      {P.metal(x, 4, a, H - 8)}{slotLine(x + a / 2 - slot / 2, 4, slot, H - 8)}
+      <g transform={`translate(${s} 0)`}>{P.metal(x + a, y, 78, b)}{slotLine(x + a, y + 10 - slot / 2, 78, slot)}{slotLine(x + a, y + 30 - slot / 2, 78, slot)}</g>
+      <g transform={`translate(${s * 0.5} ${up})`}><path d={`M${x + a} ${top}h${L}v${th}H${x + a + th + 5}L${x + a + th} ${top + th + 5}V${top + L}h${-th}Z`} fill={HW_INK.dark} stroke={HW_INK.dark} {...P.line} />
+        <path d={`M${x + a + 12} ${top + 9}v-7M${x + a + 9} ${top + 12}h-7`} stroke={K.clay} strokeWidth="3.2" strokeLinecap="round" /></g>
+      {t < 0.98 && P.arrow(x + a + 30 + s * 0.5, top + 34, 0, -14)}
+      <g transform={`translate(${cx} ${cy}) scale(${q})`}><rect x="-10" y="-10" width="20" height="20" rx="1" fill={HW_INK.metal} stroke={HW_INK.dark} strokeWidth={0.5} />{[0, 90, 180, 270].map(r => <g key={r} transform={`rotate(${r})`}>{face}</g>)}<circle r="2.1" fill={HW_INK.hole} stroke={HW_INK.dark} strokeWidth={0.5} />
+        <rect x="-4" y="-7.4" width="8" height="2.4" rx="0.6" fill={K.clay} /></g>
+      {P.size(cx - 10 * q, cy + 10 * q + 20, cx + 10 * q, cy + 10 * q + 20, '')}{P.text(cx, cy + 10 * q + 38, hwMm(p.size[0]), { fill: K.accent })}{P.text(cx, cy + 10 * q + 52, 'Its end, with a nut in')}
+    </HwSvg>
+  );
+}
+/* Two joints of welded tube: a corner cut at 45° on both, and a leg that leans, its foot cut to lie on the bar under it. */
+function HwWeldTube({ p, t, label }) {
+  const W = 290, H = 175, P = hwPens(W), d = Math.min(p.size[0] * 1000, 34), s = hwMix(20, 0, hwPart(t, 0, 0.55)), bead = hwPart(t, 0.55, 1), x = 22, y = 28, bar = (pts) => <path d={`M${pts.map(q => q.join(' ')).join('L')}Z`} fill={HW_INK.metal} stroke={HW_INK.dark} {...P.line} strokeLinejoin="round" />;
+  const a = 15, tan = Math.tan(hwRad(a)), hw = d / 2 / Math.cos(hwRad(a)), fy = H - 18 - d, fx = 228, up = 88;
+  const toe = (tx, side) => <path d={`M${tx} ${fy}h${side * 6 * bead}L${tx + -tan * 6 * bead} ${fy - 6 * bead}Z`} fill={K.clay} />;
+  return (
+    <HwSvg w={W} h={H} label={label}>
+      {bar([[x, y], [x + d, y + d], [x + d, H - 10], [x, H - 10]])}
+      <g transform={`translate(${s} 0)`}>{bar([[x, y], [x + 96, y], [x + 96, y + d], [x + d, y + d]])}</g>
+      {bead > 0 && <path d={`M${x} ${y}l${d * bead} ${d * bead}`} stroke={K.clay} strokeWidth={4 * P.u} strokeLinecap="round" />}
+      {P.text(x + d + 12, y + d + 20, '45° on both', { textAnchor: 'start' })}
+      {P.metal(fx - 72, fy, 124, d)}
+      <g transform={`translate(0 ${-s})`}>{bar([[fx - hw, fy], [fx + hw, fy], [fx + hw - up * tan, fy - up], [fx - hw - up * tan, fy - up]])}</g>
+      {bead > 0 && <>{toe(fx - hw, -1)}{toe(fx + hw, 1)}</>}
+      <path d={`M${fx} ${fy - s}V${fy - s - up - 8}`} stroke={K.muted} strokeWidth={0.8 * P.u} strokeDasharray={`${5 * P.u} ${3 * P.u}`} />
+      {P.text(fx + 8, fy - s - up + 6, `${a}°`, { textAnchor: 'start' })}
+      {t < 0.5 && <>{P.arrow(x + 70 + s, y - 10, -16, 0)}{P.arrow(fx + hw + 16, fy - s - 24, 0, 14)}</>}
+    </HwSvg>
+  );
+}
 function HwDowel({ p, t, label }) {
   const W = 172, H = 92, P = hwPens(W), d = p.dia * 1000, L = p.len * 1000, y = 46, face = 18 * 2 / 3, x = 40, s = hwMix(26, 0, t);
   return (
@@ -378,11 +449,11 @@ function HwLight({ p, t, label }) {
   );
 }
 const HW_ART = { 'cup-hinge': HwCupHinge, 'centre-hinge': HwCentreHinge, 'piano-hinge': HwPiano, 'push-latch': HwLatch, 'flap-stay': HwFlapStay, 'lid-stay': HwLidStay, 'side-runners': HwRunner, 'hidden-runners': HwRunner, 'roller-runners': HwRunner,
-  'tray-slides': HwTray, castor: HwCastor, leg: HwLeg, 'shelf-pin': HwPin, 'shelf-rod': HwRod, bracket: HwBracket, upright: HwUpright, 'hanging-rail': HwRail, 'coat-hook': HwHook, 'towel-rail': HwTowel, dowel: HwDowel, cam: HwCam, screw: HwScrew, plug: HwPlug, handle: HwHandle, light: HwLight };
+  'tray-slides': HwTray, castor: HwCastor, leg: HwLeg, 'shelf-pin': HwPin, 'shelf-rod': HwRod, bracket: HwBracket, upright: HwUpright, 'hanging-rail': HwRail, 'coat-hook': HwHook, 'towel-rail': HwTowel, 'push-tube': HwPushTube, 'clamp-tube': HwClampTube, 'slot-tube': HwSlotTube, 'weld-tube': HwWeldTube, dowel: HwDowel, cam: HwCam, screw: HwScrew, plug: HwPlug, handle: HwHandle, light: HwLight };
 /* Where a card's drawing stands: part way, where what it does shows best. */
-const HW_CARD_AT = { 'cup-hinge': 0.55, 'centre-hinge': 0.45, 'piano-hinge': 0.5, 'push-latch': 1, 'flap-stay': 0.6, 'lid-stay': 0.65, 'side-runners': 0.55, 'hidden-runners': 0.55, 'roller-runners': 0.8, 'tray-slides': 0.5, castor: 0, 'shelf-pin': 0.4, 'shelf-rod': 0.45, upright: 0.5, 'hanging-rail': 1, 'coat-hook': 0.4, 'towel-rail': 0.6, dowel: 0.35, cam: 0.75, screw: 0.55, plug: 0.6, handle: 0.4, light: 1 };
+const HW_CARD_AT = { 'cup-hinge': 0.55, 'centre-hinge': 0.45, 'piano-hinge': 0.5, 'push-latch': 1, 'flap-stay': 0.6, 'lid-stay': 0.65, 'side-runners': 0.55, 'hidden-runners': 0.55, 'roller-runners': 0.8, 'tray-slides': 0.5, castor: 0, 'shelf-pin': 0.4, 'shelf-rod': 0.45, upright: 0.5, 'hanging-rail': 1, 'coat-hook': 0.4, 'towel-rail': 0.6, 'push-tube': 0.45, 'clamp-tube': 0.35, 'slot-tube': 0.35, 'weld-tube': 1, dowel: 0.35, cam: 0.75, screw: 0.55, plug: 0.6, handle: 0.4, light: 1 };
 /* The parts a drawing can be of: the light's is of its channel, the cam's of the cam. */
-const hwDrawn = (e) => { const list = hwEntryParts(e).map(x => x.p); return e.id === 'light' ? list.filter(p => p.type === 'profile') : e.id === 'cam' ? list.filter(p => p.kind === 'cam') : list; };
+const hwDrawn = (e) => { const list = hwEntryParts(e).map(x => x.p); return e.id === 'light' ? list.filter(p => p.type === 'profile') : e.id === 'cam' ? list.filter(p => p.kind === 'cam') : e.id === 'slot-tube' ? list.filter(p => p.kind === 'profile' && p.size[1] === p.size[0]) : e.id === 'push-tube' ? list.filter(p => p.kind === 'connector') : list; };
 
 /* ---------- The list ---------- */
 function HwCard({ e }) {

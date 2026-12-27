@@ -454,7 +454,9 @@ function buildWardrobe(p) {
    syncLamps lights them in the evening), and the holes as dark discs on the faces that show them. Nothing opens in the room: How
    it's made opens them. */
 function buildCabinet(p) {
-  const s = pieceDesign(p), t = designCtx(s).t, lay = solveRows(s, t), { w, d, h } = p, b = lay.baseH, H = h - b;
+  const s = pieceDesign(p);
+  if (s.frame) return buildTubeFrame(p, s);
+  const t = designCtx(s).t, lay = solveRows(s, t), { w, d, h } = p, b = lay.baseH, H = h - b;
   const g = new THREE.Group(), m = pieceSurface(p, wood), inside = paintM(shade(p.color, 0.78), 0.9), dark = paintM(shade(p.color, 0.45), 0.8);
   // the drawer fronts and the doors, each from the stack of work it's in (processes.js workLook) when that isn't the box's
   const split = workSplits(p), ids = designIds(s.rows), made = new Map();
@@ -553,6 +555,23 @@ function buildCabinet(p) {
     const out = 0.0015;
     put(g, disc, at.x + (o.on === 'left' ? -out : o.on === 'right' ? out : 0), at.y + (o.on === 'top' ? out : o.on === 'bottom' ? -out : 0), at.z + (o.on === 'back' ? -out : 0));
   }
+  return g;
+}
+/* A metal frame (frame.js): its bars where How it's made puts them, and its boards. The connectors are the tubes' own colour from this
+   far, so only the square tube's cubes are drawn. */
+function buildTubeFrame(p, s) {
+  const ctx = designCtx(s), { f, st, L } = frameWork(s, ctx), g = new THREE.Group();
+  const metal = own(std(FRAME_HEX[st.tone], 0.45, { metalness: st.tone === 'bare' ? 0.5 : 0.1 })), cube = f.tube === 'square' && !L.weld ? own(std(st.tone === 'grey' ? FRAME_HEX.grey : FRAME_HEX.black, 0.6)) : null;
+  if (L.weld) for (const b of L.bars) { const m = new THREE.Mesh(weldGeo(b, f.tube === 'round', 16), metal); m.castShadow = m.receiveShadow = true; put(g, m, ...b.c); }
+  else for (const b of L.bars) {
+    const m = new THREE.Mesh(f.tube === 'round' ? new THREE.CylinderGeometry(b.sec.a / 2, b.sec.a / 2, b.len, 16) : new THREE.BoxGeometry(...b.s), metal);
+    if (f.tube === 'round') { if (b.axis === 'x') m.rotation.z = Math.PI / 2; else if (b.axis === 'z') m.rotation.x = Math.PI / 2; }
+    m.castShadow = m.receiveShadow = true; put(g, m, ...b.c);
+  }
+  if (cube) for (const n of L.nodes) put(g, box(st.link.body, st.link.body, st.link.body, cube), ...n.at);
+  if (f.tube === 'round') for (const n of L.nodes) { const m = new THREE.Mesh(new THREE.CylinderGeometry(st.link.tube[0] / 2 + 0.005, st.link.tube[0] / 2 + 0.005, st.link.deep, 16), metal);
+    if (!n.dirs.some(x => x[1] === 'y')) m.rotation.x = Math.PI / 2; m.castShadow = true; put(g, m, ...n.at); }
+  for (const b of L.boards) put(g, box(b.x1 - b.x0, ctx.t, b.z1 - b.z0, pieceSurface(p, wood, 'carcass', b.key)), (b.x0 + b.x1) / 2, b.y - ctx.t / 2, (b.z0 + b.z1) / 2);
   return g;
 }
 function buildDresser(p) {

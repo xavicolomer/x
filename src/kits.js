@@ -420,6 +420,33 @@ function wallSteps({ s, t, tb, hung, hw, pull, at, down, opens }) {
 /* The board of a kit at a point of the piece (pieces with a key: the boards), within tol of its faces; null when none. */
 const boardAt = (pieces, x, y, z, tol = 0.003) => pieces.find(pc => pc.key && [x, y, z].every((v, i) => Math.abs(v - pc.frame.c[i]) <= pc.frame.s[i] / 2 + tol)) || null;
 
+/* The holes a maker added to a kit's parts (make.parts), put on their boards (byKey): each where its drawing has it, cut through in the 3D
+   when it goes right through and is big enough to see. Returns what's wrong with them: on a part that's gone, too near an edge, on one of
+   Kobo's own. */
+function mineHoles(make, byKey, pieces) {
+  const lost = [];
+  for (const [key, part] of Object.entries(make.parts || {})) {
+    const pc = byKey.get(key);
+    if (!pc) { lost.push({ key, n: part.holes.length }); continue; }
+    const f = pc.frame;
+    for (const o of part.holes) {
+      const face = f.faces.includes(o.face) ? o.face : f.faces[1], u = Math.min(o.u, f.len), v = Math.min(o.v, f.wid), depth = o.depth === null ? null : Math.min(o.depth, f.t);
+      const x = { u, v, face, dia: o.dia, depth, kind: 'mine', id: o.id, label: 'Your hole' };
+      if (depth === null && o.dia >= 0.006) { const at = fromPart(f, u, v, face); pc.cut.push({ mine: true, o: { dia: o.dia }, at: { ...at, r: o.dia / 2 } }); x.cut = true; }
+      pc.holes.push(x);
+    }
+  }
+  // what's wrong with them: too near an edge (15 mm of wood round it, as the design's own holes), on top of one of Kobo's
+  const partChecks = lost.map(x => ({ level: 'warn', code: 'part-hole-gone', key: x.key, msg: `${plural(x.n, 'hole')} you added ${x.n === 1 ? 'was' : 'were'} on a part that isn’t in the piece any more: ${x.n === 1 ? 'it’s' : 'they’re'} left out.` }));
+  for (const pc of pieces) if (pc.key) for (const o of pc.holes) {
+    if (o.kind !== 'mine') continue;
+    const f = pc.frame, r = o.dia / 2, edge = Math.min(o.u, f.len - o.u, o.v, f.wid - o.v) - r;
+    if (edge < 0.015 - 1e-9) partChecks.push({ level: 'warn', code: 'part-hole-edge', key: pc.key, id: o.id, msg: `It’s ${edge < 0 ? 'over' : `${uMm(Math.max(0, edge))} from`} the part’s edge: leave at least ${uMm(0.015)} of wood round it.` });
+    else if (pc.holes.some(q => q.kind !== 'mine' && holeMeets(q, o, f)))
+      partChecks.push({ level: 'warn', code: 'part-hole-clash', key: pc.key, id: o.id, msg: 'It runs into one of Kobo’s holes on this part: move it.' });
+  }
+  return partChecks;
+}
 /* A cabinet at the piece's outside size, from its boards (their thickness sets the parts' sizes, their sheets the cut plan and their
    price the cost), its runners and its design (design.js: pieceDesign, solveRows): a box on legs, a plinth or the floor, its body in
    rows from the top down, drawers (stacked on their runners) and open rows (a shelf board between rows unless both are drawers),
@@ -434,6 +461,7 @@ const boardAt = (pieces, x, y, z, tol = 0.003) => pieces.find(pc => pc.key && [x
    lights. Every board has a key (side-l, top, shelf:r2, door:r3:0…: a row's parts are named after its id, designIds) that a maker's
    own holes hang on (make.parts) and the 3D drags it by. */
 function cabinetKit(p, choose = null) {
+  if (pieceDesign(p).frame) return tubeFrameKit(p, choose);            // a metal frame's guide is its own (frame-kit.js)
   const make = p.make || {}, s = pieceDesign(p), noBack = isShelfBox(s);            // a floating shelf has no back
   const main = boardOf('main', make.main), back = noBack ? null : boardOf('back', make.back);
   const t = main ? main.board.thick : 0.018, tb = noBack ? 0 : back ? back.board.thick : 0.003;
@@ -1090,27 +1118,7 @@ function cabinetKit(p, choose = null) {
     into.holes.push({ u: at.u, v: at.v, face: edge ? `${side} edge` : f.faces[sg > 0 ? 0 : 1], ...(edge ? { edge: side } : {}), dia: jp.dia, depth: jp.depth,
       kind: 'joint', screw: j.letter, normal: j.dir.map(c => -c), label: `For a screw ${j.letter}, drilled at assembly through its clearance hole in ${thru.letter}` });
   }
-  const lost = [];
-  for (const [key, part] of Object.entries(make.parts || {})) {
-    const pc = byKey.get(key);
-    if (!pc) { lost.push({ key, n: part.holes.length }); continue; }
-    const f = pc.frame;
-    for (const o of part.holes) {
-      const face = f.faces.includes(o.face) ? o.face : f.faces[1], u = Math.min(o.u, f.len), v = Math.min(o.v, f.wid), depth = o.depth === null ? null : Math.min(o.depth, f.t);
-      const x = { u, v, face, dia: o.dia, depth, kind: 'mine', id: o.id, label: 'Your hole' };
-      if (depth === null && o.dia >= 0.006) { const at = fromPart(f, u, v, face); pc.cut.push({ mine: true, o: { dia: o.dia }, at: { ...at, r: o.dia / 2 } }); x.cut = true; }
-      pc.holes.push(x);
-    }
-  }
-  // what's wrong with them: too near an edge (15 mm of wood round it, as the design's own holes), on top of one of Kobo's
-  const partChecks = lost.map(x => ({ level: 'warn', code: 'part-hole-gone', key: x.key, msg: `${plural(x.n, 'hole')} you added ${x.n === 1 ? 'was' : 'were'} on a part that isn’t in the piece any more: ${x.n === 1 ? 'it’s' : 'they’re'} left out.` }));
-  for (const pc of pieces) if (pc.key) for (const o of pc.holes) {
-    if (o.kind !== 'mine') continue;
-    const f = pc.frame, r = o.dia / 2, edge = Math.min(o.u, f.len - o.u, o.v, f.wid - o.v) - r;
-    if (edge < 0.015 - 1e-9) partChecks.push({ level: 'warn', code: 'part-hole-edge', key: pc.key, id: o.id, msg: `It’s ${edge < 0 ? 'over' : `${uMm(Math.max(0, edge))} from`} the part’s edge: leave at least ${uMm(0.015)} of wood round it.` });
-    else if (pc.holes.some(q => q.kind !== 'mine' && holeMeets(q, o, f)))
-      partChecks.push({ level: 'warn', code: 'part-hole-clash', key: pc.key, id: o.id, msg: 'It runs into one of Kobo’s holes on this part: move it.' });
-  }
+  const partChecks = mineHoles(make, byKey, pieces);
   const each = n > 1, sfx = each ? 's' : '', castorHoles = !!cas && [cas.plain, cas.braked].every(c => c && hwNum(c.plateHoles));
   // the runners: how many screws a runner's box part and drawer part take, where its rail's front goes, and the hidden runners' pin
   const cabN = RH ? RH.cabinet.length : 0, drwN = RH && RH.drawer ? RH.drawer.length : 0, pin = RH ? RH.pin : null;
@@ -1388,7 +1396,8 @@ const LOAD_RANK = { over: 3, watch: 2, unknown: 1, ok: 0 };
 function kitLoads(kit, useKey) {
   const key = LOAD_USES[useKey] ? useKey : 'books', use = LOAD_USES[key], what = use.name.toLowerCase(), lines = [], of = {}, bend = {};
   const sagT = (m) => (m < 0.0008 ? 'hardly at all' : uSag(m));
-  if (kit && kit.design && kit.partList) {
+  if (kit && kit.tubes) { const x = frameLoads(kit, key); lines.push(...x.lines); Object.assign(of, x.of); Object.assign(bend, x.bend); }
+  else if (kit && kit.design && kit.partList) {
     const s = kit.design, t = kit.t, mat = kit.finishing.material, tb = kit.boards.back ? kit.boards.back.board.thick : 0.003, wide = s.size.w - 2 * t;
     // the boards things go on: the top, the shelves behind doors, a board under an open or a door row (shelf:<row>: under a drawer it
     // carries nothing, the drawer hangs on its runners), and the bottom under one on legs or castors (on a plinth or the floor it's held
@@ -1587,7 +1596,7 @@ function finishSteps(fin, o) {
   const off = flat || !lead ? [] : [o.drawers && `take the drawer${o.drawers > 1 ? 's' : ''} out`, o.leaves && `unclip the ${o.leaves > 1 ? `${o.leafW}s` : o.leafW} from ${o.leaves > 1 ? 'their' : 'its'} plates`,
     (o.knobs || o.handles) && `unscrew the ${o.knobs && o.handles ? 'knobs and handles' : o.knobs ? 'knobs' : 'handles'}`].filter(Boolean);
   // flat, the glued edges are taped after the sanding (sanding would go through tape put on first), and the coats go on a face at a time
-  const tape = flat && lead ? ' Put masking tape along the edges and strips that get glued: glue doesn’t hold on paint, oil or varnish.' : '';
+  const tape = flat && lead && o.glued !== false ? ' Put masking tape along the edges and strips that get glued: glue doesn’t hold on paint, oil or varnish.' : '';
   const first = !lead ? '' : flat ? `Lay ${it} flat on battens, the faces that show up.`
     : `${off.length ? `${andList(off).replace(/^./, c => c.toUpperCase())}, so each is finished laid flat.${fill ? ' ' : ''}` : ''}${fill ? 'Fill the screw holes with wood filler, a little proud of the surface, and let it dry.' : ''}`;
   const along = grain ? ', along the grain' : '';
@@ -2015,7 +2024,7 @@ function shopLines(kit) {
     const packs = (buy && buy.packs) || {}, links = !buy ? [] : buy.amazon
       ? [...link(buy.url, ref, packNote(packs.amazon)), ...(buy.page && buy.page !== buy.url ? link(buy.page, null, packNote(packs.maker)) : [])]
       : link(buy.url, ref, packNote(packs.maker));
-    lines.push({ id: 'fix:' + s[0], group: fixings, icon: s[2], pic: buy && buy.swatch ? { swatch: buy.swatch } : { icon: s[2] }, title: s[0], small: buy && buy.item ? `${amount} · ${buy.item}` : amount, price: null,
+    lines.push({ id: 'fix:' + s[0], group: (part && part.group) || fixings, icon: s[2], pic: buy && buy.swatch ? { swatch: buy.swatch } : { icon: s[2] }, title: s[0], small: buy && buy.item ? `${amount} · ${buy.item}` : amount, price: null,
       url: buy ? buy.url : null, ref, amazon: !!(buy && buy.amazon), seller: buy && !buy.amazon ? buy.maker : null, links });
   }
   for (const tl of kit.tools) lines.push({ id: 'tool:' + tl[0], group: 'Tools', icon: tl[2], pic: { icon: tl[2] }, title: tl[0], small: tl[1] ? tl[1][1] : '', price: null,
@@ -2097,8 +2106,8 @@ function keepGrain(board) {
   return false;
 }
 /* The strips drawn to scale: each piece with its 45° ends (turned every other way, as they're cut), and what's left over. */
-function stripsSvg(stock) {
-  const W = 320, bh = 16, gap = 10, k = (W - 2) / stock.len, run = 7;
+function stripsSvg(stock, square = false) {
+  const W = 320, bh = 16, gap = 10, k = (W - 2) / stock.len, run = square ? 0 : 7;
   const rows = stock.list.map((s, i) => {
     const y = 1 + i * (bh + gap);
     let x = 1, flip = false, g = '';

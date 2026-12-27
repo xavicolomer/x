@@ -76,9 +76,10 @@ function asmPickWorkPaint(cur, onPick) {
 /* Who does a maker's step: up to WORK_MAKERS_SHOWN of the makers Kobo checked who offer its service (Makers, pages/makers.jsx,
    whose list is kept a minute), each to their page, then the Makers page showing only that service. Off the web there are none. */
 const WORK_MAKERS_SHOWN = 3;
-function WorkMakers({ kind }) {
+function WorkMakers({ kind, kit = null }) {
   useKobo();
-  const ids = (WORK_KINDS[kind] && WORK_KINDS[kind].service) || [];
+  // a welded frame is put together by someone who welds
+  const ids = kind === 'assemble' && kit && kit.tubes && kit.tubes.F.L.weld ? ['weld'] : (WORK_KINDS[kind] && WORK_KINDS[kind].service) || [];
   useEffect(() => {
     if (!makersOn() || (makerList && Date.now() - makerListAt < 60000)) return;
     makerLoadList().then(render, () => {});
@@ -114,7 +115,7 @@ function WorkStepRow({ kit, stacks, si, i, can }) {
   const who = s.by ? s.by.who : 'you', name = workTitle(s);
   return (
     <AsmRow lead={<WorkThumb s={s} />} title={name}
-      small={<>{workStepSmall(s, area, mat)}{who === 'maker' && <> · <WorkMakers kind={s.kind} /></>}</>}
+      small={<>{workStepSmall(s, area, mat)}{who === 'maker' && <> · <WorkMakers kind={s.kind} kit={kit} /></>}</>}
       end={<>
         {can && s.kind === 'paint' && !s.paint && (
           <Box component="input" type="color" aria-label="The paint’s colour" defaultValue={s.color} onChange={(e) => colour(e.target.value)} data-ga="work-colour"

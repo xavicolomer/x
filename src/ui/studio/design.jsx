@@ -32,6 +32,7 @@ function designApply(it, room, design, finish = []) {
    hinges and what's on the fronts (a real part by its maker and ref, from the hardware library), the holes and what it costs to make when its
    boards have prices. */
 function designFacts(p, s, finish = '') {
+  if (s.frame) return tubeFrameFacts(p, s, finish);
   const c = designCtx(s), lay = solveRows(s, c.t), rows = lay.rows, cells = layCells(lay), drawers = cells.some(r => r.fill === 'drawer'), doorRow = cells.find(r => r.fill === 'door');
   // every door row hangs on the design's hinges (a flap along its bottom edge); a flap's stays and a folding door's centre hinges too
   const fh = rows.some(r => r.opens === 'down') && hwFlap(), fo = rows.some(r => r.opens === 'fold') && hwFold();
@@ -80,6 +81,22 @@ function designFacts(p, s, finish = '') {
   ].filter(Boolean);
 }
 
+/* A metal frame's facts: its tube, what it's joined with, its boards and their heights. */
+function tubeFrameFacts(p, s, finish) {
+  const ctx = designCtx(s), F = frameWork(s, ctx), { f, st, L } = F, main = boardOf('main', s.board.main), under = L.boards.filter(b => b.key !== 'top').map(b => uLen(b.y, 'in'));
+  const cost = tubeFrameKit(p).cost.reduce((t, x) => t + x.amount, 0);
+  return [
+    ['Size', uDims(s.size.w, s.size.d, s.size.h)],
+    ['Frame', L.weld && weldShape(F) ? `${f.type === 'ends' ? 'Two end frames' : 'Four posts'}, with ${weldShape(F)}` : `${f.type === 'ends' ? 'Two closed end frames' : 'Four posts'}${L.brace ? ', with a low bar along the back' : ''}`],
+    ['Tube', `${frameSaid(F)}, ${FRAME_TONES[st.tone]}${st.post.part ? ` · ${st.post.part.maker} ${st.post.part.ref}` : ''}`],
+    L.weld ? ['Joined', 'Cut and welded'] : ['Joined with', `${{ square: 'Push-in connectors', round: 'Clamp fittings', slotted: 'Angle brackets' }[f.tube]} · ${st.link.maker}`],
+    under.length > 0 && [under.length > 1 ? 'Shelves' : 'Shelf', `${andList(under)} above the floor`],
+    L.railY && ['Hanging rail', `${uLen(L.railY, 'in')} above the floor`],
+    L.boards.length > 0 && main && ['Boards', main.name],
+    finish && ['Finish', finish],
+    cost > 0 && ['Boards cost', euro(cost)],
+  ].filter(Boolean);
+}
 function DesignPreview({ p }) {
   const [url, setUrl] = useState(null);
   useEffect(() => {

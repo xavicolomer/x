@@ -580,7 +580,7 @@ test('designAsk: a colour called impossible goes back; one only on a part Kobo c
   const size = sized(0.8, 0.4, 0.9, threeDrawers), white = [{ on: 'all', is: 'paint', colour: '#ffffff', name: 'blanco' }];
   const a = await loopWith([{ patch: size, unsupported: ['El color blanco no se puede aplicar', 'La tapa de roble'] }, { patch: [], finish: white }]).ask('una cómoda blanca de 80 x 40 x 90 con la tapa de roble', chest());
   assert.deepEqual([a.finish.length, a.unsupported, a.rounds], [1, ['La tapa de roble'], 2]);
-  const b = await loopWith([{ patch: size, unsupported: ['A black steel frame'] }]).ask('80 x 40 x 90 on a black steel frame', chest()); assert.deepEqual([b.rounds, b.finish, b.unsupported], [1, [], ['A black steel frame']]);
+  const b = await loopWith([{ patch: size, unsupported: ['A black steel frame'] }]).ask('80 x 40 x 90 with three drawers on a black steel frame', chest()); assert.deepEqual([b.rounds, b.finish.length, b.unsupported.length], [1, 0, 1]); assert.match(b.unsupported[0], /^A metal frame on this one/);
   const named = [{ ...white[0], name: 'white' }], two = await loopWith([{ patch: size, finish: named }, { patch: [] }]).ask('a white chest 80 x 40 x 90 with a walnut trim', chest()); assert.match(two.unsupported.join(' '), /You also said “walnut”/, 'one colour of two on nothing is said');
   const top = await loopWith([{ patch: size, finish: [...named, { on: 'top', is: 'wood', colour: '#c09060', name: 'oak' }], unsupported: ['An oak top isn’t possible'] }]).ask('a white chest 80 x 40 x 90 with an oak top', chest()); assert.deepEqual(top.unsupported, []);
   const c = await loopWith([{ patch: size, finish: white, assumptions: ['The rest has no finish.'], unsupported: ['Solid oak isn’t available'] }]).ask('a white chest 80 x 40 x 90', chest()); assert.deepEqual([c.assumptions.some(x => /finish/.test(x)), c.unsupported], [false, []]);
@@ -622,7 +622,7 @@ test('what Kobo does not make is said once, with nothing made up when no catalog
   const s = D('cleanDesign')({ size: { w: 0.7, d: 0.35, h: 1.5 }, rows: [{ h: '1fr', fill: 'open' }] }), f = (w, u = []) => [...D('notKobo')(w, u, s)].filter(x => !/^The catalogue has/.test(x));
   assert.equal(f('Estantería de metal y madera').length, 1);
   assert.deepEqual(f('A steel shelf', ['Metal can\u2019t be used.']), ['Metal can\u2019t be used.']);
-  assert.equal(f('A pine shelf with metal handles').length, 0);
+  for (const w of ['A pine shelf with metal handles', 'A wardrobe with a metal hanging rail', 'handles in black metal', 'A bookcase, no metal']) assert.equal(f(w).length, 0, w);
   assert.equal(f('Zapatero con tres compartimentos abatibles').length, 1);
   assert.equal(f('Zapatero con tres puertas').length, 0);
 });

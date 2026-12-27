@@ -147,9 +147,26 @@ test('the library: every part from its maker’s page, its numbers in metres and
   const pos = (v, hi) => v === null || v === undefined || (typeof v === 'number' && v > 0 && v <= hi);
   for (const p of lib.parts) {
     const who = `${p.id}`;
-    assert.match(p.id, /^[a-z]+-[\w.-]+$/, who); assert.ok(['runner', 'leg', 'castor', 'handle', 'knob', 'hinge', 'latch', 'stay', 'piano', 'led', 'lock', 'screw', 'plug', 'pin', 'dowel', 'rail', 'hook', 'towel', 'stick', 'tray'].includes(p.kind), who);
+    assert.match(p.id, /^[a-z]+-[\w.-]+$/, who); assert.ok(['runner', 'leg', 'castor', 'handle', 'knob', 'hinge', 'latch', 'stay', 'piano', 'led', 'lock', 'screw', 'plug', 'pin', 'dowel', 'rail', 'hook', 'towel', 'stick', 'tray', 'profile', 'connector'].includes(p.kind), who);
     const longer = (a) => a.length && a.every((v, i) => pos(v, 3) && v && (!i || v > a[i - 1]));
     if (p.kind === 'rail') assert.ok(longer(p.lengths) && p.refs.length === p.lengths.length && p.section.every(v => pos(v, 0.06)) && p.end.plate > 0 && p.end.holeStep < p.end.h && p.loadPerM > 0, who);
+    // a frame's tube: its section and how long it's sold; slotted profile with its maker's own weight and stiffness (about each axis)
+    // a tube to weld: its maker's own table (weight, area, stiffness about each axis), against the section's own sums, corners not counted
+    if (p.kind === 'profile' && p.type === 'weld') {
+      const [a, b] = p.size, t = p.wall, rd = p.shape === 'round', A = rd ? Math.PI * (a - t) * t : 2 * t * (a + b - 2 * t), I = rd ? Math.PI * (a ** 4 - (a - 2 * t) ** 4) / 64 : (a * b ** 3 - (a - 2 * t) * (b - 2 * t) ** 3) / 12;
+      assert.ok(['square', 'rect', 'round'].includes(p.shape) && p.material === 'steel' && a <= b && (p.shape === 'rect') === (a < b) && p.yield === 235, who);
+      assert.ok(p.area > 0.9 * A && p.area < 1.02 * A && p.inertia[1] > 0.85 * I && p.inertia[1] < 1.02 * I && p.inertia[0] <= p.inertia[1] && Math.abs(p.kgPerM / (p.area * 7850) - 1) < 0.02, who);
+    } else if (p.kind === 'profile') {
+      assert.ok(['square', 'slotted'].includes(p.type) && ['aluminium', 'steel'].includes(p.material) && ['bare', 'black'].includes(p.tone) && p.size.length === 2 && p.size.every(v => v && pos(v, 0.08)) && p.size[0] <= p.size[1] && pos(p.len, 6), who);
+      if (p.type === 'square') assert.ok(p.size[0] === p.size[1] && p.wall > 0 && p.wall < p.size[0] / 4, who);
+      else assert.ok(p.kgPerM > 0 && p.inertia.length === 2 && p.inertia[0] <= p.inertia[1] && p.inertia.every(v => v > 1e-10 && v < 1e-6), who);
+    }
+    if (p.kind === 'connector') {
+      assert.ok(['push', 'clamp', 'bracket', 'nut'].includes(p.type), who);
+      if (p.type === 'push') { assert.ok(p.body === p.tube[0] && p.plug < p.tube[0] - 2 * p.tube[1] + 0.0011 && p.arm > p.body && p.breaks >= 1000, who); assert.deepEqual(Object.keys(p.refs), ['1A-2W', '2A-2W', '2A-3W', '2A-4W', '3A-3W', '3A-4W', '3A-5W', '3A-6W'], who); }
+      if (p.type === 'clamp') { assert.ok(p.cut > p.tube[0] / 2 && p.cut < p.reach && p.flange.length === 4 && p.flangeHole < p.flange[2], who); assert.deepEqual(Object.keys(p.refs), ['tee', 'elbow', 'corner', 'through', 'flange'], who); }
+      if (p.type === 'bracket') assert.ok(p.legs.length === 2 && p.thick < p.legs[0] && p.hole < p.wide, who);
+    }
     if (p.kind === 'hook') assert.ok(p.size.length === 3 && p.holeStep < p.plate[0] && p.load > 0, who);
     if (p.kind === 'towel') assert.ok(pos(p.len, 1) && p.proj > 0 && p.flange > 0 && [1, 2].includes(p.mounts) && pos(p.load, 50), who);
     if (p.kind === 'stick') assert.ok(longer(p.lengths) && p.refs.length === p.lengths.length && p.lm.length === p.lengths.length && p.h > 0, who);

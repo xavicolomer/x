@@ -112,6 +112,7 @@ Live since 2026-12-08 (2140c8e, built as 4b21d0e; the owner: "it should be the s
 - Container and content: a row can be split into two to four columns side by side (a chest with two drawers a row, drawers over doors, a wardrobe's two bays), and an open or door row or column can have a hanging rail, with a line saying what hangs there (long coats and dresses, or shirts and jackets). Kobo's own cabinets have both since 27 December 2026, with their boards, screws, dowels and holes, and so does Describe it.
 - Hall stands, desks and more from words (27 December 2026): coat hooks, a towel rail, a bench seat that holds an adult, knee room and a keyboard tray at a desk, a rechargeable light under a piece on the wall, and a colour or a wood of its own for the top, a drawer or a door. What Kobo can't make it says, with the nearest product in the catalogue.
 - How the hardware works: the Catalogue's Hardware page explains hinges, runners, wheels, legs, shelf supports, rails and joints, each with a drawing that moves, what's drilled for it, what to check when buying, and its maker's numbers.
+- Metal frames (27 December 2026): shelves on four posts, a clothes rack, or a table, desk or bench on two end frames, from words. Three kinds of tube to pick from in How it's made (square pushed together, round clamped, slotted aluminium bolted), with sizes and colours; Kobo works out each bar, its cut, its connectors, the steps, the shopping and what it carries. Or steel tube cut and welded (square, rectangular or round), with legs that lean or cross at an angle they choose and diagonals across the back; its cuts are drawn with their angles, and the welding can go to a maker. No drawers, doors or wheels, and nothing that only leans on the wall.
 
 Live since 2026-12-09 (c83b9a3, built as ae6b657; the owner: "Yes, all of it"):
 
@@ -185,7 +186,7 @@ Deployed on the night of 2026-12-26 (the owner, on pieces that hang on the wall:
 Not built on 2026-11-29, and never to be described as working:
 
 - The building scale.
-- Crafters' own designs drawn from scratch (only Kobo's basic bedside table, chest of drawers and bookcase can be taken apart; Describe it changes those, and adds no curves, metal frames or shelves that lean).
+- Crafters' own designs drawn from scratch (only Kobo's basic bedside table, chest of drawers and bookcase can be taken apart; Describe it changes those, and adds no curves).
 - Lamps as pieces (wall lights, bedside lamps on a foot): the room has generic lamps, but none that How it's made takes apart.
 - Selling inside Kobo: checkout, orders, shipping.
 - Makers earning from affiliate links (the programmes are Kobo's own).

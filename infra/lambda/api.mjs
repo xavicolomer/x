@@ -108,6 +108,7 @@ export const DEFAULT_SERVICES = [
   { id: 'finish', group: 'make', name: 'Painting and finishing furniture', about: 'Paint, lacquer and oil' },
   { id: 'film', group: 'make', name: 'Adhesive film and wrapping', about: 'Wraps furniture, doors and walls in a vinyl film' },
   { id: 'upholstery', group: 'make', name: 'Upholstery and covers', about: 'Re-covers sofas, chairs and cushions in a fabric you choose' },
+  { id: 'weld', group: 'make', name: 'Welding and metalwork', about: 'Cuts and welds steel tube: frames, legs and shelves' },
   { id: 'build', group: 'make', name: 'Build to order', about: 'Builds a whole piece from a Kobo project' },
   { id: 'assemble', group: 'make', name: 'Assemble flat-pack', about: 'IKEA and others, fixing to the wall included' },
   { id: 'paint-walls', group: 'rooms', name: 'Painting walls', about: 'Walls and ceilings' },

@@ -4,6 +4,7 @@
    - A module of its own, outside the app's shared scope: the app hands it everything as plain text and numbers (shopSheet,
      ui/guide/assembly.jsx) and it reads nothing else. On the web build.mjs splits it (with jsPDF and its fonts) into a file under
      assets/, fetched the first time someone downloads a list; in the offline file and on claude.ai it's inside, as everything is.
+   - A tube with angled ends comes as its outline (`ends`, millimetres on the paper) and what each end is (`angles`).
    - Lengths arrive already written in the person's units; the paper is A4, or US Letter for imperial.
    ===================================================================== */
 import { jsPDF } from 'jspdf';
@@ -180,7 +181,7 @@ export async function shopPdf(sheet) {
       });
     }
     if (c.kind === 'strips') {
-      const k = CW / c.L, bh = 7, run = 3;
+      const k = CW / c.L, bh = 7, run = c.square ? 0 : 3;
       c.strips.forEach((s) => {
         room(bh + 4);
         let x = M, flip = false;
@@ -214,13 +215,21 @@ export async function shopPdf(sheet) {
         return h;
       };
       for (const p of c.parts) {
-        const k = Math.min((CW - 30) / p.len, (p.wid > p.len * 2 ? 120 : 46) / p.wid), dw = p.len * k, dh = p.wid * k;
+        const k = Math.min((CW - 30) / p.len, (p.wid > p.len * 2 ? 120 : 46) / p.wid), dw = p.ends ? p.ends.w : p.len * k, dh = p.ends ? p.ends.h : p.wid * k;
         // the part and its table on one page when they fit on one, else at least its drawing and the table's first rows
         const whole = 14 + dh + 12 + 5 + (p.holes.length + p.marks.length) * 4.6;
         room(whole <= BOTTOM - TOP2 - 10 ? whole : 14 + dh + 12 + 5 + 3 * 4.6);
         y += 3; font(10, true); text(p.title, M, y); font(8.5, false, MUTED); text(p.size, R, y, { align: 'right' }); y += lineH(8.5) + 0.5;
         for (const l of wrap(p.seen, CW)) { text(l, M, y); y += lineH(8.5); }
         const x0 = M + 12, top = y + 5, yb = top + dh;
+        // a tube whose ends aren't square: its outline (tubeOutline, frame-kit.js, in mm), with each end's angle
+        if (p.ends) {
+          font(7.5, false, MUTED); text(p.lenText, x0 + dw / 2, top - 1.6, { align: 'center' });
+          doc.setDrawColor(INK); doc.setLineWidth(0.3);
+          for (const q of p.ends.parts) q.forEach(([ax, ay], i) => { const [bx, by] = q[(i + 1) % q.length]; doc.line(x0 + ax, top + ay, x0 + bx, top + by); });
+          font(8, true); text(p.angles[0], x0, yb + 4.5); text(p.angles[1], x0 + dw, yb + 4.5, { align: 'right' });
+          y = yb + 11; continue;
+        }
         font(7.5, false, MUTED); text(p.lenText, x0 + dw / 2, top - 1.6, { align: 'center' }); text(p.widText, x0 + dw + 2, top + dh / 2 + 1);
         doc.setDrawColor(INK); doc.setLineWidth(0.25); doc.setFillColor(CUT); doc.rect(x0, top, dw, dh, 'FD');
         doc.setLineWidth(0.8); doc.line(x0, top, x0, yb); doc.line(x0, yb, x0 + dw, yb);

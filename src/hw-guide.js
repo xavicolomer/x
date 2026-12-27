@@ -8,7 +8,7 @@
 const HW_MORE = typeof HARDWARE !== 'undefined' && HARDWARE && Array.isArray(HARDWARE.more) ? HARDWARE.more : [];
 const HW_GROUPS = [
   ['doors', 'Doors and lids'], ['drawers', 'Drawers and trays'], ['wheels', 'Wheels and legs'], ['shelves', 'Shelves, rails and hooks'],
-  ['joints', 'Joints and fixings'], ['pulls', 'Handles and lights'],
+  ['frames', 'Metal frames'], ['joints', 'Joints and fixings'], ['pulls', 'Handles and lights'],
 ];
 /* id, group, name, say (one line for the card), how (what it does, in order), drill (what's drilled for it), look (what to check
    before buying), slide (the two ends of the drawing's slider, null for one that doesn't move), is (which parts are of it). */
@@ -108,6 +108,26 @@ const HW_ENTRIES = [
     how: ['Each foot is screwed on, and a round cover hides the screws.', 'One held at both ends takes more than one held at one end.'],
     drill: ['Hold it up level and mark its own holes: their distance is seldom published.'],
     look: ['Its length against the side it goes on.', 'How long its screws are: in a cabinet’s side they mustn’t come out inside.'] },
+  { id: 'push-tube', group: 'frames', name: 'Square tube, pushed together', slide: ['Apart', 'Joined'], is: (p) => (p.kind === 'profile' && p.type === 'square') || (p.kind === 'connector' && p.type === 'push'),
+    say: 'A cube at every corner, with a plug for each tube. No screws and no welding.',
+    how: ['Each corner has a cube the size of the tube, with a plug for every tube that meets there.', 'The tube is knocked onto its plug with a soft mallet. The plug is a tight fit, and that’s what holds it.', 'Every tube stops at a cube, posts too, so a tube is shorter than the frame by the cubes it meets.'],
+    drill: ['Nothing for the joints. Only the screws that hold the boards need holes in the tube.'],
+    look: ['The tube’s wall as well as its size: the plug fits one of each.', 'It isn’t made to come apart again.', 'Long rails bend, and the corners give a little, so a low bar at the back keeps a tall frame from swaying.'] },
+  { id: 'clamp-tube', group: 'frames', name: 'Round tube, clamped', slide: ['Loose', 'Clamped'], is: (p) => p.kind === 'connector' && p.type === 'clamp',
+    say: 'Iron fittings that slide on steel tube and grip it with a small screw, as in handrails.',
+    how: ['The fitting slides along the post to where the rail goes. The post runs through it in one piece.', 'The rail goes into its socket and stops before the post.', 'A grub screw in each socket is tightened with a hex key and bites into the tube. Loosen it and the frame comes apart.'],
+    drill: ['Nothing for the joints. A top is screwed down through round flanges, which have holes of their own.'],
+    look: ['Fittings go by the tube’s outside size, and each maker numbers its own.', 'It’s the heaviest of the three, and the strongest.', 'A fitting holds only if its screws are tight: the maker’s 900 kg is with each one at 39 Nm.'] },
+  { id: 'slot-tube', group: 'frames', name: 'Slotted profile, bolted', slide: ['Apart', 'Bolted'], is: (p) => (p.kind === 'profile' && p.type === 'slotted') || (p.kind === 'connector' && (p.type === 'bracket' || p.type === 'nut')),
+    say: 'Aluminium bars with a slot along each face. Brackets bolt into the slot at any height.',
+    how: ['A small nut rolls into the slot and turns so it can’t come out.', 'A bracket sits in the corner under the rail, and a screw through each leg pulls a nut tight against the inside of the slot.', 'Loosen the screws and the rail slides up or down. A bar that’s taller than it’s wide goes with its tall side up, as it bends less that way.'],
+    drill: ['Nothing in the metal: the slot takes the place of the holes.'],
+    look: ['The slot’s size: nuts and brackets are made for one.', 'The bracket’s load isn’t always published. Ask before you put anything heavy on it.'] },
+  { id: 'weld-tube', group: 'frames', name: 'Steel tube, cut and welded', slide: ['Cut', 'Welded'], is: (p) => p.kind === 'profile' && p.type === 'weld',
+    say: 'Tube cut to length and melted together where it meets. Its bars can meet at any angle.',
+    how: ['Each end is cut to lie flat against the bar it meets. A corner of two tubes is cut at 45° on both, so no open end shows.', 'A round tube that meets another is hollowed at its end, to sit round it.', 'The joints are first held with a spot of weld on each side and checked for square. Then the weld goes all the way round.'],
+    drill: ['The screw holes for the boards, before the tube is welded.'],
+    look: ['The angle: past 30° from square, the weld on the narrow side can’t be counted on.', 'Black steel, not galvanised: hot zinc gives off fumes that make you ill.', 'It takes training, a helmet, gloves and clean air. A welder can do it from the cut list and the drawings.', 'It doesn’t come apart again.'] },
   { id: 'dowel', group: 'joints', name: 'Wooden dowel', slide: ['Apart', 'Joined'], is: (p) => p.kind === 'dowel',
     say: 'A ribbed wooden pin glued into both boards.',
     how: ['Half of it goes in each board. It stops them sliding and lines them up.', 'The glue holds the joint. The ribs let the air and the extra glue out.'],
@@ -203,6 +223,14 @@ function hwFacts(p) {
     case 'hook': add('Size', p.size.map(mm_).join(' × ')); add('Carries', `up to ${kg(p.load)}`); if (p.holeStep) add('Screw holes', `2, ${mm_(p.holeStep)} apart`); else add('Hole in the wall', mm_(p.wallDrill)); screws(); break;
     case 'towel': add('Length', len(p.len)); add('Sticks out', mm_(p.proj)); add('Each foot', `${mm_(p.flange)} across`); add('Feet', `${p.mounts}`); add('Between its screws', null); add('Carries', no(p.load, kg)); screws(); break;
     case 'stick': add('Lengths', hwList(p.lengths.map(len))); add('Section', `${mm_(p.w)} × ${mm_(p.h)}`); add('Gives', hwList(p.lm.map(String)) + ' lumens'); add('Turns off after', `${p.offAfter} seconds`); add('On one charge', `${p.times} times`); break;
+    case 'profile': add('Section', p.size.map(mm_).join(' × ')); if (p.wall) add('Wall', mm_(p.wall)); if (p.slot) add('Slot', mm_(p.slot)); if (p.len) add('Length', `${len(p.len)}, cut to size`); if (p.grade) add('Steel', `${p.grade}: it starts to give at ${p.yield} MPa`); if (p.kgPerM) add('Weighs', `${p.kgPerM} kg a metre`); break;
+    case 'connector':
+      if (p.tube) add('For tube', `${mm_(p.tube[0])}, with a ${mm_(p.tube[1])} wall`);
+      if (p.type === 'push') { add('Its cube', mm_(p.body)); add('Each plug goes in', mm_(p.arm)); add('A plug breaks at', `${Math.round(p.breaks / 9.81)} kg`); }
+      if (p.type === 'clamp') { add('The rail stops', `${mm_(p.cut)} from the post’s middle`); add('Its flange', `${mm_(p.flange[0])} wide, with ${p.flangeHoles} holes of ${mm_(p.flangeHole)}`); }
+      if (p.type === 'bracket') { add('Legs', p.legs.map(mm_).join(' × ')); add('Hole', mm_(p.hole)); add('Screw', p.bolt); add('Carries', no(p.load, kg)); }
+      if (p.type === 'nut') { add('Thread', p.thread); add('Slot', mm_(p.slot)); }
+      break;
     case 'dowel': add('Size', `${mm_(p.dia)} across, ${mm_(p.len)} long`); break;
     case 'cam': add('Cam', `${mm_(p.cam)} across`); add('For boards', mm_(p.minBoard)); add('Pulls the boards in by', `up to ${mm_(p.pull)}`); break;
     case 'bolt': add('Hole', mm_(p.hole)); break;

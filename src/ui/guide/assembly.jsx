@@ -95,6 +95,8 @@ function asmLookMats(kit, pc, mats) {
   switch (role) {
     case 'runner': case 'pull': case 'hinge': case 'latch': case 'stay': case 'screw': case 'bracket': case 'bar': return { textured: mk(new THREE.MeshLambertMaterial({ color: 0xa9a8a3 })),
       real: mk(new THREE.MeshStandardMaterial({ color: 0xb4b3ae, metalness: 0.75, roughness: 0.32 })) };
+    // a frame's tubes and connectors, in their own colour (frame-kit.js)
+    case 'tube': case 'joint': return { textured: mk(new THREE.MeshLambertMaterial({ color: pc.tint })), real: mk(new THREE.MeshStandardMaterial({ color: pc.tint, metalness: pc.tint === FRAME_HEX.bare ? 0.75 : 0.15, roughness: 0.4 })) };
     case 'castor': return { textured: mk(new THREE.MeshLambertMaterial({ color: 0x3d3d3b })), real: mk(std(0x303030, 0.6)) };
     case 'light': { const own = (m) => { m.userData.base = m.color.clone(); return mk(m); };
       return { drawing: own(new THREE.MeshLambertMaterial({ color: 0xf6f4ef })), textured: own(new THREE.MeshLambertMaterial({ color: 0xdedcd7 })),
@@ -1382,6 +1384,36 @@ function AsmKindChips({ kit, which, title, kinds }) {
     </>
   );
 }
+/* A metal frame's tube, its size and its colour, as chips: the guide is worked out again for each. Kobo picks the lightest size that
+   holds until someone picks one. */
+function AsmTubeChips({ kit }) {
+  const s = kit.design, f = s.frame, F = kit.tubes.F, live = !!kit.choose;
+  const set = (more) => { if (!live || !asmNow || asmNow.kit !== kit) return; kit.choose({ spec: cleanLayout({ ...s, frame: { ...f, ...more } }) }); openAssembly(kit.source(), true); };
+  // what a choice leaves behind: connectors only make square corners, so pushing it together, or slotted profile, stands the legs up again
+  const kitOnly = { join: 'kit', legs: 'straight', angle: null, size: null, ...(f.brace === 'cross' ? { brace: 'bar' } : {}) }, weld = f.join === 'weld', x = f.legs === 'x', lean = x ? [30, 35, 40, 45] : [5, 10, 15, 20, 30];
+  const row = (id, title, list) => (
+    <>
+      <AsmH id={id}>{title}</AsmH>
+      <Stack direction="row" role="group" aria-labelledby={id} sx={{ flexWrap: 'wrap', gap: 2 }}>
+        {list.map(([key, label, on, more]) => (
+          <Chip key={key} label={label} clickable={live} aria-pressed={on} data-ga="asm-tube" color={on ? 'primary' : 'default'} variant={on ? 'filled' : 'outlined'} onClick={() => { if (!on) set(more); }} />
+        ))}
+      </Stack>
+    </>
+  );
+  return (
+    <>
+      {row('asm-tube-h', 'Tube', Object.entries(TUBES).map(([k, r]) => [k, r.chip, k === f.tube, k === 'slotted' ? { ...kitOnly, tube: k } : { tube: k, size: null }]))}
+      {JOIN_SAID[f.tube] && row('asm-tube-join-h', 'How it’s joined', [['kit', JOIN_SAID[f.tube], !weld, kitOnly], ...(f.tube === 'slotted' ? [] : [['weld', 'Welded', weld, { join: 'weld', size: null }]])])}
+      <AsmNote>{frameAbout(f)}</AsmNote>
+      {weld && row('asm-tube-legs-h', f.type === 'ends' || f.legs !== 'straight' ? 'Its legs' : 'Its posts', Object.entries(FRAME_LEGS).filter(([k]) => k !== 'x' || f.type === 'ends').map(([k, label]) => [k, label, k === f.legs, { legs: k, angle: null }]))}
+      {weld && f.legs !== 'straight' && row('asm-tube-angle-h', 'How far from upright', [['auto', `Kobo picks${f.angle ? '' : `: ${degSaid(F.L.deg)}`}`, !f.angle, { angle: null }], ...[...new Set([...lean.filter(v => f.legs === 'x' || v <= legsMost(f, s.size, F.st.post.b)), ...(f.angle ? [f.angle] : [])])].sort((a, b) => a - b).map(v => [String(v), degSaid(v), f.angle === v, { angle: v }])])}
+      {weld && ['straight', 'lean'].includes(f.legs) && row('asm-tube-back-h', 'Along its back', [...(F.L.levels.filter(l => l.long).length === 1 || f.brace === 'none' ? [['none', 'Nothing', f.brace === 'none', { brace: 'none' }]] : []), ['bar', F.L.levels.filter(l => l.long).length === 1 ? 'A low bar' : 'Only its rails', f.brace === 'bar', { brace: 'bar' }], ['cross', 'Diagonals', f.brace === 'cross', { brace: 'cross' }]])}
+      {frameSizes(f).length > 1 && row('asm-tube-size-h', 'Its size', [['auto', `Kobo picks${f.size ? '' : `: ${F.mm} mm`}`, !f.size, { size: null }], ...frameSizes(f).map(v => [String(v), `${v} mm`, f.size === v, { size: v }])])}
+      {row('asm-tube-tone-h', 'Its colour', Object.keys(FRAME_TONES).filter(k => frameTone({ ...f, tone: k }) === k).map(k => [k, FRAME_TONES[k].replace(/^./, c => c.toUpperCase()), F.st.tone === k, { tone: k }]))}
+    </>
+  );
+}
 function AsmParts({ kit }) {
   const st = kit.stock, boxed = st.kind === 'box', many = boxed && st.boxes.length > 1, strips = st.kind === 'strips';
   const wholeBy = (letter) => { const pc = asmState && asmState.pieces.find(x => x.whole && x.letter === letter); if (pc) asmWhole(pc.whole); };
@@ -1409,10 +1441,11 @@ function AsmParts({ kit }) {
           {!boardList('main').some(b => b.ref.startsWith('shop:')) && <AsmNote>No wood shop lists its boards in Kobo yet: these are Kobo’s basic ones, with no price. Shops can list theirs under For shops.</AsmNote>}
         </>
       )}
+      {kit.tubes && <AsmTubeChips kit={kit} />}
       {kit.runners && <AsmKindChips kit={kit} which="runners" title="Runners" kinds={RUNNERS} />}
       {kit.hinges && <AsmKindChips kit={kit} which="hinges" title="Hinges" kinds={HINGES} />}
       {kit.work && <WorkStacks kit={kit} />}
-      <AsmH>{strips ? 'Cut from strips' : boxed ? (many ? 'In the boxes' : 'In the box') : 'Cut from boards'}</AsmH>
+      <AsmH>{kit.tubes ? 'Cut from lengths and boards' : strips ? 'Cut from strips' : boxed ? (many ? 'In the boxes' : 'In the box') : 'Cut from boards'}</AsmH>
       {strips && (
         <>
           <Stack direction="row" spacing={2} sx={{ alignItems: 'center', fontSize: 13 }}>
@@ -1430,6 +1463,7 @@ function AsmParts({ kit }) {
           ))}
         </AsmList>
       ))}
+      {(st.tubes || []).map(g => <Box key={g.name}><AsmNote>{`${g.name}, ${uRun(g.len)} long`}</AsmNote><AsmSvgHtml html={stripsSvg(g, true)} /></Box>)}
       {!strips && !boxed && (
         <>
           <AsmSvgHtml html={sheetsSvg(st.list, st.main.len, st.main.wid, 'Board')} />
@@ -1544,6 +1578,10 @@ function shopSheet(kit, on) {
         strips: st.list.map(s => ({ cuts: s.cuts.map(c => ({ len: c.len, joined: !!c.joined, label: `${c.letter} ${uLen(c.len, 'cut')}` })) })) });
     }
   }
+  for (const g of st.tubes || []) {
+    cuts.push({ kind: 'strips', title: `Cut from ${g.name}`, sub: `${plural(g.list.length, 'length')} of ${uRun(g.len)}`, rows: rowsOf(new Set(g.list.flatMap(s => s.cuts.map(c => c.letter)))), L: g.len, square: true,
+      strips: g.list.map(s => ({ cuts: s.cuts.map(c => ({ len: c.len, joined: !!c.joined, label: `${c.letter} ${uLen(c.len, 'cut')}` })) })) });
+  }
   // each part's drawing (partDrawings, as Parts shows them: drawing.jsx), when the boards are Kobo's to cut: its outline to scale, its
   // holes and marks, and their table, written in the person's units (the bits in mm)
   const drawn = kit.partList ? partDrawings(kit) : [];
@@ -1551,10 +1589,11 @@ function shopSheet(kit, on) {
     cuts.push({ kind: 'parts', title: 'Each part, to drill', sub: 'Every hole and mark to scale, measured from the two edges each part names, the heavy lines on its drawing. Dashed holes are drilled from the other face, filled ones go right through.',
       rows: [], parts: drawn.map(d => {
         const f = d.frame, heads = ['Hole', `From the ${f.edges[0]} edge`, `From the ${f.edges[1]} edge`, 'Bit', 'Depth', 'Face', 'For'];
-        return { title: `${d.label}${d.count > 1 ? ` × ${d.count}` : ''}`, size: `${uLen(f.len, 'cut')} × ${uLen(f.wid, 'cut')}, ${mm(f.t)} mm thick`,
-          seen: [`Seen from its ${f.faces[1]} face; measured from its ${f.edges[0]} edge (on the left) and its ${f.edges[1]} edge (at the bottom).`,
+        return { title: `${d.label}${d.count > 1 ? ` × ${d.count}` : ''}`, size: d.tube ? `${uLen(f.len, 'cut')} long${f.ends && !f.ends.cope[0] && !f.ends.cope[1] ? ' on its longest side' : ''}` : `${uLen(f.len, 'cut')} × ${uLen(f.wid, 'cut')}, ${mm(f.t)} mm thick`,
+          ends: f.ends ? tubeOutline(f, 150, 22) : null, angles: f.ends ? [0, 1].map(i => (f.ends.cope[i] ? 'hollowed' : f.ends.deg[i] ? degSaid(f.ends.deg[i]) : 'square')) : null,
+          seen: f.ends ? `${f.ends.said}. An angle is off a square cut, as a mitre saw’s scale has it.` : [`Seen from its ${f.faces[1]} face; measured from its ${f.edges[0]} edge (on the left) and its ${f.edges[1]} edge (at the bottom).`,
             d.holes.some(o => o.edge) && PART_EDGES, d.holes.some(o => o.kind === 'joint') && PART_JOINTS, d.holes.some(o => o.sink) && PART_SINK].filter(Boolean).join(' '),
-          len: f.len, wid: f.wid, lenText: uLen(f.len, 'cut'), widText: uLen(f.wid, 'cut'), heads, bare: d.holes.length || d.marks.length ? '' : PART_BARE,
+          len: f.len, wid: f.wid, lenText: uLen(f.len, 'cut'), widText: uLen(f.wid, 'cut'), heads, bare: d.holes.length || d.marks.length ? '' : partBare(d),
           holes: d.holes.map((o, i) => ({ u: o.u, v: o.v, r: o.dia / 2, sink: o.sink ? o.sink / 2 : 0, through: o.depth === null, far: o.face === f.faces[0], mine: o.kind === 'mine',
             into: o.edge ? [...holeInward(o, f), o.depth] : null,
             cells: [String(i + 1), partMm(o.u), partMm(o.v), partBit(o.dia), o.depth === null ? 'through' : partMm(o.depth), o.face, o.label] })),
@@ -1823,9 +1862,10 @@ function AsmBody({ now, phone, page }) {
           {/* what the step says, over the 3D it describes (on a phone only in a step: All needs no words there); in the Load look,
               what it can carry in its place */}
           {tl ? <AsmTimeline key={tl.key} tl={tl} phone={phone} /> : loadOn ? <AsmLoadCard loads={loads} onUse={pickUse} phone={phone} /> : only ? null : (
+            // on a phone a long step scrolls in its card, so the picture it speaks of stays in view
             <Paper variant="outlined" aria-live="polite" hidden={!step && phone} sx={{ flexBasis: '100%', maxWidth: 560, px: 3, py: 2, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
               <Typography component="b" variant="caption" sx={{ fontWeight: 700, color: 'primary.main' }}>{step ? `Step ${step} of ${kit.steps.length}` : 'All the parts'}</Typography>
-              <Typography variant="body2" sx={{ m: 0, overflowWrap: 'anywhere' }}>{step ? kit.steps[step - 1].text
+              <Typography key={step} variant="body2" tabIndex={phone ? 0 : undefined} sx={{ m: 0, overflowWrap: 'anywhere', ...(phone ? { maxHeight: 92, overflowY: 'auto', overscrollBehavior: 'contain' } : {}) }}>{step ? kit.steps[step - 1].text
                 : `Take it apart with the slider, or go through it step by step.${kit.stock && kit.stock.kind === 'sheets' && kit.work ? ' Double-click a board to see it made.' : ''}`}</Typography>
             </Paper>
           )}

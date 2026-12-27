@@ -987,7 +987,172 @@
    "mode": "new",
    "text": "Estantería de metal y madera de 70 de ancho, 35 de fondo y 150 de alto con cuatro baldas",
    "expect": [
-    "r.unsupported.some(x => /metal|acero/i.test(x))",
+    "d.frame && d.frame.type === 'posts' && d.frame.boards === 4",
+    "!r.unsupported.some(x => /metal|acero/i.test(x))",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "frame-desk",
+   "mode": "new",
+   "text": "A desk 140 x 70 x 75 cm with a pine top on a black steel frame",
+   "expect": [
+    "d.frame && d.frame.type === 'ends' && d.frame.boards === 1 && d.frame.tone === 'black'",
+    "!r.finish.some(f => /black/i.test(f.name || ''))",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "frame-pipe",
+   "mode": "new",
+   "text": "Industrial pipe shelf, 90 wide, 30 deep, 180 high, 5 shelves",
+   "expect": [
+    "d.frame && d.frame.tube === 'round' && d.frame.boards === 5",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "frame-rack",
+   "mode": "new",
+   "text": "Burro para ropa de metal negro, 100 de ancho, 45 de fondo y 160 de alto, con una balda abajo para zapatos",
+   "expect": [
+    "d.frame && d.frame.rail && d.frame.top === 'open' && d.frame.boards === 1",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "frame-white-oak",
+   "mode": "new",
+   "text": "Bookcase 80 x 30 x 170 cm, white metal frame and oak shelves, five of them",
+   "expect": [
+    "d.frame && d.frame.tone === 'white' && d.frame.boards === 5",
+    "r.finish.some(f => f.on === 'all' && /oak/i.test(f.name || ''))",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "frame-coffee",
+   "mode": "new",
+   "text": "Mesa de centro de 100 x 60 x 45 con patas de metal y una balda debajo",
+   "expect": [
+    "d.frame && d.frame.type === 'ends' && d.frame.boards === 2",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "frame-slotted",
+   "mode": "new",
+   "text": "Workshop shelving in aluminium profile, 100 x 40 x 180 cm, 4 shelves I can move later",
+   "expect": [
+    "d.frame && d.frame.tube === 'slotted' && d.frame.boards === 4",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "frame-hairpin",
+   "mode": "new",
+   "text": "A bench 120 x 35 x 45 cm on metal hairpin legs",
+   "expect": [
+    "d.frame && d.frame.type === 'ends'",
+    "r.unsupported.some(x => /hairpin/i.test(x))",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "frame-drawers",
+   "mode": "new",
+   "text": "A bedside table 45 x 40 x 55 cm with a black metal frame and two drawers",
+   "expect": [
+    "!d.frame",
+    "d.rows.filter(x => x.fill === 'drawer').length === 2",
+    "r.unsupported.some(x => /metal|frame/i.test(x))",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "frame-handles",
+   "mode": "new",
+   "text": "Chest of drawers 100 x 45 x 80 cm in pine with black metal handles, three drawers",
+   "expect": [
+    "!d.frame",
+    "d.pull === 'handle'",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "frame-size",
+   "mode": "new",
+   "text": "Metal and wood shelf, 60 x 30 x 100 cm, 25 mm square tube, three shelves",
+   "expect": [
+    "d.frame && d.frame.size === 25 && d.frame.boards === 3",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "frame-heights",
+   "mode": "new",
+   "text": "Side table in black metal 40 x 40 x 60 cm with one shelf 20 cm from the floor",
+   "expect": [
+    "d.frame && d.frame.heights && Math.abs(d.frame.heights[0] - 0.2) < 0.001",
+    "d.frame.boards === 2",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "weld-x",
+   "mode": "new",
+   "text": "Mesa de comedor de 160 x 80 x 75 con patas de metal en X y tablero de roble",
+   "expect": [
+    "d.frame && d.frame.type === 'ends' && d.frame.legs === 'x' && d.frame.join === 'weld'",
+    "!r.unsupported.some(x => /pata|leg|X/.test(x))",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "weld-splay",
+   "mode": "new",
+   "text": "A desk 140 x 70 x 75 cm, black steel legs splayed at 15 degrees, welded",
+   "expect": [
+    "d.frame && d.frame.type === 'ends' && d.frame.legs === 'splay' && d.frame.angle === 15",
+    "!r.unsupported.length",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "weld-ladder",
+   "mode": "new",
+   "text": "A metal ladder shelf 60 wide, 40 deep, 180 high with four shelves, deeper at the bottom",
+   "expect": [
+    "d.frame && d.frame.type === 'posts' && d.frame.legs === 'lean' && d.frame.boards === 4",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "weld-brace",
+   "mode": "new",
+   "text": "Industrial shelving 90 x 35 x 180 cm in steel with a cross brace at the back and 4 shelves",
+   "expect": [
+    "d.frame && d.frame.brace === 'cross' && d.frame.join === 'weld' && d.frame.boards === 4",
+    "!r.unsupported.some(x => /brace/i.test(x))",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "weld-rect",
+   "mode": "new",
+   "text": "Banco soldado de tubo rectangular de 40 x 20 mm, 120 de largo, 35 de fondo y 45 de alto, asiento de pino",
+   "expect": [
+    "d.frame && d.frame.tube === 'rect' && d.frame.size === 40 && d.frame.join === 'weld'",
+    "d.frame.type === 'ends' && d.frame.legs === 'straight'",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "weld-not",
+   "mode": "new",
+   "text": "Metal shelves 70 x 30 x 120 cm, three shelves, I can't weld so nothing to weld please",
+   "expect": [
+    "d.frame && d.frame.join === 'kit' && d.frame.legs === 'straight'",
     "noErrors(r)"
    ]
   },

@@ -230,7 +230,9 @@ const cellKey = (ids, c) => (c.n > 1 ? `${ids[c.ri]}c${c.i}${c.of ? `d${c.k}` : 
    "/right" for one of a pair of doors), by their keys in the kit. [] when there's no such front. */
 const FINISH_ON = /^(?:all|fronts|top|rows\/\d{1,2}(?:\/cells\/\d)?(?:\/(?:left|right))?)$/;
 function finishKeys(p, on) {
-  const s = pieceDesign(p), t = designCtx(s).t, ids = designIds(s.rows), m = /^rows\/(\d+)(?:\/cells\/(\d))?(?:\/(left|right))?$/.exec(on);
+  const s = pieceDesign(p);
+  if (s.frame) return on === 'top' && s.frame.top === 'board' ? ['top'] : [];
+  const t = designCtx(s).t, ids = designIds(s.rows), m = /^rows\/(\d+)(?:\/cells\/(\d))?(?:\/(left|right))?$/.exec(on);
   if (on === 'top') return s.lid ? ['top', 'lid'] : ['top'];
   if (!m) return [];
   return layCells(solveRows(s, t)).filter(c => c.ri === Number(m[1]) && (m[2] === undefined || c.i === Number(m[2]))).flatMap(c => {
@@ -247,6 +249,9 @@ const designWithIds = (s) => { const ids = designIds(s.rows); return { ...s, row
 /* What p.make.spec keeps: the layout, cleaned like anything read from storage. Null when there's none. The lights' tone is kept only
    when it isn't the usual warm one. */
 function cleanLayout(m) {
+  // a metal frame (frame.js) has no rows of its own: one open one stands in for them, which nothing reads
+  const frame = m && typeof m === 'object' && m.frame ? cleanTubeFrame(m.frame) : null;
+  if (frame) return { base: designBase({ type: 'none' }), rows: [{ h: '1fr', fill: 'open' }], pull: 'none', drawerLen: null, holes: [], frame };
   if (!m || typeof m !== 'object' || !Array.isArray(m.rows) || !m.rows.length) return null;
   const rows = m.rows.slice(0, DESIGN_ROWS).map(designRow), seen = new Set();
   for (const r of rows) { if (r.id && seen.has(r.id)) delete r.id; else if (r.id) seen.add(r.id); }
@@ -272,7 +277,7 @@ function cleanDesign(s) {
   return { v: 1, size: { w: dClamp(size.w, 0.15, 3, 0.45), d: dClamp(size.d, 0.15, 1.2, 0.4), h: dClamp(size.h, lay.base.type === 'wall' ? 0.05 : 0.15, 2.6, 0.5) },
     base: lay.base, board: { main: dRef(board.main), back: dRef(board.back) }, rows: lay.rows,
     runners: Object.prototype.hasOwnProperty.call(RUNNERS, s.runners) ? s.runners : 'soft', hinges: designHinges(s.hinges), drawerLen: lay.drawerLen,
-    pull: lay.pull, ledTone: lay.ledTone || 'warm', holes: lay.holes, ...(lay.lid ? { lid: true } : {}), ...(lay.under ? { under: true } : {}), ...(lay.fixed ? { fixed: lay.fixed } : {}) };
+    pull: lay.pull, ledTone: lay.ledTone || 'warm', holes: lay.holes, ...(lay.lid ? { lid: true } : {}), ...(lay.under ? { under: true } : {}), ...(lay.fixed ? { fixed: lay.fixed } : {}), ...(lay.frame ? { frame: lay.frame } : {}) };
 }
 /* The design of a Kobo cabinet as it stands. With no layout, the one it has always had: a chest of drawers or a bedside table on
    legs (15% of its height, at most 14 cm) with a drawer about every 25 cm, at most 5; a bookcase on the floor with a shelf about
@@ -291,7 +296,7 @@ function pieceDesign(p) {
   }
   return { v: 1, size: { w, d, h }, base: lay.base, board: { main: make.main || null, back: make.back || null }, rows: lay.rows,
     runners: Object.prototype.hasOwnProperty.call(RUNNERS, make.runners) ? make.runners : 'soft', hinges: designHinges(make.hinges), drawerLen: lay.drawerLen,
-    pull: lay.pull, ledTone: lay.ledTone || 'warm', holes: lay.holes, ...(lay.lid ? { lid: true } : {}), ...(lay.under ? { under: true } : {}), ...(lay.fixed ? { fixed: lay.fixed } : {}) };
+    pull: lay.pull, ledTone: lay.ledTone || 'warm', holes: lay.holes, ...(lay.lid ? { lid: true } : {}), ...(lay.under ? { under: true } : {}), ...(lay.fixed ? { fixed: lay.fixed } : {}), ...(lay.frame ? { frame: lay.frame } : {}) };
 }
 /* A design back onto a piece: its size, boards, runners and hinges where the rest of Kobo reads them, its layout in make.spec. A piece with
    drawers is a chest of drawers, one without a bookcase (what the room draws and the filters show). */
@@ -495,6 +500,7 @@ function designChecks(s, ctx) {
     const said = { w: ['wide', 'wide'], d: ['deep', 'deep'], h: ['tall', 'high'] };
     add('error', 'space-fit', 'size', `It’s ${over.map(k => `${uLen(s.size[k] - lim[k], 'in')} too ${said[k][0]}`).join(' and ')} for its space: make it at most ${over.map(k => `${uLen(lim[k], 'in')} ${said[k][1]}`).join(' and ')}.`);
   }
+  if (s.frame) { frameChecks(s, ctx, add); return out; }
   const lay = solveRows(s, t), cells = layCells(lay), drawers = cells.filter(c => c.fill === 'drawer'), baseH = lay.baseH, sideH = h - baseH - t;
   const cw = (c) => c.x1 - c.x0, split = (i) => lay.rows[i].fill === 'cells';
   // a drawer in words: by its row from the top, or, in a split row, as one of that row's
@@ -871,10 +877,10 @@ function hingePlates(s, lay, side, t, material) {
 }
 /* The paths of a design a patch may change (RFC 6902, add, replace and remove only). The API's design.mjs keeps the same list. */
 const DESIGN_PATHS = [/^\/size(\/(w|d|h))?$/, /^\/base(\/(type|h))?$/, /^\/board(\/(main|back))?$/, /^\/rows(\/(\d+|-)(\/(h|fill|opens|doors|hinge|shelves|rail|led|seat|knee|tray|cells(\/(\d+|-)(\/(w|fill|doors|hinge|shelves|drawers|rail|knee|tray))?)?))?)?$/,
-  /^\/(runners|hinges|pull|drawerLen|ledTone|lid|under)$/, /^\/fixed(\/(\d+|-)(\/(what|on|v|n))?)?$/, /^\/holes(\/(\d+|-)(\/(on|u|v|dia))?)?$/];
+  /^\/(runners|hinges|pull|drawerLen|ledTone|lid|under)$/, /^\/fixed(\/(\d+|-)(\/(what|on|v|n))?)?$/, /^\/frame(\/(type|tube|join|legs|angle|size|tone|boards|heights|top|rail|brace))?$/, /^\/holes(\/(\d+|-)(\/(on|u|v|dia))?)?$/];
 /* A whole /size or /board changes what it names and keeps the rest: DeepSeek often sends the three sizes as one object, and once
    only some of them. */
-const DESIGN_MERGED = ['size', 'board'];
+const DESIGN_MERGED = ['size', 'board', 'frame'];
 /* Settings a piece may not use, and the rows that do: taking one off changes nothing, and is only a change missed when a row uses it. */
 const DESIGN_IDLE = { '/runners': (c) => c.fill === 'drawer', '/hinges': (c) => c.fill === 'door', '/ledTone': (c) => !!c.led };
 /* A patch applied to a copy of a design, an operation at a time; one that doesn't apply is skipped and counted. Cleaned after.
@@ -898,7 +904,7 @@ function applyDesignPatch(s, ops) {
         else if (op.op === 'replace') parent[i] = parent === doc.rows && parent[i] && parent[i].id && op.value && typeof op.value === 'object' && !op.value.id ? { ...op.value, id: parent[i].id } : op.value;
         else parent.splice(i, 1);
       } else if (op.op === 'remove') {
-        if (!(last in parent) || (parent === doc && !['holes', 'drawerLen', 'lid', 'under', 'fixed'].includes(last))) throw 0;
+        if (!(last in parent) || (parent === doc && !['holes', 'drawerLen', 'lid', 'under', 'fixed', 'frame'].includes(last))) throw 0;
         delete parent[last];
       } else {
         const merge = parent === doc && DESIGN_MERGED.includes(last) && op.value && typeof op.value === 'object' && !Array.isArray(op.value);
@@ -906,6 +912,9 @@ function applyDesignPatch(s, ops) {
       }
     } catch (e) { skipped++; }
   }
+  // another number of boards on a frame, with no heights said: they're spaced again, evenly
+  const sent = (k) => (Array.isArray(ops) ? ops : []).some(op => op && (op.path === `/frame/${k}` || (op.path === '/frame' && op.value && op.value[k] !== undefined)));
+  if (doc.frame && typeof doc.frame === 'object' && sent('boards') && !sent('heights')) delete doc.frame.heights;
   // put on the wall, or taken off it, with no height said: the other kind of base's height means nothing here, so its own usual one
   const b = doc.base, was = s.base.type === 'wall', saidH = (Array.isArray(ops) ? ops : []).some(op => op && (op.path === '/base/h' || (op.path === '/base' && op.value && op.value.h !== undefined)));
   if (b && typeof b === 'object' && (b.type === 'wall') !== was && !saidH) delete b.h;
@@ -993,22 +1002,47 @@ function sameLine(a, b) {
    isn't said, whatever its words ("no mirror", then "El espejo no se puede hacer"). */
 const CANT_ABOUT = ['mirror|espejo|mirall', 'glass|cristal|vidrio|vidre', 'metal|steel|metálic|metàl|acero|acer|frame|marco|estructura', 'rail|barra', 'hook|gancho|percha|ganxo', 'light|led|luz|luces|llum', 'wheel|castor|rueda|roda', 'basket|cesta|cistell', 'tray|bandeja|safata', 'socket|plug|usb|enchufe|endoll|charg', 'lock|cerradura|llave|key', 'cushion|upholster|cojín|tapiz|coixí', 'tilt|abatib|bascul', 'lift|elevable|sube|rise', 'curv|round|redonde|arrodon', 'solid|maciz|massís', 'leg|pata|pota', 'inside|interior', 'handle|knob|tirador|pomo', 'column|side by side|columna|al lado', 'extend|extensible|fold|pleg']
   .map(x => new RegExp(`(?<![\\p{L}])(?:${x})`, 'iu'));
+const CANT_METAL = 2;      // metal and frames, in CANT_ABOUT
 const cantAbout = (x) => CANT_ABOUT.map((re, i) => (re.test(x) ? i : -1)).filter(i => i >= 0);
 const cantOnce = (x, had) => { const a = cantAbout(x), b = new Set(had.flatMap(cantAbout)); return !a.length || a.some(i => !b.has(i)); };
 /* What they asked for that Kobo doesn't make and the shops sell: what in their words says so (all of said), the line when the model
    said nothing of it (about: how one that did is told), and which products do. The nearest in size to the piece is named, so a no comes
    with somewhere to go. */
+const METAL_WORD = '(?:metal(?:lic)?|steel|iron|hierro|acero|acer|ferro|met[áàa]lic[oa]?s?)', METAL_BITS = '(?:handles?|knobs?|pulls?|rails?|hooks?|hinges?|runners?|tirador(?:es)?|pomos?|barras?|ganchos?|bisagras?|gu[ií]as?)';
+/* Whether it's the piece they want of metal, not only its handles or its rail, and not "no metal". */
+const METAL_NOT = new RegExp(`(?<![\\p{L}])(?:(?:no|without|sin|sense|not)\\s+(?:\\p{L}+\\s+)?${METAL_WORD}|${METAL_WORD}\\s+(?:\\p{L}+\\s+){0,2}${METAL_BITS}|${METAL_BITS}\\s+(?:\\p{L}+\\s+){0,3}${METAL_WORD})(?![\\p{L}])`, 'giu');
+const metalSaid = (words) => new RegExp(`(?<![\\p{L}])${METAL_WORD}(?![\\p{L}])`, 'iu').test(words.replace(METAL_NOT, ' '));
+/* The colour they give the metal, right before or after it; '' for none. */
+const metalColour = (words) => (words.replace(METAL_NOT, ' ').match(new RegExp(`${COLOUR_SAID.source}(?=\\s+${METAL_WORD})|(?<=${METAL_WORD}\\s+(?:en\\s+|de\\s+color\\s+|(?:frame|legs)\\s+in\\s+)?)${COLOUR_SAID.source}`, 'giu')) || []).join(' ');
+/* A frame in the colour they gave its metal, when the model left it the usual black; and with a board on top, unless it has a hanging
+   rail or they said it has none (a TV table with "glass shelves" came with nothing to stand the TV on). */
+const NO_TOP = /(?<![\p{L}])(?:(?:no|without|sin|sense)\s+(?:\p{L}+\s+)?(?:top|tapa|tablero|sobre|encimera)|open[ -]top(?:ped)?)(?![\p{L}])/iu;
+function frameRight(s, words) {
+  if (s.frame && s.frame.top === 'open' && !s.frame.rail && !NO_TOP.test(words)) s = cleanDesign({ ...s, frame: { ...s.frame, top: 'board' } });
+  if (s.frame) {
+    s = cleanDesign({ ...s, frame: frameSettled(s.frame, words) });
+    // legs told to lean so far that they'd meet under the top lean as far as they can
+    const F = s.frame.angle && s.frame.legs !== 'x' ? frameWork(s, designCtx(s)) : null, most = F && F.L.inner < 0.06 ? legsMost(s.frame, s.size, F.st.post.b) : 0;
+    if (most >= 3) s = cleanDesign({ ...s, frame: { ...s.frame, angle: most } });
+  }
+  const said = s.frame && s.frame.tone === 'black' && metalColour(words).toLowerCase().slice(0, 4), tone = said && ['white', 'grey'].find(k => FRAME_TONE_SAID[k].split(' ').some(w => w.slice(0, 4) === said));
+  return tone ? cleanDesign({ ...s, frame: { ...s.frame, tone } }) : s;
+}
 const NOT_KOBO = [
-  { said: [/(?<![\p{L}])(?:metal(?:lic)?|steel|iron|hierro|acero|acer|ferro|met[áàa]lic[oa]?s?)(?![\p{L}])/iu], not: /tirador|handle|knob|pomo|\bpull/i, about: /metal|met[áà]lic|steel|iron|hierro|acero/i,
-    say: 'A metal frame: Kobo’s pieces are made of boards.', ok: (p) => p.surface === 'metal' || !!(p.trim && p.trim.surface === 'metal') || /metal|acero/i.test(`${p.name} ${p.material || ''}`), kinds: ['bookcase', 'table', 'dresser', 'wardrobe'] },
+  { said: [{ test: (x) => metalSaid(x) }], about: /metal|met[áà]lic|steel|iron|hierro|acero/i,
+    frame: true, say: 'A metal frame on this one: Kobo makes them for shelves and tables, with no drawers or doors.', ok: (p) => p.surface === 'metal' || !!(p.trim && p.trim.surface === 'metal') || /metal|acero/i.test(`${p.name} ${p.material || ''}`), kinds: ['bookcase', 'table', 'dresser', 'wardrobe'] },
   { said: [/shoe|zapat|sabat/i, /tilt|tip(?:s|ping)?[- ]?(?:out|forward)|abatib|bascul|inclin/i], about: /tilt|tip|abatib|bascul|inclin/i,
     say: 'Shoe compartments that tip forward: Kobo’s flaps fall open level.', ok: (p) => pieceRole(p) === 'shoes', kinds: ['dresser', 'bookcase', 'wardrobe'] },
 ];
 /* unsupported with those lines, for a design s. */
 function notKobo(words, unsupported, s) {
-  const out = [...unsupported], pool = typeof allProducts === 'function' ? allProducts() : [], far = (p) => ['w', 'd', 'h'].reduce((a, k) => a + Math.abs(p[k] - s.size[k]) / Math.max(p[k], s.size[k]), 0);
+  let out = [...unsupported];
+  const pool = typeof allProducts === 'function' ? allProducts() : [], far = (p) => ['w', 'd', 'h'].reduce((a, k) => a + Math.abs(p[k] - s.size[k]) / Math.max(p[k], s.size[k]), 0);
   for (const r of NOT_KOBO) {
-    if (!r.said.every(re => re.test(words)) || (r.not && r.not.test(words))) continue;
+    if (r.frame && s.frame) continue;
+    if (!r.said.every(re => re.test(words)) ) continue;
+    // a cabinet drawn in place of a frame: Kobo's own line, as the model's says the drawers it has just drawn can't be made
+    if (r.frame && wantsFronts(words)) out = out.filter(x => !r.about.test(x) && !/\bframe\b|estructura|marco/i.test(x));
     if (!out.some(x => r.about.test(x))) out.push(r.say);
     const near = pool.filter(p => placeable(p) && p.shop !== 'Kobo basics' && r.kinds.includes(p.kind) && r.ok(p)).sort((a, b) => far(a) - far(b))[0];
     if (near) out.push(`The catalogue has ${near.name} (${uDims(near.w, near.d, near.h)}${typeof near.price === 'number' ? `, €${near.price}` : ''}).`);
@@ -1022,7 +1056,8 @@ const BLIND_SAID = /never opens?|doesn.t open|\bfixed\b|\bblank\b|\bblind\b|\b(?
 function colourMissing(words, finish, unsupported) {
   if (finish.length) return false;
   const stem = (x) => x.toLowerCase().slice(0, 4), all = (x) => (x.match(new RegExp(COLOUR_SAID.source, 'giu')) || []).map(stem), apart = unsupported.filter(x => FINISH_ELSE.test(x.replace(SOLID, ''))).flatMap(all);      // (no solid oak still leaves its look)
-  return all(words).some(x => !apart.includes(x));
+  const said = all(words), named = said.filter(x => x !== 'colo');               // "color blanco" is white, not one more colour
+  return (named.length ? named : said).some(x => !apart.includes(x));
 }
 /* The colours and woods they named that are on nothing: not in the finish, by its name or its board, nor said to be beyond it. */
 const COLOUR_VAGUE = /^(?:colo|pain|pint|lacq|laca|ral|dark|ligh)/i;
@@ -1217,7 +1252,27 @@ function kneeDown(s, words) {
   const next = cleanDesign({ ...s, rows: [...s.rows.slice(0, -2), { ...low, h: up.h === low.h || n === 1 ? '1fr' : low.h, cells }] });
   return { s: next, said: lost ? `Beside the space for your knees, a column is one thing from top to bottom: ${lost}.` : null };
 }
+/* What a frame can't hold, and that it's metal they want it to stand on: the model drew a bedside table "with two drawers" as an open
+   frame without a word about them, and a bench on hairpin legs as a chest. Each goes back once. */
+const FRAME_FRONTS = /(?<![\p{L}])(?:drawers?|doors?|cupboards?|caj[oó]n(?:es)?|puertas?|calaix(?:os)?|portes?)(?![\p{L}])/iu, FRONTS_NOT = /(?<![\p{L}])(?:no|without|sin|sense)\s+(?:\p{L}+\s+){0,2}(?:drawers?|doors?|cupboards?|caj[oó]n(?:es)?|puertas?|calaix(?:os)?|portes?)/giu;
+const wantsFronts = (words) => FRAME_FRONTS.test(words.replace(FRONTS_NOT, ''));
+function frameWrong(s, words) {
+  const fronts = wantsFronts(words);
+  if (s.frame && fronts) return 'They want drawers or doors, and a metal frame has none. Remove "/frame", write /rows for the cabinet they need, and say in unsupported that a metal frame can’t have drawers or doors yet.';
+  if (!s.frame && !fronts && metalSaid(words)) return 'They want it on metal, and Kobo can make that: add "/frame" as A METAL FRAME says, "ends" for a table, a desk or a bench, "posts" for shelves. Kobo has set the rest aside: leave the rows, the lid and the seat alone. A shape of leg it can’t be goes in unsupported.';
+  return null;
+}
+/* The words for a frame's colour, for the checks that no colour they named is left out. */
+const FRAME_TONE_SAID = { black: 'black negro negra negre', white: 'white blanco blanca blanc blanques', grey: 'grey gray gris', bare: 'colour' };
+/* A frame's notes: Kobo's own lines first, then the model's that are about its size, or say nothing a frame hasn't got. */
+function frameSay(notes, s, words) {
+  const ctx = designCtx(s), F = frameWork(s, ctx), said = saidLengths(words), has = [s.size.w, s.size.d, s.size.h, ctx.t, ...(F ? F.L.boards.flatMap(b => [b.y, b.y - ctx.t]) : [])];
+  const other = /\b(?:metal|steel|acero|bars?|barras?|tubes?|tubos?|frame|estructura|marco|connectors?|weld\w*|sold\w*|rows?|filas?|drawers?|cajon\w*|doors?|puertas?|legs?|patas?|knobs?|handles?|pomos?|tirador\w*|castors?|plinth|lid|brace\w*|runners?|hinges?)\b/i;
+  return [...frameNotes(s, ctx), ...notes.filter(n => !other.test(n) && !(s.frame.legs === 'x' && FRAME_SHELF.test(n)) && !COLOUR_SAID.test(n) && !NOTE_START.test(n)
+    && [...n.toLowerCase().matchAll(/(\d+(?:[.,]\d+)?)\s*(mm|cm|m|in|inch(?:es)?|["”″])(?![\p{L}\d])/gu)].every(m => { const v = Number(m[1].replace(',', '.')) * (m[2] === 'mm' ? 0.001 : m[2] === 'cm' ? 0.01 : m[2] === 'm' ? 1 : 0.0254); return said(v) || has.some(x => Math.abs(x - v) <= 0.0055); }))];
+}
 function designNotes(notes, s, words = '', fresh = false) {
+  if (s.frame) return frameSay(notes, s, words);
   const ctx = designCtx(s), lay = solveRows(s, ctx.t), rows = lay.rows, said = saidLengths(words), of = (f) => layCells(lay).filter(r => r.fill === f), split = s.rows.some(r => r.fill === 'cells');
   const leaves = of('door').map(r => doorLeaves(s, r, ctx.t).length), inside = layCells(lay).map(r => r.shelves || 0), sum = (a) => a.reduce((x, y) => x + y, 0);
   const counts = { drawer: [of('drawer').length], door: [sum(leaves), ...leaves], open: [of('open').length], row: [rows.length, ...['drawer', 'open', 'door', 'closed'].map(f => rows.filter(r => r.cells.some(c => c.fill === f)).length), of('drawer').length, of('open').length, of('door').length, of('closed').length],
@@ -1290,8 +1345,12 @@ async function designAsk(text, design, { mode = 'change', step = () => {}, image
   // a space too shallow for any drawers says so with the depth they'd need (drawersNeed)
   const need = limit && limit.d !== undefined ? drawersNeed(cur, designCtx(cur)) : 0;
   const space = limit && need > limit.d + 1e-9 ? { ...limit, drawers: Math.round(need * 1000) / 1000 } : limit;
-  const coloursApart = () => coloursLeft(words, finish, notes.unsupported, (boardOf('main', cur.board.main) || {}).name);
-  const colourLost = () => colourMissing([text, ...answers.map(a => a.answer)].join(' '), finish, notes.unsupported) && ((cur.board.main || null) === (design.board.main || null)
+  // a frame's own colour is one of those they named (its tone)
+  // (and on a cabinet drawn in place of a frame, the colour they gave the metal is on nothing, which the line about the frame says)
+  const metalTone = metalSaid(words) && wantsFronts(words) ? metalColour(words) : '';
+  const tone = () => (cur.frame ? FRAME_TONE_SAID[cur.frame.tone] : metalTone);
+  const coloursApart = () => coloursLeft(words, finish, notes.unsupported, `${(boardOf('main', cur.board.main) || {}).name || ''} ${tone()}`);
+  const colourLost = () => colourMissing([text, ...answers.map(a => a.answer)].join(' '), finish, tone() ? [...notes.unsupported, `frame ${tone()}`] : notes.unsupported) && ((cur.board.main || null) === (design.board.main || null)
     // another board only answers a wood they named when it's that wood (birch plywood isn't oak)
     || coloursLeft(words, [{ name: '-' }], notes.unsupported.filter(x => FINISH_ELSE.test(x.replace(SOLID, ''))), (boardOf('main', cur.board.main) || {}).name).length > 0);
   for (let errors = []; rounds < most; rounds++) {
@@ -1319,7 +1378,7 @@ async function designAsk(text, design, { mode = 'change', step = () => {}, image
     const applied = applyDesignPatch(cur, res.patch);
     for (const op of res.patch || []) {
       const at = String(op.path);
-      if (at.startsWith('/rows')) wrote.add('rows');
+      if (at.startsWith('/rows') || at.startsWith('/frame')) wrote.add('rows');
       for (const k of ['w', 'd', 'h']) if (at === `/size/${k}` || (at === '/size' && op.value && op.value[k] !== undefined)) wrote.add(k);
     }
     // a new piece starts as Kobo's 90 cm chest, on 13.5 cm legs: unless DeepSeek chose the base, the legs follow the new height as on
@@ -1355,8 +1414,9 @@ async function designAsk(text, design, { mode = 'change', step = () => {}, image
     if (res.questions && res.questions.length) notes.questions = res.questions;
     if (mode === 'new') {
       settled.clear();
-      cur = seatRows(seatUpright(cur), words);
-      for (const right of [hooksFit, kneeDown, pullsRight]) { const r = right(cur, words); cur = r.s; if (r.said) settled.add(r.said); }
+      if (cur.frame) cur = frameRight(cur, words);
+      else cur = seatRows(seatUpright(cur), words);
+      for (const right of cur.frame ? [] : [hooksFit, kneeDown, pullsRight]) { const r = right(cur, words); cur = r.s; if (r.said) settled.add(r.said); }
     }
     checks = designChecks(cur, designCtx(cur, limit, useSaid(words), SIT_SAID.test(words)));
     // a new piece whose top is too big for the lid's stays keeps its size: what the lid opened becomes a drawer, else a door, and Kobo says so
@@ -1368,6 +1428,8 @@ async function designAsk(text, design, { mode = 'change', step = () => {}, image
     errors = checks.filter(c => c.level === 'error').map(c => c.msg);
     if (mode === 'new' && !wrote.size) errors.unshift('Your patch wrote neither the size nor the rows, so the piece is still Kobo’s placeholder, a chest of three drawers. Write /size and /rows for what the person asked, as near as the design comes to it, even when they are the placeholder’s own.');
     else if (mode === 'new' && !limit && !rounds && ['w', 'd', 'h'].some(k => !wrote.has(k))) errors.unshift(`Your patch left ${['w', 'd', 'h'].filter(k => !wrote.has(k)).map(k => `/size/${k}`).join(' and ')} as Kobo’s placeholder has it. Write it: what the person said, else what that kind of piece usually is.`);
+    const metal = mode === 'new' && !rounds ? frameWrong(cur, words) : null;
+    if (metal) errors.unshift(metal);
     if (noLid && !rounds) errors.push('The "tapa" they ask for is the top board, not a lid: Kobo took "lid" out. Give the fronts the pulls or push-to-open fittings they asked for, and leave the lid out of the notes.');
     const shut = !rounds && !BLIND_SAID.test(words) ? checks.find(c => c.code === 'sealed') : null;
     if (shut) errors.push(`${shut.msg} ${shut.path === 'rows/0' ? 'It’s the top row, so when things are kept in it (hidden storage under the top), keep it closed and set "lid": true: Kobo can make that, the top lifts on a hinge along its back.' : 'If anything goes in it, make it a door, a drawer or an open row.'} A board to sit on is the one under an open row with "seat": true. Leave it closed only when they want a front that never opens.`);
@@ -1395,6 +1457,8 @@ async function designAsk(text, design, { mode = 'change', step = () => {}, image
     notes.unsupported = notes.unsupported.filter(x => /^You also said/.test(x) || (!COLOUR_SAID.test(x) || FINISH_ELSE.test(x)) && !(SOLID.test(x) && !SOLID.test(words)));
     notes.assumptions = notes.assumptions.filter(x => !/\bfinish|\bacabado|\bacabat|natural wood|madera natural|fusta natural/i.test(x));
   }
+  // a frame Kobo made isn't something it can't make, whatever the model wrote before; what a slotted one's colour can't be is
+  if (cur.frame) notes.unsupported = [...frameCant(cur.frame, words), ...notes.unsupported.filter(x => { if (FRAME_TOLD.test(x) && !FRAME_UNTOLD.test(x)) return false; const a = cantAbout(x); return !(a.length && a.every(i => i === CANT_METAL)); })];
   if (mode === 'new') notes.unsupported = notKobo(words, notes.unsupported, cur);
   if (mode === 'new' && trial && checks.some(c => c.level === 'error')) {
     const more = askHigher(cur, limit, words), was = answers.map(a => ({ ask: a.ask, options: [a.answer], default: a.answer })).slice(0, 2);
