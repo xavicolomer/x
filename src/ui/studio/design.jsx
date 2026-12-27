@@ -295,7 +295,7 @@ function DescribeDialog({ target, close, done, space = null }) {
   const run = async ({ t, mode, from, images, answers = [], ask = null, most = 3, tried = null }) => {
     setBusy('asking'); setErr('');
     try {
-      const r = await designAsk(t, from, { mode, images, answers, ask, step, limit: fit && fit.limit, most, tried, finish: res ? res.finish : [] });
+      const r = await designAsk(t, from, { mode, images, answers, ask, step, limit: fit && fit.limit, most, tried, finish: res ? res.finish : [], named: answers.length && res ? res.named : undefined });
       track('design', { mode, rounds: r.rounds, ok: !r.checks.some(c => c.level === 'error'), pictures: images.length, asked: r.askFirst ? 1 : 0, answered: answers.length ? 1 : 0 });
       credit(r.credits);
       if (!r.askFirst) { const nm = r.name || (res && res.name) || base.name; chatMade({ name: nm, design: r.design, checks: r.checks.filter(c => c.level === 'error').map(c => c.msg) }, designShot(designFinish(designToPiece({ ...base, name: nm }, r.design), r.finish).p)); }

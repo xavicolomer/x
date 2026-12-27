@@ -48,7 +48,7 @@ import { DynamoDBDocumentClient, GetCommand, PutCommand, DeleteCommand, QueryCom
 import { S3Client, CopyObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
 import { randomBytes, createHash } from 'node:crypto';
-import { designPrompt, readDesign, readFit, readSpace, chatLlm } from './design.mjs';
+import { designPrompt, nameShown, readDesign, readFit, readSpace, chatLlm } from './design.mjs';
 import { askPrompt, readAsk, MAX_FACTS, MAX_RESULTS, ASK_HISTORY, ASK_TOKENS } from './ask.mjs';
 import { MAX_PIECE_PICTURES, PICTURE_DAY, PICTURE_BYTES, pictureVerdict, readCheck, refusalFor } from './pictures.mjs';
 import { BUILTIN_SHOPS, listShops } from './catalogue.mjs';
@@ -984,8 +984,12 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
           const giveBack = async () => { if (from) try { await refundCredit(u.sub, from, ask); } catch (e) { console.error('refund', e && e.message); } };
           const t0 = Date.now();
           let out;
-          try { out = await llm(designPrompt({ text, spec, boards, errors, images, answers, fit: readFit(b.fit), mode: b.mode === 'new' ? 'new' : 'change',
-            space: readSpace(b.space), brief: typeof b.brief === 'string' ? b.brief.trim() : '', columns: b.columns === true })); } catch (e) {
+          const mode = b.mode === 'new' ? 'new' : 'change', shown = await nameShown(llm, { text, images, mode, named: b.named });
+          const looked = images.length && mode === 'new'; if (looked) b.named = shown.named;                      // kept with the round (keepChat)
+          try { out = await llm(designPrompt({ text, spec, boards, errors, images, answers, named: shown.named, fit: readFit(b.fit), mode,
+            space: readSpace(b.space), brief: typeof b.brief === 'string' ? b.brief.trim() : '', columns: b.columns === true }));
+            if (out && out.tokens && shown.tokens) for (const k of Object.keys(out.tokens)) out.tokens[k] += shown.tokens[k] || 0;
+          } catch (e) {
             await giveBack();
             await keepChat(u, { what: 'design', ms: Date.now() - t0, body: b, error: e && e.timeout ? 'timeout' : 'failed' });
             if (e && e.timeout) return fail(504, 'That took too long; try again');
@@ -1000,13 +1004,13 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
           }
           const ms = Date.now() - t0;
           const chat = await keepChat(u, { what: 'design', ms, body: b, out, error: images.length && r.seen === 0 ? 'pictures not seen' : '' });
-          console.log(JSON.stringify({ design: { model: out && out.model, ms, dropped: r.dropped, fix: !!ask && !from, pictures: images.length, seen: r.seen, askFirst: r.askFirst } }));
+          console.log(JSON.stringify({ design: { model: out && out.model, ms, dropped: r.dropped, fix: !!ask && !from, pictures: images.length, named: shown.named ? Object.keys(shown.named).join() : '', seen: r.seen, askFirst: r.askFirst } }));
           // pictures sent and none seen: whatever came back was drawn from the words alone, so it isn't charged and isn't shown
           if (images.length && r.seen === 0) {
             await giveBack();
             return json(422, { error: 'The AI service couldn’t see your pictures. Write their sizes in words, or send it again without them', credits: u.admin ? null : credits(walletNow(await get(walletKey(u.sub)))) });
           }
-          return json(200, { ...r, ms, ask, chat, credits: u.admin ? null : credits(walletNow(await get(walletKey(u.sub)))) });
+          return json(200, { ...r, ...(looked ? { named: shown.named } : {}), ms, ask, chat, credits: u.admin ? null : credits(walletNow(await get(walletKey(u.sub)))) });
         }
         // ----- Ask Kobo: one round with the model, counted (ask.mjs); the app runs the action it picks and sends the results back -----
         case 'POST /api/me/ask': {

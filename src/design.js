@@ -1331,8 +1331,10 @@ const cantSaid = (list) => list.map(x => { const i = x.search(/;\s/); return i >
 /* A new piece starts as Kobo's chest, and an answer that leaves it so isn't an answer: with neither its size nor its rows written, or a
    size left out, it goes back to the model once more, and one never drawn is thrown, not shown. trial: what it asks is tried before it's
    offered (designTrial), and tried is that, given back with the answers: the same ones cost no more waiting. finish: the colours or
-   woods they asked for, for designFinish (restyle.js) to put on the piece. */
-async function designAsk(text, design, { mode = 'change', step = () => {}, images = [], answers = [], ask: askIn = null, limit = null, brief = '', most = 3, trial = true, tried = null, finish: had = [] } = {}) {
+   woods they asked for, for designFinish (restyle.js) to put on the piece. named: what the picture shows, as the API named it with the first
+   round (nameShown in design.mjs; null for a plain cabinet), sent back with every round after it, so it's looked at once. */
+async function designAsk(text, design, { mode = 'change', step = () => {}, images = [], answers = [], ask: askIn = null, limit = null, brief = '', most = 3, trial = true, tried = null, finish: had = [], named: shown } = {}) {
+  let named = shown;
   const t0 = Date.now(), notes = { assumptions: [], questions: [], unsupported: [] };
   let unlid = '';
   const settled = new Set();
@@ -1357,23 +1359,24 @@ async function designAsk(text, design, { mode = 'change', step = () => {}, image
     step(rounds ? 'fixing' : 'asking');
     let res;
     const send = () => S.cloud.design.ask({ text, mode, spec: cur, fit: designFit(cur, designCtx(cur)), boards: designBoards(), errors, ...(ask ? { ask } : {}),
-      ...(!rounds && images.length ? { images } : {}), ...(answers.length ? { answers } : {}), ...(space ? { space } : {}), ...(brief ? { brief } : {}), ...(columns ? { columns } : {}) });
+      ...(!rounds && images.length ? { images } : {}), ...(named !== undefined ? { named } : {}), ...(answers.length ? { answers } : {}), ...(space ? { space } : {}), ...(brief ? { brief } : {}), ...(columns ? { columns } : {}) });
     try {
       res = await send();
       // it saw or was asked for things side by side and said it couldn't, not having been told how: asked again from the start, once
-      if (!rounds && !columns && (res.unsupported || []).some(x => NOTE_BESIDE.test(x) || COLUMN_WORDS.test(x))) { columns = true; ask = res.ask || ask; res = await send(); }
+      if (!rounds && !columns && (res.unsupported || []).some(x => NOTE_BESIDE.test(x) || COLUMN_WORDS.test(x))) { columns = true; ask = res.ask || ask; if (res.named !== undefined) named = res.named; res = await send(); }
     } catch (e) {
       if (!rounds) throw e;                      // nothing drawn yet: the screen says why (the API gave the credit back)
       fixLost = true; break;                     // the draft so far stays, with the checks it failed
     }
+    if (res.named !== undefined) named = res.named;
     ask = res.ask || ask; credits = res.credits === undefined ? credits : res.credits; model = res.model || model;
     finish = finishOver(finish, res.finish || []);
     if (res.askFirst && trial && !rounds) step('checking');
-    const asks = res.askFirst && trial && !rounds ? await designTrial(text, design, res.questions || [], { mode, images, ask, limit, brief, step: () => {} }) : { questions: res.questions || [] };
+    const asks = res.askFirst && trial && !rounds ? await designTrial(text, design, res.questions || [], { mode, images, ask, limit, brief, named, step: () => {} }) : { questions: res.questions || [] };
     // nothing left for them to choose: the piece it drew is the answer
     if (asks.tried && !asks.questions.length) return { ...asks.tried.result, credits, ask, ms: Date.now() - t0 };
     if (res.askFirst && rounds && mode === 'new' && trial && askHigher(cur, limit, words)) { rounds++; break; }
-    if (res.askFirst) return { design: cur, name: res.name || name, assumptions: res.assumptions || [], ...asks, unsupported: (res.unsupported || []).filter(x => !finish.length || !COLOUR_SAID.test(x) || FINISH_ELSE.test(x)), finish, most: res.askFirst && trial && !rounds ? 2 : 3,
+    if (res.askFirst) return { named, design: cur, name: res.name || name, assumptions: res.assumptions || [], ...asks, unsupported: (res.unsupported || []).filter(x => !finish.length || !COLOUR_SAID.test(x) || FINISH_ELSE.test(x)), finish, most: res.askFirst && trial && !rounds ? 2 : 3,
       askFirst: true, checks: [], rounds: rounds + 1, skipped, model, credits, ask, ms: Date.now() - t0 };
     const applied = applyDesignPatch(cur, res.patch);
     for (const op of res.patch || []) {
@@ -1464,7 +1467,7 @@ async function designAsk(text, design, { mode = 'change', step = () => {}, image
     const more = askHigher(cur, limit, words), was = answers.map(a => ({ ask: a.ask, options: [a.answer], default: a.answer })).slice(0, 2);
     if (more) {
       const qs = [...was, more.q], big = more.big, low = new RegExp(`(?<![\\d.,])${String(Math.round(cur.size.h * 1000) / 10).replace('.', '[.,]')}(?![\\d]|[.,]\\d)`);
-      return { design, name, assumptions: [], questions: qs, unsupported: notes.unsupported, finish, askFirst: true, checks: [], rounds, skipped, model, credits, ask, ms: Date.now() - t0, most: 1,
+      return { named, design, name, assumptions: [], questions: qs, unsupported: notes.unsupported, finish, askFirst: true, checks: [], rounds, skipped, model, credits, ask, ms: Date.now() - t0, most: 1,
         tried: { answers: qs.map(q => ({ ask: q.ask, answer: q.default })), result: { design: big, name, ...notes, assumptions: designNotes(notes.assumptions, big, words, true).filter(x => !low.test(x)), finish, askFirst: false, checks: designChecks(big, designCtx(big, limit)), rounds, skipped, model, credits, ask, fixLost, ms: Date.now() - t0 } } };
     }
   }
@@ -1478,5 +1481,5 @@ async function designAsk(text, design, { mode = 'change', step = () => {}, image
     ...notes.assumptions.filter(a => !/\b(legs?|patas?)\b/i.test(a))];
   // a desk the answer gave no name is never the chest it was drawn from
   if (!name && mode === 'new' && cur.rows.some(r => r.knee || (r.cells || []).some(c => c.knee))) name = 'Desk';
-  return { design: cur, name, ...notes, finish, askFirst: false, checks, rounds, skipped, model, credits, ask, fixLost, ms: Date.now() - t0 };
+  return { named, design: cur, name, ...notes, finish, askFirst: false, checks, rounds, skipped, model, credits, ask, fixLost, ms: Date.now() - t0 };
 }

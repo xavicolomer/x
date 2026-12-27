@@ -161,6 +161,7 @@ Deployed on 2026-12-26 (the owner: "1 and 2", then "Put it live"):
 - Every home has an address. A published one opens for anyone from its link ("Copy its link" in its ⋯ menu), and Back closes an open home and returns to the page under it. A link to a home that's no longer published says so and shows Explore.
 - A home saved with odd values (a name every object has as a kind, a colour in a list) opens with those values dropped, as shops have since 15 December.
 - A new piece described with a picture is asked for its size when neither the words nor the picture give it. In the bench it asks 33 times of 33 when a size is missing and never when none is (195 answers), and 149 of 177 answers are right, from 127. Not tried with a photo.
+- A picture or a sketch of a metal frame, a desk, or a piece that hangs on the wall is drawn as one, with no words about it (27 December 2026). Kobo first asks what kind of piece the picture shows, which takes about 1.5 seconds more, and then sends that kind's rules. In the bench 90 answers of 144 are right, from 0 of 72; ordinary cabinets are asked as before. Still often wrong: splayed legs on a low table, round pipe read as square, a clothes rack's rail in a sketch. The sketches were drawn by the computer: nobody's own has been tried.
 
 Deployed on the evening of 2026-12-26 (the owner: "you should be able the converations in the server with any user to improve the engine", then "Put it live"):
 
@@ -181,7 +182,7 @@ Deployed on the night of 2026-12-26 (the owner, on pieces that hang on the wall:
 
 - Kobo designs pieces that hang on the wall: floating shelves, wall cupboards, bedside tables and TV units. Ask Kobo hangs one over a piece, on a wall someone names or at a height they give; in the room it drags along the walls and round the corners, and its panel sets its height.
 - How it's made gives the hanging rail, the wall screws and plugs, where to drill and how to hang it, and Load says what it holds in concrete, solid brick, hollow brick, plasterboard and aerated concrete, from the plug maker's own loads.
-- Not offered on the wall yet: lights and lids. A picture of a wall shelf needs the words too ("floating", "on the wall"), or it's drawn standing. The plug and the wall screw link to their maker's pages: no amazon.es listing was checked. Nobody has hung one of these pieces yet.
+- Not offered on the wall yet: lights and lids. A picture of a wall shelf is enough since 27 December 2026 (below), though a drawing with no wall or floor in it can still be drawn standing. The plug and the wall screw link to their maker's pages: no amazon.es listing was checked. Nobody has hung one of these pieces yet.
 
 Not built on 2026-11-29, and never to be described as working:
 

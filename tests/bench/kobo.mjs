@@ -26,9 +26,10 @@ function asBox(P) {
    triangles) with q how it's turned (when it is); m its move, all the way apart; n, l and r its name, letter and role; cut, for a
    board, its length, width and thickness. The floor's middle is 0; x runs across, y up, z to the front. With it: rows, where each row
    starts and ends, from the floor; moves, how what opens opens (movesOf); hold, what holds it together (holdOf). columns: false for the
-   moves apart as the app has them (spreadColumns). */
+   moves apart as the app has them (spreadColumns). A metal frame (src/frame-kit.js) comes apart the same way, its tubes and connectors in
+   the metal's colour (k); its joints and holes are checked in infra/test/frame.test.mjs, so hold and moves are empty. */
 export function takeApart(p, { columns = true } = {}) {
-  const kit = get('cabinetKit')(p), rows = new Map(kit.parts.map(r => [r.letter, r])), shapes = [], known = new Map(), parts = [], from = [];
+  const frame = !!(p.make && p.make.spec && p.make.spec.frame), kit = get(frame ? 'pieceKit' : 'cabinetKit')(p), rows = new Map(kit.parts.map(r => [r.letter, r])), shapes = [], known = new Map(), parts = [], from = [];
   for (const pc of kit.pieces) {
     if (pc.role === 'screw' || pc.role === 'bracket') continue;
     const at = new three.Vector3(), q = new three.Quaternion(), g = pc.geo(), P = g.attributes.position;
@@ -44,12 +45,12 @@ export function takeApart(p, { columns = true } = {}) {
       part.c = [at.x, at.y, at.z].map(mm); part.s = known.get(key);
       if (turned) part.q = [q.x, q.y, q.z, q.w].map(v => Math.round(v * 1e4) / 1e4);
     }
-    const f = pc.frame, row = rows.get(pc.letter);
-    parts.push({ ...part, m: [pc.move.x, pc.move.y, pc.move.z].map(mm), n: pc.name || (row && row.name) || '', l: pc.letter, r: pc.role,
+    const f = pc.tube ? null : pc.frame, row = rows.get(pc.letter);
+    parts.push({ ...part, ...(frame && pc.tint ? { k: pc.tint } : {}), m: [pc.move.x, pc.move.y, pc.move.z].map(mm), n: pc.name || (row && row.name) || '', l: pc.letter, r: pc.role,
       ...(f ? { cut: [Math.max(f.len, f.wid), Math.min(f.len, f.wid), f.t].map(mm) } : {}) });
     from.push(pc);
   }
-  const hold = holdOf(kit, parts, from, rows), moves = movesOf(kit, parts, from), lay = p.make && p.make.spec ? get('solveRows')(get('pieceDesign')(p), 0.018) : null;
+  const hold = frame ? { kinds: {}, fix: [], holes: [], gaps: [] } : holdOf(kit, parts, from, rows), moves = frame ? [] : movesOf(kit, parts, from), lay = !frame && p.make && p.make.spec ? get('solveRows')(get('pieceDesign')(p), 0.018) : null;
   if (columns && lay) spreadColumns(parts, get('layCells')(lay));
   return { size: [p.w, p.d, p.h].map(mm), color: p.color || '#d9c7a4', trim: (p.trim && p.trim.color) || null, shapes, parts, hold, moves, rows: lay ? lay.rows.map(r => [mm(r.y0), mm(r.y1)]) : [] };
 }

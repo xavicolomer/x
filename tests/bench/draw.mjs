@@ -25,11 +25,12 @@ export function triangles(t, apart = 0) {
   });
 }
 const METAL = new Set(['runner', 'hinge', 'pull', 'latch', 'stay', 'bar', 'castor']);
-/* What's seen of a piece from one side, pixel by pixel: part (its number in t.parts, or -1), face (which side of a box, 0 for anything
-   round) and shade; and whole, how many pixels each part would take with nothing in front of it. yaw: degrees round from the front
-   (positive: from the right); pitch: degrees up; fill: how much of the picture the piece takes. */
-export function view(t, W, H, { apart = 0, yaw = 24, pitch = 12, fill = 0.82 } = {}) {
+/* A piece seen from one side: its triangles (tri), their corners on the picture before it's fitted (flat), and see, X and Y, which take any
+   point of the piece to the picture ([across, up, 1 / how far], then to pixels); back, right and up are the eye's own axes. Fitted to
+   fill the picture by its own size, or by another's (as: that one's camera), so two pieces can be drawn over each other. */
+export function camera(t, W, H, { apart = 0, yaw = 24, pitch = 12, fill = 0.82, as = null } = {}) {
   const tri = triangles(t, apart), r = Math.PI / 180;
+  if (as) return { ...as, tri, flat: tri.map(f => [as.see(f[0]), as.see(f[1]), as.see(f[2])]) };
   const back = [Math.sin(yaw * r) * Math.cos(pitch * r), Math.sin(pitch * r), Math.cos(yaw * r) * Math.cos(pitch * r)], right = unit(cross([0, 1, 0], back)), up = cross(back, right);
   const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
   for (const f of tri) for (let i = 0; i < 3; i++) f[i].forEach((v, k) => { if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; });
@@ -40,6 +41,13 @@ export function view(t, W, H, { apart = 0, yaw = 24, pitch = 12, fill = 0.82 } =
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
   for (const f of flat) for (const p of f) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
   const k = Math.min(W * fill / (x1 - x0), H * fill / (y1 - y0)), X = (p) => W / 2 + (p[0] - (x0 + x1) / 2) * k, Y = (p) => H / 2 - (p[1] - (y0 + y1) / 2) * k;
+  return { tri, flat, see, X, Y, back, right, up, eye: mid.map((v, i) => v + back[i] * far) };
+}
+/* What's seen of a piece from one side, pixel by pixel: part (its number in t.parts, or -1), face (which side of a box, 0 for anything
+   round), shade and deep (1 / how far); and whole, how many pixels each part would take with nothing in front of it. yaw: degrees round from the front
+   (positive: from the right); pitch: degrees up; fill: how much of the picture the piece takes. */
+export function view(t, W, H, how = {}) {
+  const { tri, flat, X, Y, back, right, up } = camera(t, W, H, how);
   const deep = new Float32Array(W * H), part = new Int16Array(W * H).fill(-1), face = new Uint8Array(W * H), shade = new Float32Array(W * H), whole = new Float32Array(t.parts.length);
   const light = unit([right[0] * -0.35 + back[0] * 0.75 + up[0] * 0.8, right[1] * -0.35 + back[1] * 0.75 + up[1] * 0.8, right[2] * -0.35 + back[2] * 0.75 + up[2] * 0.8]);
   tri.forEach((f, n) => {
@@ -61,7 +69,7 @@ export function view(t, W, H, { apart = 0, yaw = 24, pitch = 12, fill = 0.82 } =
       }
     }
   });
-  return { part, face, shade, whole };
+  return { part, face, shade, whole, deep };
 }
 /* The parts nobody can see from here: less than `least` of what each would show with nothing in front of it. What an exploded view is
    for is showing every part, so the bench counts these (hinges and runners are small and sit behind their boards: boards only). */
@@ -70,15 +78,15 @@ export function hiddenParts(t, { apart = 1, yaw = 32, pitch = 18, least = 0.08 }
   for (const p of v.part) if (p >= 0) seen[p]++;
   return t.parts.filter((p, i) => p.cut && seen[i] < least * v.whole[i]);
 }
-/* The picture, as a PNG (view's options, and its size and background). */
-export function drawPng(t, { width = 768, height = 768, bg = '#f2f2f0', ...how } = {}) {
-  const S = 2, W = width * S, H = height * S, { part, face, shade } = view(t, W, H, how);
+/* The picture, as a PNG (view's options, and its size and background). hung: on a wall, with the floor well below it. */
+export function drawPng(t, { width = 768, height = 768, bg = '#f2f2f0', hung = false, ...how } = {}) {
+  const S = 2, W = width * S, H = height * S, { part, face, shade } = view(t, W, H, hung ? { fill: 0.6, ...how } : how), floor = hung ? H * 0.9 : H, boards = [205, 196, 180];
   const body = rgb(t.color), trim = rgb(t.trim || t.color), paper = rgb(bg), ink = luma(body) < 0.3 ? [150, 148, 144] : [44, 42, 38];
-  const col = t.parts.map(p => (METAL.has(p.r) ? [168, 170, 170] : p.r === 'leg' || /^plinth/i.test(p.n) ? trim : body)), px = new Float32Array(W * H * 3);
+  const col = t.parts.map(p => (p.k ? rgb(p.k) : METAL.has(p.r) ? [168, 170, 170] : p.r === 'leg' || /^plinth/i.test(p.n) ? trim : body)), px = new Float32Array(W * H * 3);
   // ink where the next pixel right, down or left is another part, or another side of this one (no arrays in here: it runs for every pixel)
   const other = (i, j) => part[j] !== part[i] || (face[j] !== face[i] && face[i] !== 0);
   for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
-    const p = part[i], edge = (x + 1 < W && other(i, i + 1)) || (y + 1 < H && other(i, i + W)) || (x > 0 && other(i, i - 1)), c = edge ? ink : p < 0 ? paper : col[p], k = edge || p < 0 ? 1 : shade[i], o = 3 * i;
+    const p = part[i], edge = (x + 1 < W && other(i, i + 1)) || (y + 1 < H && other(i, i + W)) || (x > 0 && other(i, i - 1)), c = edge ? ink : p < 0 ? (y > floor ? boards : paper) : col[p], k = edge || p < 0 ? 1 : shade[i], o = 3 * i;
     px[o] = Math.min(255, c[0] * k); px[o + 1] = Math.min(255, c[1] * k); px[o + 2] = Math.min(255, c[2] * k);
   }
   const raw = Buffer.alloc(width * height * 3);
@@ -122,4 +130,16 @@ export function withGrid(file) {
   for (let y = 1; y < 10; y++) { number(2 * big, h - y * step - 2.5 * big, 10 * y); for (let x = 1; x * step < w - big; x++) red(left + x * step - big, h - y * step - big, 2 * big); }
   for (let x = 1; x * step < w - 5 * big; x++) number(left + x * step - (x < 10 ? 3.5 : 5.5) * big, h + 2 * big, 10 * x);
   return writePng(out, W, H);
+}
+/* Lines over a picture already drawn (a PNG), each { a, b } in its pixels: how the bench lays what came back over what was asked. */
+export function linesOver(png, lines, colour = [214, 40, 40], thick = 1.6) {
+  const { px, w, h } = readPng(png);
+  for (const { a, b } of lines) {
+    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])));
+    for (let i = 0; i <= n; i++) {
+      const x = a[0] + (b[0] - a[0]) * i / n, y = a[1] + (b[1] - a[1]) * i / n;
+      for (let v = Math.floor(y - thick); v <= y + thick; v++) for (let u = Math.floor(x - thick); u <= x + thick; u++) if (u >= 0 && v >= 0 && u < w && v < h && Math.hypot(u - x, v - y) <= thick) for (let k = 0; k < 3; k++) px[3 * (v * w + u) + k] = colour[k];
+    }
+  }
+  return writePng(px, w, h);
 }

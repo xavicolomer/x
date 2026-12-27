@@ -31,6 +31,7 @@ node tests/bench/bench.mjs run --try name --note "what it changes" # a correctio
 node tests/bench/bench.mjs run --again --note "the same again"    # three more answers to each, when it's too close to call
 node tests/bench/bench.mjs run --grid --note "dots to measure by"
 node tests/bench/bench.mjs run --only sketch,chest               # a quick look, not recorded
+node tests/bench/bench.mjs run --set pieces --times 4 --show     # the second set: metal frames, desks, wall pieces, and sketches
 node tests/bench/bench.mjs add --id desk --said "A desk, 120 cm wide, two drawers" --picture desk.jpg
 node tests/bench/bench.mjs verdicts rows.json                    # what was saved on the page: [{ id, data }]
 ```
@@ -50,6 +51,18 @@ The page is a private artifact on claude.ai, with a small database for the verdi
 14 of IKEA's pieces, and four of those with no size, are held out: scored and counted, but never named, left off the page and out of the summary of what went wrong, so the prompt isn't fitted to the pictures it's tested on.
 
 There are no photos in it, and only one sketch of a piece: IKEA's pieces are Kobo's own drawings, clean and on a plain ground. People will send photos and sketches, so the score says how well the model reads a clear picture, not theirs. `add` puts one in.
+
+## The second set: sketches, and the kinds the first one lacks
+
+`--set pieces` asks 72 more questions (the owner, 27 December 2026: "should we run more benchmarks? to see how close we are from the design? maybe we can use napkins design as well"). It has a record of its own, `ledger-pieces.jsonl`.
+
+- **18 pieces** (`pieces.mjs`): thirteen metal frames (posts, closed ends, crossed, leaning and splayed legs, diagonals, pipe, rectangular tube), two desks, a floating shelf, a wall cupboard and an open wardrobe. Each is asked three ways: in words; as Kobo's drawing with only its size in words; and as a sketch with "Make this" and nothing else.
+- **18 of IKEA's pieces** as sketches.
+- **The sketches** (`napkin.mjs`) are drawn from the right answer: a wobbly pen on paper, the sizes written by hand, handles as rings. The same piece always gives the same sketch. What a sketch can't show isn't counted, or the words say it (a plinth or the floor; fronts with no handles).
+- **How close** (`close.mjs`), beside right or wrong: the share of the piece's lines that are where they should be, how far off they are in cm, each side's error, and a leg's lean in degrees. `--show` lays each answer in red over its picture, in `private/show/`.
+- 21 of the 72 are held out, by piece, and no picture of theirs is kept.
+
+No person drew any of them. A real sketch has things these don't: lines rubbed out, odd angles, notes, a bad photo.
 
 ## When it's right, and when a change is kept
 
@@ -129,13 +142,33 @@ When a size is missing (the same day; 11 such pictures and everything else, thre
 - **Why not always.** Pieces whose words had all three sizes came out worse with it, their heights further off, and they've nothing to gain. Kobo reads the words for that itself (`sized` in design.mjs).
 - **Asked by hand.** "You choose the size": it takes a usual one and says so. "Twice as wide": it asks, since nobody said how wide it was. "As high as my desk, 75 cm": it asks for the other two. Two pictures, the piece and its gap: the gap's sizes. An answer with only the width: the rest stays Kobo's starting size, and it says so.
 
+What the picture shows, named first (27 December 2026; `nameShown` in infra/lambda/design.mjs, live since that evening):
+
+| The second set | Before | After, four times each |
+|---|---|---|
+| Metal, desks and wall pieces, from a picture | 0 of 72 | 90 of 144 |
+| Their lines in the right place | 61% | 90% |
+| The same pieces from words | 34 of 36 | 68 of 72 |
+| IKEA's pieces as sketches | 17 of 36 | 33 of 72 |
+| Held out, all kinds | 18 of 42 | 47 of 84 |
+| The first set (77 questions) | 99 of 154 | 201 of 308 |
+
+- **Why it missed them all.** The rules for metal, walls, desks and rails go only when the words speak of them, and "Make this" speaks of nothing. Sent every time, they had made it read plain cabinets worse.
+- **What it does.** One short question first, about the picture alone: what kind of piece is it, in a closed set of words. The rules for that kind go with the real question; a metal frame is measured by its boards, not by rows (`LOOK_FRAME`). A plain cabinet is named as nothing and asked word for word as before.
+- **Two faults on the way.** It took the empty gap in a sketch for the bookcase the words asked for (so: answer from the picture alone), and a bookcase with drawers for a metal rack (a frame has no drawers, so the code drops that name). After both, 0 of 126 plain ones were taken for something else.
+- **Traded.** The first wording read round pipe right in Kobo's own drawing, and the final one reads it as square, the usual tube; in exchange the crossed legs are no longer called pipe. The last line of `ledger-pieces.jsonl` was set to Keep by hand for that: against the app as it was nothing got worse, against that first try two pieces did.
+- **What didn't help.** A longer description of a frame's sides and legs; no numbers to copy in `LOOK_FIRST`'s example.
+- **What it costs.** About 1.5 seconds more on a new piece with a picture (20 calls: 2.4 at most), and well under a tenth of a cent. After 3 seconds it's given up and the piece is drawn as before.
+- **Still wrong.** Sketches of plain cabinets: heights, handles, and three doors read as two. On frames: a low table's splayed legs, a bench on closed ends read as four posts, a clothes rack's rail in a sketch.
+- **A fault of the bench's own.** Kobo adds a knob by itself since that day, and the bench marked it wrong where the right answer had none: 22 of the first set's 77 questions could not be got right. The runs before 19:57 UTC that day understate it.
+
 Not in the bench yet: "two doors" sometimes gives four, and a picture of a table comes back as a box on legs, without a word that Kobo can't make tables.
 
 In the bench itself: until the first run it drew every handle with no size (10 of IKEA's 50 pieces), so the model was marked down for handles nobody could see. That run is Not counted, and a test now holds each picture to its right answer.
 
 ## Not covered
 
-Tables, chairs, beds, sofas and sliding doors: the design language has no words for them. IKEA's catalogue has 229 products; the language fits 89 of them, and 98 more are tables, beds, sofas and chairs.
+Chairs, beds, sofas, tables that aren't on metal, and sliding doors: the design language has no words for them. IKEA's catalogue has 229 products; the language fits 89 of them, and 98 more are tables, beds, sofas and chairs.
 
 ## What's private, and what a run costs
 

@@ -5,8 +5,13 @@ const BASES = { legs: 'on legs', plinth: 'on a plinth', castors: 'on castors', n
 const PULLS = { knob: 'knobs', handle: 'handles', none: 'no knobs or handles' };
 
 /* The front as rectangles, from 0 to 1 across and up: every drawer, every door's leaf, every open space and closed front, and the base.
-   body: without the base, when nobody said what it stands on. */
+   body: without the base, when nobody said what it stands on. A metal frame's is the open space over each of its boards, from side to side
+   (lib.frame gives its boards' heights and its legs' lean). */
 export function frontOf(design, lib, { body = false, t = 0.018 } = {}) {
+  if (design.frame) {
+    const { boards, top } = lib.frame(design), h = design.size.h, at = [...boards].sort((a, b) => a - b);
+    return at.map((y, i) => ({ kind: 'open', x0: 0, x1: 1, y0: y / h, y1: (i < at.length - 1 ? at[i + 1] - t : top) / h })).concat(at.length && at[0] > t ? [{ kind: 'open', x0: 0, x1: 1, y0: 0, y1: (at[0] - t) / h }] : at.length ? [] : [{ kind: 'open', x0: 0, x1: 1, y0: 0, y1: 1 }]).filter(r => r.y1 - r.y0 > 0.001);
+  }
   const lay = lib.solveRows(design, t), { w, h } = design.size, y0 = body ? lay.baseH : 0, out = [];
   const add = (kind, r) => out.push({ kind, x0: r.x0 / w + 0.5, x1: r.x1 / w + 0.5, y0: (r.y0 - y0) / (h - y0), y1: (r.y1 - y0) / (h - y0) });
   if (!body && lay.baseH > 0) add('base', { x0: -w / 2, x1: w / 2, y0: 0, y1: lay.baseH });
@@ -29,16 +34,39 @@ export function frontMatch(got, want) {
   return { share: all ? pair.reduce((n, x) => n + x.v * area(want[x.i]), 0) / all : 0, pair };
 }
 /* A design against the right one. skip: what the right one doesn't say ('base', 'pull', 'runners'), so it isn't scored. Gives front (0 to
-   1), facts (each { what, ok }), diffs (what's different, in words a person can act on) and right (rightEnough). */
-export function score(got, want, lib, { skip = ['runners'] } = {}) {
+   1), facts (each { what, ok }), diffs (what's different, in words a person can act on) and right (rightEnough). whole: the facts the older pieces were never scored on too (pieces.mjs): a metal frame's (skip its 'tube' or its
+   'type' when nobody could tell), a rail, a knee space, and how high it hangs (skip 'up'). */
+const LEGS = { straight: 'straight legs', splay: 'legs that lean in', lean: 'front legs that lean back', x: 'crossed legs' }, TYPES = { posts: 'four posts', ends: 'a closed frame at each end' };
+function frameFacts(got, want, skip, lib, fact) {
+  const g = got.frame, w = want.frame;
+  fact('frame', !!g === !!w, g ? 'Drawn as a metal frame, should be a cabinet' : 'Drawn as a cabinet, should be on a metal frame');
+  if (!g || !w) return;
+  fact('legs', g.legs === w.legs, `${capital(LEGS[g.legs])}, should have ${LEGS[w.legs]}`);
+  if (!skip.includes('type')) fact('type', g.type === w.type, `Stands on ${TYPES[g.type]}, should be ${TYPES[w.type]}`);
+  if (!skip.includes('tube')) fact('tube', g.tube === w.tube && (!w.size || g.size === w.size), `${capital(g.tube)} tube${g.size ? ` of ${g.size} mm` : ''}, should be ${w.tube}${w.size ? ` of ${w.size} mm` : ''}`);
+  fact('boards', g.boards === w.boards, `${g.boards} ${g.boards === 1 ? 'board' : 'boards'}, should be ${w.boards}`);
+  fact('top', g.top === w.top, g.top === 'open' ? 'Open on top, should have a board' : 'A board on top, should be open');
+  fact('rail', g.rail === w.rail, g.rail ? 'A hanging rail nobody asked for' : 'No hanging rail');
+  fact('brace', (g.brace === 'cross') === (w.brace === 'cross'), g.brace === 'cross' ? 'Diagonals nobody asked for' : 'No diagonals at the back');
+  if (w.angle && g.legs === w.legs) { const a = lib.frame(got).lean, b = lib.frame(want).lean; fact('angle', Math.abs(a - b) <= 2, `Legs at ${a}°, should be ${b}°`); }
+}
+export function score(got, want, lib, { skip = ['runners'], whole = false } = {}) {
   const body = skip.includes('base'), A = frontOf(want, lib, { body }), B = frontOf(got, lib, { body }), { share, pair } = frontMatch(B, A);
   const facts = [], diffs = [], fact = (what, ok, say) => { facts.push({ what, ok }); if (!ok) diffs.push(say); };
   for (const k of ['w', 'd', 'h']) { const off = Math.abs(got.size[k] - want.size[k]); fact('size', off <= 0.006, `${{ w: 'Width', d: 'Depth', h: 'Height' }[k]} ${cm(got.size[k])}, should be ${cm(want.size[k])}`); }
   const count = (f, kind) => f.filter(r => r.kind === kind).length, many = (n, kind) => (n ? `${n} ${KINDS[kind][n === 1 ? 0 : 1]}` : `no ${KINDS[kind][1]}`);
-  for (const kind of Object.keys(KINDS)) { const g = count(B, kind), w = count(A, kind); fact(kind, g === w, `${capital(many(g, kind))}, should be ${w ? w : 'none'}`); }
-  if (!body) fact('base', got.base.type === want.base.type, `Stands ${BASES[got.base.type]}, should stand ${BASES[want.base.type]}`);
-  if (!skip.includes('pull')) fact('pull', got.pull === want.pull, `${capital(PULLS[got.pull])}, should have ${PULLS[want.pull]}`);
-  if (!skip.includes('runners')) fact('runners', got.runners === want.runners, `Runners ${got.runners}, should be ${want.runners}`);
+  const framed = got.frame || want.frame;
+  if (whole || framed) frameFacts(got, want, skip, lib, fact);
+  if (whole && !framed) {
+    const has = (d, k) => d.rows.flatMap(r => r.cells || [r]).filter(c => c[k]).length;
+    for (const [k, say] of [['rail', 'hanging rail'], ['knee', 'knee space']]) fact(k, has(got, k) === has(want, k), has(got, k) > has(want, k) ? `A ${say} nobody asked for` : `No ${say}`);
+    if (want.base.type === 'wall' && got.base.type === 'wall' && !skip.includes('up')) fact('up', Math.abs(got.base.h - want.base.h) <= 0.02, `Hangs ${cm(got.base.h)} up, should be ${cm(want.base.h)}`);
+  }
+  // (a frame's spaces are its boards, counted above)
+  for (const kind of framed && !(got.frame && want.frame) ? [] : Object.keys(KINDS).filter(k => !framed || k !== 'open')) { const g = count(B, kind), w = count(A, kind); fact(kind, g === w, `${capital(many(g, kind))}, should be ${w ? w : 'none'}`); }
+  if (!body && !framed) fact('base', got.base.type === want.base.type, `Stands ${BASES[got.base.type]}, should stand ${BASES[want.base.type]}`);
+  if (!skip.includes('pull') && !framed) fact('pull', got.pull === want.pull, `${capital(PULLS[got.pull])}, should have ${PULLS[want.pull]}`);
+  if (!skip.includes('runners') && !framed) fact('runners', got.runners === want.runners, `Runners ${got.runners}, should be ${want.runners}`);
   // heights that are out, once the counts are right: against the height of what's scored, one line for each kind and height
   if (facts.every(f => f.ok || !KINDS[f.what])) {
     // without a base to compare, both are measured on the body that was drawn: legs nobody asked about don't make a drawer too short

@@ -230,7 +230,7 @@ const THREE = new RegExp(NUM + BY + NUM + BY + '\\d', 'i'), EACH = ['wide|width|
 /* Whether the words give width, depth and height: three numbers joined ("80 × 45 × 90 cm", "80 por 45 por 90"), or a number by each one's
    own word ("30 inches wide, 18 deep and 40 tall", "ancho 80, fondo 45, alto 90"). */
 export const sized = (text) => THREE.test(text) || EACH.every(re => re.test(text));
-const LOOK_SIZES = LOOK_FIRST.replace("\n  },\n  \"patch\": ...\n}\n", () => `
+const withSizes = (look) => look.replace("\n  },\n  \"patch\": ...\n}\n", () => `
   },
   "sizes": {"w": metres or null, "d": metres or null, "h": metres or null},   (how big to make the piece: what the words say, else what's written on the picture, on the piece or on the place it goes in. When both say, the words win, with no question. When the words leave it to you ("you choose", "any size"), the size that kind of piece usually is, and say so in your assumptions. Else null: never a size you judge by eye, and never the starting design's, or one worked out from it ("twice as wide"): that's only Kobo's placeholder)
   "patch": ...
@@ -342,22 +342,82 @@ Never say in assumptions or unsupported how the bars run, which connectors it ha
 Other shapes of leg (hairpin, trestle, a single column, curved): add the nearest of the two kinds all the same (a table or a bench on hairpin legs: "ends"), and say in unsupported which shape can't be made.
 No "frame" when the metal is only the handles, the knobs or the short legs of a cabinet; and none when they want drawers or doors in it: write the rows of the cabinet they need and say in unsupported that a metal frame can't have drawers or doors yet.`;
 
+/* WHAT A PICTURE SHOWS, named before anything is drawn (the bench's pieces.mjs, 27 December 2026: the same 18 pieces came out right 34 times
+   in 36 from words and 0 in 72 from a picture). The rules for metal, walls, desks and rails are sent only when the words speak of them,
+   and "make this" speaks of nothing; sent every time, they made it read plain cabinets worse. So a short question of its own asks what
+   kind of piece the picture shows, in a closed set of words, and the rules for that kind go with the real one (named in designPrompt). A plain
+   cabinet is named as one, and is then asked for word for word as before. */
+const NAME_FIRST = `You look at a picture for Kobo, which makes furniture from boards and from metal tube. Say what kind of piece it shows. A photo, a drawing or a sketch on a napkin: read all of them the same way. Answer from the picture alone: the person's words may ask for something that isn't in it (a bookcase for the empty gap it shows). Answer with JSON only:
+{
+  "shows": "piece" | "place" | "example",   (piece: the one they want made; place: an empty gap, a room or a wall, whatever the words ask to put there; example: something the words only want to match or take one thing from)
+  "fronts": true when you see a drawer or a door on it,
+  "frame": "none" | "posts" | "ends",   (does it stand on a frame of thin bars you can see through, with nothing solid at its sides? "posts": four upright posts with boards between them: shelves, a rack, a small table with a shelf. "ends": a table, a desk or a bench whose legs are joined by a bar along the floor at each end, or cross. "none": its sides are boards, solid from front to back, or it's a box on short legs)
+  "legs": "straight" | "splay" | "lean" | "x",   (of that frame, seen from the side: straight up; both lean in as they rise, an A; only the front ones lean back, a ladder; crossed, an X)
+  "boards": how many boards that frame holds, the top one included when there is one; bars along the floor aren't a board,
+  "open_top": true when that frame has only bars at its top and no board, as a clothes rack has,
+  "diagonals": true when bars cross its back from corner to corner,
+  "round": true only when it's plainly round pipe, with thicker round fittings where the pipes meet; square tube is the usual, so when you can't tell, leave it out,
+  "hangs": true when it hangs on a wall, with free space under it and the floor further down; or when all it is is one thin shelf, a few centimetres high, with nothing under it,
+  "knees": true for a desk of boards: an open space down to the floor to sit at, with no board under it, beside drawers or a door,
+  "clothes_rail": true when a bar runs across inside it just under its top or a shelf, to hang clothes on
+}
+Leave out whatever is false, and everything about the frame when "frame" is "none".`;
+export const namePrompt = ({ text, images = [] }) => [{ role: 'system', content: NAME_FIRST },
+  { role: 'user', content: [{ type: 'text', text: `WHAT THE PERSON WROTE:\n${clip(text, 600)}` }, ...images.map(url => ({ type: 'image_url', image_url: { url } }))] }];
+/* The name it gave, only as far as it's one of those words; null for a plain cabinet, a place or an example, and for no answer at all. */
+export function readNamed(answer) {
+  let o; try { const s = String(answer || ''); o = JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1)); } catch { return null; }
+  if (!o || typeof o !== 'object' || o.shows !== 'piece') return null;
+  const frame = o.fronts !== true && ['posts', 'ends'].includes(o.frame) ? o.frame : null,          // a frame has no drawers or doors (frameWrong)
+    n = Math.round(Number(o.boards)), yes = (k) => o[k] === true;
+  const named = frame ? { frame, legs: ['splay', 'lean', 'x'].includes(o.legs) ? o.legs : 'straight', ...(n >= 0 && n <= 7 ? { boards: n } : {}), ...Object.fromEntries(['open_top', 'diagonals', 'round', 'clothes_rail'].filter(yes).map(k => [k, true])) }
+    : Object.fromEntries(['hangs', 'knees', 'clothes_rail'].filter(yes).map(k => [k, true]));
+  return Object.keys(named).length ? named : null;
+}
+/* The step itself, for a new piece with a picture: what it was named, null for a plain cabinet, and what it took. It has NAME_MS, as the
+   drawing still has to come inside the API's 29 seconds; one that's late, fails or can't be read names nothing, and the piece is drawn as
+   it was before there was a step. named: what the first round was told, sent back with the rounds after it (the app's, so cleaned again). */
+export const NAME_MS = 3000;
+export async function nameShown(llm, { text, images = [], mode, named }) {
+  if (mode !== 'new') return { named: null };
+  if (named !== undefined) return { named: named && typeof named === 'object' && !Array.isArray(named) ? readNamed(JSON.stringify({ ...named, shows: 'piece' })) : null };
+  if (!images.length) return { named: null };
+  try { const out = await llm(namePrompt({ text, images }), { timeoutMs: NAME_MS, naming: true }); return { named: readNamed(out && out.text), tokens: out && out.tokens }; } catch { return { named: null }; }
+}
+const NAMED_LEGS = { straight: 'straight legs', splay: 'legs that lean in as they rise, front and back', lean: 'front legs that lean back, a ladder', x: 'crossed legs' };
+/* What was named, as a line for the real question. */
+const namedSaid = (n) => (n.frame ? `a piece on a metal frame, ${n.frame === 'ends' ? 'a closed leg frame at each end' : 'four posts'}, ${NAMED_LEGS[n.legs]}${n.boards === undefined ? '' : `, ${n.boards} ${n.boards === 1 ? 'board' : 'boards'} in all`}${n.open_top ? ', open on top with no board there ("top": "open", and "rail": true when clothes would hang on it)' : ''}${n.diagonals ? ', diagonals across the back' : ''}${n.round ? ', round tube' : ''}${n.clothes_rail ? ', a hanging rail' : ''}`
+  : [n.knees && 'a desk with room for your knees', n.hangs && 'a piece that hangs on the wall', n.clothes_rail && 'a hanging rail inside it'].filter(Boolean).join(', ')) + '. That was a first look: when you see it otherwise, go by what you see.';
+/* What's measured in a picture of a metal frame, in place of LOOK_FIRST's rows and fronts, which it has none of. */
+const LOOK_FRAME = `LOOK FIRST. The picture shows a piece on a metal frame. Before you write the patch, measure it there. Start your JSON with that, as "look":
+{
+  "look": {
+    "shows": "piece",
+    "legs": "straight" | "splay" | "lean" | "x",
+    "lines": [the top of the top board (or of the top bar, when there's no board on top), the top of each board under it, from the top down, the floor]   (how far down the picture each one is, in thousandths: 0 is the picture's top edge and 1000 its bottom edge; all read down the same upright, the nearest to you)
+  },
+  "patch": ...
+}
+Then its patch makes the design say exactly what you read, with the changes the words ask for: "/frame", as A METAL FRAME says, and "/size", all three. "boards" counts every board. Give "heights" when the boards under the top aren't evenly spaced: each one's height is size.h times how far its line is above the floor's, divided by how far the first line is.
+An "angle" written on the picture by a leg is "angle". A colour is "tone": in a photo or a coloured drawing, the one you see; in a sketch, leave it out.`;
+
 /* The messages for one round: the rules, the boards and runners to choose from, the design now, the request, the answers to the
    questions the model asked first, and the errors of the last round if any. boards: at most 40 { ref, name, material, thick_mm, for }.
    answers: at most 3 { ask, answer } (the API has checked them). images: the person's pictures as data URLs (the API has checked
    them), sent as OpenAI-style image parts after the words; with the first round of a Send and of its answer, and for a new piece with
-   LOOK_FIRST, or LOOK_SIZES when nobody has given its size. */
-export function designPrompt({ text, spec, boards = [], errors = [], mode = 'change', images = [], answers = [], fit = {}, space = null, brief = '', columns: asked = false }) {
+   LOOK_FIRST, or LOOK_SIZES when nobody has given its size. named: what the picture shows (readNamed), which brings its kind's rules. */
+export function designPrompt({ text, spec, boards = [], errors = [], mode = 'change', images = [], answers = [], fit = {}, space = null, brief = '', columns: asked = false, named = null }) {
+  const is = named || {};
   // a check that says to split a row into columns (a rail too long to buy) brings the columns' rules with it
-  const columns = asked || errors.some(e => /into columns/.test(typeof e === 'string' ? e : (e && e.msg) || ''));
+  const columns = asked || is.knees || errors.some(e => /into columns/.test(typeof e === 'string' ? e : (e && e.msg) || ''));
   const list = boards.slice(0, 40).map(b => `- ${clip(b.ref, 140)}: ${clip(b.name, 80)} (${clip(b.material, 20)}, ${Number(b.thick_mm) || '?'} mm, for the ${b.for === 'back' ? 'back' : 'box'})`);
   const runners = RUNNER_KEYS.map(k => `- ${k}: ${RUNNER_WORDS[k]}`), hinges = HINGE_KEYS.map(k => `- ${k}: ${HINGE_WORDS[k]}`), numbers = fitText(readFit(fit));
-  const wall = (spec && spec.base && spec.base.type === 'wall') || WALL_SAID.test([text, brief, ...answers.map(a => a.answer)].join(' '));
+  const wall = is.hangs || (spec && spec.base && spec.base.type === 'wall') || WALL_SAID.test([text, brief, ...answers.map(a => a.answer)].join(' '));
   const system = `${RULES}\n\nRUNNERS\n${runners.join('\n')}\n\nHINGES\n${hinges.join('\n')}\n\nHARDWARE (what Kobo buys; it picks the part, you choose only the kind)\n${HARDWARE_TEXT}`
     + `\n\nTYPICAL SIZES (width × depth × height, from what IKEA España sells)\n${TYPICAL_TEXT}`
     + `\n\nBOARDS\n${list.join('\n') || '- (only Kobo’s defaults: leave board.main and board.back null)'}`
-    + (wall ? `\n\n${WALL_TEXT}` : '') + (columns ? `\n\n${COLUMN_TEXT}` : '') + (RAIL_SAID.test([text, brief, ...answers.map(a => a.answer)].join(' ')) || (spec && JSON.stringify(spec).includes('"rail":true')) ? `\n\n${RAIL_TEXT}` : '') + (FIXED_SAID.test([text, brief, ...answers.map(a => a.answer)].join(' ')) || (spec && Array.isArray(spec.fixed) && spec.fixed.length) ? `\n\n${FIXED_TEXT}` : '') + [[DESK_SAID, DESK_TEXT, spec && JSON.stringify(spec).includes('"knee":true')], [SEAT_SAID, SEAT_TEXT, spec && JSON.stringify(spec).includes('"seat":true')], [NARROW_SAID, NARROW_TEXT], [HALF_SAID, HALF_TEXT]].map(([re, say, has]) => (has || re.test([text, brief, ...answers.map(a => a.answer)].join(' ')) ? `\n\n${say}` : '')).join('') + (COLOUR_SAID.test([text, brief, ...answers.map(a => a.answer)].join(' ')) ? `\n\n${COLOUR_TEXT}` : '')
-    + ((spec && spec.frame) || FRAME_SAID.test([text, brief, ...answers.map(a => a.answer)].join(' ')) ? `\n\n${FRAME_TEXT}` : '');
+    + (wall ? `\n\n${WALL_TEXT}` : '') + (columns ? `\n\n${COLUMN_TEXT}` : '') + (is.clothes_rail || RAIL_SAID.test([text, brief, ...answers.map(a => a.answer)].join(' ')) || (spec && JSON.stringify(spec).includes('"rail":true')) ? `\n\n${RAIL_TEXT}` : '') + (FIXED_SAID.test([text, brief, ...answers.map(a => a.answer)].join(' ')) || (spec && Array.isArray(spec.fixed) && spec.fixed.length) ? `\n\n${FIXED_TEXT}` : '') + [[DESK_SAID, DESK_TEXT, is.knees || (spec && JSON.stringify(spec).includes('"knee":true'))], [SEAT_SAID, SEAT_TEXT, spec && JSON.stringify(spec).includes('"seat":true')], [NARROW_SAID, NARROW_TEXT], [HALF_SAID, HALF_TEXT]].map(([re, say, has]) => (has || re.test([text, brief, ...answers.map(a => a.answer)].join(' ')) ? `\n\n${say}` : '')).join('') + (COLOUR_SAID.test([text, brief, ...answers.map(a => a.answer)].join(' ')) ? `\n\n${COLOUR_TEXT}` : '')
+    + (is.frame || (spec && spec.frame) || FRAME_SAID.test([text, brief, ...answers.map(a => a.answer)].join(' ')) ? `\n\n${FRAME_TEXT}` : '');
   const user = [`${mode === 'new' ? 'A NEW PIECE, starting from this design' : 'THE DESIGN NOW'}:`, JSON.stringify(spec),
     // a new piece's design is Kobo's placeholder until the model's first patch: its numbers go with the fix rounds only
     ...(numbers && (mode !== 'new' || errors.length) ? ['', "KOBO'S NUMBERS for it:", numbers] : []),
@@ -368,11 +428,12 @@ export function designPrompt({ text, spec, boards = [], errors = [], mode = 'cha
     // from Ask Kobo: what its chat says to make, after asking what it needed, so this draws at once
     ...(brief ? ['', `FROM KOBO'S CHAT, what to make: ${clip(brief, 160)}. The chat has asked what it needed: draw it now, never ask first, and say in assumptions what you chose.`] : []),
     ...(images.length ? ['', `PICTURES: ${images.length}, after these words.`] : []),
+    ...(named ? ['', `THE PICTURE SHOWS ${namedSaid(named)}`] : []),
     ...(answers.length ? ['', 'ANSWERS to the questions you asked first:', ...answers.slice(0, 3).map(a => `- ${clip(a.ask, 200)} → ${clip(a.answer, 120)}`)] : []),
     ...(errors.length ? ['', 'ERRORS from Kobo’s checks of your last change:', ...errors.slice(0, 2).map(e => `- ${clip(e, 300)}`)] : [])].join('\n');
-  const look = answers.length || space || brief || sized(text) ? LOOK_FIRST : LOOK_SIZES;
+  const all = answers.length || space || brief || sized(text), first = is.frame ? LOOK_FRAME : is.hangs ? LOOK_FIRST.replace('"floor",   (floor:', '"floor" | "wall",   (wall: it hangs, with nothing under it; floor:').replace('{"type": "none", "h": 0} for floor;', '{"type": "none", "h": 0} for floor, and for wall {"type": "wall", "h": how high its underside is, from the floor}: only a height written on the picture, else as ON THE WALL says;') : LOOK_FIRST, look = all ? first : withSizes(first);
   return [{ role: 'system', content: system },
-    { role: 'user', content: images.length ? [{ type: 'text', text: mode === 'new' ? `${user}\n\n${look}${columns ? `\n\n${COLUMN_LOOK}` : ''}` : user }, ...images.map(url => ({ type: 'image_url', image_url: { url } }))] : look === LOOK_SIZES && mode === 'new' && !errors.length ? `${user}\n\n${WORDS_SIZES}` : user }];
+    { role: 'user', content: images.length ? [{ type: 'text', text: mode === 'new' ? `${user}\n\n${look}${columns ? `\n\n${COLUMN_LOOK}` : ''}` : user }, ...images.map(url => ({ type: 'image_url', image_url: { url } }))] : !all && mode === 'new' && !errors.length ? `${user}\n\n${WORDS_SIZES}` : user }];
 }
 
 const FINISH_IS = ['paint', 'wood', 'oil', 'varnish', 'none'];
@@ -412,7 +473,7 @@ export function readDesign(answer) {
    Kobo's ASK_TOKENS), never less. */
 export function chatLlm({ base = 'https://api.deepseek.com', key, model, timeoutMs = 25000, thinkingOff = true, maxTokens = 1200 }) {
   return async (messages, opts = {}) => {
-    const ctl = new AbortController(), timer = timeoutMs ? setTimeout(() => ctl.abort(), timeoutMs) : null;
+    const ms = opts.timeoutMs || timeoutMs, ctl = new AbortController(), timer = ms ? setTimeout(() => ctl.abort(), ms) : null;
     try {
       const r = await fetch(`${base.replace(/\/$/, '')}/chat/completions`, { method: 'POST', signal: ctl.signal,
         headers: { 'content-type': 'application/json', authorization: `Bearer ${await (typeof key === 'function' ? key() : key)}` },

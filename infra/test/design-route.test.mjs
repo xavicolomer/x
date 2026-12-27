@@ -9,7 +9,7 @@ import { FakeDb } from '../dev/fake-db.mjs';
    messages it was sent in h.sent. */
 const setup = (answer = () => ({ text: '{"patch":[]}', model: 'fake' }), opts = {}) => {
   const clock = { t: Date.UTC(2026, 11, 3, 10) }, sent = [];
-  const llm = 'llm' in opts ? opts.llm : async (messages) => { sent.push(messages); return answer(messages); };
+  const llm = 'llm' in opts ? opts.llm : async (messages, o) => { if (o && o.naming) return { text: '{}' }; sent.push(messages); return answer(messages); };        // the look at a picture first: shown.test.mjs
   const db = new FakeDb(), h = makeHandler({ db, table: 't', now: () => ++clock.t, llm, presign: async () => ({}) });
   return Object.assign(h, { clock, sent, db });
 };

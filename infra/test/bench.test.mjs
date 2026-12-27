@@ -201,7 +201,7 @@ test('a run asks each case, scores it and is set against the last one kept', asy
   const dir = folder(t), ledger = join(dir, 'ledger.jsonl'), cs = all.filter(c => ['sketch', 'chest', 'nightstand', 'ikea-10234942'].includes(c.id)), go = (rate, o = {}) => run({ llm: fakeLlm(cs, rate, dir, o.grid), cs, times: 2, dir, ledger, say: quiet, ...o });
   const good = await go(0); assert.deepEqual([good.right, good.asked, good.verdict.verdict], [8, 8, 'keep']);
   const bad = await go(1, { tries: ['twice'] }); assert.deepEqual([bad.right, bad.asked, bad.fresh, bad.verdict.verdict], [4, 8, 4, 'back'], 'the two with no picture are asked the same, so they keep their answers');
-  const seen = [], one = fakeLlm(cs, 0, dir, true), grid = await go(0, { grid: true, llm: (m, o) => { seen.push(o.body); return one(m, { body: { ...o.body, text: o.body.text.replace(`. ${GRID_SAID}`, '') } }); } });
+  const seen = [], one = fakeLlm(cs, 0, dir, true), grid = await go(0, { grid: true, llm: (m, o) => { if (o.naming) return one(m, o); seen.push(o.body); return one(m, { body: { ...o.body, text: o.body.text.replace(`. ${GRID_SAID}`, '') } }); } });
   assert.deepEqual([grid.right, grid.verdict.verdict], [8, 'unsure'], 'no better than the last one kept, the first'); assert.ok(seen.filter(b => !b.errors.length).every(b => b.text.endsWith(GRID_SAID) === !!(b.images || []).length), 'only a picture gets the grid, and the line about it');
   // the same thing asked again is more of its answers, not a change: with the ones it had, it's what the next is set against
   assert.equal((await go(0)).fresh, 0, 'it has its answers'); const again = await go(0, { again: true }); assert.deepEqual([again.right, again.asked, again.fresh, again.verdict.verdict], [16, 16, 8, 'again']);
