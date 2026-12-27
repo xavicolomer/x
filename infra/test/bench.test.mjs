@@ -176,7 +176,7 @@ test('a run asks each case, scores it and is set against the last one kept', asy
   const good = await go(0); assert.deepEqual([good.right, good.asked, good.verdict.verdict], [8, 8, 'keep']);
   const bad = await go(1, { tries: ['twice'] }); assert.deepEqual([bad.right, bad.asked, bad.fresh, bad.verdict.verdict], [4, 8, 4, 'back'], 'the two with no picture are asked the same, so they keep their answers');
   const seen = [], one = fakeLlm(cs, 0, dir, true), grid = await go(0, { grid: true, llm: (m, o) => { seen.push(o.body); return one(m, { body: { ...o.body, text: o.body.text.replace(`. ${GRID_SAID}`, '') } }); } });
-  assert.deepEqual([grid.right, grid.verdict.verdict], [8, 'unsure'], 'no better than the last one kept, the first'); assert.ok(seen.every(b => b.text.endsWith(GRID_SAID) === !!(b.images || []).length), 'only a picture gets the grid, and the line about it');
+  assert.deepEqual([grid.right, grid.verdict.verdict], [8, 'unsure'], 'no better than the last one kept, the first'); assert.ok(seen.filter(b => !b.errors.length).every(b => b.text.endsWith(GRID_SAID) === !!(b.images || []).length), 'only a picture gets the grid, and the line about it');
   // the same thing asked again is more of its answers, not a change: with the ones it had, it's what the next is set against
   assert.equal((await go(0)).fresh, 0, 'it has its answers'); const again = await go(0, { again: true }); assert.deepEqual([again.right, again.asked, again.fresh, again.verdict.verdict], [16, 16, 8, 'again']);
   const lines = readFileSync(ledger, 'utf8').trim().split('\n').map(l => JSON.parse(l)); assert.deepEqual(lines.map(l => l.verdict), ['keep', 'back', 'unsure', 'again']); assert.equal(lines[0].code, lines[3].code);
@@ -185,7 +185,7 @@ test('a run asks each case, scores it and is set against the last one kept', asy
 });
 test('a question is asked only in words it hasn’t been asked in, and its answers count wherever those are used', async (t) => {
   const dir = folder(t), ledger = join(dir, 'ledger.jsonl'), old = all.filter(c => ['sketch', 'chest'].includes(c.id)), cs = [...old, ...all.filter(c => ['chest-front', 'gap-plain', 'gap-written', 'ikea-80242627-size'].includes(c.id))], said = [], lines = () => readFileSync(ledger, 'utf8').trim().split('\n').map(l => JSON.parse(l));
-  const good = fakeLlm(cs, 0, dir), never = (m, o) => good(m, { body: { ...o.body, answers: [{}] } }), nobody = () => assert.fail('asked again'), go = (o) => run({ cs, times: 2, dir, ledger, say: (s) => said.push(s), ...o });      // never: draws at once, as DeepSeek does with a picture
+  const good = fakeLlm([...cs, all.find(c => c.id === 'nightstand')], 0, dir), never = (m, o) => good(m, { body: { ...o.body, answers: [{}] } }), nobody = () => assert.fail('asked again'), go = (o) => run({ cs, times: 2, dir, ledger, say: (s) => said.push(s), ...o });      // never: draws at once, as DeepSeek does with a picture
   assert.equal((await go({ llm: never, cs: old })).verdict.verdict, 'keep');
   // new questions: they alone are asked, and count with the answers the kept prompt has
   const more = await go({ llm: never }); assert.deepEqual([more.right, more.asked, more.fresh, more.why, more.verdict.verdict], [6, 12, 8, { asking: 6 }, 'again']);

@@ -750,6 +750,186 @@ function drawersNeed(s, { t, tb }) {
 /* The boards and runners the model may choose from: the catalogue's, by ref, as few words as tell them apart. */
 const designBoards = () => [...boardList('main'), ...boardList('back')].slice(0, 40)
   .map(b => ({ ref: b.ref, name: b.name, material: b.board.material, thick_mm: Math.round(b.board.thick * 1000), for: b.board.thick < 0.008 ? 'back' : 'main' }));
+/* ---------- Held to what was asked, in Kobo's code (the owner, 26 December 2026: "The five small fixes") ----------
+   Fourteen real pieces described to Kobo came back with its starting chest as the answer, rows that didn't add up, suggestions that
+   didn't fit, and notes about drawers that weren't there. The model reads the words; what follows doesn't depend on it. */
+/* The lengths in someone's words, in metres: near(v) says whether v is one of them. A number with no unit may be any of them. */
+function saidLengths(words) {
+  const got = [], IN = 0.0254, units = { mm: [0.001], cm: [0.01], m: [1], in: [IN], ft: [12 * IN], '': [0.01, 0.001, 1, IN, 12 * IN] };
+  for (const m of String(words || '').matchAll(/(\d+(?:[.,]\d+)?)(?:\s*(mm|cm|m|in|inch(?:es)?|ft|feet|["”″]|['’′])(?![\p{L}\d]))?/giu)) {
+    const u = (m[2] || '').toLowerCase(), key = /^(in|["”″])/.test(u) ? 'in' : /^(f|['’′])/.test(u) ? 'ft' : u;
+    for (const k of units[key]) got.push(Number(m[1].replace(',', '.')) * k);
+  }
+  return (v, e = 0.006) => got.some(x => Math.abs(x - v) <= e);
+}
+/* The least a row can be: what designChecks refuses below (a drawer's 9 cm and its runners' rail, a door's two hinges, a flap's stays,
+   ten centimetres between shelves). */
+function rowLeast(s, r, ctx) {
+  if (r.fill === 'drawer') { const run = hwRunner(s, ctx.t, ctx.tb); return Math.max(0.09, run.railH && !RUNNERS[run.key].under ? run.railH + 0.04 : 0); }
+  if (r.fill === 'door') return Math.max((r.opens === 'down' ? hwFlap().minH : 0.2) + 0.006, r.shelves ? (r.shelves + 1) * 0.1 + r.shelves * ctx.t + 0.006 : 0);
+  return r.fill === 'open' ? 0.1 : 0.03;
+}
+/* A new piece's rows shared out again when they don't fit, or one is too low for what it is: each keeps its share of the height as
+   the model drew it, none goes under its least (rowLeast), and a height the person gave stays (words). The model adds heights up badly:
+   three of the fourteen pieces couldn't be used for that alone. Left as it was when no sharing fits. */
+function shareRows(s, ctx, words = '') {
+  if (isShelfBox(s) || s.rows.some(r => r.fill === 'cells')) return s;
+  const lay = solveRows(s, ctx.t), hs = lay.rows.map(r => r.h), least = s.rows.map(r => rowLeast(s, r, ctx));
+  if (lay.ok && hs.every((h, i) => h >= least[i] - 1e-6)) return s;
+  const said = saidLengths(words), keep = s.rows.map((r, i) => typeof r.h === 'number' && said(r.h) && r.h >= least[i]);
+  const inner = hs.reduce((a, h) => a + h, 0), free = inner - s.rows.reduce((a, r, i) => a + (keep[i] ? r.h : 0), 0);
+  const open = s.rows.map((r, i) => i).filter(i => !keep[i]);
+  if (!open.length || free < open.reduce((a, i) => a + least[i] + 0.001, 0)) return s;
+  const want = s.rows.map(r => (typeof r.h === 'number' ? r.h : designFr(r.h) * 0.2)), out = {};
+  for (let left = open; left.length;) {
+    const k = (free - open.filter(i => out[i]).reduce((a, i) => a + out[i], 0)) / left.reduce((a, i) => a + want[i], 0);
+    const low = left.filter(i => want[i] * k < least[i] + 0.001);
+    if (!low.length) { left.forEach(i => { out[i] = want[i] * k; }); break; }
+    low.forEach(i => { out[i] = least[i] + 0.001; }); left = left.filter(i => !low.includes(i));
+  }
+  const unit = Math.min(...open.map(i => out[i]));
+  return cleanDesign({ ...s, rows: s.rows.map((r, i) => (keep[i] ? r : { ...r, h: `${(out[i] / unit).toFixed(3)}fr` })) });
+}
+/* What a piece is finished in once more is asked of it: a new finish on all of it takes the place of every other, one on its fronts only of
+   theirs. */
+const finishOver = (had, got) => (got.length ? [...had.filter(f => !got.some(g => g.on === 'all' || g.on === f.on)), ...got] : had);
+/* Two lines that say the same: the model words what it can't do again on every round. */
+function sameLine(a, b) {
+  const ws = (x) => new Set((x.toLowerCase().match(/[\p{L}\d]{4,}/gu) || []).map(w => w.slice(0, 6))), x = ws(a), y = ws(b), n = [...x].filter(w => y.has(w)).length;
+  return n > 0.5 * Math.min(x.size, y.size);
+}
+/* Whether they named a colour the answer leaves out: neither in its finish nor said to be on a part Kobo can't colour alone. "White can't
+   be applied" is no answer: it can. */
+function colourMissing(words, finish, unsupported) {
+  if (finish.length) return false;
+  const stem = (x) => x.toLowerCase().slice(0, 4), all = (x) => (x.match(new RegExp(COLOUR_SAID.source, 'giu')) || []).map(stem), apart = unsupported.filter(x => FINISH_ELSE.test(x)).flatMap(all);
+  return all(words).some(x => !apart.includes(x));
+}
+/* Where a second colour goes that Kobo can't put on (designFinish does all of it, or its fronts). */
+const FINISH_ELSE = /\b(solid|maciz[oa]|mass[ií]s|massissa|top|worktop|tabletop|legs?|feet|frame|inside|interior|edges?|metal|glass|knobs?|handles?|tapa|encimera|sobre|patas?|interior|marco|bordes?|vidrio|cristal|potes|vora|vidre)\b/i;
+/* "Tapa" is a cabinet's top board as well as a lid: "con la tapa de madera" asks for a top of wood, unless they say it opens. */
+const topBoard = (words) => /\btapa (?:de|en) \p{L}/iu.test(words) && !/\btapa\b[^.;]{0,60}\b(?:abat|levant|elev|abr|obr|al[cz]|sub|aixec|bisagr|frontiss)|(?:por|desde|per) (?:arriba|dalt)|\bba[uú]l|\barc[oó]n|\blid\b/iu.test(words);
+const SOLID = /\b(?:solid|maciz[oa]|mass[ií]s|massissa)\b/i;
+const designFails = (s, limit) => designChecks(s, designCtx(s, limit)).filter(c => c.level === 'error');
+/* The same piece as little higher as it takes to pass Kobo's checks, to the centimetre; null when height doesn't settle it. */
+function designGrown(s, limit = null, words = '') {
+  const most = Math.min(2.4, (limit && limit.h) || Infinity);
+  for (let h = Math.ceil(s.size.h * 100 - 1e-6) + 1; h / 100 <= most + 1e-9; h++) {
+    const x = cleanDesign({ ...s, size: { ...s.size, h: h / 100 } }), y = shareRows(x, designCtx(x, limit), words);
+    if (!designFails(y, limit).length) return y;
+  }
+  return null;
+}
+/* A suggestion with all three sizes in it ("100 × 50 × 45 cm"), in metres; null for any other. */
+function sizeIn(option) {
+  const m = /(\d+(?:[.,]\d+)?)\s*(?:cm|mm|m|in|["”″])?\s*(?:[×x*]|by|por|per)\s*(\d+(?:[.,]\d+)?)\s*(?:cm|mm|m|in|["”″])?\s*(?:[×x*]|by|por|per)\s*(\d+(?:[.,]\d+)?)\s*(cm|mm|m\b|in\b|inch|["”″])?/i.exec(option || '');
+  if (!m) return null;
+  const n = [m[1], m[2], m[3]].map(x => Number(x.replace(',', '.'))), u = (m[4] || '').toLowerCase();
+  const k = u === 'mm' ? 0.001 : u === 'm' ? 1 : /^(in|["”″])/.test(u) ? 0.0254 : u === 'cm' || Math.max(...n) > 5 ? 0.01 : 1;
+  return { w: n[0] * k, d: n[1] * k, h: n[2] * k };
+}
+/* Kobo's own question, when what they asked for passes only on a higher piece than they said: how high, with the piece as it would be. Null
+   when height doesn't settle it, or they've been asked. */
+const KEEP_HEIGHT = 'Keep the height, with fewer rows';
+function askHigher(s, limit, words) {
+  if (words.includes(KEEP_HEIGHT)) return null;
+  const big = designGrown(s, limit, words); if (!big) return null;
+  const h = uLen(big.size.h, 'in'), yes = `Make it ${h} high`;
+  return { big, q: { ask: `All of that needs a piece ${h} high, not ${uLen(s.size.h, 'in')}. Make it higher?`, options: [yes, KEEP_HEIGHT], default: yes } };
+}
+const answerFirst = (q) => (q.default && q.options.includes(q.default) ? q.default : q.options[0]);
+/* What Kobo suggests, drawn before it's offered: the questions' first answers go to the model as if they had been picked (free: the
+   Send's own id), and the piece it draws goes through the checks. When it fits, tried keeps it for whoever presses Draw it. When it
+   doesn't, the size suggested grows until it does, or, when the size was theirs, Kobo asks for the height it needs. Any other size on
+   offer that this piece can't be is taken out. A question only they can answer (no options) isn't tried. Never stops a question. */
+async function designTrial(text, design, asked, opts) {
+  if (!asked.length || asked.some(q => !q.options.length)) return { questions: asked };
+  // what goes beside what isn't a choice Kobo has to give: those options go, and a question they leave without two is Kobo's to answer
+  const cut = opts.mode === 'new' ? asked.map(q => ({ ...q, options: q.options.filter(o => !NOTE_BESIDE.test(o)) })) : asked, open = (q, i) => q.options.length > 1 || q.options.length === asked[i].options.length, questions = cut.filter(open);
+  const words = [text, ...asked.map(q => q.ask)].join(' '), answers = questions.map(q => ({ ask: q.ask, answer: String(answerFirst(q)).slice(0, 120) }));
+  const own = cut.filter((q, i) => !open(q, i)).map(q => ({ ask: q.ask, answer: q.options[0] || 'Rows from side to side, as near to it as they come' }));
+  let r;
+  try { r = await designAsk(text, design, { ...opts, answers: [...answers, ...own], trial: false, most: 2 }); } catch (e) { return { questions: asked }; }
+  if (r.askFirst) return { questions: asked };
+  // the question the size came from: one with all three, else one whose answer is the height it was drawn at
+  const three = questions.findIndex(q => sizeIn(answerFirst(q))), at = three >= 0 || saidLengths(text)(r.design.size.h) ? three : questions.findIndex(q => saidLengths(answerFirst(q))(r.design.size.h)), fails = (d) => designFails(d, opts.limit).length > 0;
+  let qs = questions.map((q, i) => ({ ...q, default: answers[i].answer })), got = answers;
+  if (fails(r.design)) {
+    const big = designGrown(r.design, opts.limit, words);
+    if (!big) return { questions: questions.length ? questions : asked };
+    if (at >= 0) {
+      const size = uDims(big.size.w, big.size.d, big.size.h);
+      qs = qs.map((q, i) => (i === at ? { ...q, options: [size, ...q.options.filter(o => o !== answers[at].answer)].slice(0, 4), default: size } : q));
+      got = answers.map((a, i) => (i === at ? { ...a, answer: size } : a));
+    } else {
+      const more = askHigher(r.design, opts.limit, words); if (!more) return { questions: questions.length ? questions : asked };
+      qs = [...qs.slice(0, 2), more.q];
+      got = qs.map(q => ({ ask: q.ask, answer: q.default }));
+    }
+    r = { ...r, design: big, checks: designChecks(big, designCtx(big, opts.limit)), assumptions: designNotes(r.assumptions, big, words, true) };
+  }
+  if (at >= 0) qs = qs.map((q, i) => (i !== at ? q : { ...q, options: q.options.filter(o => {
+    const size = o !== q.default && sizeIn(o); if (!size) return true;
+    const x = cleanDesign({ ...r.design, size }); return !fails(shareRows(x, designCtx(x, opts.limit), words)) || !!designGrownLegs(x, opts.limit, words);
+  }) }));
+  return { questions: qs, tried: { answers: got, result: r } };
+}
+/* The same piece on the legs its own height calls for (a suggestion lower than the one drawn), when that's what makes it fit. */
+function designGrownLegs(s, limit, words) {
+  if (s.base.type !== 'legs') return null;
+  const x = cleanDesign({ ...s, base: { type: 'legs', h: hwLeg(Math.min(0.14, s.size.h * 0.15)).h } }), y = shareRows(x, designCtx(x, limit), words);
+  return designFails(y, limit).length ? null : y;
+}
+/* The words for a colour or a wood's look, in English, Spanish and Catalan (the API's design.mjs keeps the same list: a test holds
+   them equal). */
+const COLOUR_SAID = /\b(?:colou?r(?:s|ed)?|white|black|gr[ea]y|blue|navy|green|sage|mint|olive|red|yellow|mustard|pink|orange|terracotta|purple|lilac|brown|cream|beige|ivory|paint(?:ed)?|lacquer(?:ed)?|oak|walnut|beech|ash|maple|cherry|teak|rustic|dark wood|light wood|ral|color(?:es)?|blanc[oa]s?|negr[oa]s?|gris(?:es)?|azul(?:es)?|verdes?|roj[oa]s?|amarill[oa]s?|rosa|naranja|morad[oa]s?|marr[oó]n(?:es)?|crema|pint(?:ad[oa]s?|ar|alo|ala)|lacad[oa]s?|roble|nogal|haya|fresno|arce|cerezo|teca|r[uú]stic[oa]?|blancs?|blanques?|negres?|blau|blava|verda?|vermella?|groga?|taronja|roure|noguera|faig|freixe)(?![\p{L}\d])/iu;
+/* The model's notes, held to the piece as drawn: what one says about how many there are of something, where it is, a length, a
+   board or the knobs has to be true of the design, or it goes ("the two drawers sit side by side" under a drawing of one). Colour is
+   Kobo's to say (designFinish), and so is what stands beside what: a Kobo cabinet's rows go from side to side, so a note or a request
+   about columns gets Kobo's own line, read off the design. */
+const NOTE_NEVER = /\b(?:rails?|hooks?|trays?|mirrors?|glass|metal|steel|barras?|perchas?|ganchos?|bandejas?|espejos?|cristal|vidrio|met[aá]lic[oa]s?|penjadors?|ganxos?|safata|mirall)\b|narrow(?:er|est)|\btaper|más estrech[oa]s? (?:arriba|hacia)|\bno (?:back|sides)\b|\bwithout (?:a )?(?:back|sides)\b|\bsin (?:trasera|fondo|laterales)\b/i;
+/* about the placeholder the model started from, which they never saw, or about the rules it was given */
+const NOTE_START = /\b(?:starting|initial|existing|original) (?:design|piece|soft-close|knobs?|runners?|legs?)\b|\bdesign already had\b|\bdiseño (?:de partida|inicial)\b|\bya tenía el diseño\b|\b(?:the )?design already (?:has|have)\b|\bya está en el diseño\b|\bdisseny (?:de partida|inicial)\b|\bpieza (?:de partida|inicial)\b|names? no kind|no (?:wood )?kind|\bkind (?:keeps|was given)\b/i;
+const NOTE_BESIDE = /\bone side\b|\bthe other side\b|\bon the other\b|(?:a|en) un lado\b|\bin (?:a|one|the same|a single) row\b|next to each other|en (?:una|la misma) fila\b|side[- ]by[- ]side|\bcolumns?\b|\bknees?\b|(?:left|right)[- ]hand|\b(?:on|to) the (?:left|right)\b|\b(?:left|right) (?:side|column|part|half|section)\b|\bsplit\b|\bcolumnas?\b|\bizquierd[oa]\b|\bderech[oa]\b|\brodillas?\b|al lado|lado a lado|\bcolumnes?\b|\besquerra\b|\bdreta\b|costat/i;
+const NOTE_COUNTS = { one: 1, single: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, pair: 2, un: 1, una: 1, dos: 2, dues: 2, tres: 3, cuatro: 4, quatre: 4, cinco: 5, cinc: 5, seis: 6, sis: 6, siete: 7, set: 7, ocho: 8, vuit: 8, nueve: 9, diez: 10 };
+const NOTE_THINGS = [['drawer', 'drawers?|caj[oó]n(?:es)?|calaix(?:os)?'], ['door', 'doors?|puertas?|port(?:a|es)'], ['open', 'open(?:ings?| spaces?| rows?)|huecos?|forats?'], ['shelf', 'shel(?:f|ves)|baldas?|estantes?|prestatges?'], ['row', 'rows?|filas?|files']];
+const ROWS_RUN = 'Every row goes from side to side';
+function designNotes(notes, s, words = '', fresh = false) {
+  const ctx = designCtx(s), lay = solveRows(s, ctx.t), rows = lay.rows, said = saidLengths(words), of = (f) => rows.filter(r => r.fill === f);
+  const leaves = of('door').map(r => doorLeaves(s, r, ctx.t).length), inside = rows.map(r => r.shelves || 0), sum = (a) => a.reduce((x, y) => x + y, 0);
+  const counts = { drawer: [of('drawer').length], door: [sum(leaves), ...leaves], open: [of('open').length], row: [rows.length, of('drawer').length, of('open').length, of('door').length, of('closed').length],
+    shelf: [sum(inside), ...inside, of('open').length, of('open').length + 1, Math.max(0, of('open').length - 1), lay.dividers.length] };
+  const lengths = [s.size.w, s.size.d, s.size.h, s.base.h, s.base.h + s.size.h, s.drawerLen, ctx.t, ctx.tb, s.size.h - baseUnder(s), ...rows.map(r => r.h), ...(s.holes || []).flatMap(o => [o.u, o.v, o.dia]),
+    ...(of('drawer').length ? [hwRunner(s, ctx.t, ctx.tb).len] : [])].filter(v => typeof v === 'number');
+  const true_ = (n) => {
+    const low = n.toLowerCase(), light = /\b(?:lights?|led|luz|luces|llums?|tira)\b/.test(low), hung = /hinge|bisagra|frontiss|hole|agujero|forat|cable/.test(low);
+    if (fresh && NOTE_START.test(n)) return false;
+    if (light && !rows.some(r => r.led)) return false;                                             // what's left out is in "couldn't"
+    if (!s.lid && /\bfrom above\b|\bthrough the top\b|\bunder the top\b|\bdesde arriba\b|\bbajo la tapa\b/.test(low)) return false;
+    if (NOTE_NEVER.test(n.replace(/\bcurtain rails?\b/gi, '')) || (COLOUR_SAID.test(n) && !light) || (NOTE_BESIDE.test(n) && !hung) || /\b(?:half|third|mitad|tercio|meitat)\b/.test(low)) return false;
+    if (/\bequal(?:ly)?\b|\bsame (?:height|size)\b|\biguales\b|\bmisma altura\b/.test(low) && !rows.some((r, i) => rows.some((q, j) => j > i && Math.abs(q.h - r.h) < 0.006))) return false;
+    for (const [k, re] of NOTE_THINGS) for (const m of low.matchAll(new RegExp(`(?<![\\p{L}\\d])(\\d+|${Object.keys(NOTE_COUNTS).join('|')})\\s+(?:(?!of|de|with|con|and|y)\\p{L}+\\s+){0,2}?(?:${re})(?![\\p{L}])`, 'gu'))) {
+      const v = NOTE_COUNTS[m[1]] || Number(m[1]);
+      if (v <= 12 && !counts[k].includes(v)) return false;
+    }
+    for (const m of low.matchAll(/(\d+(?:[.,]\d+)?)\s*(mm|cm|m|in|inch(?:es)?|["”″])(?![\p{L}\d])/gu)) {
+      const v = Number(m[1].replace(',', '.')) * (m[2] === 'mm' ? 0.001 : m[2] === 'cm' ? 0.01 : m[2] === 'm' ? 1 : 0.0254);
+      if (!said(v) && !lengths.some(x => Math.abs(x - v) <= 0.0055)) return false;
+    }
+    const made = `${ctx.material} ${ctx.backMaterial}`;
+    if ((/\bmdf\b/.test(low) && !/mdf/.test(made)) || (/\bpin[eo]\b/.test(low) && !/pine/.test(made)) || (/\b(?:birch|plywood|abedul|contrachapado)\b/.test(low) && !/plywood/.test(made))) return false;
+    return !((/\b(?:knobs?|pomos?)\b/.test(low) && s.pull !== 'knob' || /\bhandles?\b/.test(low) && s.pull !== 'handle') && !/\b(?:no|not|without|sin|sense|instead)\b/.test(low));
+  };
+  const kept = notes.filter(n => !n.startsWith(ROWS_RUN) && true_(n)), beside = NOTE_BESIDE.test(words) || notes.some(n => NOTE_BESIDE.test(n) && !kept.includes(n) && !/hinge|bisagra|frontiss/i.test(n));
+  if (beside && rows.length && !isShelfBox(s) && !s.rows.some(r => r.fill === 'cells')) {
+    const n = of('drawer').length;
+    kept.unshift(`${ROWS_RUN}${n ? `, so it has ${n === 1 ? 'one drawer' : `${n} drawers, one above the other`}` : ''}.`);
+  }
+  return kept;
+}
+/* What Kobo couldn't make, without the tail that says what it drew instead when that puts things beside each other ("…can't be
+   expressed; the design makes three rows of two drawers side by side"): the rows Kobo drew are in its own lines. */
+const cantSaid = (list) => list.map(x => { const i = x.search(/;\s/); return i > 0 && NOTE_BESIDE.test(x.slice(i)) && !NOTE_NEVER.test(x.slice(i)) ? `${x.slice(0, i)}.` : x; });
 /* Asks for a design and checks it: the person's words and the piece's design go to the API, its patch is applied and checked here,
    and the errors go back for the model to fix, at most twice. mode: 'new' (a piece being drafted) or 'change' (one in a room).
    step(where) says what it's doing ('asking', 'fixing'). Returns the design, what the model assumed and asks, what it couldn't do,
@@ -761,14 +941,21 @@ const designBoards = () => [...boardList('main'), ...boardList('back')].slice(0,
    limit: the space it must fit (designLimit), sent as the API's space and checked here (space-fit); a new piece starts inside it.
    brief: what Ask Kobo's chat says to make (its own words, with the chat's ask id: the same words keep the rounds free). most: how
    many rounds it may have, 3 (Ask Kobo gives what its message has left). A fix round that fails keeps the last draft (fixLost). */
-async function designAsk(text, design, { mode = 'change', step = () => {}, images = [], answers = [], ask: askIn = null, limit = null, brief = '', most = 3 } = {}) {
+/* A new piece starts as Kobo's chest, and an answer that leaves it so isn't an answer: with neither its size nor its rows written, or a
+   size left out, it goes back to the model once more, and one never drawn is thrown, not shown. trial: what it asks is tried before it's
+   offered (designTrial), and tried is that, given back with the answers: the same ones cost no more waiting. finish: the colours or
+   woods they asked for, for designFinish (restyle.js) to put on the piece. */
+async function designAsk(text, design, { mode = 'change', step = () => {}, images = [], answers = [], ask: askIn = null, limit = null, brief = '', most = 3, trial = true, tried = null, finish: had = [] } = {}) {
   const t0 = Date.now(), notes = { assumptions: [], questions: [], unsupported: [] };
-  let cur = design, checks = [], rounds = 0, name = null, model = null, skipped = 0, ask = askIn, credits = null, koboLegs = null, fixLost = false;
+  let cur = design, checks = [], rounds = 0, name = null, model = null, skipped = 0, ask = askIn, credits = null, koboLegs = null, fixLost = false, finish = had;
+  if (tried && JSON.stringify(tried.answers) === JSON.stringify(answers)) return { ...tried.result, ask: askIn };
+  const words = [text, brief, ...answers.map(a => a.answer)].join(' '), wrote = new Set();
   // a new piece starts as the placeholder cut down to its space: an alcove's 40 cm, a sill's 90 (the model sees it, and the space)
   if (limit && mode === 'new') cur = cleanDesign({ ...cur, size: { w: Math.min(cur.size.w, limit.w ?? Infinity), d: Math.min(cur.size.d, limit.d ?? Infinity), h: Math.min(cur.size.h, limit.h ?? Infinity) } });
   // a space too shallow for any drawers says so with the depth they'd need (drawersNeed)
   const need = limit && limit.d !== undefined ? drawersNeed(cur, designCtx(cur)) : 0;
   const space = limit && need > limit.d + 1e-9 ? { ...limit, drawers: Math.round(need * 1000) / 1000 } : limit;
+  const colourLost = () => colourMissing([text, ...answers.map(a => a.answer)].join(' '), finish, notes.unsupported) && (cur.board.main || null) === (design.board.main || null);
   for (let errors = []; rounds < most; rounds++) {
     step(rounds ? 'fixing' : 'asking');
     let res;
@@ -780,9 +967,20 @@ async function designAsk(text, design, { mode = 'change', step = () => {}, image
       fixLost = true; break;                     // the draft so far stays, with the checks it failed
     }
     ask = res.ask || ask; credits = res.credits === undefined ? credits : res.credits; model = res.model || model;
-    if (res.askFirst) return { design: cur, name: res.name || name, assumptions: res.assumptions || [], questions: res.questions || [], unsupported: res.unsupported || [],
+    finish = finishOver(finish, res.finish || []);
+    if (res.askFirst && trial && !rounds) step('checking');
+    const asks = res.askFirst && trial && !rounds ? await designTrial(text, design, res.questions || [], { mode, images, ask, limit, brief, step: () => {} }) : { questions: res.questions || [] };
+    // nothing left for them to choose: the piece it drew is the answer
+    if (asks.tried && !asks.questions.length) return { ...asks.tried.result, credits, ask, ms: Date.now() - t0 };
+    if (res.askFirst && rounds && mode === 'new' && trial && askHigher(cur, limit, words)) { rounds++; break; }
+    if (res.askFirst) return { design: cur, name: res.name || name, assumptions: res.assumptions || [], ...asks, unsupported: (res.unsupported || []).filter(x => !finish.length || !COLOUR_SAID.test(x) || FINISH_ELSE.test(x)), finish, most: res.askFirst && trial && !rounds ? 2 : 3,
       askFirst: true, checks: [], rounds: rounds + 1, skipped, model, credits, ask, ms: Date.now() - t0 };
     const applied = applyDesignPatch(cur, res.patch);
+    for (const op of res.patch || []) {
+      const at = String(op.path);
+      if (at.startsWith('/rows')) wrote.add('rows');
+      for (const k of ['w', 'd', 'h']) if (at === `/size/${k}` || (at === '/size' && op.value && op.value[k] !== undefined)) wrote.add(k);
+    }
     // a new piece starts as Kobo's 90 cm chest, on 13.5 cm legs: unless DeepSeek chose the base, the legs follow the new height as on
     // any Kobo cabinet (pieceDesign). On the chest's legs a 40 cm nightstand's drawers were 3.6 cm tall inside.
     // The legs Kobo buys: the nearest real leg to that (hardware.js).
@@ -796,18 +994,43 @@ async function designAsk(text, design, { mode = 'change', step = () => {}, image
       applied.design = cleanDesign({ ...applied.design, base });
       res.assumptions = (res.assumptions || []).filter(a => !a.includes(low));
     }
+    const noLid = mode === 'new' && !!applied.design.lid && topBoard(words);
+    if (noLid) applied.design = cleanDesign({ ...applied.design, lid: false });
     // castors are as high as the ones that carry it: Kobo's to set, whatever height the model sent
     applied.design = settleCastors(applied.design, designCtx(applied.design));
+    if (mode === 'new') applied.design = shareRows(applied.design, designCtx(applied.design, limit), words);
     // what the API dropped (paths that aren't the design's) counts as skipped too: the person is told the piece may not be all they asked
     cur = applied.design; skipped += applied.skipped + (res.dropped || 0); name = res.name || name;
     // a fix round restates the whole request's assumptions as the piece now is (design.mjs): they replace the last round's, which
     // may no longer be true ("raised to 42 cm", then "raised from 42 to 45 cm"); what it couldn't make adds up
     if (rounds && (res.assumptions || []).length) notes.assumptions = [];
-    for (const k of ['assumptions', 'unsupported']) for (const x of res[k] || []) if (!notes[k].includes(x)) notes[k].push(x);
+    for (const k of ['assumptions', 'unsupported']) for (const x of res[k] || []) if (!notes[k].some(y => (k === 'unsupported' ? sameLine(x, y) : x === y))) notes[k].push(x);
     if (res.questions && res.questions.length) notes.questions = res.questions;
     checks = designChecks(cur, designCtx(cur, limit));
-    errors = checks.filter(c => c.level === 'error').slice(0, 2).map(c => c.msg);
+    errors = checks.filter(c => c.level === 'error').map(c => c.msg);
+    if (mode === 'new' && !wrote.size) errors.unshift('Your patch wrote neither the size nor the rows, so the piece is still Kobo’s placeholder, a chest of three drawers. Write /size and /rows for what the person asked, as near as the design comes to it, even when they are the placeholder’s own.');
+    else if (mode === 'new' && !limit && !rounds && ['w', 'd', 'h'].some(k => !wrote.has(k))) errors.unshift(`Your patch left ${['w', 'd', 'h'].filter(k => !wrote.has(k)).map(k => `/size/${k}`).join(' and ')} as Kobo’s placeholder has it. Write it: what the person said, else what that kind of piece usually is.`);
+    if (noLid && !rounds) errors.push('The "tapa" they ask for is the top board, not a lid: Kobo took "lid" out. Give the fronts the pulls or push-to-open fittings they asked for, and leave the lid out of the notes.');
+    // a colour they named and the answer never mentions: once, it goes back for it
+    if (!rounds && colourLost()) errors.push('They named a colour or a wood for it, and your answer has no "finish". Kobo can paint it or wrap it: give it in "finish", unless they said it only of one part (a top, a frame), which goes in unsupported. The patch can be [] when the design is right.');
+    errors = errors.slice(0, 3);
     if (!errors.length) { rounds++; break; }
+  }
+  if (mode === 'new' && !wrote.size) throw { code: 'undrawn', body: { error: 'Kobo couldn’t draw that one. Say what it’s made of from the top down: drawers, doors, shelves or open spaces', ...(credits ? { credits } : {}) } };
+  notes.assumptions = designNotes(notes.assumptions, cur, words, mode === 'new'); notes.unsupported = cantSaid(notes.unsupported);
+  if (colourLost()) notes.unsupported = notes.unsupported.filter(x => !COLOUR_SAID.test(x) || FINISH_ELSE.test(x)).concat('The colour isn’t on it: pick it on the piece once it’s in the room.');
+  // what the finish puts on it isn't something Kobo can't do
+  if (finish.length) {
+    notes.unsupported = notes.unsupported.filter(x => (!COLOUR_SAID.test(x) || FINISH_ELSE.test(x)) && !(SOLID.test(x) && !SOLID.test(words)));
+    notes.assumptions = notes.assumptions.filter(x => !/\bfinish|\bacabado|\bacabat|natural wood|madera natural|fusta natural/i.test(x));
+  }
+  if (mode === 'new' && trial && checks.some(c => c.level === 'error')) {
+    const more = askHigher(cur, limit, words), was = answers.map(a => ({ ask: a.ask, options: [a.answer], default: a.answer })).slice(0, 2);
+    if (more) {
+      const qs = [...was, more.q], big = more.big, low = new RegExp(`(?<![\\d.,])${String(Math.round(cur.size.h * 1000) / 10).replace('.', '[.,]')}(?![\\d]|[.,]\\d)`);
+      return { design, name, assumptions: [], questions: qs, unsupported: notes.unsupported, finish, askFirst: true, checks: [], rounds, skipped, model, credits, ask, ms: Date.now() - t0, most: 1,
+        tried: { answers: qs.map(q => ({ ask: q.ask, answer: q.default })), result: { design: big, name, ...notes, assumptions: designNotes(notes.assumptions, big, words, true).filter(x => !low.test(x)), finish, askFirst: false, checks: designChecks(big, designCtx(big, limit)), rounds, skipped, model, credits, ask, fixLost, ms: Date.now() - t0 } } };
+    }
   }
   // Kobo set the legs, not the model, which saw only the placeholder's: what it said about them is about legs the piece hasn't got
   // ("Kept the existing 13.5 cm legs" on a 60 cm nightstand standing on 9 cm ones, 2026-12-03), so Kobo says what it did instead.
@@ -817,5 +1040,5 @@ async function designAsk(text, design, { mode = 'change', step = () => {}, image
       ? `Legs ${uLen(koboLegs.h, 'in')} tall: Kobo’s cabinets stand on legs about 15% of their height, at most ${uLen(0.14, 'in')}, and these are the nearest it can buy.`
       : `Legs ${uLen(koboLegs.h, 'in')} tall: on Kobo’s cabinets they’re 15% of the height, at most ${uLen(0.14, 'in')}.`,
     ...notes.assumptions.filter(a => !/\b(legs?|patas?)\b/i.test(a))];
-  return { design: cur, name, ...notes, askFirst: false, checks, rounds, skipped, model, credits, ask, fixLost, ms: Date.now() - t0 };
+  return { design: cur, name, ...notes, finish, askFirst: false, checks, rounds, skipped, model, credits, ask, fixLost, ms: Date.now() - t0 };
 }

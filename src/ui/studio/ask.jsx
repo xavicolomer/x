@@ -156,7 +156,7 @@ async function chatSend(text, { answers = [], ask = null, used = 0, typed = '' }
       const d = r.cards.find(c => c.kind === 'design');                 // the next message may change it
       chatMade({ say: r.say, ...(d ? { name: d.name, design: d.design, checks: d.checks.filter(c => c.level === 'error').map(c => c.msg) } : {}) },
         d ? designShot(d.piece) : r.cards.some(c => CHAT_DREW.includes(c.kind)) ? () => chatShot(st) : null);
-      if (d) A.made = { design: d.design, name: d.name, limit: d.limit, space: d.space, short: d.short };
+      if (d) A.made = { design: d.design, finish: d.finish, name: d.name, limit: d.limit, space: d.space, short: d.short };
     }
     return true;
   } catch (e) {
@@ -292,7 +292,7 @@ function chatHow(p) {
   if (kit) openAssembly(kit); else toast('Kobo can’t show that one yet.');
 }
 function ChatDesign({ c }) {
-  const p = c.piece, edit = studio && studio.mode === 'edit', facts = useMemo(() => designFacts(p, c.design), [c]);
+  const p = c.piece, edit = studio && studio.mode === 'edit', facts = useMemo(() => designFacts(p, c.design, c.finished), [c]);
   const errors = c.checks.filter(x => x.level === 'error'), warns = c.checks.filter(x => x.level === 'warn');
   const here = c.space && ((c.space.item && findItem(c.space.item)) || c.space.run || c.space.hang);
   return (

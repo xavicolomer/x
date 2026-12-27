@@ -97,3 +97,11 @@ test('the server reads a restyle, and drops what it may not carry', () => {
   assert.deepEqual(readAsk('{"do":{"act":"restyle","pieces":"i4","colour":"#1F3A8A","with":"paint","part":"legs","w":3}}').do, { act: 'restyle', pieces: ['i4'], colour: '#1f3a8a', with: 'paint', part: 'legs' });
   assert.match(askPrompt({ text: 'x', facts: {} })[0].content, /FACTS\.it, when it's there/);
 });
+
+test('a drafted piece takes the colour it was asked for by how it looks, its fronts apart, and a wood by its kind', () => {
+  const dress = (...f) => { const o = g('designFinish')(clean(basic('dresser')), f); return { ...plain({ said: o.said, not: o.not }), p: clean(o.p) }; };
+  const white = dress({ on: 'all', is: 'paint', hex: '#ffffff', name: 'blanco' }); assert.match(white.said, /^Painted in Blanco \(/); assert.ok(g('hexLab')(g('pieceColour')(white.p))[0] > 95, 'white, not a cream called white');
+  const two = dress({ on: 'all', is: 'paint', hex: '#ffffff', name: 'blanco' }, { on: 'fronts', is: 'paint', hex: '#2f6fb0', name: 'azul' }); assert.match(two.said, /; its fronts painted in Azul/); assert.equal(two.p.make.stacks.length > 1, true);
+  assert.match(dress({ on: 'all', is: 'wood', hex: '#d8b98a', name: 'light oak' }).said, /oak film/i); assert.match(dress({ on: 'all', is: 'wood', hex: '#5a4030', name: 'dark rustic wood' }).said, /^Wrapped in .* film/);
+  assert.match(dress({ on: 'all', is: 'paint', hex: '#114488', name: 'RAL 5010' }).said, /Gentian blue/); assert.deepEqual([dress().said, dress().not], ['', []]);
+});

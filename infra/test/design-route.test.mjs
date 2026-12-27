@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { makeHandler, DESIGN_DAY, FREE_MONTH, ASK_ROUNDS } from '../lambda/api.mjs';
 import { designPrompt, readDesign, readSpace, chatLlm, sized } from '../lambda/design.mjs';
 import { FakeDb } from '../dev/fake-db.mjs';
@@ -228,12 +229,15 @@ test('pictures: a new piece from one is measured before it’s drawn; words alon
   for (const more of [{}, { mode: 'change' }, { mode: 'change', images: [pic] }]) assert.doesNotMatch((await words(more))[0], /LOOK FIRST/);
 });
 
-test('pictures: a new piece with no size is asked for it, and only where asking is any use', () => {
+test('a new piece with no size is asked for it, from a picture or from words, and only where asking is any use', () => {
   // once it's answered, for a space the app has measured, or from the chat, which has asked, it's no use; nor on a change, or with the three sizes said
   const body = { text: 'a chest', spec: {}, mode: 'new', images: ['data:,'] };
   const asks = (o) => { const u = designPrompt({ ...body, ...o })[1].content; return /"sizes": \{"w"/.test(Array.isArray(u) ? u[0].text : u); };
   assert.deepEqual([{}, { text: 'a chest, 80 cm wide' }, { answers: [{ ask: 'What size?', answer: '80 cm' }] }, { space: { w: 1 } }, { brief: 'a chest' }, { mode: 'change' }, { images: [] }, { text: 'a chest, 80 × 45 × 90 cm' }].map(asks),
-    [true, true, false, false, false, false, false, false]);
+    [true, true, false, false, false, false, true, false]);
+  const words = (text, o = {}) => designPrompt({ text, spec: {}, mode: 'new', ...o })[1].content;
+  for (const [text, o] of [['a chest'], ['un mueble estrecho para el baño'], ['a desk 120 cm wide']]) assert.match(words(text, o), /SIZES FIRST/, text);
+  for (const [text, o] of [['a chest 80 × 45 × 90 cm'], ['a chest', { errors: ['x'] }], ['a chest', { mode: 'change' }], ['a chest', { answers: [{ ask: 'What size?', answer: 'you choose' }] }]]) assert.doesNotMatch(words(text, o), /SIZES FIRST/, text);
   for (const said of ['Make this, 80 × 45 × 90 cm', '80x45x90', '32 by 18 by 36 inches', '30" x 18" x 40"', '30 inches wide, 18 deep and 40 tall', '1,20 m de ancho, 40 cm de fondo y 75 cm de alto', 'ancho 80, fondo 45, alto 90', '80 por 45 por 90']) assert.ok(sized(said), said);
   for (const said of ['Make this', 'Make this, 105 cm wide', 'Make this, 90 × 200', 'With 3 drawers and 2 doors, 80 cm wide', 'In 18 mm plywood, 80 cm wide and 90 cm high', 'Wide, deep and tall, with 3 drawers', 'As high as my desk, 75 cm', 'Hazme este mueble']) assert.ok(!sized(said), said);
 });
@@ -340,4 +344,16 @@ test('chatLlm: posts an OpenAI-style request with thinking off, and a slow answe
     globalThis.fetch = (url, init) => new Promise((_, no) => init.signal.addEventListener('abort', () => { const e = new Error('aborted'); e.name = 'AbortError'; no(e); }));
     await assert.rejects(chatLlm({ key: 'k', model: 'm', timeoutMs: 20 })([]), (e) => e.timeout === true);
   } finally { globalThis.fetch = real; }
+});
+
+test('a colour: its rules go only with words that name one, and it comes back cleaned, apart from the patch', () => {
+  const system = (text, o = {}) => designPrompt({ text, spec: {}, mode: 'new', ...o })[0].content;
+  for (const t of ['a white chest', 'un mueble azul', 'an oak bookcase', 'un armari blau']) assert.match(system(t), /"finish"/, t);
+  for (const t of ['a chest 80 × 45 × 90 cm', 'a wooden shelf', 'un mueble para el baño']) assert.doesNotMatch(system(t), /"finish"/, t);
+  const said = (f) => /const COLOUR_SAID = (.*);\r?$/m.exec(readFileSync(new URL(f, import.meta.url), 'utf8'))[1];
+  assert.equal(said('../../src/design.js'), said('../lambda/design.mjs'), 'the app and the API listen for the same words');
+  const read = (finish) => readDesign(JSON.stringify({ patch: [], finish })).finish;
+  assert.deepEqual(read([{ on: 'all', is: 'paint', colour: '#FFFFFF', name: 'white' }, { on: 'fronts', is: 'wood', colour: '#c09060', name: 'oak' }]), [{ on: 'all', is: 'paint', hex: '#ffffff', name: 'white' }, { on: 'fronts', is: 'wood', hex: '#c09060', name: 'oak' }]);
+  assert.deepEqual(read([{ on: 'all', is: 'paint', colour: '#ffffff' }, { on: 'all', is: 'wood', colour: '#c09060' }]), [{ on: 'all', is: 'paint', hex: '#ffffff' }], 'one finish on all of it');
+  for (const bad of [undefined, 'white', [{ on: 'top', is: 'wood', colour: '#c09060' }], [{ on: 'all', is: 'paint', colour: 'brownish' }], [{ on: 'all', is: 'gold leaf' }], [null]]) assert.equal(read(bad), undefined);
 });

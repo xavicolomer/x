@@ -113,7 +113,7 @@ export function connect(llm, tries = []) {
 /* What it says it sees in the picture, before its patch (design.mjs, LOOK_FIRST), and the sizes it was given (LOOK_SIZES). */
 const sawIn = (text) => { try { const o = JSON.parse(String(text).slice(String(text).indexOf('{'), String(text).lastIndexOf('}') + 1)); return o.look && { ...o.look, ...(o.sizes ? { sizes: o.sizes } : {}) }; } catch { return null; } };
 export async function ask(said, { start = null, image = null, most = 3, size = null } = {}) {
-  const from = clean(start || designOf(product('basic:dresser'))), id = `bench-${++asks}`, opts = { mode: start ? 'change' : 'new', images: image ? [image] : [], most, ask: id }; heard.set(id, []);
+  const from = clean(start || designOf(product('basic:dresser'))), id = `bench-${++asks}`, opts = { trial: false, mode: start ? 'change' : 'new', images: image ? [image] : [], most, ask: id }; heard.set(id, []);
   let r = await get('designAsk')(said, from, opts); const questions = r.askFirst ? JSON.parse(JSON.stringify(r.questions)) : [];
   if (r.askFirst) r = await get('designAsk')(said, from, { ...opts, answers: questions.map(q => ({ ask: q.ask, answer: (size && ABOUT_SIZE.test(q.ask) ? size : q.default || q.options[0] || 'whatever you think best').slice(0, 120) })) });
   r = JSON.parse(JSON.stringify(r)); const first = heard.get(id).map(sawIn).find(Boolean); heard.delete(id);

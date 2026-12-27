@@ -8,7 +8,7 @@ import vm from 'node:vm';
 const src = (f) => readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8');
 // the app's own runners (app-data.js), cut out of it as the evals do
 const appData = src('app-data.js'), { RUNNERS, HINGES } = new Function(`${appData.slice(appData.indexOf('const RUNNERS = {'), appData.indexOf('const runnerOf'))} return { RUNNERS, HINGES };`)();
-const ctx = vm.createContext({ RUNNERS, HINGES, cleanMake: (m) => m, uLen: (m) => `${(m * 100).toFixed(1)} cm`, uMm: (m) => `${Math.round(m * 1000)} mm` });
+const ctx = vm.createContext({ RUNNERS, HINGES, cleanMake: (m) => m, uLen: (m) => `${(m * 100).toFixed(1)} cm`, uMm: (m) => `${Math.round(m * 1000)} mm`, uDims: (...v) => `${v.map(m => +(m * 100).toFixed(1)).join(' × ')} cm` });
 // with an empty hardware library (src/hardware.js): the generic runners, legs and knobs Kobo had before it; the library's own tests
 // are in hardware.test.mjs
 vm.runInContext(`const HARDWARE = { parts: [] };\n${src('hardware.js')}\n${src('design.js')}`, ctx);
@@ -392,7 +392,7 @@ test('designAsk: a new piece’s legs follow its height unless the model chose t
   assert.ok(solveRows(a.design, 0.018).rows.every(r => r.h > 0.1), 'drawers about 10 cm, not the 7.6 cm the chest’s legs left');
   assert.deepEqual(a.assumptions, ['Legs 6.0 cm tall: on Kobo’s cabinets they’re 15% of the height, at most 14.0 cm.', 'Three drawers with knobs.'],
     'Kobo says what it did to the legs, and the model’s note about legs it never chose goes');
-  const b = await loopWith([{ patch: [...size, { op: 'replace', path: '/base/h', value: 0.12 }], assumptions: ['Legs 12 cm tall, as asked.'] }]).ask('on 12 cm legs', start);
+  const b = await loopWith([{ patch: [...size, { op: 'replace', path: '/size/h', value: 0.6 }, { op: 'replace', path: '/base/h', value: 0.12 }], assumptions: ['Legs 12 cm tall, as asked.'] }]).ask('on 12 cm legs', start);
   near(b.design.base.h, 0.12);
   assert.deepEqual(b.assumptions, ['Legs 12 cm tall, as asked.'], 'legs the model chose keep its words');
   const c = await loopWith([{ patch: size, assumptions: said }]).ask('lower it', start, 'change');      // a change keeps the legs it has
@@ -448,7 +448,7 @@ test('drawersNeed: the least depth any of Kobo’s runners take drawers at, as d
   const r = await ask('a chest of drawers for the hall', chest(), 'new', { limit: { w: 0.8, d: 0.2, h: 1.1 } });
   assert.equal(r.askFirst, true);
   assert.match(seen[0], new RegExp(`at most 20 cm deep \\(size\\.d\\), at most 110 cm high \\(size\\.h\\)\\. Too shallow for drawers: Kobo's shortest runners need a piece at least ${Math.round(need * 1000) / 10} cm deep\\.`));
-  const { seen: deep, ask: ask2 } = loopWith([{ patch: [] }]);
+  const { seen: deep, ask: ask2 } = loopWith([{ patch: [{ op: 'replace', path: '/rows', value: threeDrawers }] }]);
   await ask2('a chest of drawers', chest(), 'new', { limit: { d: 0.5 } });
   assert.doesNotMatch(deep[0], /Too shallow/, 'deep enough: nothing said');
 });
@@ -468,4 +468,103 @@ test('designAsk: a space it never fits stops at the rounds it’s given; a fix t
   assert.ok(r.checks.some(c => c.code === 'space-fit'), 'with what it fails');
   ({ ask } = loopWith([new Error('timeout')]));
   await assert.rejects(ask('a bookcase', chest(), 'new', { limit: { w: 0.4 } }), (e) => e.status === 502);
+});
+
+/* Held to what was asked, in Kobo's code (the owner, 26 December 2026, after fourteen real pieces were put to it). */
+const put = (path, value) => ({ op: 'replace', path, value }), sized = (w, d, h, rows) => [put('/size', { w, d, h }), put('/rows', rows)];
+const [sameLine, saidLengthsOk, sizeIn, designNotes, designGrown] = ['sameLine', '((words, v) => saidLengths(words)(v))', 'sizeIn', 'designNotes', 'designGrown'].map(D);
+
+test('designAsk: the chest a new piece starts from is never the answer: it goes back, and one never drawn is thrown', async () => {
+  const { seen, ask } = loopWith([{ patch: [put('/pull', 'none')], unsupported: ['It can’t lean'] }, { patch: sized(0.5, 0.3, 1.4, open4) }]);
+  const r = await ask('a ladder shelf 50 x 30 x 140', chest());
+  assert.match(seen[1], /still Kobo’s placeholder/); assert.equal(r.rounds, 2); assert.equal(r.design.rows.length, 4); assert.equal(r.design.size.w, 0.5);
+  await assert.rejects(loopWith([{ patch: [] }]).ask('a ladder shelf 50 x 30 x 140', chest()), (e) => e.code === 'undrawn' && /couldn’t draw that one/.test(e.body.error));
+  assert.equal((await loopWith([{ patch: [], assumptions: ['x'] }]).ask('leave it', chest(), 'change')).rounds, 1, 'a change may change nothing');
+  // one that is the chest, asked for: written out, it stands
+  assert.deepEqual((await loopWith([{ patch: sized(0.96, 0.5, 0.9, threeDrawers) }]).ask('a chest 96 x 50 x 90 with three drawers', chest())).design.size, { w: 0.96, d: 0.5, h: 0.9 });
+  const half = loopWith([{ patch: [put('/size/w', 0.8), put('/rows', open4)] }, { patch: [put('/size/d', 0.3), put('/size/h', 1.2)] }]);
+  assert.deepEqual((await half.ask('a bookcase 80 cm wide', chest())).design.size, { w: 0.8, d: 0.3, h: 1.2 }); assert.match(half.seen[1], /\/size\/d and \/size\/h/);
+});
+
+test('designAsk: heights that don’t fit are shared out, keeping the ones they gave; what only a higher piece takes is asked', async () => {
+  const rows = [{ h: 0.4, fill: 'open' }, { h: 0.6, fill: 'door' }, { h: 0.5, fill: 'drawer' }];
+  const r = await loopWith([{ patch: sized(0.8, 0.4, 1.2, rows) }]).ask('80 x 40 x 120 with an open space 40 cm high, a door and a drawer', chest());
+  assert.equal(r.rounds, 1); near(solveRows(r.design, 0.018).rows[0].h, 0.4, 1e-6); assert.ok(designChecks(r.design, boards).every(c => c.level !== 'error'));
+  const doors = Array.from({ length: 4 }, () => ({ h: '1fr', fill: 'door' })), tall = loopWith([{ patch: sized(0.8, 0.4, 0.7, doors) }]);
+  const more = await tall.ask('80 x 40 x 70 with four cupboards one over the other', chest());
+  assert.equal(more.askFirst, true); assert.match(more.questions[0].ask, /needs a piece .* high, not 70\.0 cm\. Make it higher\?/); assert.match(more.questions[0].options[1], /Keep the height/);
+  const n = tall.seen.length, big = await tall.ask('80 x 40 x 70 with four cupboards one over the other', chest(), 'new', { answers: more.tried.answers, tried: more.tried, ask: more.ask });
+  assert.equal(tall.seen.length, n, 'the piece it offered is the one drawn, with no more asked'); assert.ok(big.design.size.h > 0.7); assert.ok(big.checks.every(c => c.level !== 'error'));
+});
+
+test('designAsk: what it suggests is drawn before it’s offered: a size too small grows, and the first answer costs no more', async () => {
+  const doors = Array.from({ length: 3 }, () => ({ h: '1fr', fill: 'door' })), q = { ask: 'What size (width × depth × height)?', options: ['80 × 40 × 50 cm', '90 × 40 × 45 cm', '80 × 40 × 160 cm'], default: '80 × 40 × 50 cm' };
+  const { seen, ask } = loopWith([{ ask_first: true, patch: [], questions: [q] }, { patch: sized(0.8, 0.4, 0.5, doors) }]);
+  const r = await ask('a toy cupboard with three doors, one over the other', chest());
+  assert.equal(r.askFirst, true); const [size, ...others] = r.questions[0].options, h = sizeIn(size).h;
+  assert.equal(r.questions[0].default, size); assert.ok(h > 0.6, size); assert.deepEqual(others, ['80 × 40 × 160 cm'], 'the one it can’t be is gone');
+  const n = seen.length, d = await ask('a toy cupboard with three doors, one over the other', chest(), 'new', { answers: [{ ask: q.ask, answer: size }], tried: r.tried, ask: r.ask });
+  assert.equal(seen.length, n); near(d.design.size.h, h); assert.ok(d.checks.every(c => c.level !== 'error'));
+  // a trial that fails never stops the question
+  const lost = await loopWith([{ ask_first: true, patch: [], questions: [q] }, new Error('gone')]).ask('a toy cupboard', chest()); assert.deepEqual([lost.askFirst, lost.questions[0].options.length, lost.tried || null], [true, 3, null]);
+  // Ask Kobo tries nothing: its message has its own rounds
+  const plain = loopWith([{ ask_first: true, patch: [], questions: [q] }]); await plain.ask('a toy cupboard', chest(), 'new', { trial: false }); assert.equal(plain.seen.length, 1);
+});
+
+test('designAsk: the colour comes back apart from the design; one the answer forgets goes back once, then it’s said', async () => {
+  const size = sized(0.8, 0.4, 0.9, threeDrawers), white = [{ on: 'all', is: 'paint', colour: '#ffffff', name: 'white' }];
+  const r = await loopWith([{ patch: size, finish: white, unsupported: ['Kobo can’t paint it white', 'An oak top on a white piece'] }]).ask('a white chest 80 x 40 x 90 with an oak top', chest());
+  assert.deepEqual(r.finish, [{ on: 'all', is: 'paint', hex: '#ffffff', name: 'white' }]); assert.deepEqual(r.unsupported, ['An oak top on a white piece'], 'what the finish does isn’t called impossible; the top is');
+  const late = loopWith([{ patch: size }, { patch: [], finish: white }]), b = await late.ask('a white chest 80 x 40 x 90', chest());
+  assert.match(late.seen[1], /named a colour or a wood/); assert.equal(b.finish.length, 1); assert.equal(b.design.size.w, 0.8);
+  const never = await loopWith([{ patch: size }, { patch: [] }]).ask('a white chest 80 x 40 x 90', chest()); assert.equal(never.rounds, 2); assert.match(never.unsupported[0], /The colour isn’t on it/);
+  assert.equal((await loopWith([{ patch: size }]).ask('a chest 80 x 40 x 90', chest())).rounds, 1, 'no colour, no second round');
+});
+
+test('designNotes: a note the drawing contradicts goes, and Kobo says how the rows run', () => {
+  const s = cleanDesign({ size: { w: 1.2, d: 0.4, h: 0.8 }, base: { type: 'legs', h: 0.12 }, rows: [{ h: '2fr', fill: 'open' }, { h: '1fr', fill: 'drawer' }], pull: 'knob' }), notes = (list, words = '') => designNotes(list, s, words, true);
+  assert.deepEqual(notes(['The three drawers sit side by side in one row.']), ['Every row goes from side to side, so it has one drawer.']);
+  for (const x of ['It has three drawers.', 'A hanging rail is fitted inside.', 'The LED strip is warm white.', 'The storage is reached from above.', 'Knobs are kept from the starting design.', 'The body is painted white.', 'Birch plywood, 18 mm.', 'The handles are steel.', 'The rows share the height equally.', 'The drawer is 45 cm tall.'])
+    assert.deepEqual(notes([x]), [], x);
+  for (const x of ['It has one drawer.', 'Knobs are used on the drawer.', 'The boards are pine, 18 mm.', '120 × 40 × 80 cm, as width × depth × height.', 'The legs are 12 cm high.', 'No handles.']) assert.deepEqual(notes([x]), [x], x);
+  assert.deepEqual(notes(['The TV is 90 cm wide.'], 'for a TV 90 cm wide'), ['The TV is 90 cm wide.'], 'a length they gave');
+});
+
+test('the small helpers: a size in a suggestion, a length they said, the same thing said twice, the least height that fits', () => {
+  assert.deepEqual(sizeIn('100 × 50 × 45 cm'), { w: 1, d: 0.5, h: 0.45 }); assert.equal(sizeIn('50 × 98 cm'), null); assert.equal(sizeIn('You choose'), null);
+  assert.equal(saidLengthsOk('un hueco de 44 cm', 0.44), true); assert.equal(saidLengthsOk('un hueco de 44 cm', 0.45), false);
+  assert.equal(sameLine('A black steel frame can’t be expressed; the box is made from boards.', 'A black steel frame cannot be expressed; the piece is a plain board box.'), true);
+  assert.equal(sameLine('Hooks for the coats', 'A second colour on the top'), false);
+  const low = cleanDesign({ ...chest(), size: { w: 0.8, d: 0.4, h: 0.4 }, rows: [{ h: '1fr', fill: 'door' }, { h: '1fr', fill: 'door' }] });
+  assert.equal(designGrown(low, { h: 0.45 }), null, 'never past its space'); assert.ok(designGrown(low).size.h < 0.75);
+});
+
+test('designAsk: columns aren’t on offer: options with them go, and a question with nothing else is answered by Kobo', async () => {
+  const q = { ask: 'How should the columns go?', options: ['Left column with drawers, right column open', 'Two equal columns'], default: 'Two equal columns' }, draw = { patch: sized(1.2, 0.55, 0.75, [{ h: '1fr', fill: 'open' }, { h: '1fr', fill: 'drawer' }]), assumptions: ['The drawers are in the left column.'] };
+  const one = loopWith([{ ask_first: true, patch: [], questions: [q] }, draw]), r = await one.ask('a desk 120 x 55 x 75, drawers on the left', chest());
+  assert.equal(r.askFirst, false); assert.equal(one.seen.length, 2); assert.equal(r.design.size.w, 1.2); assert.deepEqual(r.assumptions.filter(x => /side to side/.test(x)).length, 1); assert.match(one.seen[1], /Rows from side to side/);
+  const two = await loopWith([{ ask_first: true, patch: [], questions: [q, { ask: 'Knobs or handles?', options: ['Knobs', 'Handles', 'Handles on the left'], default: 'Handles on the left' }] }, draw]).ask('a desk 120 x 55 x 75, drawers on the left', chest());
+  assert.deepEqual(two.questions, [{ ask: 'Knobs or handles?', options: ['Knobs', 'Handles'], default: 'Knobs' }]);
+});
+
+test('designAsk: a colour called impossible goes back; one only on a part Kobo can’t colour alone doesn’t', async () => {
+  const size = sized(0.8, 0.4, 0.9, threeDrawers), white = [{ on: 'all', is: 'paint', colour: '#ffffff', name: 'blanco' }];
+  const a = await loopWith([{ patch: size, unsupported: ['El color blanco no se puede aplicar', 'La tapa de roble'] }, { patch: [], finish: white }]).ask('una cómoda blanca de 80 x 40 x 90 con la tapa de roble', chest());
+  assert.deepEqual([a.finish.length, a.unsupported, a.rounds], [1, ['La tapa de roble'], 2]);
+  const b = await loopWith([{ patch: size, unsupported: ['A black steel frame'] }]).ask('80 x 40 x 90 on a black steel frame', chest()); assert.deepEqual([b.rounds, b.finish, b.unsupported], [1, [], ['A black steel frame']]);
+  const c = await loopWith([{ patch: size, finish: white, assumptions: ['The rest has no finish.'], unsupported: ['Solid oak isn’t available'] }]).ask('a white chest 80 x 40 x 90', chest()); assert.deepEqual([c.assumptions.some(x => /finish/.test(x)), c.unsupported], [false, []]);
+});
+
+test('designAsk: a “tapa de madera” is the top board, a “tapa que se levanta” a lid', async () => {
+  const lidded = { patch: [...sized(0.9, 0.5, 0.6, [{ h: 0.12, fill: 'closed' }, { h: '1fr', fill: 'drawer' }]), { op: 'add', path: '/lid', value: true }] };
+  const top = loopWith([lidded, { patch: [] }]), a = await top.ask('un mueble de 90 x 50 x 60 con la tapa de madera', chest()); assert.equal(!!a.design.lid, false); assert.match(top.seen[1], /top board/);
+  const b = await loopWith([lidded, { patch: [] }]).ask('un mueble de 90 x 50 x 60 con una tapa de madera que se levanta', chest()); assert.equal(b.design.lid, true);
+});
+
+test('designAsk: what it couldn’t make doesn’t say it drew things beside each other, and a raised piece’s notes drop the old height', async () => {
+  const r = await loopWith([{ patch: sized(1.2, 0.4, 0.75, threeDrawers), unsupported: ['Six drawers can’t be expressed; the design makes three rows of two drawers side by side.', 'A towel rail can’t be added; hooks neither.'] }]).ask('six drawers, 120 x 40 x 75', chest());
+  assert.deepEqual(r.unsupported, ['Six drawers can’t be expressed.', 'A towel rail can’t be added; hooks neither.']);
+  const tight = { patch: sized(0.8, 0.4, 0.4, [...threeDrawers, { h: '1fr', fill: 'drawer' }]), assumptions: ['The piece is 40 cm high as stated.', 'The fronts are flat.'] };
+  const up = await loopWith([tight, { patch: [] }, { patch: [] }]).ask('four drawers, 80 wide, 45 deep and 40 high', chest());
+  assert.equal(up.askFirst, true); assert.deepEqual(up.tried.result.assumptions.filter(x => /40 cm|flat/.test(x)), ['The fronts are flat.']);
 });

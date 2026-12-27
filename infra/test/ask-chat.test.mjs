@@ -295,15 +295,16 @@ test('"darker", "no, blue", "the same", "move it" and "in black" are about what 
   await right('restyle-softer', id(/sofa/, { colour: '#c98a5b' }), done, restyle({ colour: '#d8c3a5' }), restyle({ colour: '#e3cbb0' }), done);
   // "this" with a piece selected: Kobo says which when it's asked, and never looks for another like it
   await right('this-too-big', first({ ask: 'Which piece do you mean?', options: ['The sofa', 'The rug'], default: 'The sofa' }), (b) => { assert.match(b.results[0].note, /Three-seat sofa in Living room/); return add({ like: pieceId(b, /sofa/i), try: true }); }, (b) => { assert.match(b.results[1].error, /already/); return say('No: it’s 210 × 95 × 85 cm, and the room is 440 × 420 cm.'); });
-  // a part that can't be done alone isn't the whole piece instead; a draft has no colour until it's in the room
-  await right('restyle-draft', design('a low bookcase'), drawn(0.9, 0.3, 0.9, ['open', 'open'], 'Bookcase'), design('green', { change: true }), (b) => { assert.match(b.results.at(-1).error, /Put it here/); return say('Press “Put it here” under it first, then I’ll paint it.'); });
+  // a part that can't be done alone isn't the whole piece instead; a draft takes a colour too
+  await right('restyle-draft', design('a low bookcase'), drawn(0.9, 0.3, 0.9, ['open', 'open'], 'Bookcase'), design('green', { change: true }), { patch: [], finish: [{ on: 'all', is: 'paint', colour: '#3f7d4e', name: 'green' }] });
+  assert.match(A2().log.at(-1).cards.at(-1).finished, /^Painted in /);
+  assert.ok(A2().log.at(-1).cards.at(-1).piece.make.stacks.length, 'the paint is on the draft');
   const g = studio.L.get, asks = g('askNotRestyle'), it = { do: 'restyle', pieces: [{ item: 'a' }] }, ctx = (text) => ({ text });
   for (const q of ['does it come in green?', 'Is it sold in white?', 'does the sofa come in blue?', '¿viene en verde?', '¿lo hay en blanco?', 've en verd?']) assert.match(asks(ctx(q), it, [], []) || '', /asked whether/, q);
   for (const q of ['make it green', 'what would this look like in dark wood?', 'can you change the colour of the couch?', 'yes please', 'hay que pintarlo en verde, pintalo']) assert.equal(asks(ctx(q), it, [], []), null, q);
   for (const q of ['which of these would look good in sage green?', 'What colour should I paint it?', '¿qué color le iría bien?']) assert.match(asks(ctx(q), it, [], []) || '', /what you think/, q);
   assert.match(asks(ctx('and with white doors?'), it, [{ ...it, part: 'fronts' }], [true]), /that part only/);
   assert.equal(asks(ctx('white with green doors'), { ...it, part: 'fronts' }, [it], [false]), null);
-  assert.deepEqual(['make it green', 'paint it dark blue please', 'hazlo verde', 'make it green and wider', 'with two drawers'].map(g('askTintOnly')), [true, true, true, false, false]);
   await right('restyle-ral', id(/Wardrobe/, { colour: '#0e4c92' }), done, restyle({ shade: 'lighter' }), done);
   await right('restyle-oil', id(/Chest/, { with: 'oil' }), done, (b) => { assert.ok(b.facts.it.its_work_needs.some(x => /^Oil/.test(x))); return say('3 tins of 0.75 L.'); });
   await right('it-tried', find({ role: 'desk', colour: 'white' }), done, add({ product: 2, at: 'r2/back' }), done, (b) => { assert.match(b.facts.it.did, /nothing went in/); return find({ role: 'desk', words: 'roble' }); }, done);

@@ -881,7 +881,7 @@ async function askDesign(ctx, a) {
   let r;
   try {
     r = await designAsk(ctx.text, start, { mode: draft ? 'change' : 'new', ask: ctx.ask, limit, brief: a.brief || '', most,
-      answers: ctx.answers, step: (w) => ctx.step(w === 'fixing' ? 'fixing' : 'drafting') });
+      answers: ctx.answers, trial: false, finish: (draft && draft.finish) || [], step: (w) => ctx.step(w === 'fixing' ? 'fixing' : 'drafting') });
   } catch (e) {
     return { results: { act: 'design', error: 'lost' }, card: null, said: 'I couldn’t draw it just now. Ask me again in a moment.', failed: true };
   }
@@ -895,14 +895,14 @@ async function askDesign(ctx, a) {
     const room = askRoom(ctx.h, hang.room), it = hang.over && room.items.find(i => i.id === hang.over);
     r.design.base.h = Math.round((hang.up !== undefined ? Math.min(hang.up, Math.max(0, room.h - r.design.size.h)) : hangOver(room, it ? it.p.h : 0, r.design.size.h)) * 1000) / 1000;
   }
-  const name = r.name || (draft && draft.name) || base.name, piece = designToPiece({ ...base, name }, r.design), { w, d, h } = r.design.size, up = hangsAt(piece);
+  const name = r.name || (draft && draft.name) || base.name, dressed = designFinish(designToPiece({ ...base, name }, r.design), r.finish), piece = dressed.p, { w, d, h } = r.design.size, up = hangsAt(piece);
   const errors = r.checks.filter(c => c.level === 'error');
-  const card = { kind: 'design', design: r.design, name, piece, limit, space: where, short, checks: r.checks, assumptions: r.assumptions, unsupported: r.unsupported,
+  const card = { kind: 'design', design: r.design, name, piece, limit, space: where, short, checks: r.checks, assumptions: r.assumptions, unsupported: [...r.unsupported, ...dressed.not], finish: r.finish, finished: dressed.said,
     skipped: r.skipped, fixLost: r.fixLost };
   const said = errors.length
     ? `Here’s a draft of ${name}, ${uDims(w, d, h)}, but it doesn’t pass my checks yet: ${errors[0].msg} Tell me what to change.`
     : `Here’s a draft: ${name}, ${uDims(w, d, h)}${short ? `, for ${short}` : ''}${up ? `. It hangs ${uLen(up, 'in')} above the floor` : ''}.${got.narrow ? ` ${got.narrow}.` : ''}`;
-  return { results: { act: 'design', name, size: uDims(w, d, h), ...(up ? { hangs: `${uLen(up, 'in')} above the floor` } : {}), errors: errors.map(c => c.msg) }, card, said, credits: r.credits };
+  return { results: { act: 'design', name, size: uDims(w, d, h), ...(dressed.said ? { finish: dressed.said } : {}), ...(up ? { hangs: `${uLen(up, 'in')} above the floor` } : {}), errors: errors.map(c => c.msg) }, card, said, credits: r.credits };
 }
 /* ---------- Decorate ----------
    A look the model describes, made from Kobo's own catalogue: each colour becomes the nearest wall paint (never a line sold for
@@ -1631,11 +1631,6 @@ function askNotRestyle(ctx, a, done, wrong) {
   if (!a.part && done.some((x, n) => x.do === 'restyle' && x.part && wrong[n] && ids(x) === ids(a))) return 'Not run: they asked for that part only, and the whole piece would lose what it has now. Reply that the part can’t be done on its own, and offer the whole of it';
   return null;
 }
-/* Whether a draft is to be changed only in colour ("make it green"): it has none until it's in the room, so drawing it again changes
-   nothing. What's left of their words once the little ones and the colours are out says what else they want. */
-const ASK_TINT = new Set(`make made paint painted it this that in a an the to be please can could you i want would like with dark light pale bright colour color instead and
-  hazlo hazla pintalo pintala ponlo ponla en de color un una por favor claro oscuro mas pinta fes el la black off cream navy sage mint olive`.split(/\s+/));
-const askTintOnly = (t) => { const ws = searchText(t || '').split(/[^a-z0-9]+/).filter(Boolean), tint = new Set(Object.values(FAMILY_WORDS).join(' ').split(' ').concat(['navy', 'sage', 'mint', 'olive', 'cream'])); return ws.some(w => tint.has(w)) && ws.every(w => tint.has(w) || ASK_TINT.has(w)); };
 /* Whether a room nobody has given yet is drawn with no word of a window, a door or a radiator they spoke of: the model takes one said in
    passing ("a desk by the window on the right wall") or said not to be there ("no windows") for nothing, and Kobo's guess stays. */
 const ASK_MEANT = { window: /\b(windows?|ventanas?|ventanales?|finestr\w*)\b/, door: /\b(doors?|puertas?|porta|portes)\b/, radiator: /\bradia\w+/ };
@@ -1737,7 +1732,6 @@ async function askKobo({ home, room = null, selected = null, text, history = [],
       if (again !== false && again >= 0 && (!wrong[again] || JSON.stringify(done[again]) === JSON.stringify(c.act))) { results.push({ act: 'restyle', error: wrong[again] ? 'You sent just that already and it couldn’t be done: reply with why, or ask' : 'You changed that a moment ago, for this message, and it worked: tell them it’s done and what it is now, never that it was so already' }); continue; }
       const not = askNotRestyle(ctx, c.act, done, wrong);
       if (not) { results.push({ act: 'restyle', error: not }); continue; }
-      if (c.act.do === 'design' && c.act.change && askTintOnly(ctx.text)) { results.push({ act: 'design', error: 'Not run: the draft has no colour of its own yet. Tell them to press "Put it here" under it, and that you’ll paint it once it’s in the room' }); continue; }
       const left = missed ? null : askMissed(ctx, c.act);
       if (left) { missed = true; results.push({ act: 'room', error: `Not run: they spoke of a ${left} and nothing here says what becomes of it. Send it all again with the ${left} in "openings" on the wall they said, or in "remove" if they said there is none; if that wasn’t about this room, send the same again` }); continue; }
       // looks are made once a message: a second decorate would build on the first's (each idea goes in the one action)

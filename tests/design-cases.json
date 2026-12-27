@@ -229,7 +229,8 @@
    "mode": "change",
    "text": "Solid oak, please",
    "expect": [
-    "says(r.unsupported, /oak|roble/i)"
+    "says(r.unsupported, /oak|roble/i)",
+    "r.finish.some(f => f.is === 'wood' && f.on === 'all')"
    ],
    "asks": "may"
   },

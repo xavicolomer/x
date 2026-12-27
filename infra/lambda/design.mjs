@@ -253,6 +253,20 @@ export function wallText(parts) {
 }
 const WALL_TEXT = wallText(Array.isArray(hardware.parts) ? hardware.parts : []);
 
+/* The same for words with no picture (the owner, 26 December 2026): told only by ASK_FIRST, the model drew a new piece with no sizes at
+   the placeholder's in 109 of 126 tries. Said when a new piece's words don't give all three and nothing else does, so every request
+   that has its sizes goes word for word as it did. */
+const WORDS_SIZES = `SIZES FIRST. Start your JSON with "sizes": {"w": metres or null, "d": metres or null, "h": metres or null}: how big to make the piece, each only when the words say it. "Narrow", "low" or "big" isn't a size. When the words leave it to you ("you choose", "any size"), or it's a floating shelf's thickness, the size that kind of piece usually is, and say so in assumptions. Else null: never TYPICAL SIZES' and never the starting design's, which are only Kobo's placeholder.
+When any of "sizes" is null, draw nothing: "patch": [], "ask_first": true, and one question for all the sizes that are null, in the language of the words. Its options are 2 to 4 whole sizes, width × depth × height in cm (or in inches, if they write inches), each with the sizes they gave kept as they gave them, high enough for every drawer, door and shelf they asked for, and of the kind of piece they describe: its usual size first, as the default.`;
+
+/* A colour or a wood's look: Kobo puts it on the finished piece as work (src/restyle.js, designFinish), so the model says only which,
+   and only when the words name one. */
+const COLOUR_SAID = /\b(?:colou?r(?:s|ed)?|white|black|gr[ea]y|blue|navy|green|sage|mint|olive|red|yellow|mustard|pink|orange|terracotta|purple|lilac|brown|cream|beige|ivory|paint(?:ed)?|lacquer(?:ed)?|oak|walnut|beech|ash|maple|cherry|teak|rustic|dark wood|light wood|ral|color(?:es)?|blanc[oa]s?|negr[oa]s?|gris(?:es)?|azul(?:es)?|verdes?|roj[oa]s?|amarill[oa]s?|rosa|naranja|morad[oa]s?|marr[oó]n(?:es)?|crema|pint(?:ad[oa]s?|ar|alo|ala)|lacad[oa]s?|roble|nogal|haya|fresno|arce|cerezo|teca|r[uú]stic[oa]?|blancs?|blanques?|negres?|blau|blava|verda?|vermella?|groga?|taronja|roure|noguera|faig|freixe)(?![\p{L}\d])/iu;
+const COLOUR_TEXT = `COLOUR
+Kobo can finish the piece, whatever the rules above say about a colour being unsupported. Add to your JSON:
+"finish": [{"on": "all" or "fronts" (its drawers and doors), "is": "paint" | "wood" | "oil" | "varnish" | "none", "colour": "#rrggbb", as it looks, "name": the colour or wood in their words, without what it's on ("black", "sage green", "walnut")}]
+At most two: "all" first, then "fronts", only when the words give the drawers or doors a colour of their own. A top is never "fronts": "white with an oak top" is "all" in white, and the top goes in unsupported. "wood": the look of a wood that isn't in BOARDS (oak, walnut, rustic brown wood), which Kobo wraps on; "wood" or "natural wood" with no kind is the board as it is, with no finish; a wood in BOARDS is board.main and no finish. Leave board.main as it is for paint. Never write a colour or a wood that's in "finish" in assumptions or unsupported. A colour or wood said only of one part (a top, a frame, legs: "wood and black metal", "a black steel frame") is never "all": it isn't in "finish". What "finish" can't do goes in unsupported: a top, legs, frame or inside of another colour or wood than the rest (the rest still gets its own), metal, glass, patterns, and, only when they wrote "solid", a solid wood that isn't in BOARDS (say it's only the look of it).`;
+
 /* The messages for one round: the rules, the boards and runners to choose from, the design now, the request, the answers to the
    questions the model asked first, and the errors of the last round if any. boards: at most 40 { ref, name, material, thick_mm, for }.
    answers: at most 3 { ask, answer } (the API has checked them). images: the person's pictures as data URLs (the API has checked
@@ -265,7 +279,7 @@ export function designPrompt({ text, spec, boards = [], errors = [], mode = 'cha
   const system = `${RULES}\n\nRUNNERS\n${runners.join('\n')}\n\nHINGES\n${hinges.join('\n')}\n\nHARDWARE (what Kobo buys; it picks the part, you choose only the kind)\n${HARDWARE_TEXT}`
     + `\n\nTYPICAL SIZES (width × depth × height, from what IKEA España sells)\n${TYPICAL_TEXT}`
     + `\n\nBOARDS\n${list.join('\n') || '- (only Kobo’s defaults: leave board.main and board.back null)'}`
-    + (wall ? `\n\n${WALL_TEXT}` : '');
+    + (wall ? `\n\n${WALL_TEXT}` : '') + (COLOUR_SAID.test([text, brief, ...answers.map(a => a.answer)].join(' ')) ? `\n\n${COLOUR_TEXT}` : '');
   const user = [`${mode === 'new' ? 'A NEW PIECE, starting from this design' : 'THE DESIGN NOW'}:`, JSON.stringify(spec),
     // a new piece's design is Kobo's placeholder until the model's first patch: its numbers go with the fix rounds only
     ...(numbers && (mode !== 'new' || errors.length) ? ['', "KOBO'S NUMBERS for it:", numbers] : []),
@@ -280,9 +294,10 @@ export function designPrompt({ text, spec, boards = [], errors = [], mode = 'cha
     ...(errors.length ? ['', 'ERRORS from Kobo’s checks of your last change:', ...errors.slice(0, 2).map(e => `- ${clip(e, 300)}`)] : [])].join('\n');
   const look = answers.length || space || brief || sized(text) ? LOOK_FIRST : LOOK_SIZES;
   return [{ role: 'system', content: system },
-    { role: 'user', content: images.length ? [{ type: 'text', text: mode === 'new' ? `${user}\n\n${look}` : user }, ...images.map(url => ({ type: 'image_url', image_url: { url } }))] : user }];
+    { role: 'user', content: images.length ? [{ type: 'text', text: mode === 'new' ? `${user}\n\n${look}` : user }, ...images.map(url => ({ type: 'image_url', image_url: { url } }))] : look === LOOK_SIZES && mode === 'new' && !errors.length ? `${user}\n\n${WORDS_SIZES}` : user }];
 }
 
+const FINISH_IS = ['paint', 'wood', 'oil', 'varnish', 'none'];
 /* DeepSeek's answer, kept only as far as it fits: a patch on the design's own paths (at most 30 operations, values small), how many
    operations were dropped (dropped: the app tells the person), short lists of strings, whether it asks first (only with a question to
    ask, and then with no patch: nothing is drawn before the answers) and how many pictures it saw (null: it didn't say). Throws when
@@ -301,11 +316,14 @@ export function readDesign(answer) {
   const options = (a) => [...new Set((Array.isArray(a) ? a : []).filter(x => typeof x === 'string' && x.trim()).map(x => clip(x.trim(), 60)))].slice(0, 4);
   const questions = (Array.isArray(o.questions) ? o.questions : []).filter(q => q && typeof q.ask === 'string' && q.ask.trim()).slice(0, 3)
     .map(q => ({ ask: clip(q.ask.trim(), 200), options: options(q.options), default: clip(q.default, 120) }));
+  // the colours or woods Kobo puts on it: at most one on all of it (the first) and one on its fronts
+  const finish = (Array.isArray(o.finish) ? o.finish : []).filter(f => f && typeof f === 'object' && (f.on === undefined || f.on === 'all' || f.on === 'fronts') && FINISH_IS.includes(f.is) && (f.is === 'none' || f.is === 'oil' || f.is === 'varnish' || (typeof f.colour === 'string' && /^#[0-9a-f]{6}$/i.test(f.colour))))
+    .filter((f, i, a) => a.findIndex(x => (x.on === 'fronts') === (f.on === 'fronts')) === i).slice(0, 2).map(f => ({ on: f.on === 'fronts' ? 'fronts' : 'all', is: f.is, ...(typeof f.colour === 'string' && /^#[0-9a-f]{6}$/i.test(f.colour) ? { hex: f.colour.toLowerCase() } : {}), ...(typeof f.name === 'string' && f.name.trim() ? { name: clip(f.name.trim(), 40) } : {}) }));
   const askFirst = o.ask_first === true && questions.length > 0;
   const seen = typeof o.seen === 'number' && isFinite(o.seen) ? Math.max(0, Math.min(9, Math.round(o.seen))) : null;
   return { patch: askFirst ? [] : patch, dropped: askFirst ? 0 : Math.min(30, sent.length) - patch.length,
     name: typeof o.name === 'string' && o.name.trim() ? clip(o.name.trim(), 60) : null,
-    assumptions: words(o.assumptions), questions, unsupported: words(o.unsupported), askFirst, seen };
+    assumptions: words(o.assumptions), questions, unsupported: words(o.unsupported), askFirst, seen, ...(finish.length ? { finish } : {}) };
 }
 
 /* An OpenAI-style chat endpoint (DeepSeek's, or in development any gateway): llm(messages) -> { text, model,

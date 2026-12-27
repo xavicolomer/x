@@ -46,6 +46,24 @@ function pieceCover(p, part = 'main') {
 const restyleProduct = (p) => (p && p.ref && allProducts().find(x => x.ref === p.ref && Array.isArray(x.variants))) || null;
 const soldIn = (p) => { const q = restyleProduct(p); return q ? [...new Set(q.variants.map(v => v.pick[0]))] : []; };
 
+/* The finish Describe it was asked for (design.mjs, "finish"), put on the piece it drew as work: paint in the nearest furniture paint, a
+   wood's look in the nearest film, oil or varnish. Gives { p, said: what's on it, in words, not: what couldn't be put on, and why }. */
+function designFinish(p, finish) {
+  const said = [], not = [], woods = decorLists().film.filter(x => /wood/i.test(x.p.line || ''));
+  for (const f of finish || []) {
+    const on = f.on === 'fronts' ? 'its fronts ' : '', w = { part: f.on === 'fronts' ? 'fronts' : 'all', with: f.is === 'wood' ? 'film' : f.is, hex: f.hex }, ral = ralSaid(f.name);
+    // a colour goes by how it looks: by its word, "azul" was a paint called Azul grisáceo, a grey. A RAL code is that colour, and a paint
+    // for wood by its whole name that paint
+    if (f.is === 'paint') { const p = !ral && /\s/.test(f.name || '') ? paintNamed(f.name) : null; if (ral) w.hex = ral.hex; else if (p && p.paint.wood) w.named = p.name; }
+    // a wood by its kind ("light oak": an oak, the nearest of them); with no kind, the nearest of the woods
+    if (f.is === 'wood') { const kinds = filmWords(f.name || '').split(/\s+/).filter(x => hasKey(FILM_WOODS, x)), near = !kinds.length && woods.length && f.hex ? decorNearest(woods, f.hex) : null; w.named = kinds.join(' ') || (near && near.p.name) || undefined; }
+    const x = restylePiece(p, w);
+    if (x.no) { if (f.is !== 'none') not.push(`${f.name || f.is}: ${x.no}.`.replace(/^./, c => c.toUpperCase())); continue; }
+    p = x.p; if (f.is !== 'none') said.push(`${on}${restyleWords(x)}${x.close === false ? ', the nearest there is' : ''}`);
+  }
+  return { p, said: said.join('; ').replace(/^./, c => c.toUpperCase()), not };
+}
+
 /* How far apart two colours look (ΔE00). Blacks sold are never black: a black-brown or a charcoal is what someone means by black, however
    far ΔE00 puts them, so two near-blacks count as close. */
 const nearBlack = ([L, a, b]) => L < 25 && Math.hypot(a, b) < 10;

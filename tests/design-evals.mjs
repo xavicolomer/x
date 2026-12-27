@@ -26,7 +26,7 @@ const BOARDS = [['board-pine18', 'Pine board, 18 mm', 0.018, 'pine'], ['board-pl
   .map(([id, name, thick, material]) => ({ ref: 'basic:' + id, kind: 'board', name, board: { len: 2.44, wid: 1.22, thick, material } }));
 const DEFAULT = { main: 'basic:board-pine18', back: 'basic:board-hdf3' };
 const boardList = (which) => BOARDS.filter(b => (which === 'back' ? b.board.thick < 0.008 : b.board.thick >= 0.012));
-const ctx = vm.createContext({ cleanMake: (m) => m, uLen: (m) => `${(m * 100).toFixed(1)} cm`, uMm: (m) => `${Math.round(m * 1000)} mm`, boardList,
+const ctx = vm.createContext({ cleanMake: (m) => m, uLen: (m) => `${(m * 100).toFixed(1)} cm`, uMm: (m) => `${Math.round(m * 1000)} mm`, uDims: (...v) => `${v.map(m => +(m * 100).toFixed(1)).join(' × ')} cm`, boardList,
   boardOf: (which, ref) => boardList(which).find(b => b.ref === ref) || boardList(which).find(b => b.ref === DEFAULT[which]) });
 // with the hardware library (src/hardware.js, src/data/hardware.json): the parts and numbers the app uses
 vm.runInContext(`${runnersSrc}\nconst HARDWARE = ${src('data/hardware.json')};\n${src('hardware.js')}\n${src('design.js')}`, ctx);

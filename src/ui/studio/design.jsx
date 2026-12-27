@@ -16,11 +16,11 @@ function describeDialog(target = null, done = null, space = null) {
 }
 
 /* A design onto the piece in the room, as a size change is (props.jsx, propsSetSize). */
-function designApply(it, room, design) {
+function designApply(it, room, design, finish = []) {
   if (it.locked) return;
   ctx(room);
   const stood = !hangsAt(it.p), on = againstWall(room, it);
-  it.p = designToPiece(it.p, design);
+  it.p = designFinish(designToPiece(it.p, design), finish).p;
   // one that stood and now hangs: to the free wall nearest where it was
   const up = stood && hangsAt(it.p) && hangSpot(studio.home, room, it.p, on ? { wall: on.wall, u: (on.u0 + on.u1) / 2 } : {}, it);
   if (up) Object.assign(it, { x: up.x, z: up.z, rot: up.rot });
@@ -31,7 +31,7 @@ function designApply(it, room, design) {
 /* What the piece is, in a few rows: its size, the rows from the top (each opening's height), the base, the boards, the runners, the
    hinges and what's on the fronts (a real part by its maker and ref, from the hardware library), the holes and what it costs to make when its
    boards have prices. */
-function designFacts(p, s) {
+function designFacts(p, s, finish = '') {
   const c = designCtx(s), rows = solveRows(s, c.t).rows, drawers = s.rows.some(r => r.fill === 'drawer'), doorRow = rows.find(r => r.fill === 'door');
   // every door row hangs on the design's hinges (a flap along its bottom edge); a flap's stays and a folding door's centre hinges too
   const fh = rows.some(r => r.opens === 'down') && hwFlap(), fo = rows.some(r => r.opens === 'fold') && hwFold();
@@ -58,6 +58,7 @@ function designFacts(p, s) {
     !isShelfBox(s) && ['From the top', rows.map(r => `${fill(r)}${r.led ? ', lit' : ''} ${uLen(r.h, 'in')}`).join(', ')],
     ['Base', base()],
     ['Boards', [main && main.name, !isShelfBox(s) && back && back.name].filter(Boolean).join(' and ')],
+    finish && ['Finish', finish],
     drawers && ['Runners', `${RUNNERS[s.runners].chip}, ${uLen(run.len, 'in')}${ref(run.part, run.ref)}`],
     hg && ['Hinges', `${HINGES[hg.key].chip}, ${hg.angle}°${ref(hg.part)}`],
     fo && ['Centre hinges', `${fo.angle}°${ref(fo.part)}`],
@@ -260,22 +261,23 @@ function DescribeDialog({ target, close, done, space = null }) {
     if (!gone.current && out.length) setPics(p => [...p, ...out].slice(0, DESIGN_PICS));
   };
   const name = (res && res.name) || base.name;
-  const piece = useMemo(() => (res ? designToPiece({ ...base, ...(target ? {} : { name }) }, res.design) : null), [res]);
-  const facts = useMemo(() => (piece ? designFacts(piece, res.design) : []), [piece]);
+  // the colour or wood they asked for goes on the piece as drawn (designFinish)
+  const done1 = useMemo(() => (res ? designFinish(designToPiece({ ...base, ...(target ? {} : { name }) }, res.design), res.finish) : null), [res]), piece = done1 && done1.p;
+  const facts = useMemo(() => (piece ? designFacts(piece, res.design, done1.said) : []), [piece]), cant = res ? [...res.unsupported, ...done1.not] : [];
   const errors = res ? res.checks.filter(c => c.level === 'error') : [], warns = res ? res.checks.filter(c => c.level === 'warn') : [];
   const step = (s) => { if (!gone.current) setBusy(s); };
   // one round trip of designAsk, shared by Send and by answering: a drawn piece, or questions first (nothing drawn yet)
-  const run = async ({ t, mode, from, images, answers = [], ask = null }) => {
+  const run = async ({ t, mode, from, images, answers = [], ask = null, most = 3, tried = null }) => {
     setBusy('asking'); setErr('');
     try {
-      const r = await designAsk(t, from, { mode, images, answers, ask, step, limit: fit && fit.limit });
+      const r = await designAsk(t, from, { mode, images, answers, ask, step, limit: fit && fit.limit, most, tried, finish: res ? res.finish : [] });
       track('design', { mode, rounds: r.rounds, ok: !r.checks.some(c => c.level === 'error'), pictures: images.length, asked: r.askFirst ? 1 : 0, answered: answers.length ? 1 : 0 });
       credit(r.credits);
-      if (!r.askFirst) { const nm = r.name || (res && res.name) || base.name; chatMade({ name: nm, design: r.design, checks: r.checks.filter(c => c.level === 'error').map(c => c.msg) }, designShot(designToPiece({ ...base, name: nm }, r.design))); }
+      if (!r.askFirst) { const nm = r.name || (res && res.name) || base.name; chatMade({ name: nm, design: r.design, checks: r.checks.filter(c => c.level === 'error').map(c => c.msg) }, designShot(designFinish(designToPiece({ ...base, name: nm }, r.design), r.finish).p)); }
       if (gone.current) return;
       setText('');
       if (r.askFirst) {                 // pictures wait with the questions: the answer sends them again
-        setAsking({ questions: r.questions, unsupported: r.unsupported, ask: r.ask, text: t, mode, from, pics: images });
+        setAsking({ questions: r.questions, unsupported: r.unsupported, ask: r.ask, text: t, mode, from, pics: images, most: r.most, tried: r.tried });
         setPicks(askPicks(r.questions)); setPics([]);
         return;
       }
@@ -294,18 +296,18 @@ function DescribeDialog({ target, close, done, space = null }) {
   };
   const answers = asking ? asking.questions.map((q, i) => ({ ask: q.ask, answer: askAnswer(picks[i] || { choice: '' }) })) : [];
   const answered = answers.length > 0 && answers.every(a => a.answer);
-  const answer = () => { if (asking && answered) run({ t: asking.text, mode: asking.mode, from: asking.from, images: asking.pics, answers, ask: asking.ask }); };
+  const answer = () => { if (asking && answered) run({ t: asking.text, mode: asking.mode, from: asking.from, images: asking.pics, answers, ask: asking.ask, most: asking.most, tried: asking.tried }); };
   // back to their words, to write them again (a new Send)
   const rewrite = () => { setText(asking.text); setPics(asking.pics); setAsking(null); setErr(''); };
   const use = () => {
     if (!piece || errors.length) return;
     close();
-    if (target) { designApply(target.it, target.room, res.design); toast('Changed. Undo takes it back.'); }
+    if (target) { designApply(target.it, target.room, res.design, res.finish); toast('Changed. Undo takes it back.'); }
     else if (fit && findItem(fit.id)) { if (done) done(); spacePut(piece.ref, fit.id, piece); }
     else { if (done) done(); addProduct(piece.ref, piece); toast('Added to the room. Drag it into place.'); }
   };
   const working = busy && <Stack spacing={2} role="status"><LinearProgress /><Typography variant="body2" color="text.secondary">
-    {busy === 'fixing' ? 'Fixing what didn’t fit…' : res ? 'Changing the draft…' : target ? 'Working out the change…' : 'Drafting it…'}</Typography></Stack>;
+    {busy === 'fixing' ? 'Fixing what didn’t fit…' : busy === 'checking' ? 'Checking what Kobo suggests…' : res ? 'Changing the draft…' : target ? 'Working out the change…' : 'Drafting it…'}</Typography></Stack>;
   return (
     <KoboDialog title={target ? `Change ${base.name} by describing it` : fit ? 'Make a piece to fit this space' : 'Describe a piece to make'} area="describe" onClose={close} width={760}
       primary={asking ? <Button variant="contained" onClick={answer} disabled={!!busy || !answered} data-ga="design-answer-send">Draw it</Button>
@@ -335,7 +337,7 @@ function DescribeDialog({ target, close, done, space = null }) {
       {res && res.skipped > 0 && (
         <Alert severity="warning">{res.skipped === 1 ? 'One change' : `${res.skipped} changes`} couldn’t be made, so the piece may not be all you asked for. Check it, and write what’s missing below.</Alert>
       )}
-      {res && res.unsupported.length > 0 && <Alert severity="info"><AlertTitle>What Kobo can’t make yet</AlertTitle><DesignList items={res.unsupported} /></Alert>}
+      {cant.length > 0 && <Alert severity="info"><AlertTitle>What Kobo can’t make yet</AlertTitle><DesignList items={cant} /></Alert>}
       {warns.length > 0 && <Alert severity="warning"><AlertTitle>Worth knowing</AlertTitle><DesignList items={warns.map(c => c.msg)} /></Alert>}
       {res && res.assumptions.length > 0 && <Stack spacing={1.5}><Typography variant="subtitle2" component="h3">What Kobo assumed</Typography><DesignList items={res.assumptions} /></Stack>}
       {res && res.questions.length > 0 && (
