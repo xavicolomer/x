@@ -372,6 +372,35 @@ function columnBoards(s, lay) {
   for (const b of out) if (b.last === n && knee(b.j)) { b.y0 = lay.baseH; b.floor = true; }
   return out;
 }
+/* The back as it's cut (docs/CATALOG.md, "A back in pieces"): one panel when it comes out of a sheet (sheet: its len and wid), else as
+   few as it takes, each two meeting along the middle of a board that stands or lies behind the joint: the boards between columns, in
+   every row the joint runs down, or a shelf across. Each panel: x0 to x1, y0 to y1, from the top and from the left. Null when no
+   joint has a board behind it all along. In a piece that hangs, nothing meets behind the top row, where the hanging rail is. */
+const BACK_LAP = 0.006;                 // the least of a board's edge each of the two panels lies on
+function backPanels(s, lay, t, sheet) {
+  const { w, h } = s.size, hung = s.base.type === 'wall', seen = new Map(), mm3 = (v) => Math.round(v * 1000) / 1000;
+  const fits = (a, b) => Math.max(a, b) <= sheet.len + 1e-9 && Math.min(a, b) <= sheet.wid + 1e-9, most = (list) => Math.max(...list.map(q => (q.x1 - q.x0) * (q.y1 - q.y0)));
+  const cut = (i, j, x0, x1, y0, y1) => {                      // the rows i to j, from the top
+    if (fits(x1 - x0, y1 - y0)) return [{ x0, x1, y0, y1 }];
+    const key = [i, j, x0, x1].join('|');
+    if (seen.has(key)) return seen.get(key);
+    let best = null;
+    const take = (a, b) => { const q = a && b && [...a, ...b]; if (q && (!best || q.length < best.length || (q.length === best.length && most(q) < most(best) - 1e-6))) best = q; };
+    // the panels' widths and heights come out in whole millimetres
+    if (!(hung && i === 0)) for (const v of lay.rows[i].vdivs) {
+      const x = mm3((v.x0 + v.x1) / 2 + w / 2) - w / 2;
+      if (x > x0 + 1e-6 && x < x1 - 1e-6 && lay.rows.slice(i, j + 1).every(r => r.vdivs.some(q => x >= q.x0 + BACK_LAP - 1e-9 && x <= q.x1 - BACK_LAP + 1e-9))) take(cut(i, j, x0, x, y0, y1), cut(i, j, x, x1, y0, y1));
+    }
+    for (const dv of lay.dividers) if (dv.after >= i && dv.after < j) {
+      const y = mm3(dv.y0 + t / 2 - lay.baseH) + lay.baseH;
+      take(cut(i, dv.after, x0, x1, y, y1), cut(dv.after + 1, j, x0, x1, y0, y));
+    }
+    seen.set(key, best);
+    return best;
+  };
+  const out = cut(0, lay.rows.length - 1, -w / 2, w / 2, lay.baseH, h - t);
+  return out && out.sort((a, b) => b.y1 - a.y1 || a.x0 - b.x0);
+}
 /* The keyboard trays (tray: true, in a knee space c): a board that slides out under the one above it, as low as its slides' brackets let
    it hang, so there's room for hands over the keys. Up to TRAY_W wide and TRAY_D deep, Kobo's own numbers. x its centre, w and len its
    size, y its centre up, z0 its front; null when none fits. */
@@ -729,7 +758,7 @@ function designChecks(s, ctx) {
   // the biggest parts against their sheets, either way round
   const fits = (a, b, sh) => Math.max(a, b) <= sh.len + 1e-9 && Math.min(a, b) <= sh.wid + 1e-9;
   if (!fits(w, d, ctx.sheet) || !fits(sideH, d - tb, ctx.sheet)) add('error', 'sheet', 'size', `A part is bigger than a ${uLen(ctx.sheet.len)} × ${uLen(ctx.sheet.wid)} sheet: make it smaller.`);
-  else if (tb > 0 && !fits(w, sideH, ctx.backSheet)) add('error', 'sheet-back', 'size', `The back is bigger than a ${uLen(ctx.backSheet.len)} × ${uLen(ctx.backSheet.wid)} sheet: make it smaller.`);
+  else if (tb > 0 && lay.ok && !backPanels(s, lay, t, ctx.backSheet)) add('error', 'sheet-back', 'size', `The back is bigger than a ${uLen(ctx.backSheet.len)} × ${uLen(ctx.backSheet.wid)} sheet, so it has to be cut in pieces that meet on a board, and no board is in the right place. ${rail ? 'Put a shelf across it' : 'Keep the size, and split the rows into the same columns, so a board stands between them from top to bottom, or put a shelf across'}: each piece of the back has to fit a sheet.`);
   // holes: inside their board, clear of the boards that meet it, and not where a drawer runs
   s.holes.forEach((o, i) => {
     const at = holeAt(s, o, t, tb), path = `holes/${i}`, dia = uMm(o.dia);
@@ -1108,10 +1137,17 @@ function notSliding(words, unsupported, s, fresh = false) {
 /* Three sliding doors when their words say three; two is what Kobo draws, and the model loses the count as often as not. */
 const THREE_SLIDE = /\b(?:three|3|tres)\s+(?:\p{L}+\s+){0,2}?(?:doors|puertas|portes)/iu;
 const slideThree = (s, words) => ({ s: THREE_SLIDE.test(words) && s.rows.filter(r => r.opens === 'slide').length === 1 ? cleanDesign({ ...s, rows: s.rows.map(r => (r.opens === 'slide' ? { ...r, doors: 3 } : r)) }) : s });
-/* A size they gave that came back smaller because the back is one sheet (from: the first answer's size, when it failed sheet-back). */
+/* What a board they didn't ask for is there for, when the back is in pieces: null when it's in one. */
+function backSaid(s) {
+  const c = designCtx(s), q = c.tb > 0 && !s.frame ? backPanels(s, solveRows(s, c.t), c.t, c.backSheet) : null;
+  if (!q || q.length < 2) return null;
+  const up = q.some(p => p.x0 > -s.size.w / 2 + 1e-6), across = q.some(p => p.y0 > baseUnder(s) + 1e-6);
+  return `The back is cut in ${q.length} pieces, as one sheet isn’t big enough. They meet on ${[up && 'the board between the columns', across && 'a shelf right across'].filter(Boolean).join(' and ')}, so it can’t do without ${up && across ? 'them' : 'it'}.`;
+}
+/* A size they gave that came back smaller because the back didn't come out of its sheets (from: the first answer's size, when it failed sheet-back). */
 function sheetCut(words, from, s) {
   const said = saidLengths(words), cut = from ? ['w', 'h'].filter(k => said(from[k]) && from[k] - s.size[k] > 0.006) : [];
-  return cut.map(k => `${uLen(from[k], 'in')} ${k === 'w' ? 'wide' : 'high'}: it’s ${uLen(s.size[k], 'in')}, as the back is one piece and has to come from a ${uLen(designCtx(s).backSheet.len)} × ${uLen(designCtx(s).backSheet.wid)} sheet.`);
+  return cut.map(k => `${uLen(from[k], 'in')} ${k === 'w' ? 'wide' : 'high'}: it’s ${uLen(s.size[k], 'in')}, as its back comes from ${uLen(designCtx(s).backSheet.len)} × ${uLen(designCtx(s).backSheet.wid)} sheets, and two pieces need a board between columns, or a shelf, to meet on.`);
 }
 /* unsupported with those lines, for a design s. */
 function notKobo(words, unsupported, s) {
@@ -1532,6 +1568,9 @@ async function designAsk(text, design, { mode = 'change', step = () => {}, image
     notes.assumptions = notes.assumptions.filter(n => !was.some(v => new RegExp(`(?<!\\d)${v}(?!\\d)`).test(n)));
     notes.unsupported.unshift(...less);
   }
+  // the size kept, and a board put in for the back's pieces to meet on
+  const joint = sheeted && !less.length ? backSaid(cur) : null;
+  if (joint) notes.assumptions.push(joint);
   // a lid nobody spoke of isn't something they need telling about
   if (mode === 'new' && !LID_SAID.test(words)) notes.unsupported = notes.unsupported.filter(x => !/\b(?:lids?|tapas?)\b/i.test(x));
   if (mode === 'new') { const more = askedElse(cur, words); more.forEach(x => settled.add(x)); if (more.some(x => /^A flap/.test(x))) notes.assumptions = notes.assumptions.filter(x => !FLAP_SAID.test(x)); }

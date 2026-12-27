@@ -409,7 +409,7 @@ function cleanMake(m) {
    (kits.js: side-l, top, shelf:r2, door:r3:0…): each its id, the face it's drilled from, where it is from the two edges the part's
    drawing names (u, v, metres), how wide (2 to 120 mm) and how deep (null: right through). At most 12 a part and 60 a piece; a hole
    with no place is dropped. A part that's gone (its row taken out) keeps them until the next change; the kit leaves them out. */
-const PART_KEY = /^(side-[lr]|top|bottom|back|board:[0-6]|plinth-[fblr]|shelf:r[1-9]\d{0,2}|inner:r[1-9]\d{0,2}:[0-2]|drawer:r[1-9]\d{0,2}:(side-[lr]|front|back|bottom|face)|door:r[1-9]\d{0,2}:[0-3])$/;
+const PART_KEY = /^(side-[lr]|top|bottom|back(?::[1-9])?|board:[0-6]|plinth-[fblr]|shelf:r[1-9]\d{0,2}|inner:r[1-9]\d{0,2}:[0-2]|drawer:r[1-9]\d{0,2}:(side-[lr]|front|back|bottom|face)|door:r[1-9]\d{0,2}:[0-3])$/;
 const PART_FACES = ['outside', 'inside', 'top', 'underside', 'front', 'back'];
 const PART_HOLES = 12, PIECE_HOLES = 60;
 function cleanPartHoles(m) {

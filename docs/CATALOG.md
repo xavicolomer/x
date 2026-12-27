@@ -120,9 +120,23 @@ A row can have two or three doors that slide across its whole width (`opens: 'sl
 - **Kobo's own numbers:** two doors up to `SLIDE_TWO` across and three over, unless they say; `SLIDE_GAP` between two doors passing; `SLIDE_PULL` and `SLIDE_REACH`.
 - **Checks** (`slideChecks`): the board's thickness, the door's weight, the rail's length, how narrow, short or shallow the piece may be, shelves behind, and the sag of the board that carries them.
 - **Not made:** drawers behind sliding doors, soft close, push to open, sliding doors over one column only.
-- **How wide:** the back is one sheet, so a piece over 122 cm both ways can't be made yet, whatever its doors. A full-height wardrobe is at most about 120 cm wide.
+- **How wide:** as wide as its back can be cut (below, "A back in pieces").
 
 Nobody has built one. The four IKEA wardrobes left out above can be described now; none has been yet.
+
+### A back in pieces (27 December 2026)
+
+A back that doesn't come out of one sheet (244 × 122 cm for Kobo's hardboard) is cut in as few panels as it takes, each two meeting along the middle of a board behind the joint (`backPanels` in design.js):
+
+- **Down:** a board between columns, in every row the joint runs through (so those rows need the same columns).
+- **Across:** a shelf from side to side.
+- **Both:** two panels over one, say, above a drawer as wide as the piece.
+
+Each panel lies on at least `BACK_LAP` (6 mm) of the board's edge, half of an 18 mm board being 9 mm. In such a piece the shelves and the boards between columns reach the back; in any other they stop 1 cm short of it, as before. The panels are lettered by size, D, D2 and so on, and the pinning step says where each goes.
+
+Behind the top row of a piece that hangs, where its rail is, no joint runs down. With no board in the right place the check `sheet-back` says what to add: Describe it then keeps the size, puts the board in and says why it's there (`backSaid`).
+
+These numbers and the pins on both sides of a joint are Kobo's own: no maker's sheet covers them, and nobody has built one yet.
 
 ### Hanging rails
 

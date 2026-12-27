@@ -290,6 +290,7 @@ const dowelHoles = (D, t) => { const face = Math.min(D.len / 2, Math.floor(t * 2
 /* What a part's drawing is called: its letter and name in the Parts list, and which of a pair it is (left or right: a mirror image of
    the other, so drilled from its own drawing; the plinth's front or back, each screwed from its own face). */
 function partLabel(b) {
+  if (b.at) return `${b.letter} · ${b.name}, ${b.at}`;                 // one of a back's pieces
   const side = /side-l$|plinth-l$/.test(b.key) ? ', left' : /side-r$|plinth-r$/.test(b.key) ? ', right' : b.key === 'plinth-f' ? ': the front one' : b.key === 'plinth-b' ? ': the back one' : '';
   return `${b.letter} · ${b.name}${side}`;
 }
@@ -500,6 +501,10 @@ function cabinetKit(p, choose = null) {
   // hold, wallPull) needs no anti-tip kit
   const hung = wallRail(s, t), hw = hung ? hwWall(t + tb) : null, pullW = hw ? wallPull(s, designCtx(s), hung) : null;
   const wallFix = !hung && tipsOver(w, d, h) && s.base.type !== 'castors', wallSide = w < d && !lidOn, wallKits = (wallSide ? d : w) > WALL_ONE + 1e-9 ? 2 : 1;
+  // the back's pieces (backPanels: one when it comes out of a sheet). In more than one, the shelves and the boards between columns reach
+  // the back, which they otherwise stop 1 cm short of, so the pieces meet on them (sdIn: how deep those boards are)
+  const backs = noBack ? [] : backPanels(s, lay, t, back ? { len: back.board.len, wid: back.board.wid } : designCtx(s).backSheet) || [{ x0: -w / 2, x1: w / 2, y0: baseH, y1: h - t }];
+  const joined = backs.length > 1, inBack = joined ? 0 : 0.01, sdIn = sd - inBack, backKey = (x, y) => { const i = backs.findIndex(q => x >= q.x0 && x <= q.x1 && y >= q.y0 && y <= q.y1); return i > 0 ? `back:${i}` : 'back'; };
   // a part's row in the list: one for each letter, name, size and note, so parts of a letter that differ are listed apart
   const row = (letter, name, size, note) => { const key = [letter, name, size, note].join('|'), r = parts.get(key) || { letter, name, size, note, count: 0, key }; r.count++; parts.set(key, r); return key; };
   // the holes through a board, from where they are in the piece (holeAt, design.js): which face each is on
@@ -603,7 +608,7 @@ function cabinetKit(p, choose = null) {
   // the hanging rail, between the sides, flush with their top and back edges; or a floating shelf's batten, screwed to the wall first
   const wallKey = hung && (hung.loose ? 'batten' : 'rail-wall'), railZ = -d / 2 + tb + t / 2, railMv = hung && hung.loose ? [0, 0, -k] : [0, k * 0.5, 0];
   if (hung) board('I', hung.loose ? 'Wall batten' : 'Hanging rail', hung.len, hung.h, t, 0, hung.y0 + hung.h / 2, railZ, railMv, hung.loose ? SWh : S1, [], wallKey);
-  for (const dv of [...lay.dividers].reverse()) board(shelfL, 'Shelves', w - 2 * t, t, sd - 0.01, 0, dv.y0 + t / 2, tb / 2 + 0.005, [0, 0, k * 1.2], SS, [], `shelf:${ids[dv.after]}`);
+  for (const dv of [...lay.dividers].reverse()) board(shelfL, 'Shelves', w - 2 * t, t, sdIn, 0, dv.y0 + t / 2, (tb + inBack) / 2, [0, 0, k * 1.2], SS, [], `shelf:${ids[dv.after]}`);
   // the shelves behind doors, fixed like the others, set back by a door's thickness and 5 mm so the doors close over them, where they
   // were dragged to (innerShelves) or evenly spaced
   // (in a split row, loose on pins, as much narrower than their column as the pins' maker says: put in once the box is together)
@@ -616,11 +621,18 @@ function cabinetKit(p, choose = null) {
   for (const r of closedRows) board(fixedL, 'Closed fronts', r.x1 - r.x0, r.y1 - r.y0, t, (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, d / 2 - t / 2, [0, 0, k * 1.2], SS, [], `front:${idOf(r)}`);
   // a split row's boards between its columns (columnBoards), standing on the board under them and set back like the shelves (in the top
   // row of a piece that hangs, in front of its hanging rail; and clear of the doors that slide in front of it, columnIn)
-  for (const b of cols) { const gap = columnIn(s, lay, b, t), bdp = sd - 0.01 - (hung && b.first === 0 ? t : 0) - gap;
+  for (const b of cols) { const gap = columnIn(s, lay, b, t), bdp = sdIn - (hung && b.first === 0 ? t + 0.01 - inBack : 0) - gap;
     board(shelfL + '2', 'Boards between columns', t, b.y1 - b.y0, bdp, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, d / 2 - gap - bdp / 2, [0, 0, k * 1.2], SS, [], b.key); }
   // the back, with an 8 mm hole for each light's cable, just under the board above its row and near the right side
   const cables = leds ? ledRows.map(r => ({ cable: true, o: { on: 'back', dia: LED_HOLE }, at: { x: w / 2 - t - 0.03, y: r.y1 - 0.015, z: -d / 2, r: LED_HOLE / 2 } })) : [];
-  if (!noBack) board('D', 'Back', w, sideH, tb, 0, baseH + sideH / 2, -d / 2 + tb / 2, [0, 0, -k], SB, [...holesOn('back'), ...cables], 'back');
+  // (in pieces: lettered by size, D, D2…, each with the holes that are in it, and a little apart from each other when they come off)
+  const backSizes = [...new Set(backs.map(q => `${mm(q.x1 - q.x0)}|${mm(q.y1 - q.y0)}`))], backL = (q) => { const i = backSizes.indexOf(`${mm(q.x1 - q.x0)}|${mm(q.y1 - q.y0)}`); return i ? `D${i + 1}` : 'D'; };
+  const backAt = (q) => { const mine = (a, b, lo, hi, first, mid, last) => (a <= lo + 1e-6 && b >= hi - 1e-6 ? '' : a <= lo + 1e-6 ? first : b >= hi - 1e-6 ? last : mid); return [mine(q.y0, q.y1, baseH, h - t, 'bottom', 'middle', 'top'), mine(q.x0, q.x1, -w / 2, w / 2, 'left', 'middle', 'right')].filter(Boolean).join(' '); };
+  backs.forEach((q, i) => {
+    const cx = (q.x0 + q.x1) / 2, cy = (q.y0 + q.y1) / 2, key = i ? `back:${i}` : 'back';
+    const pc = board(backL(q), 'Back', q.x1 - q.x0, q.y1 - q.y0, tb, cx, cy, -d / 2 + tb / 2, joined ? [cx / w * k * 0.2, (cy - baseH - sideH / 2) / sideH * k * 0.2, -k] : [0, 0, -k], SB, [...holesOn('back'), ...cables].filter(x => backKey(x.at.x, x.at.y) === key), key);
+    if (joined) pc.at = backAt(q);
+  });
   // the legs, each its plate centred on a mark under the bottom, screwed with what comes with it (any maker's: where its screws go is
   // its own plate's)
   if (s.base.type === 'legs')
@@ -647,9 +659,9 @@ function cabinetKit(p, choose = null) {
   }
   // the box's screws (W): through each side into the bottom, down through the top into each side, through each side into each shelf,
   // and the plinth's: through its front and back into its sides, and down through the bottom into its front and back
-  const sideSpots = screwSpots(sd), shelfSpots = screwSpots(sd - 0.01), innerSpots = [...new Set(innerRows.map(r => screwSpots(sd - 0.01 - behindDoors(s, r, t)).length))].sort((a, b) => a - b).join(' or ');
+  const sideSpots = screwSpots(sd), shelfSpots = screwSpots(sdIn), innerSpots = [...new Set(innerRows.map(r => screwSpots(sd - 0.01 - behindDoors(s, r, t)).length))].sort((a, b) => a - b).join(' or ');
   // (into a bottom beside a knee space too, through the board that stands there, from the knee space)
-  for (const q of bottoms) for (const [key, sx] of [[q.left, -1], [q.right, 1]]) { const side = /^side/.test(key), us = side ? sideSpots : screwSpots(sd - 0.01);
+  for (const q of bottoms) for (const [key, sx] of [[q.left, -1], [q.right, 1]]) { const side = /^side/.test(key), us = side ? sideSpots : screwSpots(sdIn);
     for (const u of us) screw(SCREW_W, 'W', key, (sx < 0 ? q.x0 : q.x1) + sx * t, baseH + t / 2, d / 2 - u, [-sx, 0, 0], side ? S1 : SS, side ? [sx * k, 0, 0] : [0, 0, 0], side ? [sx * k, 0, 0] : [0, 0, k * 1.2], q.key); }
   const topSpots = lidOn ? screwSpots(LID_STRIP) : sideSpots;
   for (const sx of [-1, 1]) for (const u of topSpots) screw(SCREW_W, 'W', 'top', sx * (w / 2 - t / 2), h, lidOn ? -d / 2 + u : d / 2 - u, [0, -1, 0], S2, [0, k, 0], [0, k, 0], 'top');
@@ -665,7 +677,7 @@ function cabinetKit(p, choose = null) {
     const S = hw && screwOf('screws70'), bore = hw && hwWoodHole(S.d), clear = bore ? bore.clear : S ? S.d : 0;
     for (const u of wallAts) {
       const x = -hung.len / 2 + u, y = hung.up, z = -d / 2 + tb + t;
-      for (const [key, hz] of [[wallKey, z], ['back', -d / 2 + tb]]) hole(byKey.get(key), x, y, hz - 1e-4, { dia: clear, kind: 'wall', screw: 'Y1', label: 'For a wall screw Y1' });
+      for (const [key, hz] of [[wallKey, z], [backKey(x, y), -d / 2 + tb]]) hole(byKey.get(key), x, y, hz - 1e-4, { dia: clear, kind: 'wall', screw: 'Y1', label: 'For a wall screw Y1' });
       pieces.push({ letter: 'Y1', geo: () => panScrewGeo(S.len, S.head, S.shaft, hw.screw.headH), mat: screwMat(x, y, z, [0, 0, -1]), move: new THREE.Vector3(0, 0, hung.loose ? -k * 0.7 : k * 1.2),
         all: new THREE.Vector3(...railMv), step: hung.loose ? SWh : SHh, group: wallKey, screw: true });
       row('Y1', 'Wall screws', S.name, 'bought');
@@ -1169,6 +1181,8 @@ function cabinetKit(p, choose = null) {
   const bitsUsed = new Set(drilled.map(listedBit).filter(Boolean)), bitSizes = [...new Set(drilled.filter(v => !listedBit(v)))].sort((a, b) => a - b);
   const bitsTool = [`${bitSizes.length > 1 ? 'Wood drill bits' : 'A wood drill bit'} of ${andList(bitSizes.map(mmd))} mm${nClear ? ', and a countersink' : ''}`, null, TOOLS.bits[2]];
   // what goes in with the shelves: the shelves (between rows and behind doors), and the closed fronts with their screws a side
+  // the boards a joint in the back lies on: those between columns where it runs down, the shelves where it runs across
+  const meetOn = [backs.some(q => q.x0 > -w / 2 + 1e-6) && shelfL + '2', backs.some(q => q.y0 > baseH + 1e-6) && shelfL].filter(Boolean).join(' and '), laidOn = [...new Set(backs.map(backL))].map(l => `${l} ${andList(backs.filter(q => backL(q) === l).map(q => `${/^(?:left|right)$/.test(backAt(q)) ? 'on the' : /^middle$/.test(backAt(q)) ? 'in the' : 'at the'} ${backAt(q)}`))}`).join(', ');
   const colL = shelfL + '2', closedCols = closedRows.filter(r => r.n > 1), closedWide = closedRows.filter(r => r.n === 1);
   const shelvesIn = [lay.dividers.length && shelfL, inner && `S (behind the doors, ${[...new Set(innerRows.map(r => uMm(behindDoors(s, r, t))))].join(' or ')} back from the front edge so the doors ${slides ? 'clear' : 'close over'} them)`].filter(Boolean).join(' and ');
   const fixedSpots = [...new Set(closedWide.map(r => screwSpots(r.y1 - r.y0).length))];
@@ -1189,10 +1203,10 @@ function cabinetKit(p, choose = null) {
     { text: `${byBuild ? 'Have a maker put it together: these steps are theirs. ' : ''}${knees ? (bottoms.some(boxed) ? `Lay the sides A down and glue each bottom ${bottomSaid} that ends at a side to it, flush at the front` : 'Stand the sides A up, as far apart as the top B is wide') : 'Glue the bottom C between the sides A, flush at the front'}, ${hung && !hung.loose ? 'and the hanging rail I between them too, flush with their top and back edges, ' : ''}${knees && !bottoms.some(boxed) ? 'and hold them there' : 'and clamp them'}. Each time a screw goes through one part into the edge of another, drill through its clearance hole ${edgeJoints.length ? jointHow(edgeJoints) : 'as deep as the screw goes'} into that edge first (the hole that part’s drawing gives), so it doesn’t split.${bottoms.some(boxed) ? ` Screw through ${knees ? 'the side' : 'each side'} into the bottom: ${spotsText(sideSpots, 'a side')}.` : ''}${hung && !hung.loose ? ` Then into each end of the rail: ${screwSpots(hung.h).length} screws W.` : ''}` },
     { text: `Glue the top ${lidOn ? 'strip ' : ''}B onto the sides, flush at the back and at the sides, and screw down through it into each side: ${spotsText(topSpots, 'a side')}.${hung && !hung.loose ? ` Screw down into the rail too: ${railTop.length} screws W along it.` : ''}${lidOn ? ' The lid goes on once the box is together.' : ''}` },
     // with columns, the inside is put together on its own first, on the bench, then goes into the box in one piece
-    ...(vdivs ? [{ text: `${lay.dividers.length ? `Put the inside together on the bench, from the bottom up. Stand the boards between columns ${colL}${closedCols.length ? ` and the closed fronts ${fixedL}` : ''} under their shelf ${shelfL} with glue, and screw down through the shelf into them, ${screwSpots(sd - 0.01).length} screws W into each ${colL}, as its drawing shows. What stands on a shelf goes on glue and dowels W2: tap them into the shelf’s holes, then push the board down onto them. ` : ''}Mark ${lay.dividers.length ? 'the shelves’ heights on both sides' : 'where each stands on the top and the bottom'} with a square and slide ${lay.dividers.length ? 'the inside' : `the boards between columns ${colL}${closedCols.length ? ` and the closed fronts ${fixedL}` : ''}`} in from the front, glue on every end, flush with the sides’ front edges${((g) => (g.length ? ` (the boards ${colL} behind sliding doors ${uMm(g[0])} back from them)` : ''))(cols.map(b => columnIn(s, lay, b, t)).filter(v => v > 0))}. ${lay.dividers.length ? `Screw through each side into ${shelfL}: ${shelfSpots.length} screws W a side${closedWide.length ? `, and into ${fixedL} as the sides’ drawings show` : ''}${inner ? `, and ${innerSpots} into S` : ''}. Then screw` : 'Screw'} ${cols.some(b => b.first === 0) || closedCols.some(r => r.ri === 0) ? 'down through the top' : ''}${(cols.some(b => b.first === 0) || closedCols.some(r => r.ri === 0)) && standW.up ? ' and ' : ''}${standW.up ? 'up through the bottom' : ''} into the ends of ${closedCols.length ? 'those boards' : `the boards ${colL}`}, through the holes their drawings give.${cols.some(b => b.floor) ? ` The boards beside the space for your knees stand on the floor: ${bottoms.length ? `screw through ${cols.filter(b => b.floor).length > 1 ? 'each' : 'it'} from that space into the end of the bottom ${bottomSaid}, ${screwSpots(sd - 0.01).length} screws W.` : ''}` : ''}` }] : shelfStep ? [{ text: `${shelvesIn ? 'Mark the shelves’ heights on both sides with a square, then glue' : 'Glue'} ${[shelvesIn && `the shelves ${shelvesIn}`,
+    ...(vdivs ? [{ text: `${lay.dividers.length ? `Put the inside together on the bench, from the bottom up. Stand the boards between columns ${colL}${closedCols.length ? ` and the closed fronts ${fixedL}` : ''} under their shelf ${shelfL} with glue, and screw down through the shelf into them, ${screwSpots(sdIn).length} screws W into each ${colL}, as its drawing shows. What stands on a shelf goes on glue and dowels W2: tap them into the shelf’s holes, then push the board down onto them. ` : ''}Mark ${lay.dividers.length ? 'the shelves’ heights on both sides' : 'where each stands on the top and the bottom'} with a square and slide ${lay.dividers.length ? 'the inside' : `the boards between columns ${colL}${closedCols.length ? ` and the closed fronts ${fixedL}` : ''}`} in from the front, glue on every end, flush with the sides’ front edges${((g) => (g.length ? ` (the boards ${colL} behind sliding doors ${uMm(g[0])} back from them)` : ''))(cols.map(b => columnIn(s, lay, b, t)).filter(v => v > 0))}. ${lay.dividers.length ? `Screw through each side into ${shelfL}: ${shelfSpots.length} screws W a side${closedWide.length ? `, and into ${fixedL} as the sides’ drawings show` : ''}${inner ? `, and ${innerSpots} into S` : ''}. Then screw` : 'Screw'} ${cols.some(b => b.first === 0) || closedCols.some(r => r.ri === 0) ? 'down through the top' : ''}${(cols.some(b => b.first === 0) || closedCols.some(r => r.ri === 0)) && standW.up ? ' and ' : ''}${standW.up ? 'up through the bottom' : ''} into the ends of ${closedCols.length ? 'those boards' : `the boards ${colL}`}, through the holes their drawings give.${cols.some(b => b.floor) ? ` The boards beside the space for your knees stand on the floor: ${bottoms.length ? `screw through ${cols.filter(b => b.floor).length > 1 ? 'each' : 'it'} from that space into the end of the bottom ${bottomSaid}, ${screwSpots(sd - 0.01).length} screws W.` : ''}` : ''}` }] : shelfStep ? [{ text: `${shelvesIn ? 'Mark the shelves’ heights on both sides with a square, then glue' : 'Glue'} ${[shelvesIn && `the shelves ${shelvesIn}`,
       closedRows.length && `the closed front${closedRows.length > 1 ? 's' : ''} ${fixedL} (flush with the sides’ front edges, ${closedRows.length > 1 ? 'each standing on the board under its row' : 'standing on the board under it'})`].filter(Boolean).join(' and ')} in and screw through each side into each: ${[lay.dividers.length && `${shelfSpots.length} screws W a side into ${shelfL}`, inner && `${innerSpots} into S`,
       closedRows.length && `${fixedSpots.length === 1 ? `${fixedSpots[0]} screws W a side` : 'as many screws W as its drawing shows'} into ${closedRows.length > 1 ? 'each ' : ''}${fixedL}`].filter(Boolean).join(', ')}, as the sides’ drawings show.` }] : []),
-    ...(noBack ? [] : [{ text: `Check the box is square (its two diagonals the same). Run a thin line of glue along the back edges of the sides${hung ? ', the bottom and the rail' : ' and the bottom'}, then pin the back D on, a pin every ${uLen(0.15)}.` }]),
+    ...(noBack ? [] : [{ text: `Check the box is square (its two diagonals the same). Run a thin line of glue along the back edges of the sides${hung ? ', the bottom and the rail' : ' and the bottom'}${joined ? ` and of the boards the pieces of the back meet on (${meetOn}), ${meetOn.includes(' and ') ? 'whose back edges are' : 'whose back edge is'} level with the sides’. Mark the middle of ${backs.length > 2 || meetOn.includes(' and ') ? 'those edges' : 'that edge'}: the pieces meet on the mark. Lay them on, edge to edge: ${laidOn}. Pin them on, a pin every ${uLen(0.15)}, with a row of pins on each side of every joint, leaning a little towards the middle of the board.` : `, then pin the back D on, a pin every ${uLen(0.15)}.`}` }]),
     ...(s.base.type === 'legs' ? [{ text: `Lay it on its back and screw a leg L into each corner of the bottom, its plate centred on the mark the bottom’s drawing gives (${uLen(0.05, 'in')} in from the edges), with the screws that come with the legs.` }] : []),
     ...(cas ? [{ text: `Lay it on its back and screw a castor N into each corner of the bottom, ${uLen(0.06)} in from the edges, ${castorHoles ? 'through the four holes in its plate on the marks the bottom’s drawing gives' : 'through its plate'}, with the screws that come with them${cas.braked !== cas.plain || (cas.plain && hwKit(cas.plain)) ? ', the two with brakes at the front' : ''}.` }] : []),
     ...(s.base.type === 'plinth' ? [{ text: `Glue and screw the plinth P together, square, the sides between the front and the back: ${plinthSpots.length} screws W through the front and the back into each end of the sides. Lay the box on its back, set the plinth on the bottom 3 cm in from the front edge and flush at the back and sides, and screw down through the bottom into the plinth’s front and back: ${underSpots.length} screws W along each.` }] : []),
@@ -1352,7 +1366,7 @@ function cabinetKit(p, choose = null) {
   const yours = W.stacks.flatMap(st => st.steps).filter(x => !(x.by && x.by.who === 'maker'));
   const roller = yours.some(l => l.kind === 'primer' || l.kind === 'paint' || l.kind === 'varnish'), filmTools = yours.some(l => l.kind === 'film');
   // each board as its drawing shows it (partDrawings): its key, letter, name, row, frame and holes, the holes numbered by where they are
-  const partList = pieces.filter(pc => pc.key).map(pc => ({ key: pc.key, letter: pc.letter, name: pc.name, row: pc.row, thin: !!pc.thin,
+  const partList = pieces.filter(pc => pc.key).map(pc => ({ key: pc.key, letter: pc.letter, name: pc.name, row: pc.row, thin: !!pc.thin, ...(pc.at ? { at: pc.at } : {}),
     frame: { len: pc.frame.len, wid: pc.frame.wid, t: pc.frame.t, faces: pc.frame.faces, edges: pc.frame.edges },
     holes: pc.holes.map(({ u, v, dia, depth, face, kind, label, id, screw, edge, sink }) => ({ u, v, dia, depth, face, kind, label, ...(id ? { id } : {}), ...(screw ? { screw } : {}), ...(edge ? { edge } : {}), ...(sink ? { sink } : {}) })).sort((a, b) => a.v - b.v || a.u - b.u),
     marks: pc.marks.slice().sort((a, b) => a.v - b.v || a.u - b.u) }));
@@ -1391,7 +1405,7 @@ function partDrawings(kit) {
   for (const b of kit.partList || []) {
     const sig = JSON.stringify([b.letter, b.name, b.frame, b.holes.map(o => [o.u, o.v, o.dia, o.depth, o.face, o.kind, o.sink || 0]), b.marks.map(m => [m.u, m.v, m.label])]);
     const same = out.find(x => x.sig === sig);
-    if (same) { same.count++; same.keys.push(b.key); continue; }
+    if (same) { same.count++; same.keys.push(b.key); if (same.at) same.label = partLabel({ ...b, at: null }); continue; }
     out.push({ ...b, sig, count: 1, keys: [b.key], label: partLabel(b) });
   }
   return out;

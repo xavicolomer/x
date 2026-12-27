@@ -116,7 +116,11 @@ Live since 2026-12-08 (2140c8e, built as 4b21d0e; the owner: "it should be the s
 
 Live since the night of 2026-12-27 (the owner: "Build them", then "Put it live"):
 
-- Sliding doors on Kobo's own cabinets, from words or in "How it opens": two or three across the whole width, for sideboards, TV benches, wall cupboards and wardrobes. How it's made slides them, cuts and drills for a bought kit, and lists it in Shopping. No drawers behind them and no soft close; a full-height wardrobe can be about 120 cm wide.
+- Sliding doors on Kobo's own cabinets, from words or in "How it opens": two or three across the whole width, for sideboards, TV benches, wall cupboards and wardrobes. How it's made slides them, cuts and drills for a bought kit, and lists it in Shopping. No drawers behind them and no soft close.
+
+Live since 2026-12-28 (the owner: "Build them", then "Yes"):
+
+- Cabinets wider and taller than a sheet of back board (122 cm both ways): the back is cut in pieces that meet on a board between columns or on a shelf, so a wardrobe can be as wide as the boards themselves allow (244 cm).
 
 Live since 2026-12-09 (c83b9a3, built as ae6b657; the owner: "Yes, all of it"):
 
