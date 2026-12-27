@@ -1365,7 +1365,7 @@ function restyleWords(x) {
   return x.is === 'colour' ? (x.shade ? `a shade ${x.shade}` : 'the colour you asked for') : x.is === 'option' ? `${n}, as ${x.shop} sells it` : x.is === 'paint' ? (n ? `painted in ${n}${x.shop ? ` (${x.shop})` : ''}` : 'painted in a furniture paint mixed to that colour')
     : x.is === 'film' ? `wrapped in ${n} film${x.shop ? ` (${x.shop})` : ''}` : x.is === 'fabric' ? `re-covered in ${n}` : x.is === 'board' ? `cut from ${n}` : x.is === 'none' ? 'as it came, with nothing on it' : x.is === 'oil' ? 'oiled' : 'varnished';
 }
-const RESTYLE_ON = { fronts: 'its fronts', legs: 'its legs', body: 'its body' };
+const RESTYLE_ON = { top: 'its top', fronts: 'its fronts', legs: 'its legs', body: 'its body' };
 function askRestyle(ctx, a) {
   const h = ctx.h, rows = [], not = [], find = (x) => { const r = askRoom(h, x.room), it = r && r.items.find(i => i.id === x.item); return it ? { r, it } : null; };
   const like = a.like && find(a.like), cover = like ? pieceCover(like.it.p, a.part === 'legs' ? 'trim' : 'main') : null, put = new Set((ctx.recent || []).filter(t => t.put).map(t => (t.card ? t.card.item : t.item)));

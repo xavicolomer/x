@@ -63,7 +63,7 @@ const BUT = {
 const UNSIZED = { 'ikea-80242627': 'Make this', 'ikea-90392046': 'Hazme este mueble', 'ikea-60483255': 'Make this, 105 cm wide', 'ikea-00486327': 'I’d like one like this for my bedroom' };
 /* What a run asks: the answers above that have a right one, and a picture of each of IKEA's 50 structures, drawn by Kobo from its right
    answer (draw.mjs). A third of those are held out (held): scored, never looked at while making a correction, so the prompt isn't
-   fitted to the pictures it's tested on. columns: the right answer has columns, which the prompt doesn't offer yet. asks: the size a
+   fitted to the pictures it's tested on. columns: the right answer has columns. asks: the size a
    person answers with when nobody has said it, so it has to ask first; `may`: it can go either way (a change to a piece); left out:
    every size is there, and asking is a step for nothing. */
 export function cases(dir) {
@@ -143,7 +143,8 @@ export function fakeLlm(cs, rate, dir, grid = false) {
     if (r < rate * 0.1) return { text: 'I think it is a chest.', model: 'stand-in' };
     if (r < rate * 0.6) w.base = w.base.type === 'none' ? { type: 'legs', h: 0.12 } : { type: 'none', h: 0 };
     else if (r < rate) w.rows = w.rows.slice(0, -1).concat(w.rows.length > 1 ? [] : [{ h: '1fr', fill: 'drawer' }, { h: '1fr', fill: 'drawer' }]);
-    const rows = w.rows.map(({ id, ...x }) => (x.cells ? { h: x.h, fill: x.cells[0].fill } : x));           // no columns: the prompt doesn't offer them
+    if (c.columns && !body.columns) return { text: JSON.stringify({ patch: [], unsupported: ['What stands side by side'], seen: 1 }), model: 'stand-in' };      // asked again, told how
+    const rows = w.rows.map(({ id, ...x }) => x);
     return { text: JSON.stringify({ patch: ['size', 'base', 'pull', 'runners', 'hinges'].map(k => ({ op: 'replace', path: '/' + k, value: w[k] })).concat({ op: 'replace', path: '/rows', value: rows }), name: c.id, assumptions: ['A stand-in answered this'], seen: 1 }), model: 'stand-in' };
   };
 }
@@ -155,7 +156,7 @@ const source = (f) => readFileSync(repo(f), 'utf8').replace(/\r\n/g, '\n');     
    one with a check that failed). An answer counts for every prompt that asks its question in the same words, so a correction is asked
    only what it changes, and a question it leaves alone can't be lost to chance. */
 const ROUNDS = [{}, { answers: [{ ask: 'What size?', answer: '80 × 40 × 80 cm' }] }, { errors: ['(a check)'], images: [] }];
-export const wording = (c, tries = [], grid = false) => hash([ROUNDS.map(r => sent(tries, c, r)), grid && !!(c.draw || c.picture)]);
+export const wording = (c, tries = [], grid = false) => hash([(c.columns ? [...ROUNDS, ...ROUNDS.map(r => ({ ...r, columns: true }))] : ROUNDS).map(r => sent(tries, c, r)), grid && !!(c.draw || c.picture)]);
 /* How Kobo reads an answer and builds it, as one number: with another, the same words have to be asked again. */
 export const reading = () => { const d = source('infra/lambda/design.mjs'); return hash([String(readDesign), ...[/^const PATHS = [\s\S]*?\];$/m, /^const clip = .*$/m].map(re => re.exec(d)[0]), source('src/design.js'), source('src/kits.js')]); };
 const tally = (r) => { const n = r.takes.length; return { ...r, n, right: r.takes.filter(t => t.right).length, front: n ? Math.round(1000 * r.takes.reduce((a, t) => a + t.front, 0) / n) / 1000 : 0 }; };
@@ -191,7 +192,7 @@ export async function run({ llm, cs: given = null, note = '', times = 3, jobs = 
   const now = cs.map(c => tally({ ...row.get(c.id), takes: takes.get(c.id) })).filter(r => r.n), fresh = now.reduce((a, r) => a + r.n, 0), results = all.map(c => now.find(r => r.id === c.id) || (had.has(c.id) ? row.get(c.id) : null)).filter(Boolean);
   const whole = all.map(c => tally({ ...row.get(c.id), takes: [...(had.has(c.id) ? had.get(c.id).takes : []), ...(takes.get(c.id) || [])] })).filter(r => r.n), sum = (list, k) => list.reduce((a, r) => a + r[k], 0), why = {};
   const asked = sum(whole, 'n'), right = sum(whole, 'right'), held = whole.filter(r => r.held);
-  for (const r of whole) if (!r.held) for (const t of r.takes) for (const w of r.columns && !t.right ? ['columns'] : t.wrong) why[w] = (why[w] || 0) + 1;
+  for (const r of whole) if (!r.held) for (const t of r.takes) for (const w of t.wrong) why[w] = (why[w] || 0) + 1;
   // DeepSeek's prices off peak on 25 December 2026, per million tokens, at about four characters each: 0.003 the rules it has seen before, 0.15 the rest, 0.6 what it writes
   const dollars = (spent.fixed * 0.003 + spent.fresh * 0.15 + spent.out * 0.6) / 4e6, out = { at: new Date().toISOString(), note, model: model || (last && last.model), times, grid, tries, sent: sent(tries)[1].content[0].text, results };
   say(`${right} of ${asked} answers right (${all.length} cases)${fresh < asked ? `; ${asked - fresh} of them given before, to the same words` : ''}`);
@@ -205,7 +206,7 @@ export async function run({ llm, cs: given = null, note = '', times = 3, jobs = 
   const v = !last ? { verdict: 'keep', why: 'the first run, to compare the next ones with', won: [], lost: [] }
     : other && had.size ? { verdict: 'void', why: `another model answered than the one whose answers it keeps (${last.model}): ask it everything, with --again`, won: [], lost: [] }
       : alike ? { verdict: 'again', why: 'the same words as the last kept, so these answers count with its own', won: [], lost: [] } : judge(counted(rows, last), whole);
-  const can = sum(whole.filter(r => !r.columns), 'n');                                               // the answers that can be right: Kobo doesn't offer columns yet
+  const can = sum(whole, 'n');
   mkdirSync(join(dir, 'runs'), { recursive: true }); write(join(dir, 'runs', file), out);
   appendFileSync(ledger, JSON.stringify({ at: out.at, note, model: out.model, code, reads, ...(grid ? { grid } : {}), ...(tries.length ? { tries } : {}), ...(used.out ? { dollars: Math.round(used.dollars * 1000) / 1000 } : {}), right, can, asked, fresh, held: [sum(held, 'right'), sum(held, 'n')], verdict: v.verdict, why: v.why, file }) + '\n');
   say(`${{ keep: 'Keep it', back: 'Put it back', unsure: 'Not yet', again: 'More answers', void: 'Not counted' }[v.verdict]}: ${v.why}${v.won.length ? `; now right: ${v.won.join(', ')}` : ''}`);
@@ -248,7 +249,7 @@ export async function verdicts({ llm, rows, dir = at('private'), say = console.l
 export function page({ dir = at('private'), out = join(dir, 'site'), ledger = at('ledger.jsonl'), say = console.log } = {}) {
   rmSync(out, { recursive: true, force: true }); mkdirSync(join(out, 'data'), { recursive: true }); mkdirSync(join(out, 'pictures'));
   const cs = new Map(cases(dir).map(c => [c.id, c])), all = answers(dir), faults = [], round = (r) => [r.kind, ...['x0', 'x1', 'y0', 'y1'].map(k => Math.round(r[k] * 1000) / 1000)];
-  const put = (id, p, design) => { const t = takeApart(p); for (const f of [...partFaults(t), ...partFaults(t, 1)]) faults.push(`${id}: ${f}`); writeFileSync(join(out, 'data', `${id}.json`), JSON.stringify(t)); return { front: frontOf(design, lib).map(round), base: design.base.type, size: [p.w, p.d, p.h].map(cm), cut: !design.rows.some(r => r.cells) }; };
+  const put = (id, p, design) => { const t = takeApart(p); for (const f of [...partFaults(t), ...partFaults(t, 1)]) faults.push(`${id}: ${f}`); writeFileSync(join(out, 'data', `${id}.json`), JSON.stringify(t)); return { front: frontOf(design, lib).map(round), base: design.base.type, size: [p.w, p.d, p.h].map(cm), cut: true }; };
   const told = (t) => [...(t.questions || []).map(q => `It asked first: ${q.ask}${q.options.length ? ` (${q.options.join('; ')})` : ''}`), ...(t.notes || [])];
   const shot = (a) => { if (a.picture) copyFileSync(pictureFile(a.picture, dir), join(out, 'pictures', a.picture)); return a.picture || null; };
   const judged = all.filter(a => a.design).map(a => {
@@ -256,11 +257,11 @@ export function page({ dir = at('private'), out = join(dir, 'site'), ledger = at
     return { id: a.id, take: takeId(a), said: a.said, asked: a.asked || [], after: a.after || null, picture: shot(a), at: a.at, notes: told(a), cant: a.cant || [], score: s && { front: s.front, right: s.right, diffs: s.diffs }, ...put(a.id, pieceOf(a.design), d) };
   });
   // and what the prompt that's kept still gets wrong, over all its runs: its newest wrong answer to each question, with the picture it was
-  // shown. Not the held-out ones, nor the pieces with columns, which can't be right yet: only how many those are
+  // shown. Not the held-out ones: only how many those are
   const { last: kept, since, rows, counted } = book(dir, ledger);
   for (const r of kept ? counted(rows, kept) : []) {
     const c = cs.get(r.id), t = r.takes.filter(t => !t.right && t.design).pop(), shown = c && (c.draw || c.picture) && pictureOf(c, dir, kept.grid);
-    if (r.held || r.columns || !c || !t) continue;
+    if (r.held || !c || !t) continue;
     if (shown) writeFileSync(join(out, 'pictures', `run-${r.id}.png`), Buffer.from(shown.split(',')[1], 'base64'));
     judged.push({ id: 'run-' + r.id, take: takeId(t), said: c.said, asked: [], after: null, picture: shown ? `run-${r.id}.png` : null, at: since.at(-1).at.slice(0, 10), notes: told(t), cant: t.cant, score: { front: t.front, right: false, diffs: t.diffs }, times: [r.right, r.n], ...put('run-' + r.id, pieceOf(t.design), clean(t.design)) });
   }

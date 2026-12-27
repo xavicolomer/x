@@ -4,6 +4,7 @@
      #saved/<id>        one of your lists           #list=<token>   a list shared with a link
      #by=<owner|kobo>   an author's page            #maker=<id>     a maker's page
      #compare=<id>      a tool comparison (pages/compare.jsx), under the Catalogue
+     #hardware          the Catalogue's Hardware, how hinges, runners and the rest work; #hardware=<id> one of them (pages/hardware.jsx)
      #piece=<owner>/<id>, #make=<shop>/<product>    a guide (How it's made), over the page it was opened from (Explore when opened
                                                     from a link): that's its page, for the header's sections and the page drawn under it
      #join=<token>      an invite to a home, over My homes
@@ -23,6 +24,7 @@ function parseRoute(hash = location.hash) {
   if ((m = /^shared=([\w-]{1,80})\/([\w-]{1,60})$/.exec(h))) return { page: parseRoute('#' + studioFrom).page, studio: { kind: 'shared', owner: m[1], id: m[2] }, hash: h };
   if ((m = /^edit=([\w-]{1,60})$/.exec(h))) return { page: parseRoute('#' + studioFrom).page, studio: { kind: 'edit', id: m[1] }, hash: h };
   if ((m = /^compare=([a-z0-9-]{1,40})$/.exec(h))) return { page: 'catalogue', compare: m[1], hash: h };      // a tool comparison, under the Catalogue
+  if ((m = /^hardware(?:=([a-z-]{1,40}))?$/.exec(h))) return { page: 'catalogue', hardware: m[1] || '', hash: h };      // how the hardware works: '' is the list
   if ((m = /^by=([\w-]{1,80})$/.exec(h))) return { page: 'by', owner: m[1], hash: h };
   if ((m = /^maker=([\w-]{1,60})$/.exec(h))) return { page: 'makers', maker: m[1], hash: h };
   if ((m = /^makers=([a-z][\w-]{0,39})$/.exec(h))) return { page: 'makers', service: m[1], hash: h };      // Makers showing one service

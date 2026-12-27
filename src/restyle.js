@@ -10,7 +10,7 @@
    ===================================================================== */
 /* The furniture the room draws with legs or a plinth of its own (trimM, engine.js). */
 const RESTYLE_LEGS = new Set(['sofa', 'wardrobe', 'dresser', 'table', 'chair']);
-const RESTYLE_WITH = ['option', 'paint', 'film', 'fabric', 'oil', 'varnish', 'board', 'none'], RESTYLE_PARTS = ['all', 'body', 'legs', 'fronts'];
+const RESTYLE_WITH = ['option', 'paint', 'film', 'fabric', 'oil', 'varnish', 'board', 'none'], RESTYLE_PARTS = ['all', 'body', 'legs', 'fronts', 'top'];
 
 /* A part's colour as the room shows it: what its work leaves (workLook), else the product's own. part: main, trim or front. */
 function pieceColour(p, part = 'main') {
@@ -28,7 +28,7 @@ function pieceWork(p) {
   return stacks.map(st => {
     const s = stackCoats(st.steps).filter(x => x.kind !== 'sand' && x.kind !== 'primer').slice(-1)[0];
     if (!s) return '';
-    const on = cab ? (st.on.includes('all') ? '' : 'its fronts ') : productSlots(p).length && st.on.includes('trim') ? 'its legs or frame ' : '';
+    const on = cab ? (st.on.includes('all') ? '' : st.on.includes('top') ? 'its top ' : st.on.some(t => t.includes(':')) ? 'one of its fronts ' : 'its fronts ') : productSlots(p).length && st.on.includes('trim') ? 'its legs or frame ' : '';
     return on + (s.kind === 'paint' ? `painted${s.paint ? ` in ${s.paint.name}` : ''}` : s.kind === 'film' ? `in ${s.film.name} film` : s.kind === 'fabric' ? `re-covered in ${s.fabric.name}` : s.kind === 'oil' ? 'oiled' : 'varnished');
   }).filter(Boolean).join(', ');
 }
@@ -50,8 +50,12 @@ const soldIn = (p) => { const q = restyleProduct(p); return q ? [...new Set(q.va
    wood's look in the nearest film, oil or varnish. Gives { p, said: what's on it, in words, not: what couldn't be put on, and why }. */
 function designFinish(p, finish) {
   const said = [], not = [], woods = decorLists().film.filter(x => /wood/i.test(x.p.line || ''));
-  for (const f of finish || []) {
-    const on = f.on === 'fronts' ? 'its fronts ' : '', w = { part: f.on === 'fronts' ? 'fronts' : 'all', with: f.is === 'wood' ? 'film' : f.is, hex: f.hex }, ral = ralSaid(f.name);
+  // all of it first, then its fronts, then one part alone: each goes over the ones before
+  const order = (f) => (f.on === 'all' ? 0 : f.on === 'fronts' ? 1 : 2);
+  for (const f of [...(finish || [])].sort((a, b) => order(a) - order(b))) {
+    const one = f.on !== 'all' && f.on !== 'fronts' && f.on, keys = one ? finishKeys(p, one) : null, said1 = keys && (one === 'top' ? 'its top' : finishOnSaid(p, one));
+    if (keys && !keys.length) { not.push(`${f.name || f.is}: only the top, the drawers and the doors can have a colour or wood of their own for now.`.replace(/^./, c => c.toUpperCase())); continue; }
+    const on = one ? `${said1} ` : f.on === 'fronts' ? 'its fronts ' : '', w = { part: one ? 'keys' : f.on === 'fronts' ? 'fronts' : 'all', ...(one ? { keys } : {}), with: f.is === 'wood' ? 'film' : f.is, hex: f.hex }, ral = ralSaid(f.name);
     // a colour goes by how it looks: by its word, "azul" was a paint called Azul grisáceo, a grey. A RAL code is that colour, and a paint
     // for wood by its whole name that paint
     if (f.is === 'paint') { const p = !ral && /\s/.test(f.name || '') ? paintNamed(f.name) : null; if (ral) w.hex = ral.hex; else if (p && p.paint.wood) w.named = p.name; }
@@ -59,11 +63,16 @@ function designFinish(p, finish) {
     if (f.is === 'wood') { const kinds = filmWords(f.name || '').split(/\s+/).filter(x => hasKey(FILM_WOODS, x)), near = !kinds.length && woods.length && f.hex ? decorNearest(woods, f.hex) : null; w.named = kinds.join(' ') || (near && near.p.name) || undefined; }
     const x = restylePiece(p, w);
     if (x.no) { if (f.is !== 'none') not.push(`${f.name || f.is}: ${x.no}.`.replace(/^./, c => c.toUpperCase())); continue; }
-    p = x.p; if (f.is !== 'none') said.push(`${on}${restyleWords(x)}${x.close === false ? ', the nearest there is' : ''}`);
+    p = x.p; if (one && f.is === 'none') said.push(`${on}left as the board`); if (f.is !== 'none') said.push(`${on}${restyleWords(x)}${x.close === false ? ', the nearest there is' : ''}`);
   }
   return { p, said: said.join('; ').replace(/^./, c => c.toUpperCase()), not };
 }
 
+/* One front, in words: "row 2's door on the left". */
+function finishOnSaid(p, on) {
+  const [, r, c, side] = /^rows\/(\d+)(?:\/cells\/(\d))?(?:\/(left|right))?$/.exec(on), row = pieceDesign(p).rows[Number(r)], x = row && (row.cells ? row.cells[Number(c || 0)] : row), what = x && x.fill === 'drawer' ? 'drawer' : x && x.fill === 'closed' ? 'front' : 'door';
+  return `the ${side ? `${side} ` : ''}${what}${row && row.cells && c === undefined ? 's' : ''} in row ${Number(r) + 1}${c !== undefined ? `, column ${Number(c) + 1}` : ''}`;
+}
 /* How far apart two colours look (ΔE00). Blacks sold are never black: a black-brown or a charcoal is what someone means by black, however
    far ΔE00 puts them, so two near-blacks count as close. */
 const nearBlack = ([L, a, b]) => L < 25 && Math.hypot(a, b) < 10;
@@ -177,9 +186,11 @@ function restylePiece(p, w) {
 function restyleOne(p, w) {
   const cab = isCabinet(p), sold = soldIn(p), generic = !!p.editable && !cab, slots = canWork(p) ? productSlots(p) : null, soft = !!slots && slots[0].soft;
   const no = (text, more = {}) => ({ no: text, ...(sold.length ? { sold } : {}), ...more });
-  if (w.part === 'fronts' && !(cab && pieceDesign(p).rows.some(c => c.fill === 'drawer' || c.fill === 'door'))) return no(cab ? 'it has no drawers or doors' : 'I can’t change only its fronts, just the whole of its body');
+  if (w.part === 'fronts' && !(cab && pieceDesign(p).rows.some(r => (r.cells || [r]).some(c => c.fill === 'drawer' || c.fill === 'door')))) return no(cab ? 'it has no drawers or doors' : 'I can’t change only its fronts, just the whole of its body');
   if (w.part === 'legs' && !(slots && !cab && RESTYLE_LEGS.has(p.kind))) return no(cab ? 'its legs come as they are' : 'it has no legs I can change');
-  const part = cab ? (w.part === 'fronts' ? 'front' : 'main') : w.part === 'legs' ? 'trim' : 'main', now = pieceColour(p, part), want = w.hex || (w.cover && w.cover.color) || (w.shade && now ? shadeOf(now, w.shade) : null);
+  if (w.part === 'top' && !(cab || (p.kind === 'table' && slots))) return no('I can’t change only its top, just the whole of its body');
+  const keys = cab ? w.keys || (w.part === 'top' ? finishKeys(p, 'top') : null) : null;
+  const part = cab ? (w.part === 'fronts' ? 'front' : 'main') : w.part === 'legs' ? 'trim' : 'main', own1 = keys && workLook(p, { key: keys[0], role: keys[0].startsWith('door') || keys[0].startsWith('front') ? 'door' : keys[0].startsWith('drawer') ? 'front' : 'carcass' }), now = (own1 && own1.color) || pieceColour(p, part), want = w.hex || (w.cover && w.cover.color) || (w.shade && now ? shadeOf(now, w.shade) : null);
   if (w.shade && now && Math.abs(hexLab(now)[0] - (w.shade === 'darker' ? 0 : 100)) < SHADE_STEP) return no(`it’s as ${w.shade === 'darker' ? 'dark' : 'light'} as it gets`);
   const next = JSON.parse(JSON.stringify(p)), gives = (o) => ({ p: next, asked: want, close: true, part: w.part || null, ...(sold.length ? { sold } : {}), ...o });
   const stacksOn = (stacks) => { const m = cleanMake({ ...(next.make || {}), stacks }); if (m) next.make = m; else delete next.make; };
@@ -206,9 +217,12 @@ function restyleOne(p, w) {
     if ((how === 'oil' || how === 'varnish') && board && ['mdf', 'melamine'].includes(board.board.material)) return no(`${how === 'oil' ? 'an oil' : 'a clear varnish'} is for pine or plywood, and it’s made of ${board.name}`);
     const f = finish(how); if (!f) return no('I need a colour, or a name');
     const cur = kitStacks(p.make).stacks, shared = { steps: cur[0].steps.filter(s => WORK_SHARED.includes(s.kind)) };
-    if (part === 'front') {
-      const rest = cur.map(st => ({ ...st, on: st.on.filter(t => t !== 'front' && t !== 'door' && !/^(door|front):/.test(t)) })).filter(st => st.on.length), id = 's' + (1 + Math.max(0, ...rest.map(st => Number(st.id.slice(1)))));
-      stacksOn([...rest, dress({ id, on: ['front', 'door'], ...shared }, f)]);
+    if (keys || part === 'front') {
+      // one part alone, by its boards' keys: its row keeps its id from now on, so the colour stays with it when rows move
+      if (keys && next.make && next.make.spec && keys.some(t => t.includes(':'))) next.make.spec.rows = designWithIds({ rows: next.make.spec.rows }).rows;
+      const gone = keys ? (t) => keys.includes(t) : (t) => t === 'front' || t === 'door' || /^(door|front):|^drawer:.*:face$/.test(t);
+      const rest = cur.map(st => ({ ...st, on: st.on.filter(t => !gone(t)) })).filter(st => st.on.length), id = 's' + (1 + Math.max(0, ...rest.map(st => Number(st.id.slice(1)))));
+      stacksOn([...rest, dress({ id, on: keys || ['front', 'door'], ...shared }, f)]);
     } else {
       stacksOn([dress({ id: 's1', on: ['all'], ...shared }, f)]);
       next.color = finishColor(next) || next.color;

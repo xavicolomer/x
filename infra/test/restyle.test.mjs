@@ -98,6 +98,21 @@ test('the server reads a restyle, and drops what it may not carry', () => {
   assert.match(askPrompt({ text: 'x', facts: {} })[0].content, /FACTS\.it, when it's there/);
 });
 
+test('one part in a colour of its own: a top, one drawer, one door of a pair', () => {
+  const p = clean({ ...basic('dresser'), make: { spec: { base: { type: 'legs', h: 0.14 }, rows: [{ h: 0.2, fill: 'drawer' }, { h: '1fr', fill: 'cells', cells: [{ w: '1fr', fill: 'door', doors: 2 }, { w: '1fr', fill: 'open' }] }] } } });
+  const dress = (...f) => { const o = g('designFinish')(clean(p), f); return { ...plain({ said: o.said, not: o.not }), p: clean(o.p) }; };
+  const white = { on: 'all', is: 'paint', hex: '#ffffff', name: 'white' }, look = (q, key, role) => g('workLook')(q, { key, role }) || {};
+  const a = dress({ on: 'top', is: 'wood', hex: '#c09060', name: 'oak' }, white);
+  assert.match(a.said, /^Painted in .*; its top wrapped in .*oak/i); assert.equal(look(a.p, 'top', 'carcass').kind, 'film'); assert.equal(look(a.p, 'side-l', 'carcass').kind, 'paint'); assert.ok(g('workSplits')(a.p));
+  const b = dress(white, { on: 'top', is: 'none' }); assert.match(b.said, /its top left as the board/); assert.deepEqual([look(b.p, 'top', 'carcass').kind, look(b.p, 'side-l', 'carcass').kind], ['bare', 'paint'], 'the bare board, not the piece’s colour, which is its paint’s');
+  const bw = g('pieceKit')(b.p).work; assert.equal(bw.ends[g('stackFor')(bw.stacks, { key: 'top', role: 'carcass' })].look.kind, 'bare', 'and the guide the same');
+  const c = dress(white, { on: 'rows/1/cells/0/left', is: 'paint', hex: '#2f6fb0', name: 'blue' }, { on: 'rows/0', is: 'paint', hex: '#2f7d4f', name: 'green' });
+  const hue = (key, role) => g('restyleFam')(look(c.p, key, role).color); assert.deepEqual([hue('door:r2c0:0', 'door'), hue('door:r2c0:1', 'door') === hue('side-l', 'carcass'), hue('drawer:r1:face', 'front')], ['blue', true, 'green']);
+  assert.match(c.said, /left door in row 2, column 1 painted/);
+  assert.match(dress(white, { on: 'rows/1/cells/1', is: 'paint', hex: '#2f6fb0', name: 'blue' }).not[0], /^Blue: only the top, the drawers and the doors/);
+  const kit = g('pieceKit')(c.p), steps = kit.steps.map(s => s.text).join('\n'); assert.match(steps, /drawer front/i); assert.ok(kit.steps.length > 5);
+});
+
 test('a drafted piece takes the colour it was asked for by how it looks, its fronts apart, and a wood by its kind', () => {
   const dress = (...f) => { const o = g('designFinish')(clean(basic('dresser')), f); return { ...plain({ said: o.said, not: o.not }), p: clean(o.p) }; };
   const white = dress({ on: 'all', is: 'paint', hex: '#ffffff', name: 'blanco' }); assert.match(white.said, /^Painted in Blanco \(/); assert.ok(g('hexLab')(g('pieceColour')(white.p))[0] > 95, 'white, not a cream called white');

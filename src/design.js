@@ -76,7 +76,15 @@ const hangsAt = (p) => { const b = p && p.make && p.make.spec && p.make.spec.bas
 const SHELF_LOW = /\b(low|lower|floor|under|below|beneath|bed|bedside|night|bajo|baja|abajo|debajo|suelo|cama|mesita|mesilla|noche|baix|baixa|sota|terra|llit|tauleta|nit)/i;
 function shelfTooLow(s, words) {
   if (!isShelfBox(s) || s.base.h >= 0.9 || SHELF_LOW.test(words)) return false;
-  return !(words.match(/\d+(?:[.,]\d+)?/g) || []).some(n => [0.01, 0.001, 1, INCH, 12 * INCH].some(k => Math.abs(Number(n.replace(',', '.')) * k - s.base.h) < 0.006));
+  return !lengthSaid(words, s.base.h);
+}
+const lengthSaid = (words, v) => (words.match(/\d+(?:[.,]\d+)?/g) || []).some(n => [0.01, 0.001, 1, INCH, 12 * INCH].some(k => Math.abs(Number(n.replace(',', '.')) * k - v) < 0.006));
+/* And the other way round: a bedside table on the wall up where a shelf goes, when nobody said how high. How high it hangs instead, its
+   top BEDSIDE_TOP up (Kobo's own, as the model is told); null when it's right as it is. "Over the bedside table" is another piece. */
+const BEDSIDE_TOP = 0.5, BEDSIDE = /\b(bedside (table|cabinet|unit)|night ?stand|night table|mesita|mesilla|tauleta de nit)/i, BEDSIDE_OVER = /\b(over|above|encima|sobre|damunt)\b/i;
+function bedsideHigh(s, words) {
+  if (s.base.type !== 'wall' || s.base.h + s.size.h <= BEDSIDE_TOP + 0.15 || !BEDSIDE.test(words) || BEDSIDE_OVER.test(words)) return null;
+  return lengthSaid(words, s.base.h) || lengthSaid(words, s.base.h + s.size.h) ? null : Math.max(0.05, Math.round((BEDSIDE_TOP - s.size.h) * 1000) / 1000);
 }
 const isShelfBox = (s) => s.base.type === 'wall' && s.rows.length === 1 && s.rows[0].fill === 'closed';
 /* What a wall-hung design is screwed to the wall through, for boards t thick, cut from the main board: across the inside, right under
@@ -103,6 +111,7 @@ function designRow(r) {
     if (cells.length >= 2) {
       const out = { h: designRowH(r.h), fill: 'cells', cells };
       if (r.led === true) out.led = true;
+      if (r.seat === true) out.seat = true;
       if (typeof r.id === 'string' && DESIGN_ROW_ID.test(r.id)) out.id = r.id;
       return out;
     }
@@ -125,17 +134,20 @@ function designRow(r) {
   }
   if (rail) out.rail = true;
   if (r.led === true && fill !== 'drawer' && fill !== 'closed') out.led = true;
+  if (r.knee === true && fill === 'open') { out.knee = true; if (r.tray === true) out.tray = true; delete out.rail; delete out.led; }
+  if (r.seat === true && fill === 'open' && !out.knee) out.seat = true;          // the board under it is sat on
   // its id, once something hangs on it (a maker's holes on its parts, a drag that moved it): designIds
   if (typeof r.id === 'string' && DESIGN_ROW_ID.test(r.id)) out.id = r.id;
   return out;
 }
 /* A column of a split row (fill 'cells', 2 to DESIGN_CELLS of them side by side, a board between each two): its width, a share of
    what's left ("1fr") or metres, and its fill with only what that fill uses, as a row's: a door column's doors (1 or 2, else by its
-   width) and the side a single one hangs on, its shelves; an open or door column's hanging rail (rail: true), with no shelves. Its
+   width) and the side a single one hangs on, its shelves; an open column's shelves (0 to 3, loose on pins); a drawer column's drawers
+   (2 to DESIGN_STACK of the same height, one above the other with nothing between, beside a tall door or a knee space; left out: one);
+   an open or door column's hanging rail (rail: true), with no shelves. Its
    doors open to the side: flaps and folding doors take a whole row. A row with no cells is one column across the inside (solveRows),
-   so rows from before are as they were. Only the structures of products people buy have them (structure.jsx): Kobo doesn't cut a
-   split row or a rail yet (designChecks, split-cut). */
-const DESIGN_CELLS = 4;
+   so rows from before are as they were. */
+const DESIGN_CELLS = 4, DESIGN_STACK = 5;
 function designCell(c) {
   c = c && typeof c === 'object' ? c : {};
   const fill = DESIGN_FILLS.includes(c.fill) ? c.fill : 'open', out = { w: designShare(c.w, 0.1, 3, 0.3), fill };
@@ -146,13 +158,19 @@ function designCell(c) {
     if (c.hinge === 'left' || c.hinge === 'right') out.hinge = c.hinge;
     if (!rail && isFinite(sh) && sh >= 1) out.shelves = Math.min(3, Math.round(sh));
   }
+  if (fill === 'open' && !rail && isFinite(dNum(c.shelves)) && dNum(c.shelves) >= 1) out.shelves = Math.min(3, Math.round(dNum(c.shelves)));
+  if (out.shelves && Array.isArray(c.shelfAt) && c.shelfAt.length === out.shelves && c.shelfAt.every(v => isFinite(dNum(v)))) out.shelfAt = c.shelfAt.map(v => Math.round(dClamp(v, 0, 2.5, 0) * 10000) / 10000);
+  if (fill === 'drawer' && isFinite(dNum(c.drawers)) && dNum(c.drawers) >= 2) out.drawers = Math.min(DESIGN_STACK, Math.round(dNum(c.drawers)));
   if (rail) out.rail = true;
+  if (c.knee === true && fill === 'open') { out.knee = true; if (c.tray === true) out.tray = true; delete out.rail; delete out.shelves; delete out.shelfAt; }          // room for knees, down to the floor (kneeSpace)
   return out;
 }
-/* A hanging rail (rail: true on an open or a door row or column): a round bar across it under the board above, in the middle of its
-   depth. Kobo's own drawing, not a maker's numbers (docs/CATALOG.md, "Hanging rails"): its centre RAIL_DROP below that board, and
-   RAIL_DIA across. */
-const RAIL_DROP = 0.05, RAIL_DIA = 0.025;
+/* A hanging rail (rail: true on an open or a door row or column): a bar across it under the board above, in the middle of its
+   depth: the hardware library's rail and its supports (hwRail; docs/CATALOG.md, "Hanging rails"). Its centre is RAIL_DROP below that
+   board, Kobo's own number. A hanger is HANGER_W across, so the inside has to be at least that deep. */
+const RAIL_DROP = 0.05, HANGER_W = 0.43;
+// a rail as the room and the guide draw it: an oval bar along x (its section from the library, taller than it's wide)
+const railGeo = (len) => { const R = hwRail(len), [a, b] = R ? R.part.section : [0.025, 0.025]; return new THREE.CylinderGeometry(0.5, 0.5, len, 20).rotateZ(Math.PI / 2).scale(1, a, b); };
 // the space under a rail, from its centre to the floor of its row or column (c: as solveRows places it)
 const railSpace = (c) => c.y1 - RAIL_DROP - c.y0;
 /* What hangs on a rail with `space` metres under it (railSpace): 'long' (coats, short dresses), 'short' (blouses, shirts, jackets)
@@ -166,6 +184,35 @@ function hangFits(space) {
   if (space < HANG_SHORT) return null;
   return space < HANG_LONG ? 'short' : 'long';
 }
+/* What's screwed to a cabinet's outside (`fixed`, at most DESIGN_FIXED): coat hooks (n of them in a line) or a towel rail, on its left or
+   right side or on its front, where that is a closed row's or column's fixed board; v how high (up from the floor, or from the piece's own
+   underside on the wall, as a hole's), null for the usual (FIXED_UP on a side, near the top of a front). */
+const DESIGN_FIXED = 4, FIXED_UP = { hooks: 1.6, towel: 0.8 }, HOOK_GAP = 0.1;
+function designFixed(o) {
+  if (!o || typeof o !== 'object' || !['hooks', 'towel'].includes(o.what) || !['left', 'right', 'front'].includes(o.on)) return null;
+  const v = typeof o.v === 'number' && isFinite(o.v) && o.v >= 0 && o.v <= 2.6 ? Math.round(o.v * 1000) / 1000 : null;
+  return { what: o.what, on: o.on, v, ...(o.what === 'hooks' ? { n: Math.min(12, Math.max(1, Math.round(Number(o.n)) || 1)) } : {}) };
+}
+/* Where each goes on a design laid out (solveRows): its part, the middle of each one on the board's face, the way it looks out (dir),
+   and wrong when it can't go there ('place': no fixed front, 'fit': no room, with the most hooks that fit). HOOK_GAP between two
+   hooks is Kobo's own. */
+function fixedSpots(s, lay, t) {
+  const { w, d, h } = s.size, floor = s.base.type === 'wall' ? 0 : lay.baseH || 0;
+  return (s.fixed || []).map((o, i) => {
+    const hook = o.what === 'hooks', half = hook ? 0.02 : 0.03, side = o.on !== 'front';
+    let x0 = -d / 2, x1 = d / 2, y0 = floor, y1 = h, cell = null;
+    if (!side) {
+      cell = layCells(lay).filter(c => c.fill === 'closed' && (o.v === null || (o.v - half >= c.y0 && o.v + half <= c.y1))).sort((a, b) => (b.x1 - b.x0) - (a.x1 - a.x0))[0] || null;
+      if (!cell) return { o, i, part: null, at: [], dir: [0, 0, 1], wrong: 'place' };
+      ({ x0, x1, y0, y1 } = cell);
+    }
+    const span = x1 - x0, y = o.v ?? (side ? Math.min(FIXED_UP[o.what], y1 - 0.08) : y1 - Math.min(0.08, (y1 - y0) / 2)), part = hook ? hwHook() : hwTowel(span);
+    const dir = side ? [o.on === 'left' ? -1 : 1, 0, 0] : [0, 0, 1], most = hook ? Math.floor(span / HOOK_GAP + 1e-6) : part ? 1 : 0, n = hook ? o.n : 1;
+    const wrong = !part || n > most || y - half < y0 || y + half > y1 ? 'fit' : null;
+    const at = wrong ? [] : Array.from({ length: n }, (_, j) => { const q = x0 + (j + 0.5) * span / n; return side ? [dir[0] * w / 2, y, q] : [q, y, d / 2]; });
+    return { o, i, part, at, dir, y, most, wrong };
+  });
+}
 /* A row's id: r1, r2… Rows have none until something needs them to stay put (designIds); a row with none is known by where it is. */
 const DESIGN_ROW_ID = /^r[1-9]\d{0,2}$/;
 /* Each row's id, from the top: the ids they keep, and for the others the next numbers not taken; with none kept, r1, r2… from the top.
@@ -176,6 +223,24 @@ function designIds(rows) {
   if (!kept.some(Boolean)) return rows.map((_, i) => `r${i + 1}`);
   let n = Math.max(...kept.filter(Boolean).map(id => Number(id.slice(1))));
   return kept.map(id => id || `r${++n}`);
+}
+/* What a column's parts are named after (c: as layCells gives it): its row's id, and its column's place when the row is split. */
+const cellKey = (ids, c) => (c.n > 1 ? `${ids[c.ri]}c${c.i}${c.of ? `d${c.k}` : ''}` : ids[c.ri]);
+/* The boards a finish on one part goes on (`on`: "top", or a row's or a column's front, "rows/1", "rows/1/cells/0", and "/left" or
+   "/right" for one of a pair of doors), by their keys in the kit. [] when there's no such front. */
+const FINISH_ON = /^(?:all|fronts|top|rows\/\d{1,2}(?:\/cells\/\d)?(?:\/(?:left|right))?)$/;
+function finishKeys(p, on) {
+  const s = pieceDesign(p), t = designCtx(s).t, ids = designIds(s.rows), m = /^rows\/(\d+)(?:\/cells\/(\d))?(?:\/(left|right))?$/.exec(on);
+  if (on === 'top') return s.lid ? ['top', 'lid'] : ['top'];
+  if (!m) return [];
+  return layCells(solveRows(s, t)).filter(c => c.ri === Number(m[1]) && (m[2] === undefined || c.i === Number(m[2]))).flatMap(c => {
+    const id = cellKey(ids, c);
+    if (c.fill === 'drawer') return [`drawer:${id}:face`];
+    if (c.fill === 'closed') return [`front:${id}`];
+    if (c.fill !== 'door') return [];
+    const ls = doorLeaves(s, c, t), mid = (c.x0 + c.x1) / 2;
+    return ls.map((lf, i) => [lf, i]).filter(([lf]) => !m[3] || ls.length < 2 || ((lf.x0 + lf.x1) / 2 < mid) === (m[3] === 'left')).map(([, i]) => `door:${id}:${i}`);
+  });
 }
 /* The same rows with their ids written in, so they keep them from now on (a drag, a maker's holes). */
 const designWithIds = (s) => { const ids = designIds(s.rows); return { ...s, rows: s.rows.map((r, i) => ({ ...r, id: ids[i] })) }; };
@@ -188,7 +253,14 @@ function cleanLayout(m) {
   const out = { base: designBase(m.base, m.size), rows, pull: DESIGN_PULLS.includes(m.pull) ? m.pull : 'knob', drawerLen: designDrawerLen(m.drawerLen),
     holes: (Array.isArray(m.holes) ? m.holes : []).map(designHole).filter(Boolean).slice(0, DESIGN_HOLES) };
   if (DESIGN_LED_TONES.includes(m.ledTone) && m.ledTone !== 'warm') out.ledTone = m.ledTone;
+  // room for knees is in the last row only, and goes down to the floor: the piece stands on its boards
+  rows.slice(0, -1).forEach(r => { delete r.knee; (r.cells || []).forEach(c => { delete c.knee; delete c.tray; }); delete r.tray; });
+  const low = rows[rows.length - 1];
+  if (low.knee || (low.cells || []).some(c => c.knee)) out.base = designBase({ type: 'none' });
   if (m.lid === true) out.lid = true;
+  if (m.under === true && out.base.type === 'wall') out.under = true;
+  const fixed = (Array.isArray(m.fixed) ? m.fixed : []).map(designFixed).filter(Boolean).slice(0, DESIGN_FIXED);
+  if (fixed.length) out.fixed = fixed;
   return out;
 }
 const designHinges = (k) => (Object.prototype.hasOwnProperty.call(HINGES, k) ? k : 'soft');
@@ -200,7 +272,7 @@ function cleanDesign(s) {
   return { v: 1, size: { w: dClamp(size.w, 0.15, 3, 0.45), d: dClamp(size.d, 0.15, 1.2, 0.4), h: dClamp(size.h, lay.base.type === 'wall' ? 0.05 : 0.15, 2.6, 0.5) },
     base: lay.base, board: { main: dRef(board.main), back: dRef(board.back) }, rows: lay.rows,
     runners: Object.prototype.hasOwnProperty.call(RUNNERS, s.runners) ? s.runners : 'soft', hinges: designHinges(s.hinges), drawerLen: lay.drawerLen,
-    pull: lay.pull, ledTone: lay.ledTone || 'warm', holes: lay.holes, ...(lay.lid ? { lid: true } : {}) };
+    pull: lay.pull, ledTone: lay.ledTone || 'warm', holes: lay.holes, ...(lay.lid ? { lid: true } : {}), ...(lay.under ? { under: true } : {}), ...(lay.fixed ? { fixed: lay.fixed } : {}) };
 }
 /* The design of a Kobo cabinet as it stands. With no layout, the one it has always had: a chest of drawers or a bedside table on
    legs (15% of its height, at most 14 cm) with a drawer about every 25 cm, at most 5; a bookcase on the floor with a shelf about
@@ -219,7 +291,7 @@ function pieceDesign(p) {
   }
   return { v: 1, size: { w, d, h }, base: lay.base, board: { main: make.main || null, back: make.back || null }, rows: lay.rows,
     runners: Object.prototype.hasOwnProperty.call(RUNNERS, make.runners) ? make.runners : 'soft', hinges: designHinges(make.hinges), drawerLen: lay.drawerLen,
-    pull: lay.pull, ledTone: lay.ledTone || 'warm', holes: lay.holes, ...(lay.lid ? { lid: true } : {}) };
+    pull: lay.pull, ledTone: lay.ledTone || 'warm', holes: lay.holes, ...(lay.lid ? { lid: true } : {}), ...(lay.under ? { under: true } : {}), ...(lay.fixed ? { fixed: lay.fixed } : {}) };
 }
 /* A design back onto a piece: its size, boards, runners and hinges where the rest of Kobo reads them, its layout in make.spec. A piece with
    drawers is a chest of drawers, one without a bookcase (what the room draws and the filters show). */
@@ -248,7 +320,9 @@ function solveRows(s, t) {
   let y = H - t;
   rows.forEach((r, i) => {
     const row = { ...r, y0: y - hs[i], y1: y, h: hs[i] }, at = rowCells(r, iw, t);
-    row.cells = at.cells.map(c => ({ ...c, y0: row.y0, y1: row.y1, h: row.h, ri: i, n: at.cells.length }));
+    // a column of several drawers is as many cells, from the top (k), of the same height
+    row.cells = at.cells.flatMap(c => { const cell = { ...c, y0: row.y0, y1: row.y1, h: row.h, ri: i, n: at.cells.length }, of = r.fill === 'cells' && c.fill === 'drawer' ? c.drawers || 1 : 1, h = row.h / of;
+      return of === 1 ? [cell] : Array.from({ length: of }, (_, k) => ({ ...cell, y1: row.y1 - k * h, y0: row.y1 - (k + 1) * h, h, k, of })); });
     row.vdivs = at.vdivs; row.cellsOk = at.ok;
     out.push(row);
     y -= hs[i];
@@ -273,6 +347,52 @@ function rowCells(r, iw, t) {
     if (i < n - 1) { vdivs.push({ x0: x, x1: x + t, after: i }); x += t; }
   });
   return { cells, vdivs, ok: ws.every(v => v >= 0.1 - 1e-9) };
+}
+/* The boards between columns as they're cut: one for each two columns side by side, and a single one down through rows that have no
+   board between them (drawers split alike stack on their runners, so what they're screwed to can't stop between two). Each: its key
+   (div:<the first row's id>:<j>, j its place from the left), x0 to x1, y0 to y1, and the first and last rows it runs through. */
+function columnBoards(s, lay) {
+  const ids = designIds(s.rows), cut = new Set(lay.dividers.map(v => v.after)), out = [];
+  lay.rows.forEach((r, i) => r.vdivs.forEach((v, j) => {
+    const over = i > 0 && !cut.has(i - 1) ? out.find(b => b.last === i - 1 && b.j === j) : null;
+    if (over) { over.last = i; over.y0 = r.y0; } else out.push({ key: `div:${ids[i]}:${j}`, j, x0: v.x0, x1: v.x1, y0: r.y0, y1: r.y1, first: i, last: i });
+  }));
+  // beside a knee space it stands on the floor, not on the bottom
+  const n = lay.rows.length - 1, low = lay.rows[n], knee = (j) => low.cells.some(c => c.knee && (c.i === j || c.i === j + 1));
+  for (const b of out) if (b.last === n && knee(b.j)) { b.y0 = lay.baseH; b.floor = true; }
+  return out;
+}
+/* The keyboard trays (tray: true, in a knee space c): a board that slides out under the one above it, as low as its slides' brackets let
+   it hang, so there's room for hands over the keys. Up to TRAY_W wide and TRAY_D deep, Kobo's own numbers. x its centre, w and len its
+   size, y its centre up, z0 its front; null when none fits. */
+const TRAY_W = 0.7, TRAY_D = 0.4, TRAY_LEAST = 0.4;
+function trayAt(s, c, t) {
+  const H = hwTray(Math.min(TRAY_D, s.size.d - 0.03)), p = H && H.part;
+  if (!p) return null;
+  const side = p.gap + p.play + p.bracket.deep, w = Math.floor(Math.min(TRAY_W, c.x1 - c.x0 - 2 * side) * 1000) / 1000, y = c.y1 - p.drop[1] + p.railH / 2;
+  return w < TRAY_LEAST ? null : { H, w, len: H.len, x: (c.x0 + c.x1) / 2, y, z0: s.size.d / 2 - 0.01, under: y - t / 2 };
+}
+/* The bottom board, in as many pieces as the knee spaces leave (knee: true, an open column of the last row, or that whole row, with no
+   board under it: a desk). Each: its key (bottom, then bottom:1…), x0 to x1, and the upright at each end (its key: a side, or the board
+   beside the knee space, which goes down to the floor). One piece with no knee space; none under a table that's all knee space. */
+function bottomBoards(s, lay, t) {
+  const last = lay.rows[lay.rows.length - 1], cs = last ? last.cells.filter(c => !c.k) : [], cols = columnBoards(s, lay), at = (j) => cols.find(b => b.j === j && b.last === lay.rows.length - 1).key, out = [];
+  if (!cs.some(c => c.knee)) return [{ key: 'bottom', x0: -s.size.w / 2 + t, x1: s.size.w / 2 - t, left: 'side-l', right: 'side-r' }];
+  cs.forEach((c, i) => {
+    if (c.knee) return;
+    const on = i && !cs[i - 1].knee ? out[out.length - 1] : null, right = i === cs.length - 1 ? 'side-r' : at(i);
+    if (on) { on.x1 = c.x1; on.right = right; } else out.push({ key: out.length ? `bottom:${out.length}` : 'bottom', x0: c.x0, x1: c.x1, left: i ? at(i - 1) : 'side-l', right });
+  });
+  return out;
+}
+/* How far apart what holds up a board across the piece is, at the widest: the shelf under row i (-1: the top). Its sides hold it, and
+   so does a board between columns under it when it stands on the bottom, or on others in line with it down to the bottom (one that
+   stands on the middle of another shelf only passes the weight on). t: how thick the boards are; lay: solveRows'. */
+function heldSpan(s, lay, i, t) {
+  const cols = columnBoards(s, lay), n = lay.rows.length, iw = s.size.w - 2 * t;
+  const down = (b) => b.last === n - 1 || cols.some(c => c.first === b.last + 1 && Math.abs(c.x0 - b.x0) < t / 2 && down(c));
+  const at = cols.filter(b => b.first === i + 1 && down(b)).sort((a, b) => a.x0 - b.x0);
+  return Math.max(...[...at.map(b => b.x0), iw / 2].map((x, k) => x - (k ? at[k - 1].x1 : -iw / 2)));
 }
 // every column of every row, from the top, each row's left to right (lay: solveRows')
 const layCells = (lay) => lay.rows.flatMap(r => r.cells);
@@ -333,13 +453,29 @@ function holeAt(s, o, t, tb) {
 /* Whether a shelf (an open row's divider, a shelf behind doors, or the top over them) of this span sags too much under books, for a
    board of this thickness, material (BOARD_KG_M3's names) and depth: the sum is shelfSag's, the line between fine and too much the
    owner's sagVerdict (hardware.js). Returns the longest span, to the centimetre, that isn't too much when this one is, else null. */
-function shelfSags(span, thick, material, depth) {
-  const over = (L) => { const g = shelfSag(L, depth, thick, material, LOAD_USES.books.perM); return sagVerdict(g.now, g.later, L) === 'over'; };
+function shelfSags(span, thick, material, depth, use = 'books') {
+  const over = (L) => { const g = shelfSag(L, depth, thick, material, LOAD_USES[use].perM); return sagVerdict(g.now, g.later, L) === 'over'; };
   if (!over(span)) return null;
   let L = Math.floor(span * 100) / 100;
   while (L > 0.1 && over(L)) L = Math.round((L - 0.01) * 100) / 100;
   return L;
 }
+/* The same for a board someone sits on: SEAT_KG along it, the day they sit (nobody sits for months). SEAT_KG is who EN 12520, the
+   standard for seats at home, is for: people up to 110 kg. Kobo tests no seat. */
+const SEAT_KG = 110, KNEE_W = 0.5, KNEE_H = 0.6;
+function seatSags(span, thick, material, depth) {
+  const over = (L) => { const g = shelfSag(L, depth, thick, material, SEAT_KG / L); return sagVerdict(g.now, g.now, L) === 'over'; };
+  if (!over(span)) return null;
+  let L = Math.floor(span * 100) / 100;
+  while (L > 0.1 && over(L)) L = Math.round((L - 0.01) * 100) / 100;
+  return L;
+}
+/* What goes on its shelves, by the words (LOAD_USES): books unless they say something lighter goes there. */
+const USE_SAID = [['books', /\bbooks?|bookcase|bookshel|librer|\blibros?\b|\bllibre|vinyl|\bvinilos?\b/i], ['dishes', /kitchen|cocina|cuina|\bplates?\b|dishes|crockery|vajilla|\bplatos?\b|\bpans?\b|\bpots?\b|\bollas?\b|pantry|despensa|rebost/i],
+  ['clothes', /\bshoes?\b|zapat|sabat|cloth(?:es|ing)|wardrobe|armario|\bropa\b|\broba\b|\btoys?\b|juguet|joguin|towel|toall|bathroom|baño|\bbany\b/i]];
+/* Whether people sit on it, by the words: a low bench's top is its seat. */
+const SIT_SAID = /(?<!\b(?:tv|work|media) ?)\bbench\b|\bto sit\b|\bsitting on\b|\bbanco (?:para|de|con|zapatero)|sentarse|\bbanqueta\b|\bseure\b/i;
+const useSaid = (words) => (USE_SAID.find(([, re]) => re.test(words)) || ['books'])[0];
 /* Kinds of runner in words, for a check's message: "Ball-bearing, hidden soft-close and roller" (RUNNERS' names, without "drawer
    runners"). */
 const runnerWords = (keys) => {
@@ -363,19 +499,35 @@ function designChecks(s, ctx) {
   const cw = (c) => c.x1 - c.x0, split = (i) => lay.rows[i].fill === 'cells';
   // a drawer in words: by its row from the top, or, in a split row, as one of that row's
   const drawerIn = (i) => (split(i) ? `A drawer in row ${i + 1}` : `Drawer ${i + 1} from the top`);
+  // the lowest drawer opening in a row (Infinity with none): a column of several shares the row's height
+  const drawerH = (r) => Math.min(Infinity, ...r.cells.filter(c => c.fill === 'drawer').map(c => c.h));
   if (!lay.ok && !isShelfBox(s)) add('error', 'rows-fit', 'rows', `The rows don’t fit in the body: it’s ${uLen(h - baseH - 2 * t)} inside, less ${uMm(t)} for each board between rows.`);
   lay.rows.forEach((r, i) => {
     if (!r.cellsOk) add('error', 'cells-fit', `rows/${i}/cells`, `The columns in row ${i + 1} don’t fit: it’s ${uLen(w - 2 * t)} inside, less ${uMm(t)} for each board between columns, and each needs at least ${uLen(0.1, 'in')}.`);
     // the drawer's box is 4 cm lower than its opening (kits.js), so 9 cm is a box 5 cm tall inside: less isn't a drawer anyone uses
-    if (r.cells.some(c => c.fill === 'drawer') && lay.ok && r.h < 0.09)
-      add('error', 'drawer-opening', `rows/${i}`, `${split(i) ? `The drawers in row ${i + 1}` : `Drawer ${i + 1} from the top`} would open ${uLen(r.h, 'cut')} high; drawers need at least ${uLen(0.09, 'in')}, so the drawer inside is at least ${uLen(0.05, 'in')} tall.`);
+    if (lay.ok && drawerH(r) < 0.09)
+      add('error', 'drawer-opening', `rows/${i}`, `${split(i) ? `The drawers in row ${i + 1}` : `Drawer ${i + 1} from the top`} would open ${uLen(drawerH(r), 'cut')} high; drawers need at least ${uLen(0.09, 'in')}, so the drawer inside is at least ${uLen(0.05, 'in')} tall.`);
     // what hangs on its rails (hangFits)
     for (const c of r.cells) if (c.rail && lay.ok && hangFits(railSpace(c)) === null)
       add('warn', 'rail-short', `rows/${i}`, `The rail in row ${i + 1} has ${uLen(railSpace(c), 'in')} under it: too low to hang clothes. Make the row taller, or take the rail out.`);
   });
-  // Kobo's own pieces: it doesn't give the parts of a split row or a rail yet (a product's structure only draws them)
-  if (lay.rows.some(r => r.fill === 'cells' || r.cells.some(c => c.rail)))
-    add('error', 'split-cut', 'rows', 'Kobo can’t give the cut list for columns in a row or a hanging rail yet: make each row one across, with no rail.');
+  // a hanger across the rail, in the middle of what's inside: less deep than one, and it meets the back and the doors
+  const railRow = lay.rows.findIndex(r => r.cells.some(c => c.rail));
+  if (railRow >= 0) {
+    const deep = d - tb - (lay.rows.some(r => r.cells.some(c => c.rail && c.fill === 'door')) ? t : 0), need = Math.ceil((d - deep + HANGER_W) * 100 - 1e-6) / 100;
+    if (deep < HANGER_W - 1e-9) add('error', 'rail-deep', 'size/d', `The hanging rail in row ${railRow + 1} needs the piece at least ${uLen(need, 'in')} deep (size d ${need}): a clothes hanger is ${uLen(HANGER_W, 'in')} across, and it’s ${uLen(deep, 'in')} deep inside.`);
+  }
+  // a rail longer than its maker sells: a board between columns holds it up on the way
+  layCells(lay).filter(c => c.rail).forEach(c => { const R = hwRail(c.x1 - c.x0); if (R && !R.ok) add('error', 'rail-long', `rows/${c.ri}`, `The longest hanging rail Kobo buys spans ${uLen(R.most, 'in')}, and row ${c.ri + 1} is ${uLen(c.x1 - c.x0, 'in')} across inside: split it into columns, each with a rail.`); });
+  // hooks and towel rails: on a board that's there, with room for them
+  if (lay.ok) for (const f of fixedSpots(s, lay, t)) {
+    if (!f.wrong) continue;
+    const path = `fixed/${f.i}`, name = f.o.what === 'hooks' ? 'coat hooks' : 'towel rail';
+    if (f.wrong === 'place') add('error', 'fixed-place', path, `The ${name} on the front need${f.o.what === 'hooks' ? '' : 's'} a closed row to be screwed to${f.o.v === null ? '' : ' at that height'}: add a row with "fill": "closed" there, or put ${f.o.what === 'hooks' ? 'them' : 'it'} on the left or right side.`);
+    else add('error', 'fixed-fit', path, f.o.what === 'hooks' && f.o.n > f.most ? `${f.o.n} coat hooks don’t fit in a line there, ${uLen(HOOK_GAP, 'in')} apart: ${f.most} at most.` : `The ${name} do${f.o.what === 'hooks' ? '' : 'es'}n’t fit there: ${f.o.what === 'towel' && !f.part ? `the shortest is ${uLen(Math.min(...hwParts('towel').map(p => p.len), 0.28), 'in')} long` : 'keep it clear of the board’s top and bottom edges'}.`);
+  }
+  // no light for each column yet
+  lay.rows.forEach((r, i) => { if (r.led && r.cells.length > 1) add('error', 'cells-led', `rows/${i}`, `Kobo can’t light a row split into columns yet: light a row that’s one across, or leave the light out of row ${i + 1}.`); });
   const run = drawers.length ? hwRunner(s, t, tb) : null;
   if (run) {
     // the runners Kobo has for this kind (hardware.js): what the shortest needs, and the length the design asks for
@@ -405,20 +557,23 @@ function designChecks(s, ctx) {
     const carries = run.part ? hwNum(run.part.load) : null;
     // (drawerHolds takes the piece's width; a column's drawer, its column's and the two sides it stands between)
     if (carries) lay.rows.forEach((r, i) => {
-      const most = r.cells.filter(c => c.fill === 'drawer').reduce((a, c) => (!a || cw(c) > cw(a) ? c : a), null);
+      const most = r.cells.filter(c => c.fill === 'drawer').reduce((a, c) => (!a || cw(c) * c.h > cw(a) * a.h ? c : a), null);
       if (!most || !lay.ok) return;
-      const full = drawerHolds(r.h, cw(most) + 2 * t, t, tb, run, ctx.material, LOAD_USES.clothes.perL);
+      const full = drawerHolds(most.h, cw(most) + 2 * t, t, tb, run, ctx.material, LOAD_USES.clothes.perL);
       if (carryVerdict(full.kg, carries) === 'over')
         add('warn', 'drawer-load', `rows/${i}`, `${drawerIn(i)} holds about ${Math.round(full.litres)} litres: full of clothes it would weigh about ${Math.round(full.kg)} kg, and its runners carry ${carries} kg. Make it lower, or choose runners that carry more.`);
     });
     // a drawer's box is 4 cm lower than its opening (kits.js): the runners' rail has to fit on its side
     if (run.railH && !RUNNERS[run.key].under) lay.rows.forEach((r, i) => {
-      if (r.cells.some(c => c.fill === 'drawer') && lay.ok && r.h >= 0.09 && r.h - 0.04 < run.railH - 1e-9)
-        add('error', 'runner-rail', `rows/${i}`, `${drawerIn(i)} is too low for its runners: their rail is ${uMm(run.railH)} high and the drawer’s side would be ${uMm(r.h - 0.04)}.`);
+      const dh = drawerH(r);
+      if (lay.ok && dh >= 0.09 && dh - 0.04 < run.railH - 1e-9)
+        add('error', 'runner-rail', `rows/${i}`, `${drawerIn(i)} is too low for its runners: their rail is ${uMm(run.railH)} high and the drawer’s side would be ${uMm(dh - 0.04)}.`);
     });
   }
   // doors: hung on the hinges Kobo has for their kind (hardware.js), each big enough for its hinges and light enough for them. A
   // folding door's first leaf carries the second; a flap hangs on the same hinges along its bottom edge and comes down on its stays
+  for (const c of cells) if (c.fill === 'open' && c.shelves && lay.ok && innerGap(c, t) < 0.1 - 1e-9)
+    add('error', 'door-shelves', `rows/${c.ri}`, `${c.shelves} shelves in an open column of row ${c.ri + 1} would leave ${uLen(innerGap(c, t), 'cut')} between them: leave at least ${uLen(0.1, 'in')}, with fewer shelves or a taller row.`);
   // each door row, or door column of a split row, with its row's index
   const doorRows = cells.filter(c => c.fill === 'door').map(c => [c, c.ri]), opensOf = (r) => (DESIGN_OPENS.includes(r.opens) ? r.opens : 'side');
   const hg = doorRows.length ? hwHinge(s) : null, fh = doorRows.some(([r]) => opensOf(r) === 'down') ? hwFlap() : null;
@@ -480,11 +635,11 @@ function designChecks(s, ctx) {
       const across = Math.min(lid.depth - front, w - 2 * t), well = lidWell(across);
       if (lay.ok && r0 && r0.fill === 'closed' && r0.h > well + 1e-9) add('warn', 'lid-deep', 'rows/0', `Under the lid the closed compartment goes ${uLen(r0.h, 'cut')} down through an opening ${uLen(across, 'cut')} across: its bottom is out of reach. Make row 1 at most ${lenDown(well)} high, with a closed or open row under it.`);
       if (lay.ok && r0 && r0.h < lh.sideDown + lh.plate - 1e-9) add('error', 'lid-short', 'rows/0', `The lid’s stay is screwed to the sides down to ${uLen(lh.sideDown + lh.plate, 'cut')} below their top: make row 1 at least that high.`);
-      if (!lidStays(lh, lid.depth * 100, lid.kg)) add('error', 'lid-stays', 'size', `A lid ${uLen(lid.depth, 'cut')} deep and about ${lid.kg} kg is more than two stays hold up: make it shallower, or cut it from a lighter board.`);
+      if (!lidStays(lh, lid.depth * 100, lid.kg)) add('error', 'lid-stays', 'size', `A lid ${uLen(lid.depth, 'cut')} deep and about ${lid.kg} kg is more than two stays hold up: make it shallower or narrower, or take the lid out and make the top row a drawer or a door.`);
     }
   }
   // the lights: all on one plug-in driver (hwLed), so their watts can't pass the biggest Kobo has
-  if (lay.rows.some(r => r.led)) {
+  if (s.base.type !== 'wall' && lay.rows.some(r => r.led)) {
     const led = hwLed(s, t);
     if (led.driver && !led.driverRef) add('error', 'led-watts', 'rows', `Its LED strips would draw about ${Math.round(led.watts)} W, and Kobo’s biggest driver gives ${led.biggest} W with a fifth to spare for ${Math.floor(led.biggest / LED_SPARE)} W: light fewer rows.`);
   }
@@ -512,8 +667,10 @@ function designChecks(s, ctx) {
   const rail = wallRail(s, t);
   if (rail) {
     const hw = hwWall(t + tb);
+    if (split(0) && lay.rows[0].cells.some(c => c.fill === 'closed')) add('error', 'wall-reach', 'rows/0', 'Its wall screws go in from inside the top row, and a closed column can’t be reached: make every column of the top row open, a door or a drawer.');
     if (s.lid) add('error', 'wall-lid', 'lid', 'A piece with a lid stands on the floor: leave the lid out, or give it a base.');
-    if (s.rows.some(r => r.led)) add('error', 'wall-led', 'rows', 'Kobo can’t light a piece that hangs on the wall yet: its cable would have to come out between the back and the wall. Leave the lights out.');
+    // its lights have no cable (hwStick), so nothing comes out between the back and the wall
+    if ((s.under && !hwStick(w - 0.02)) || (s.rows.some(r => r.led) && !hwStick(w - 2 * t - 0.02))) add('error', 'wall-led', s.under ? 'under' : 'rows', `The shortest light with no cable is ${uLen(Math.min(...hwParts('stick').flatMap(p => p.lengths), 0.24), 'in')} long: make the piece wider, or leave the light out.`);
     if (lay.rows.length > 1 && lay.rows[0].fill === 'closed') add('error', 'wall-reach', 'rows/0', 'Its wall screws go in from inside the top row, and a closed row can’t be reached: make the top row open, a door or a drawer.');
     if (rail.loose && !lay.ok) add('error', 'shelf-low', 'size/h', `A floating shelf is hollow, so its batten and the screws fit inside: make it at least ${lenUp(2 * t + 0.03)} high in this board.`);
     if (!hw) add('error', 'wall-parts', 'base', 'Kobo has no wall plug and screw to hang a piece with yet: stand it on the floor.');
@@ -539,6 +696,10 @@ function designChecks(s, ctx) {
     // the rail (or the batten) it hangs by, across the back under the top
     if (rail && (o.on === 'top' ? at.z - at.r < -d / 2 + tb + t : o.on !== 'bottom' && across(rail) && (o.on === 'back' || at.z - at.r < -d / 2 + tb + t))) {
       add('error', 'hole-rail', path, `The ${dia} hole on the ${o.on} is where the piece is screwed to the wall: move it ${o.on === 'top' ? 'forward' : 'down'}.`); return;
+    }
+    // a board between two columns: under a hole in the top, over one in the bottom, across one in the back
+    if (o.on !== 'left' && o.on !== 'right' && columnBoards(s, lay).some(b => at.x + at.r > b.x0 && at.x - at.r < b.x1 && (o.on === 'top' ? b.first === 0 : o.on === 'bottom' ? b.last === lay.rows.length - 1 : across(b)))) {
+      add('error', 'hole-column', path, `The ${dia} hole on the ${o.on} is where a board between two columns stands: move it left or right.`); return;
     }
     if (o.on === 'back' || o.on === 'left' || o.on === 'right') {
       if (lay.dividers.some(across)) add('error', 'hole-divider', path, `The ${dia} hole on the ${o.on} crosses a shelf between two rows: move it up or down.`);
@@ -567,11 +728,36 @@ function designChecks(s, ctx) {
   });
   if (tipsOver(w, d, h) && !rail) add('warn', 'tip', 'size', `It’s tall for its ${w < d ? 'width' : 'depth'}: fix it to the wall so it can’t tip over.`);
   // the shelves under books, the shallowest there is (behind doors, they're set back by a door's thickness)
-  // (in a split row, the widest column that holds things: the board between columns holds the shelf up)
-  const holds = cells.filter(c => rowHolds(s, c.ri, c.fill)), span = holds.length ? Math.max(...holds.map(cw)) : w - 2 * t;
+  // (a board across the piece spans between its sides and the boards between columns that hold it up from below, heldSpan; a shelf
+  // behind a column's doors, its column)
+  const holds = cells.filter(c => rowHolds(s, c.ri, c.fill));
+  const span = Math.max(0, ...holds.map(c => c.ri).filter(i => lay.rows.length > 1 && i < lay.rows.length - 1).map(i => heldSpan(s, lay, i, t)), ...holds.filter(c => c.shelves).map(cw), holds.some(c => c.ri === 0) ? heldSpan(s, lay, -1, t) : 0, holds.length && lay.rows.every(r => r.cells.length === 1) ? w - 2 * t : 0);
   const depth = cells.some(c => c.fill === 'door' && c.shelves) ? d - tb - t - 0.015 : d - tb - 0.01;
-  const sag = holds.length ? shelfSags(span, t, ctx.material, depth) : null;
-  if (sag) add('warn', 'sag', 'rows', `Shelves ${uLen(span)} wide bend under books in this board, more as the months go by; keep them under ${uLen(sag)}, or use a thicker or stiffer board.`);
+  const sag = holds.length ? shelfSags(span, t, ctx.material, depth, ctx.use) : null;
+  if (sag) add('warn', 'sag', 'rows', `Shelves ${uLen(span)} wide bend under ${!ctx.use || ctx.use === 'books' ? 'books or anything as heavy' : LOAD_USES[ctx.use].name.toLowerCase()} in this board, more as the months go by; keep them under ${uLen(sag)}, or use a thicker or stiffer board.`);
+  // room for knees: Kobo's own measures (docs/CATALOG.md, "Desks")
+  layCells(lay).filter(c => c.knee).forEach(c => {
+    const tr = c.tray ? trayAt(s, c, t) : null, high = (tr ? tr.under : c.y1) - lay.baseH, wide = c.x1 - c.x0;
+    if (c.tray && !tr) add('error', 'tray-fit', `rows/${c.ri}`, `A keyboard tray needs the space for your knees at least ${uLen(TRAY_LEAST + 0.04)} wide and the desk at least ${uLen(0.33)} deep: make room for it, or leave "tray" out.`);
+    if (lay.ok && (high < KNEE_H - 1e-9 || wide < KNEE_W - 1e-9)) add('warn', 'knee', `rows/${c.ri}`, `The space for your knees is ${uLen(wide)} wide and ${uLen(high)} high. ${uLen(KNEE_W)} by ${uLen(KNEE_H)} is about the least to sit at.`);
+  });
+  // a seat: held up well enough for someone to sit on, and with room over it
+  if (lay.ok) lay.rows.forEach((r, i) => {
+    if (!s.rows[i].seat) return;
+    const wide = heldSpan(s, lay, i, t), most = seatSags(wide, t, ctx.material, d - tb - 0.01);
+    if (most) add('error', 'seat-bend', `rows/${i}`, `The seat spans ${uLen(wide)} with nothing under it, and this board bends too much there under someone of ${SEAT_KG} kg. ${i < lay.rows.length - 1 ? 'Split the row under it into columns, so the board between them holds it up' : 'Give it a row under it, split into columns'}, each at most ${uLen(most)} wide.`);
+    if (r.y0 < 0.38 || r.y0 > 0.52) add('warn', 'seat-height', `rows/${i}`, `The seat is ${uLen(r.y0)} off the floor. Most chairs are about ${uLen(0.45)}.`);
+    if (r.h < 0.9) add('warn', 'seat-room', `rows/${i}`, `There’s ${uLen(r.h)} over the seat: too low for a grown-up to sit up straight.`);
+  });
+  if (ctx.sit && h <= 0.6 && h >= 0.3 && s.base.type !== 'wall') {
+    const wide = heldSpan(s, lay, -1, t), most = seatSags(wide, t, ctx.material, d - tb - 0.01);
+    if (most) add('warn', 'seat-bend', 'size/w', `Its top spans ${uLen(wide)}: this board bends too much there under someone of ${SEAT_KG} kg sitting in the middle. A thicker board, or a board under it at most ${uLen(most)} from the next, holds better.`);
+  }
+  // a compartment nothing can get into: shut by a fixed front, with no lid over it and nothing screwed to it
+  if (lay.ok && !isShelfBox(s)) lay.rows.forEach((r, i) => {
+    if ((i === 0 && s.lid) || r.h < 0.1 || (s.fixed || []).some(f => f.on === 'front')) return;
+    if (r.cells.some(c => c.fill === 'closed')) add('warn', 'sealed', `rows/${i}`, `${lay.rows.length > 1 ? `Row ${i + 1}` : 'It'} ${r.cells.length > 1 ? 'has a column that’s' : 'is'} shut for good: nothing can be kept in it.`);
+  });
   return out;
 }
 /* Whether things are put in row i (fill: its fill): an open or a door row, not a drawer (its things go in the box, on its runners)
@@ -624,8 +810,10 @@ function innerGap(r, t) {
    with its gaps) or more for the shelves behind it, 10 cm round each. Should an open row keep room for something taller? Should a
    drawer keep the room its runners' rail needs (hwRunner's railH)? */
 function rowMin(row, t) {
-  if (row.fill === 'drawer') return 0.09;
+  if (row.fill === 'cells') return Math.max(...row.cells.map(c => rowMin(c, t)));
+  if (row.fill === 'drawer') return 0.09 * (row.drawers || 1);
   if (row.fill === 'door') return Math.max(0.21, ((row.shelves || 0) + 1) * 0.1 + (row.shelves || 0) * t);
+  if (row.shelves) return (row.shelves + 1) * 0.1 + row.shelves * t;
   return 0.1;
 }
 /* A shelf dragged to height y (its centre, from the floor) in How it's made, for boards t thick (key: kits.js's name for it):
@@ -637,7 +825,7 @@ function rowMin(row, t) {
    centre and the two spaces each side of it, or null when it can't move (no room, or no such shelf). */
 function dragShelf(s, key, y, t) {
   const lay = solveRows(s, t), ids = designIds(s.rows), r4 = (v) => Math.round(v * 10000) / 10000;
-  const div = /^shelf:(r\d+)$/.exec(key || ''), inn = /^inner:(r\d+):(\d)$/.exec(key || '');
+  const div = /^shelf:(r\d+)$/.exec(key || ''), inn = /^inner:(r\d+)(?:c(\d))?:(\d)$/.exec(key || '');
   if (div) {
     const i = ids.indexOf(div[1]), a = lay.rows[i], b = lay.rows[i + 1];
     if (i < 0 || !b || !lay.ok || (s.rows[i].fill === 'drawer' && s.rows[i + 1].fill === 'drawer')) return null;
@@ -648,12 +836,12 @@ function dragShelf(s, key, y, t) {
     return { design: { ...s, rows }, y: top - t / 2, spaces: [hA, hB] };
   }
   if (inn) {
-    const i = ids.indexOf(inn[1]), k = Number(inn[2]), r = lay.rows[i];
-    if (i < 0 || !lay.ok || r.fill !== 'door' || !(k < (r.shelves || 0))) return null;
+    const i = ids.indexOf(inn[1]), j = inn[2] === undefined ? -1 : Number(inn[2]), k = Number(inn[3]), r = j < 0 ? lay.rows[i] : i < 0 ? null : lay.rows[i].cells.find(c => c.i === j);
+    if (i < 0 || !lay.ok || !r || !(r.fill === 'door' || (j >= 0 && r.fill === 'open')) || !(k < (r.shelves || 0))) return null;
     const b = innerShelves(r, t), lo = (k ? b[k - 1] + t : 0) + 0.1, hi = (k < b.length - 1 ? b[k + 1] : r.h) - t - 0.1;
     if (lo > hi + 1e-9) return null;
     b[k] = r4(Math.min(hi, Math.max(lo, Math.round((y - t / 2 - r.y0) * 100) / 100)));
-    const rows = s.rows.map((x, j) => (j === i ? { ...x, shelfAt: b } : x));
+    const rows = s.rows.map((x, n) => (n !== i ? x : j < 0 ? { ...x, shelfAt: b } : { ...x, cells: x.cells.map((c, m) => (m === j ? { ...c, shelfAt: b } : c)) }));
     return { design: { ...s, rows }, y: r.y0 + b[k] + t / 2, spaces: [r4((k < b.length - 1 ? b[k + 1] : r.h) - b[k] - t), r4(b[k] - (k ? b[k - 1] + t : 0))] };
   }
   return null;
@@ -682,8 +870,8 @@ function hingePlates(s, lay, side, t, material) {
   return out;
 }
 /* The paths of a design a patch may change (RFC 6902, add, replace and remove only). The API's design.mjs keeps the same list. */
-const DESIGN_PATHS = [/^\/size(\/(w|d|h))?$/, /^\/base(\/(type|h))?$/, /^\/board(\/(main|back))?$/, /^\/rows(\/(\d+|-)(\/(h|fill|opens|doors|hinge|shelves|led))?)?$/,
-  /^\/(runners|hinges|pull|drawerLen|ledTone|lid)$/, /^\/holes(\/(\d+|-)(\/(on|u|v|dia))?)?$/];
+const DESIGN_PATHS = [/^\/size(\/(w|d|h))?$/, /^\/base(\/(type|h))?$/, /^\/board(\/(main|back))?$/, /^\/rows(\/(\d+|-)(\/(h|fill|opens|doors|hinge|shelves|rail|led|seat|knee|tray|cells(\/(\d+|-)(\/(w|fill|doors|hinge|shelves|drawers|rail|knee|tray))?)?))?)?$/,
+  /^\/(runners|hinges|pull|drawerLen|ledTone|lid|under)$/, /^\/fixed(\/(\d+|-)(\/(what|on|v|n))?)?$/, /^\/holes(\/(\d+|-)(\/(on|u|v|dia))?)?$/];
 /* A whole /size or /board changes what it names and keeps the rest: DeepSeek often sends the three sizes as one object, and once
    only some of them. */
 const DESIGN_MERGED = ['size', 'board'];
@@ -710,7 +898,7 @@ function applyDesignPatch(s, ops) {
         else if (op.op === 'replace') parent[i] = parent === doc.rows && parent[i] && parent[i].id && op.value && typeof op.value === 'object' && !op.value.id ? { ...op.value, id: parent[i].id } : op.value;
         else parent.splice(i, 1);
       } else if (op.op === 'remove') {
-        if (!(last in parent) || (parent === doc && !['holes', 'drawerLen', 'lid'].includes(last))) throw 0;
+        if (!(last in parent) || (parent === doc && !['holes', 'drawerLen', 'lid', 'under', 'fixed'].includes(last))) throw 0;
         delete parent[last];
       } else {
         const merge = parent === doc && DESIGN_MERGED.includes(last) && op.value && typeof op.value === 'object' && !Array.isArray(op.value);
@@ -726,12 +914,12 @@ function applyDesignPatch(s, ops) {
 }
 /* The numbers the checks need, from the boards a design names (kits.js: boardOf, Kobo's basics when it names none), and the space
    it must fit when there is one (limit). */
-function designCtx(s, limit = null) {
+function designCtx(s, limit = null, use = 'books', sit = false) {
   const main = boardOf('main', s.board.main), back = boardOf('back', s.board.back);
   const sheet = (b) => (b ? { len: b.board.len, wid: b.board.wid } : { len: 2.44, wid: 1.22 });
   // a floating shelf has no back board
   return { t: main ? main.board.thick : 0.018, tb: isShelfBox(s) ? 0 : back ? back.board.thick : 0.003, sheet: sheet(main), backSheet: sheet(back), material: main ? main.board.material : 'pine',
-    backMaterial: back ? back.board.material : 'hardboard', ...(limit ? { limit } : {}) };
+    backMaterial: back ? back.board.material : 'hardboard', ...(limit ? { limit } : {}), use, sit };
 }
 /* A space as a limit for designChecks and the API: { w, d, h } in metres, only the sizes it has (a free stretch is as deep as the room
    in front of it: cleanDesign's ranges cap a piece anyway); null for none. */
@@ -765,6 +953,9 @@ function saidLengths(words) {
 /* The least a row can be: what designChecks refuses below (a drawer's 9 cm and its runners' rail, a door's two hinges, a flap's stays,
    ten centimetres between shelves). */
 function rowLeast(s, r, ctx) {
+  if (r.fill === 'cells') return Math.max(...r.cells.map(c => rowLeast(s, c, ctx)));
+  if (r.fill === 'drawer' && r.drawers) return r.drawers * rowLeast(s, { fill: 'drawer' }, ctx);
+  if (r.fill === 'open' && r.shelves) return rowMin(r, ctx.t) + 0.001;
   if (r.fill === 'drawer') { const run = hwRunner(s, ctx.t, ctx.tb); return Math.max(0.09, run.railH && !RUNNERS[run.key].under ? run.railH + 0.04 : 0); }
   if (r.fill === 'door') return Math.max((r.opens === 'down' ? hwFlap().minH : 0.2) + 0.006, r.shelves ? (r.shelves + 1) * 0.1 + r.shelves * ctx.t + 0.006 : 0);
   return r.fill === 'open' ? 0.1 : 0.03;
@@ -773,7 +964,7 @@ function rowLeast(s, r, ctx) {
    the model drew it, none goes under its least (rowLeast), and a height the person gave stays (words). The model adds heights up badly:
    three of the fourteen pieces couldn't be used for that alone. Left as it was when no sharing fits. */
 function shareRows(s, ctx, words = '') {
-  if (isShelfBox(s) || s.rows.some(r => r.fill === 'cells')) return s;
+  if (isShelfBox(s)) return s;
   const lay = solveRows(s, ctx.t), hs = lay.rows.map(r => r.h), least = s.rows.map(r => rowLeast(s, r, ctx));
   if (lay.ok && hs.every((h, i) => h >= least[i] - 1e-6)) return s;
   const said = saidLengths(words), keep = s.rows.map((r, i) => typeof r.h === 'number' && said(r.h) && r.h >= least[i]);
@@ -790,23 +981,61 @@ function shareRows(s, ctx, words = '') {
   const unit = Math.min(...open.map(i => out[i]));
   return cleanDesign({ ...s, rows: s.rows.map((r, i) => (keep[i] ? r : { ...r, h: `${(out[i] / unit).toFixed(3)}fr` })) });
 }
-/* What a piece is finished in once more is asked of it: a new finish on all of it takes the place of every other, one on its fronts only of
-   theirs. */
-const finishOver = (had, got) => (got.length ? [...had.filter(f => !got.some(g => g.on === 'all' || g.on === f.on)), ...got] : had);
+/* What a piece is finished in once more is asked of it: a new finish on all of it takes the place of every other, one on its fronts of
+   theirs and of any one front's. */
+const finishOver = (had, got) => (got.length ? [...had.filter(f => !got.some(g => g.on === 'all' || g.on === f.on || (g.on === 'fronts' && f.on.startsWith('rows')))), ...got] : had);
 /* Two lines that say the same: the model words what it can't do again on every round. */
 function sameLine(a, b) {
   const ws = (x) => new Set((x.toLowerCase().match(/[\p{L}\d]{4,}/gu) || []).map(w => w.slice(0, 6))), x = ws(a), y = ws(b), n = [...x].filter(w => y.has(w)).length;
   return n > 0.5 * Math.min(x.size, y.size);
 }
+/* What a line about something Kobo can't make is about, in the three languages people write in: a second line about the same things
+   isn't said, whatever its words ("no mirror", then "El espejo no se puede hacer"). */
+const CANT_ABOUT = ['mirror|espejo|mirall', 'glass|cristal|vidrio|vidre', 'metal|steel|metálic|metàl|acero|acer|frame|marco|estructura', 'rail|barra', 'hook|gancho|percha|ganxo', 'light|led|luz|luces|llum', 'wheel|castor|rueda|roda', 'basket|cesta|cistell', 'tray|bandeja|safata', 'socket|plug|usb|enchufe|endoll|charg', 'lock|cerradura|llave|key', 'cushion|upholster|cojín|tapiz|coixí', 'tilt|abatib|bascul', 'lift|elevable|sube|rise', 'curv|round|redonde|arrodon', 'solid|maciz|massís', 'leg|pata|pota', 'inside|interior', 'handle|knob|tirador|pomo', 'column|side by side|columna|al lado', 'extend|extensible|fold|pleg']
+  .map(x => new RegExp(`(?<![\\p{L}])(?:${x})`, 'iu'));
+const cantAbout = (x) => CANT_ABOUT.map((re, i) => (re.test(x) ? i : -1)).filter(i => i >= 0);
+const cantOnce = (x, had) => { const a = cantAbout(x), b = new Set(had.flatMap(cantAbout)); return !a.length || a.some(i => !b.has(i)); };
+/* What they asked for that Kobo doesn't make and the shops sell: what in their words says so (all of said), the line when the model
+   said nothing of it (about: how one that did is told), and which products do. The nearest in size to the piece is named, so a no comes
+   with somewhere to go. */
+const NOT_KOBO = [
+  { said: [/(?<![\p{L}])(?:metal(?:lic)?|steel|iron|hierro|acero|acer|ferro|met[áàa]lic[oa]?s?)(?![\p{L}])/iu], not: /tirador|handle|knob|pomo|\bpull/i, about: /metal|met[áà]lic|steel|iron|hierro|acero/i,
+    say: 'A metal frame: Kobo’s pieces are made of boards.', ok: (p) => p.surface === 'metal' || !!(p.trim && p.trim.surface === 'metal') || /metal|acero/i.test(`${p.name} ${p.material || ''}`), kinds: ['bookcase', 'table', 'dresser', 'wardrobe'] },
+  { said: [/shoe|zapat|sabat/i, /tilt|tip(?:s|ping)?[- ]?(?:out|forward)|abatib|bascul|inclin/i], about: /tilt|tip|abatib|bascul|inclin/i,
+    say: 'Shoe compartments that tip forward: Kobo’s flaps fall open level.', ok: (p) => pieceRole(p) === 'shoes', kinds: ['dresser', 'bookcase', 'wardrobe'] },
+];
+/* unsupported with those lines, for a design s. */
+function notKobo(words, unsupported, s) {
+  const out = [...unsupported], pool = typeof allProducts === 'function' ? allProducts() : [], far = (p) => ['w', 'd', 'h'].reduce((a, k) => a + Math.abs(p[k] - s.size[k]) / Math.max(p[k], s.size[k]), 0);
+  for (const r of NOT_KOBO) {
+    if (!r.said.every(re => re.test(words)) || (r.not && r.not.test(words))) continue;
+    if (!out.some(x => r.about.test(x))) out.push(r.say);
+    const near = pool.filter(p => placeable(p) && p.shop !== 'Kobo basics' && r.kinds.includes(p.kind) && r.ok(p)).sort((a, b) => far(a) - far(b))[0];
+    if (near) out.push(`The catalogue has ${near.name} (${uDims(near.w, near.d, near.h)}${typeof near.price === 'number' ? `, €${near.price}` : ''}).`);
+  }
+  return out;
+}
+/* A front they want shut for good, so a closed row is what they asked for. */
+const BLIND_SAID = /never opens?|doesn.t open|\bfixed\b|\bblank\b|\bblind\b|\b(?:false|fake|dummy) |no se abr|\bfij[oa]s?\b|\bcieg[oa]s?\b|\bfals[oa]s?\b|no s.obr|\bfix[ae]?\b|floating shel|balda flotante/i;
 /* Whether they named a colour the answer leaves out: neither in its finish nor said to be on a part Kobo can't colour alone. "White can't
    be applied" is no answer: it can. */
 function colourMissing(words, finish, unsupported) {
   if (finish.length) return false;
-  const stem = (x) => x.toLowerCase().slice(0, 4), all = (x) => (x.match(new RegExp(COLOUR_SAID.source, 'giu')) || []).map(stem), apart = unsupported.filter(x => FINISH_ELSE.test(x)).flatMap(all);
+  const stem = (x) => x.toLowerCase().slice(0, 4), all = (x) => (x.match(new RegExp(COLOUR_SAID.source, 'giu')) || []).map(stem), apart = unsupported.filter(x => FINISH_ELSE.test(x.replace(SOLID, ''))).flatMap(all);      // (no solid oak still leaves its look)
   return all(words).some(x => !apart.includes(x));
 }
-/* Where a second colour goes that Kobo can't put on (designFinish does all of it, or its fronts). */
+/* The colours and woods they named that are on nothing: not in the finish, by its name or its board, nor said to be beyond it. */
+const COLOUR_VAGUE = /^(?:colo|pain|pint|lacq|laca|ral|dark|ligh)/i;
+const COLOUR_SAME = ['whit blan', 'blac negr', 'grey gray gris', 'blue azul blau blav navy', 'gree verd sage mint oliv', 'red roja rojo verm', 'yell amar grog must', 'pink rosa', 'oran nara taro terr', 'purp mora lila', 'brow marr', 'crea crem beig ivor', 'oak robl rour', 'waln noga nogu', 'beec haya faig', 'ash fres frei', 'mapl arce', 'cher cere', 'teak teca', 'rust'];
+function coloursLeft(words, finish, unsupported, board) {
+  if (!finish.length || finish.some(f => !f.name && f.is !== 'none')) return [];
+  const cut = (x) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(0, 4), stem = (x) => COLOUR_SAME.find(g => g.split(' ').includes(cut(x))) || cut(x), all = (x) => ((x || '').match(new RegExp(COLOUR_SAID.source, 'giu')) || []);
+  const had = new Set([...finish.map(f => f.name || ''), ...unsupported, board || ''].flatMap(all).map(stem)), seen = new Set();
+  return all(words).filter(x => !COLOUR_VAGUE.test(x) && !had.has(stem(x)) && !seen.has(stem(x)) && seen.add(stem(x)));
+}
+/* Where a second colour goes that Kobo can't put on (designFinish does all of it, its fronts, its top or one front). */
 const FINISH_ELSE = /\b(solid|maciz[oa]|mass[ií]s|massissa|top|worktop|tabletop|legs?|feet|frame|inside|interior|edges?|metal|glass|knobs?|handles?|tapa|encimera|sobre|patas?|interior|marco|bordes?|vidrio|cristal|potes|vora|vidre)\b/i;
+const FINISH_TOP = /\b(?:top|worktop|tabletop|tapa|encimera|sobre)\b/i;
 /* "Tapa" is a cabinet's top board as well as a lid: "con la tapa de madera" asks for a top of wood, unless they say it opens. */
 const topBoard = (words) => /\btapa (?:de|en) \p{L}/iu.test(words) && !/\btapa\b[^.;]{0,60}\b(?:abat|levant|elev|abr|obr|al[cz]|sub|aixec|bisagr|frontiss)|(?:por|desde|per) (?:arriba|dalt)|\bba[uú]l|\barc[oó]n|\blid\b/iu.test(words);
 const SOLID = /\b(?:solid|maciz[oa]|mass[ií]s|massissa)\b/i;
@@ -844,12 +1073,10 @@ const answerFirst = (q) => (q.default && q.options.includes(q.default) ? q.defau
    offer that this piece can't be is taken out. A question only they can answer (no options) isn't tried. Never stops a question. */
 async function designTrial(text, design, asked, opts) {
   if (!asked.length || asked.some(q => !q.options.length)) return { questions: asked };
-  // what goes beside what isn't a choice Kobo has to give: those options go, and a question they leave without two is Kobo's to answer
-  const cut = opts.mode === 'new' ? asked.map(q => ({ ...q, options: q.options.filter(o => !NOTE_BESIDE.test(o)) })) : asked, open = (q, i) => q.options.length > 1 || q.options.length === asked[i].options.length, questions = cut.filter(open);
+  const questions = asked;
   const words = [text, ...asked.map(q => q.ask)].join(' '), answers = questions.map(q => ({ ask: q.ask, answer: String(answerFirst(q)).slice(0, 120) }));
-  const own = cut.filter((q, i) => !open(q, i)).map(q => ({ ask: q.ask, answer: q.options[0] || 'Rows from side to side, as near to it as they come' }));
   let r;
-  try { r = await designAsk(text, design, { ...opts, answers: [...answers, ...own], trial: false, most: 2 }); } catch (e) { return { questions: asked }; }
+  try { r = await designAsk(text, design, { ...opts, answers, trial: false, most: 2 }); } catch (e) { return { questions: asked }; }
   if (r.askFirst) return { questions: asked };
   // the question the size came from: one with all three, else one whose answer is the height it was drawn at
   const three = questions.findIndex(q => sizeIn(answerFirst(q))), at = three >= 0 || saidLengths(text)(r.design.size.h) ? three : questions.findIndex(q => saidLengths(answerFirst(q))(r.design.size.h)), fails = (d) => designFails(d, opts.limit).length > 0;
@@ -885,8 +1112,8 @@ function designGrownLegs(s, limit, words) {
 const COLOUR_SAID = /\b(?:colou?r(?:s|ed)?|white|black|gr[ea]y|blue|navy|green|sage|mint|olive|red|yellow|mustard|pink|orange|terracotta|purple|lilac|brown|cream|beige|ivory|paint(?:ed)?|lacquer(?:ed)?|oak|walnut|beech|ash|maple|cherry|teak|rustic|dark wood|light wood|ral|color(?:es)?|blanc[oa]s?|negr[oa]s?|gris(?:es)?|azul(?:es)?|verdes?|roj[oa]s?|amarill[oa]s?|rosa|naranja|morad[oa]s?|marr[oó]n(?:es)?|crema|pint(?:ad[oa]s?|ar|alo|ala)|lacad[oa]s?|roble|nogal|haya|fresno|arce|cerezo|teca|r[uú]stic[oa]?|blancs?|blanques?|negres?|blau|blava|verda?|vermella?|groga?|taronja|roure|noguera|faig|freixe)(?![\p{L}\d])/iu;
 /* The model's notes, held to the piece as drawn: what one says about how many there are of something, where it is, a length, a
    board or the knobs has to be true of the design, or it goes ("the two drawers sit side by side" under a drawing of one). Colour is
-   Kobo's to say (designFinish), and so is what stands beside what: a Kobo cabinet's rows go from side to side, so a note or a request
-   about columns gets Kobo's own line, read off the design. */
+   Kobo's to say (designFinish), and so is what stands beside what: a note or a request about it gets Kobo's own line, read off the
+   design (columnsLine, or that every row goes from side to side). */
 const NOTE_NEVER = /\b(?:rails?|hooks?|trays?|mirrors?|glass|metal|steel|barras?|perchas?|ganchos?|bandejas?|espejos?|cristal|vidrio|met[aá]lic[oa]s?|penjadors?|ganxos?|safata|mirall)\b|narrow(?:er|est)|\btaper|más estrech[oa]s? (?:arriba|hacia)|\bno (?:back|sides)\b|\bwithout (?:a )?(?:back|sides)\b|\bsin (?:trasera|fondo|laterales)\b/i;
 /* about the placeholder the model started from, which they never saw, or about the rules it was given */
 const NOTE_START = /\b(?:starting|initial|existing|original) (?:design|piece|soft-close|knobs?|runners?|legs?)\b|\bdesign already had\b|\bdiseño (?:de partida|inicial)\b|\bya tenía el diseño\b|\b(?:the )?design already (?:has|have)\b|\bya está en el diseño\b|\bdisseny (?:de partida|inicial)\b|\bpieza (?:de partida|inicial)\b|names? no kind|no (?:wood )?kind|\bkind (?:keeps|was given)\b/i;
@@ -894,17 +1121,121 @@ const NOTE_BESIDE = /\bone side\b|\bthe other side\b|\bon the other\b|(?:a|en) u
 const NOTE_COUNTS = { one: 1, single: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, pair: 2, un: 1, una: 1, dos: 2, dues: 2, tres: 3, cuatro: 4, quatre: 4, cinco: 5, cinc: 5, seis: 6, sis: 6, siete: 7, set: 7, ocho: 8, vuit: 8, nueve: 9, diez: 10 };
 const NOTE_THINGS = [['drawer', 'drawers?|caj[oó]n(?:es)?|calaix(?:os)?'], ['door', 'doors?|puertas?|port(?:a|es)'], ['open', 'open(?:ings?| spaces?| rows?)|huecos?|forats?'], ['shelf', 'shel(?:f|ves)|baldas?|estantes?|prestatges?'], ['row', 'rows?|filas?|files']];
 const ROWS_RUN = 'Every row goes from side to side';
+/* Whether the words ask for things side by side, so the model is told how (design.mjs, COLUMN_TEXT): what NOTE_BESIDE has, three doors
+   or more in a row, a grid, a stack of drawers under a desk. */
+const COLUMN_WORDS = /\b(?:three|four|3|4|tres|cuatro|quatre) (?:\w+ )?(?:doors?|puertas?|portes)\b|\bcompartments?\b|\bcompartiment(?:os?|s)\b|\bcub(?:es?|by|bies|os?)\b|\bgrid\b|\bcuadr[ií]cula\b|\bdividers?\b|\bdivi(?:siones|dido|dida)\b|(?<![\d.,])\d ?[x×] ?\d(?![\d.,]| ?[x×]| ?(?:cm|m)\b)|\bdesk\b|\bescritorio\b|\bescriptori\b|\bboth sides\b|\beach side\b|\ba los lados\b|\blaterales\b|\bcada lado\b|\bbeside\b|\bnext to\b|\bjunto a\b/i;
+const columnsSaid = (words, s = null) => NOTE_BESIDE.test(words) || COLUMN_WORDS.test(words) || !!(s && s.rows.some(r => r.fill === 'cells'));
+/* What stands beside what, read off the design, from the top: "Row 2: a door, then three drawers one above the other". */
+const CELL_SAID = { drawer: ['a drawer', 'drawers'], door: ['a door', 'doors'], open: ['an open space', ''], knee: ['room for your knees', ''], closed: ['a closed front', ''] };
+function columnsLine(s) {
+  const n = s.rows.length, num = ['', '', 'two', 'three', 'four', 'five'], cell = (c) => (c.fill === 'drawer' && c.drawers ? `${num[c.drawers]} drawers one above the other` : c.fill === 'door' && c.doors === 2 ? 'a pair of doors' : c.knee ? `${CELL_SAID.knee[0]}${c.tray ? ', with a keyboard tray over it' : ''}` : `${CELL_SAID[c.fill][0]}${c.fill === 'open' && c.shelves ? ` with ${c.shelves === 1 ? 'a shelf' : `${num[c.shelves]} shelves`}` : ''}`);
+  const row = (r) => { const cs = r.cells.map(cell); return cs.every(x => x === cs[0]) && !r.cells[0].drawers && CELL_SAID[r.cells[0].fill][1] && r.cells[0].doors !== 2 ? `${num[cs.length]} ${CELL_SAID[r.cells[0].fill][1]} side by side` : cs.every(x => x === cs[0]) ? `${cs[0]}, in each of ${num[cs.length]} columns` : `${cs.join(', then ')}`; };
+  const got = s.rows.map((r, i) => (r.cells ? [i, row(r)] : null)).filter(Boolean);
+  const said = got.filter(([i, x], k) => !k || got[k - 1][1] !== x || got[k - 1][0] !== i - 1);
+  return `From left to right: ${said.map(([i, x]) => `${n > 1 ? `row${got.some(([a, y]) => a === i + 1 && y === x) ? 's' : ''} ${i + 1}${(() => { let j = i; while (got.some(([a, y]) => a === j + 1 && y === x)) j++; return j > i ? ` to ${j + 1}` : ''; })()}, ` : ''}${x}`).join('; ')}.`;
+}
+/* A new piece's seat where they said, or at SEAT_AT when they didn't: the model's sums for the rows under it come out wrong as often as
+   right. The rows under it share the height out as the model shared it, two alike too low to use become one, and the seat's own row
+   takes the rest. A piece with no seat, or one that's right, comes back as it was. */
+const SEAT_AT = 0.45;
+function seatHeld(s) {
+  const i = s.rows.findIndex(r => r.seat), c = designCtx(s), lay = solveRows(s, c.t), deep = s.size.d - c.tb - 0.01;
+  if (i < 0 || !lay.ok || !seatSags(heldSpan(s, lay, i, c.t), c.t, c.material, deep) || !s.rows[i + 1]) return s;
+  const next = cleanDesign({ ...s, rows: s.rows.map((r, k) => (k > i && r.fill === 'open' && !r.rail ? { h: r.h, fill: 'cells', cells: [{ w: '1fr', fill: 'open' }, { w: '1fr', fill: 'open' }] } : r)) });
+  return seatSags(heldSpan(next, solveRows(next, c.t), i, c.t), c.t, c.material, deep) ? s : next;
+}
+function seatRows(s0, words) {
+  // a seat too wide for its board stands on one under its middle: a plain open row under it becomes two columns
+  const s = seatHeld(s0);
+  const i = s.rows.findIndex(r => r.seat), t = designCtx(s).t, lay = solveRows(s, t);
+  if (i < 0 || !lay.ok) return s;
+  const said = [...words.matchAll(/(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(cm|m)\b/gi)].map(m => Number(m[1].replace(',', '.')) * (m[2].toLowerCase() === 'cm' ? 0.01 : 1)).filter(v => v >= 0.38 && v <= 0.52 && !Object.values(s.size).some(x => Math.abs(x - v) < 0.001));
+  const at = said.length === 1 ? said[0] : SEAT_AT;
+  if (said.length === 1 ? Math.abs(lay.rows[i].y0 - at) < 0.006 : lay.rows[i].y0 >= 0.38 && lay.rows[i].y0 <= 0.52) return s;
+  let under = s.rows.slice(i + 1).map((r, k) => ({ r, h: lay.rows[i + 1 + k].h }));
+  // the seat's top from the floor: the base, the bottom, each row under it and the board over it (a board between every two of them)
+  const room = () => at - lay.baseH - t - under.length * t, alike = (r) => JSON.stringify({ ...r, h: 0, id: 0 });
+  while (under.length > 1 && room() / under.length < 0.13 && alike(under[under.length - 1].r) === alike(under[under.length - 2].r)) under = under.slice(0, -1);
+  if (!under.length || room() / under.length < 0.09) return s;
+  const sum = under.reduce((a, x) => a + x.h, 0), rows = [...s.rows.slice(0, i), { ...s.rows[i], h: '1fr' }, ...under.map(x => ({ ...x.r, h: Math.round(room() * x.h / sum * 1000) / 1000 }))];
+  const next = cleanDesign({ ...s, rows }), now = solveRows(next, t);
+  return now.ok && Math.abs(now.rows[i].y0 - at) < 0.02 ? next : s;
+}
+/* What Kobo puts right on a new piece itself, without asking the model again (its second go at these turned a hall stand upside down,
+   27 December 2026). Each gives the design and, when something they asked for changed, the line that says so. */
+/* Rows written from the floor up: a seat with only sealed fronts under it, and what stands under a seat over it. */
+function seatUpright(s0) {
+  // a sealed strip at the bottom, under shelves the seat stands on, holds nothing and does nothing
+  let s = s0;
+  const i = s.rows.findIndex(r => r.seat);
+  while (i >= 0 && s.rows.length > i + 2 && s.rows[s.rows.length - 1].fill === 'closed' && s.rows.slice(i + 1, -1).some(r => r.fill !== 'closed')) s = cleanDesign({ ...s, rows: s.rows.slice(0, -1) });
+  const under = s.rows.slice(i + 1);
+  return i > 0 && under.length && under.every(r => r.fill === 'closed') && s.rows.slice(0, i).every(r => r.fill !== 'closed') ? cleanDesign({ ...s, rows: s.rows.slice().reverse() }) : s;
+}
+const LID_SAID = /\blids?\b|\blift|\btapa\b|\btop\b|abatible|elevable|\bopens? (?:up|from above)|storage|\bbaúl\b|\btrunk\b|\bchest\b|\btoy box\b/i;
+/* Hooks on the front at a height with no board there go on the board there is; more hooks than fit in a line are as many as do. */
+function hooksFit(s0) {
+  let s = s0;
+  const lay0 = solveRows(s, designCtx(s).t), off = lay0.ok ? fixedSpots(s, lay0, designCtx(s).t).filter(f => f.o.what === 'hooks' && f.wrong === 'place' && f.o.v !== null) : [];
+  if (off.length && layCells(lay0).some(c => c.fill === 'closed' && c.y0 > 1)) s = cleanDesign({ ...s, fixed: s.fixed.map((o, i) => (off.some(f => f.i === i) ? { ...o, v: null } : o)) });
+  const lay = solveRows(s, designCtx(s).t), over = lay.ok ? fixedSpots(s, lay, designCtx(s).t).filter(f => f.o.what === 'hooks' && f.most > 0 && f.o.n > f.most) : [];
+  if (!over.length) return { s };
+  return { s: cleanDesign({ ...s, fixed: s.fixed.map((o, i) => { const f = over.find(x => x.i === i); return f ? { ...o, n: f.most } : o; }) }),
+    said: `${over[0].o.n} coat hooks in a line: ${over[0].most} fit there, ${uLen(HOOK_GAP, 'in')} apart, so that’s how many it has.` };
+}
+/* Drawers or doors left with nothing to open them by: they push open when the words want no handles, else they get knobs. */
+const NO_PULLS = /\b(?:no|without|sin|sense|senza)\s+(?:\p{L}+\s+(?:or|ni|o)\s+)?(?:\p{L}+\s+)?(?:handles?|knobs?|pulls?|tiradores?|pomos?|poms?)|handle-?less|push[- ]to[- ]open|\bpush\b/iu;
+function pullsRight(s, words) {
+  const has = (f) => s.rows.some(r => r.fill === f || (r.cells || []).some(c => c.fill === f)), dr = has('drawer') && s.runners !== 'push', dd = has('door') && s.hinges !== 'push';
+  if (s.pull !== 'none' || (!dr && !dd)) return { s };
+  return { s: cleanDesign(NO_PULLS.test(words) ? { ...s, ...(dr ? { runners: 'push' } : {}), ...(dd ? { hinges: 'push' } : {}) } : { ...s, pull: 'knob' }) };
+}
+/* What they asked for that a column or a door can't take, said: a flap beside something else, and more than three shelves in one place. */
+const FLAP_SAID = /\bflaps?\b|drop[- ]?down|\bpuertas? abatibles?\b|\btrampillas?\b/i, SHELVES_SAID = /(?<![\p{L}\d])(four|five|six|seven|eight|cuatro|cinco|seis|siete|ocho|quatre|cinc|sis|[4-9])\s+(?:\p{L}+\s+)?(?:shelves|baldas|estantes|prestatges)/iu;
+const SHELVES_N = { four: 4, five: 5, six: 6, seven: 7, eight: 8, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, quatre: 4, cinc: 5, sis: 6 };
+function askedElse(s, words) {
+  const out = [], cells = s.rows.flatMap(r => r.cells || [r]), m = SHELVES_SAID.exec(words), n = m ? SHELVES_N[m[1].toLowerCase()] || Number(m[1]) : 0;
+  if (FLAP_SAID.test(words) && !s.rows.some(r => r.opens === 'down') && s.rows.some(r => (r.cells || []).some(c => c.fill === 'door'))) out.push('A flap beside something else: a flap takes the whole width, so what opens there is a door hung at its side.');
+  if (n && cells.some(c => c.shelves === 3) && Math.max(s.rows.filter(r => r.fill === 'open').length, ...s.rows.map((r, i) => (r.cells || []).length)) < n) out.push(`${n} shelves in one place: three is the most behind a door or in a column, so it has three.`);
+  return out;
+}
+/* A desk whose knee space stops at a board half way up: the same columns over it, open where the knees go. They become one row, so the
+   space goes from the top to the floor; a column with two things in it, one above the other, keeps the lower one. */
+const TRAY_SAID = /\bkeyboard\b|\bteclado\b|\bteclat\b/i;
+function kneeDown(s, words) {
+  const n = s.rows.length - 1, low = s.rows[n], up = s.rows[n - 1], j = low.cells ? low.cells.findIndex(c => c.knee) : -1;
+  if (j < 0 || !up || !up.cells || up.cells.length !== low.cells.length || up.cells.some((c, i) => c.w !== low.cells[i].w) || up.cells[j].fill !== 'open') return { s };
+  const t = designCtx(s).t, c = layCells(solveRows(s, t)).filter(x => x.ri === n)[j];
+  if (!c || c.y1 - c.y0 >= KNEE_H) return { s };
+  let lost = false;
+  const cells = low.cells.map((c2, i) => {
+    const a = up.cells[i];
+    if (i === j) return { ...c2, shelves: undefined, ...(TRAY_SAID.test(words) ? { tray: true } : {}) };
+    if (a.fill !== c2.fill) { const [keep, gone] = c2.fill === 'open' ? [a, c2] : [c2, a]; lost = `${CELL_SAID[gone.fill][0]} and ${keep.fill === 'drawer' ? 'drawers' : CELL_SAID[keep.fill][0]} one above the other there can’t be made yet, so ${keep.fill === 'drawer' ? 'drawers fill it' : `${CELL_SAID[keep.fill][0]} fills it`}`; return { ...keep, w: c2.w }; }
+    return a.fill === 'drawer' ? { ...c2, drawers: Math.min(DESIGN_STACK, (a.drawers || 1) + (c2.drawers || 1)) } : c2;
+  });
+  const next = cleanDesign({ ...s, rows: [...s.rows.slice(0, -2), { ...low, h: up.h === low.h || n === 1 ? '1fr' : low.h, cells }] });
+  return { s: next, said: lost ? `Beside the space for your knees, a column is one thing from top to bottom: ${lost}.` : null };
+}
 function designNotes(notes, s, words = '', fresh = false) {
-  const ctx = designCtx(s), lay = solveRows(s, ctx.t), rows = lay.rows, said = saidLengths(words), of = (f) => rows.filter(r => r.fill === f);
-  const leaves = of('door').map(r => doorLeaves(s, r, ctx.t).length), inside = rows.map(r => r.shelves || 0), sum = (a) => a.reduce((x, y) => x + y, 0);
-  const counts = { drawer: [of('drawer').length], door: [sum(leaves), ...leaves], open: [of('open').length], row: [rows.length, of('drawer').length, of('open').length, of('door').length, of('closed').length],
+  const ctx = designCtx(s), lay = solveRows(s, ctx.t), rows = lay.rows, said = saidLengths(words), of = (f) => layCells(lay).filter(r => r.fill === f), split = s.rows.some(r => r.fill === 'cells');
+  const leaves = of('door').map(r => doorLeaves(s, r, ctx.t).length), inside = layCells(lay).map(r => r.shelves || 0), sum = (a) => a.reduce((x, y) => x + y, 0);
+  const counts = { drawer: [of('drawer').length], door: [sum(leaves), ...leaves], open: [of('open').length], row: [rows.length, ...['drawer', 'open', 'door', 'closed'].map(f => rows.filter(r => r.cells.some(c => c.fill === f)).length), of('drawer').length, of('open').length, of('door').length, of('closed').length],
     shelf: [sum(inside), ...inside, of('open').length, of('open').length + 1, Math.max(0, of('open').length - 1), lay.dividers.length] };
-  const lengths = [s.size.w, s.size.d, s.size.h, s.base.h, s.base.h + s.size.h, s.drawerLen, ctx.t, ctx.tb, s.size.h - baseUnder(s), ...rows.map(r => r.h), ...(s.holes || []).flatMap(o => [o.u, o.v, o.dia]),
+  const lengths = [...rows.map(r => r.y0), s.size.w, s.size.d, s.size.h, s.base.h, s.base.h + s.size.h, s.drawerLen, ctx.t, ctx.tb, s.size.h - baseUnder(s), ...rows.map(r => r.h), ...(split ? layCells(lay).flatMap(c => [c.h, c.x1 - c.x0]) : []), ...(s.holes || []).flatMap(o => [o.u, o.v, o.dia]),
     ...(of('drawer').length ? [hwRunner(s, ctx.t, ctx.tb).len] : [])].filter(v => typeof v === 'number');
   const true_ = (n) => {
     const low = n.toLowerCase(), light = /\b(?:lights?|led|luz|luces|llums?|tira)\b/.test(low), hung = /hinge|bisagra|frontiss|hole|agujero|forat|cable/.test(low);
     if (fresh && NOTE_START.test(n)) return false;
-    if (light && !rows.some(r => r.led)) return false;                                             // what's left out is in "couldn't"
+    // how high a piece on the wall hangs is one number, its underside's; its top's height said as its underside's isn't so
+    if (s.base.type === 'wall' && /\bunderside\b|\bbottom edge\b|\bparte inferior\b|\bborde inferior\b/.test(low)) {
+      const v = [...low.matchAll(/(\d+(?:[.,]\d+)?)\s*(cm|m)\b/g)].map(m => Number(m[1].replace(',', '.')) * (m[2] === 'cm' ? 0.01 : 1));
+      if (v.length && !v.some(x => Math.abs(x - s.base.h) < 0.006)) return false;
+    }
+    // an open space over drawers, in a piece where nothing open stands over any
+    if (/\b(?:open|abiert\w*|hueco)\b.*\b(?:above|over|encima|sobre)\b.*\b(?:drawers?|cajon\w*)/.test(low) && !layCells(lay).some(a => a.fill === 'open' && layCells(lay).some(b => b.fill === 'drawer' && b.y1 <= a.y0 + 0.001 && b.x0 < a.x1 && b.x1 > a.x0))) return false;
+    if (/\b(?:seat|sit|asiento|sentarse|seient)\b/.test(low) && s.size.h > 0.6 && !s.rows.some(r => r.seat)) return false;
+    if (light && !rows.some(r => r.led) && !s.under) return false;                                             // what's left out is in "couldn't"
     if (!s.lid && /\bfrom above\b|\bthrough the top\b|\bunder the top\b|\bdesde arriba\b|\bbajo la tapa\b/.test(low)) return false;
     if (NOTE_NEVER.test(n.replace(/\bcurtain rails?\b/gi, '')) || (COLOUR_SAID.test(n) && !light) || (NOTE_BESIDE.test(n) && !hung) || /\b(?:half|third|mitad|tercio|meitat)\b/.test(low)) return false;
     if (/\bequal(?:ly)?\b|\bsame (?:height|size)\b|\biguales\b|\bmisma altura\b/.test(low) && !rows.some((r, i) => rows.some((q, j) => j > i && Math.abs(q.h - r.h) < 0.006))) return false;
@@ -920,8 +1251,9 @@ function designNotes(notes, s, words = '', fresh = false) {
     if ((/\bmdf\b/.test(low) && !/mdf/.test(made)) || (/\bpin[eo]\b/.test(low) && !/pine/.test(made)) || (/\b(?:birch|plywood|abedul|contrachapado)\b/.test(low) && !/plywood/.test(made))) return false;
     return !((/\b(?:knobs?|pomos?)\b/.test(low) && s.pull !== 'knob' || /\bhandles?\b/.test(low) && s.pull !== 'handle') && !/\b(?:no|not|without|sin|sense|instead)\b/.test(low));
   };
-  const kept = notes.filter(n => !n.startsWith(ROWS_RUN) && true_(n)), beside = NOTE_BESIDE.test(words) || notes.some(n => NOTE_BESIDE.test(n) && !kept.includes(n) && !/hinge|bisagra|frontiss/i.test(n));
-  if (beside && rows.length && !isShelfBox(s) && !s.rows.some(r => r.fill === 'cells')) {
+  const kept = notes.filter(n => !n.startsWith(ROWS_RUN) && !/^From left to right: /.test(n) && true_(n)), beside = NOTE_BESIDE.test(words) || notes.some(n => NOTE_BESIDE.test(n) && !kept.includes(n) && !/hinge|bisagra|frontiss/i.test(n));
+  if (split) kept.unshift(columnsLine(s));
+  else if (beside && rows.length && !isShelfBox(s)) {
     const n = of('drawer').length;
     kept.unshift(`${ROWS_RUN}${n ? `, so it has ${n === 1 ? 'one drawer' : `${n} drawers, one above the other`}` : ''}.`);
   }
@@ -947,21 +1279,30 @@ const cantSaid = (list) => list.map(x => { const i = x.search(/;\s/); return i >
    woods they asked for, for designFinish (restyle.js) to put on the piece. */
 async function designAsk(text, design, { mode = 'change', step = () => {}, images = [], answers = [], ask: askIn = null, limit = null, brief = '', most = 3, trial = true, tried = null, finish: had = [] } = {}) {
   const t0 = Date.now(), notes = { assumptions: [], questions: [], unsupported: [] };
+  let unlid = '';
+  const settled = new Set();
   let cur = design, checks = [], rounds = 0, name = null, model = null, skipped = 0, ask = askIn, credits = null, koboLegs = null, fixLost = false, finish = had;
   if (tried && JSON.stringify(tried.answers) === JSON.stringify(answers)) return { ...tried.result, ask: askIn };
   const words = [text, brief, ...answers.map(a => a.answer)].join(' '), wrote = new Set();
+  let columns = columnsSaid(words, design);
   // a new piece starts as the placeholder cut down to its space: an alcove's 40 cm, a sill's 90 (the model sees it, and the space)
   if (limit && mode === 'new') cur = cleanDesign({ ...cur, size: { w: Math.min(cur.size.w, limit.w ?? Infinity), d: Math.min(cur.size.d, limit.d ?? Infinity), h: Math.min(cur.size.h, limit.h ?? Infinity) } });
   // a space too shallow for any drawers says so with the depth they'd need (drawersNeed)
   const need = limit && limit.d !== undefined ? drawersNeed(cur, designCtx(cur)) : 0;
   const space = limit && need > limit.d + 1e-9 ? { ...limit, drawers: Math.round(need * 1000) / 1000 } : limit;
-  const colourLost = () => colourMissing([text, ...answers.map(a => a.answer)].join(' '), finish, notes.unsupported) && (cur.board.main || null) === (design.board.main || null);
+  const coloursApart = () => coloursLeft(words, finish, notes.unsupported, (boardOf('main', cur.board.main) || {}).name);
+  const colourLost = () => colourMissing([text, ...answers.map(a => a.answer)].join(' '), finish, notes.unsupported) && ((cur.board.main || null) === (design.board.main || null)
+    // another board only answers a wood they named when it's that wood (birch plywood isn't oak)
+    || coloursLeft(words, [{ name: '-' }], notes.unsupported.filter(x => FINISH_ELSE.test(x.replace(SOLID, ''))), (boardOf('main', cur.board.main) || {}).name).length > 0);
   for (let errors = []; rounds < most; rounds++) {
     step(rounds ? 'fixing' : 'asking');
     let res;
+    const send = () => S.cloud.design.ask({ text, mode, spec: cur, fit: designFit(cur, designCtx(cur)), boards: designBoards(), errors, ...(ask ? { ask } : {}),
+      ...(!rounds && images.length ? { images } : {}), ...(answers.length ? { answers } : {}), ...(space ? { space } : {}), ...(brief ? { brief } : {}), ...(columns ? { columns } : {}) });
     try {
-      res = await S.cloud.design.ask({ text, mode, spec: cur, fit: designFit(cur, designCtx(cur)), boards: designBoards(), errors, ...(ask ? { ask } : {}),
-        ...(!rounds && images.length ? { images } : {}), ...(answers.length ? { answers } : {}), ...(space ? { space } : {}), ...(brief ? { brief } : {}) });
+      res = await send();
+      // it saw or was asked for things side by side and said it couldn't, not having been told how: asked again from the start, once
+      if (!rounds && !columns && (res.unsupported || []).some(x => NOTE_BESIDE.test(x) || COLUMN_WORDS.test(x))) { columns = true; ask = res.ask || ask; res = await send(); }
     } catch (e) {
       if (!rounds) throw e;                      // nothing drawn yet: the screen says why (the API gave the credit back)
       fixLost = true; break;                     // the draft so far stays, with the checks it failed
@@ -994,6 +1335,12 @@ async function designAsk(text, design, { mode = 'change', step = () => {}, image
       applied.design = cleanDesign({ ...applied.design, base });
       res.assumptions = (res.assumptions || []).filter(a => !a.includes(low));
     }
+    const bedside = mode === 'new' && !rounds ? bedsideHigh(applied.design, [text, brief, ...answers.map(a => a.answer)].join(' ')) : null;
+    if (bedside !== null) {
+      const high = uLen(applied.design.base.h, 'in');
+      applied.design = cleanDesign({ ...applied.design, base: { ...applied.design.base, h: bedside } });
+      res.assumptions = (res.assumptions || []).filter(a => !a.includes(high));
+    }
     const noLid = mode === 'new' && !!applied.design.lid && topBoard(words);
     if (noLid) applied.design = cleanDesign({ ...applied.design, lid: false });
     // castors are as high as the ones that carry it: Kobo's to set, whatever height the model sent
@@ -1004,26 +1351,51 @@ async function designAsk(text, design, { mode = 'change', step = () => {}, image
     // a fix round restates the whole request's assumptions as the piece now is (design.mjs): they replace the last round's, which
     // may no longer be true ("raised to 42 cm", then "raised from 42 to 45 cm"); what it couldn't make adds up
     if (rounds && (res.assumptions || []).length) notes.assumptions = [];
-    for (const k of ['assumptions', 'unsupported']) for (const x of res[k] || []) if (!notes[k].some(y => (k === 'unsupported' ? sameLine(x, y) : x === y))) notes[k].push(x);
+    for (const k of ['assumptions', 'unsupported']) for (const x of res[k] || []) if (!notes[k].some(y => (k === 'unsupported' ? sameLine(x, y) : x === y)) && (k !== 'unsupported' || cantOnce(x, notes[k]))) notes[k].push(x);
     if (res.questions && res.questions.length) notes.questions = res.questions;
-    checks = designChecks(cur, designCtx(cur, limit));
+    if (mode === 'new') {
+      settled.clear();
+      cur = seatRows(seatUpright(cur), words);
+      for (const right of [hooksFit, kneeDown, pullsRight]) { const r = right(cur, words); cur = r.s; if (r.said) settled.add(r.said); }
+    }
+    checks = designChecks(cur, designCtx(cur, limit, useSaid(words), SIT_SAID.test(words)));
+    // a new piece whose top is too big for the lid's stays keeps its size: what the lid opened becomes a drawer, else a door, and Kobo says so
+    if (mode === 'new' && checks.some(c => c.code === 'lid-stays')) for (const fill of ['drawer', 'door']) {
+      const next = cleanDesign({ ...cur, lid: false, rows: [{ h: cur.rows[0].h, fill }, ...cur.rows.slice(1)] }), said = designChecks(next, designCtx(next, limit, useSaid(words), SIT_SAID.test(words)));
+      if (said.some(c => c.level === 'error')) continue;
+      cur = next; checks = said; unlid = `A top this big is heavier than Kobo’s lid stays hold up, so it doesn’t lift: what’s under it opens with a ${fill} instead.`; break;
+    }
     errors = checks.filter(c => c.level === 'error').map(c => c.msg);
     if (mode === 'new' && !wrote.size) errors.unshift('Your patch wrote neither the size nor the rows, so the piece is still Kobo’s placeholder, a chest of three drawers. Write /size and /rows for what the person asked, as near as the design comes to it, even when they are the placeholder’s own.');
     else if (mode === 'new' && !limit && !rounds && ['w', 'd', 'h'].some(k => !wrote.has(k))) errors.unshift(`Your patch left ${['w', 'd', 'h'].filter(k => !wrote.has(k)).map(k => `/size/${k}`).join(' and ')} as Kobo’s placeholder has it. Write it: what the person said, else what that kind of piece usually is.`);
     if (noLid && !rounds) errors.push('The "tapa" they ask for is the top board, not a lid: Kobo took "lid" out. Give the fronts the pulls or push-to-open fittings they asked for, and leave the lid out of the notes.');
+    const shut = !rounds && !BLIND_SAID.test(words) ? checks.find(c => c.code === 'sealed') : null;
+    if (shut) errors.push(`${shut.msg} ${shut.path === 'rows/0' ? 'It’s the top row, so when things are kept in it (hidden storage under the top), keep it closed and set "lid": true: Kobo can make that, the top lifts on a hinge along its back.' : 'If anything goes in it, make it a door, a drawer or an open row.'} A board to sit on is the one under an open row with "seat": true. Leave it closed only when they want a front that never opens.`);
     // a colour they named and the answer never mentions: once, it goes back for it
-    if (!rounds && colourLost()) errors.push('They named a colour or a wood for it, and your answer has no "finish". Kobo can paint it or wrap it: give it in "finish", unless they said it only of one part (a top, a frame), which goes in unsupported. The patch can be [] when the design is right.');
+    if (!rounds && colourLost()) errors.push('They named a colour or a wood for it, and your answer has no "finish". Kobo can paint it or wrap it: give it in "finish", on the part they said, unless that part can’t have its own (a frame, legs), which goes in unsupported. The patch can be [] when the design is right.');
+    const apart = !rounds && mode === 'new' ? coloursApart() : [];
+    if (apart.length) errors.push(`They also said ${apart.map(x => `“${x}”`).join(' and ')}, and your answer puts that on nothing. Give "finish" again, whole, with the part they said it of: "top", "fronts" or one front by its place. A part that can’t have its own (legs, a frame, handles) goes in unsupported. The patch can be [] when the design is right.`);
     errors = errors.slice(0, 3);
     if (!errors.length) { rounds++; break; }
   }
   if (mode === 'new' && !wrote.size) throw { code: 'undrawn', body: { error: 'Kobo couldn’t draw that one. Say what it’s made of from the top down: drawers, doors, shelves or open spaces', ...(credits ? { credits } : {}) } };
   notes.assumptions = designNotes(notes.assumptions, cur, words, mode === 'new'); notes.unsupported = cantSaid(notes.unsupported);
+  // a lid nobody spoke of isn't something they need telling about
+  if (mode === 'new' && !LID_SAID.test(words)) notes.unsupported = notes.unsupported.filter(x => !/\b(?:lids?|tapas?)\b/i.test(x));
+  if (mode === 'new') { const more = askedElse(cur, words); more.forEach(x => settled.add(x)); if (more.some(x => /^A flap/.test(x))) notes.assumptions = notes.assumptions.filter(x => !FLAP_SAID.test(x)); }
+  if (settled.size) notes.unsupported = [...settled, ...notes.unsupported.filter(x => ![...settled].some(y => /hook/i.test(y) && /hook|perchero|gancho/i.test(x)))];
+  if (unlid && !cur.lid) { const lid = /\b(?:lids?|lift\w*|tapa|abatible|elevable)\b/i; notes.assumptions = notes.assumptions.filter(x => !lid.test(x)); notes.unsupported = [unlid, ...notes.unsupported.filter(x => !lid.test(x))]; }
   if (colourLost()) notes.unsupported = notes.unsupported.filter(x => !COLOUR_SAID.test(x) || FINISH_ELSE.test(x)).concat('The colour isn’t on it: pick it on the piece once it’s in the room.');
   // what the finish puts on it isn't something Kobo can't do
   if (finish.length) {
-    notes.unsupported = notes.unsupported.filter(x => (!COLOUR_SAID.test(x) || FINISH_ELSE.test(x)) && !(SOLID.test(x) && !SOLID.test(words)));
+    if (finish.some(f => f.on === 'top')) notes.unsupported = notes.unsupported.filter(x => !(FINISH_TOP.test(x) && (COLOUR_SAID.test(x) || /\bwood|\bmadera|\bfusta/i.test(x))));
+    // one colour of two that's on nothing is said, when the piece has more than one colour asked of it
+    const left = mode === 'new' ? coloursApart() : [];
+    if (left.length) notes.unsupported.push(`You also said ${left.map(x => `“${x}”`).join(' and ')}, and nothing on the piece is in ${left.length > 1 ? 'those' : 'that'} yet: say which part.`);
+    notes.unsupported = notes.unsupported.filter(x => /^You also said/.test(x) || (!COLOUR_SAID.test(x) || FINISH_ELSE.test(x)) && !(SOLID.test(x) && !SOLID.test(words)));
     notes.assumptions = notes.assumptions.filter(x => !/\bfinish|\bacabado|\bacabat|natural wood|madera natural|fusta natural/i.test(x));
   }
+  if (mode === 'new') notes.unsupported = notKobo(words, notes.unsupported, cur);
   if (mode === 'new' && trial && checks.some(c => c.level === 'error')) {
     const more = askHigher(cur, limit, words), was = answers.map(a => ({ ask: a.ask, options: [a.answer], default: a.answer })).slice(0, 2);
     if (more) {
@@ -1040,5 +1412,7 @@ async function designAsk(text, design, { mode = 'change', step = () => {}, image
       ? `Legs ${uLen(koboLegs.h, 'in')} tall: Kobo’s cabinets stand on legs about 15% of their height, at most ${uLen(0.14, 'in')}, and these are the nearest it can buy.`
       : `Legs ${uLen(koboLegs.h, 'in')} tall: on Kobo’s cabinets they’re 15% of the height, at most ${uLen(0.14, 'in')}.`,
     ...notes.assumptions.filter(a => !/\b(legs?|patas?)\b/i.test(a))];
+  // a desk the answer gave no name is never the chest it was drawn from
+  if (!name && mode === 'new' && cur.rows.some(r => r.knee || (r.cells || []).some(c => c.knee))) name = 'Desk';
   return { design: cur, name, ...notes, finish, askFirst: false, checks, rounds, skipped, model, credits, ask, fixLost, ms: Date.now() - t0 };
 }

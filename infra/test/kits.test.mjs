@@ -31,12 +31,13 @@ this.__k = { productView, coverFromProduct, FABRIC_SURFACES, FILM_SURFACES, clea
   doorLeaves, hangFits, railSpace, layCells, RAIL_DROP, cotLayout, cleanCot, cleanProduct, COT_DEPTH,
   SURFACES, SURFACE_KEYS, REFLECT_LINE, withVariant, pickVariant, styleValues, shopping, cleanHome,
   productWork, productBuys, productSlots, filmPlan, canWork, workSplits, workLook, sheetPlan, sheetCuts, keepGrain,
-  stackStages, partTimeline, productTimeline, layFlat, partTakesWork };`, ctx);
+  stackStages, partTimeline, productTimeline, layFlat, partTakesWork, hwRailKit, uLen };`, ctx);
 const { cabinetKit, BASICS, pieceDesign, hwRunner, moveAt, movePath, movePose, shopLines } = ctx.__k;
 const { cleanFinishLayers, finishPreset, finishPresetOf, finishColor, cleanMake, tinsFor, cleanRange, rangeProducts, TYPES, SHOP_SEEDS, finishLines } = ctx.__k;
 const { screwSpots, screwZ, partDrawings, cleanPartHoles, dragShelf, dragRow, designIds, cleanLayout, solveRows, rowMin, boardFrame, toPart, fromPart, holeMeets } = ctx.__k;
 const { kitLoads, pieceKit, designChecks, designCtx, lidStays, hwLid, lidWell } = ctx.__k;
 const { productKit, modelKit, viewKit, cleanCatalogProduct, cleanStructures, cleanVendor, allProducts, catalogueChanged } = ctx.__k;
+const { hwRailKit, uLen } = ctx.__k;
 const { doorLeaves, hangFits, railSpace, layCells, RAIL_DROP, cotLayout, cleanCot, cleanProduct, COT_DEPTH } = ctx.__k;
 const { SURFACES, SURFACE_KEYS, REFLECT_LINE, withVariant, pickVariant, styleValues, shopping, cleanHome } = ctx.__k;
 const { productView, coverFromProduct, FABRIC_SURFACES, FILM_SURFACES, cleanCover } = ctx.__k;
@@ -1142,7 +1143,7 @@ test('solveRows: a row not split is one column across the inside; a split one sh
 test('kits: a split row has a board between each two columns, drawers sized to their column, and a move for each drawer and door', () => {
   const kit = cabinetKit(splitP()), t = 0.018, gap = hwRunner(pieceDesign(splitP()), t, 0.003).gap;
   const divs = kit.pieces.filter(pc => /^div:/.test(pc.key || ''));
-  assert.deepEqual(plain(divs.map(pc => pc.key)), ['div:r1:0', 'div:r2:0', 'div:r3:0']);
+  assert.deepEqual(plain(divs.map(pc => pc.key)), ['div:r1:0', 'div:r3:0'], 'one board down through the two rows of drawers, which have none between them');
   assert.deepEqual(plain(kit.moves.map(m => [m.kind, m.name])), [['slide', 'Left drawer, top row'], ['slide', 'Right drawer, top row'],
     ['slide', 'Left drawer, row 2'], ['slide', 'Right drawer, row 2'], ['swing', 'Right door, bottom row']]);
   const iw = 1.0 - 2 * t, cw = (iw - t) / 2;
@@ -1165,14 +1166,15 @@ test('kits: a split row has a board between each two columns, drawers sized to t
 test('kits: a hanging rail is a bar across its column, under the board above; what hangs there is hangFits’', () => {
   const spec = { base: { type: 'none' }, rows: [{ h: 0.3, fill: 'open' }, { h: '1fr', fill: 'cells', cells: [{ w: '1fr', fill: 'door', rail: true }, { w: '1fr', fill: 'open', rail: true }] }] };
   const p = splitP(spec, { kind: 'wardrobe', h: 2.0 }), kit = cabinetKit(p), t = 0.018;
-  const bars = kit.pieces.filter(pc => pc.role === 'bar');
+  const bars = kit.pieces.filter(pc => pc.letter === 'K2');
+  assert.ok(kit.pieces.filter(pc => pc.letter === 'K3').every(pc => pc.role === 'bar'));
   assert.equal(bars.length, 2);
   const lay = solveRows(pieceDesign(p), t), c = lay.rows[1].cells[0];
   assert.ok(Math.abs(bars[0].mat.t[1] - (c.y1 - RAIL_DROP)) < 1e-9 && Math.abs(bars[0].mat.t[0] - (c.x0 + c.x1) / 2) < 1e-9);
   assert.equal(hangFits(railSpace(c)), 'long');
   assert.equal(hangFits(0.5), null);
   assert.equal(hangFits(1.0), 'short');
-  assert.equal(productKit(p).pieces.filter(pc => pc.role === 'bar').length, 2, 'a product shows its rails');
+  assert.equal(productKit(p).pieces.filter(pc => pc.role === 'bar').length, 2, 'a product shows its rails, not Kobo’s supports for them');
 });
 
 test('kits: doors hung on the same board between two columns open only square, so they never pass through each other', () => {
@@ -1193,14 +1195,83 @@ test('kits: doors hung on the same board between two columns open only square, s
   assert.equal(beside('door'), 90);
 });
 
-test('design: columns that don\'t fit and a rail too low are said; Kobo won\'t cut either yet', () => {
+test('a hanging rail: cut to go between its two supports, each on its own screws, back to back ones apart', () => {
+  const rail = { w: '1fr', fill: 'open', rail: true };
+  const p = splitP({ base: { type: 'none' }, rows: [{ h: '1fr', fill: 'cells', cells: [rail, rail] }] }, { w: 1.6, d: 0.6, h: 1.8 });
+  const kit = cabinetKit(p), row = (l) => kit.parts.filter(r => r.letter === l), rails = kit.pieces.filter(pc => pc.letter === 'K2');
+  assert.equal(rails.length, 2); assert.equal(row('K3').reduce((n, r) => n + r.count, 0), 4);
+  const s = pieceDesign(p), cells = layCells(solveRows(s, designCtx(s).t)), space = cells[0].x1 - cells[0].x0;
+  assert.equal(row('K2')[0].size, uLen(space - 0.004, 'cut'), 'the rail’s length: the space less two 2 mm plates');
+  const at = kit.partList.flatMap(b => b.holes.filter(h => /hanging rail/.test(h.label || '')).map(h => ({ key: b.key, u: h.u, v: h.v, dia: h.dia })));
+  assert.deepEqual([...at.map(h => h.key)].sort(), ['div:r1:0', 'div:r1:0', 'div:r1:0', 'div:r1:0', 'side-l', 'side-l', 'side-r', 'side-r'], 'two pilots a support');
+  for (const key of ['side-l', 'side-r']) { const [a, b] = at.filter(h => h.key === key); assert.ok(Math.abs(Math.hypot(a.u - b.u, a.v - b.v) - 0.016) < 1e-6, '16 mm apart, as Emuca’s drawing has them'); }
+  const mid = at.filter(h => h.key === 'div:r1:0');
+  mid.forEach((a, i) => mid.slice(i + 1).forEach(b => assert.ok(Math.hypot(a.u - b.u, a.v - b.v) > 0.008, 'the two supports’ screws on one board don’t meet')));
+  assert.match(kit.steps.map(x => x.text).join('\n'), /Cut each rail K2 with a hacksaw to .*2 mm each/);
+  const buy = kit.supplies.find(([x]) => /7070411|7061611|7070511/.test(JSON.stringify(x)));
+  assert.match(buy[0][0], /Emuca 7061611/); assert.equal(buy[1], '1', 'one kit holds both rails and their supports');
+  assert.ok(kit.tools.some(x => /hacksaw/.test(x[0])));
+  assert.match(kitLoads(kit).lines.find(l => l.name === 'Hanging rail').text, /40 kg a metre: 30 kg/);
+  assert.deepEqual([hwRailKit([1.1]).ref, hwRailKit([1.1]).spare, hwRailKit([0.7, 0.9, 0.9]).kits], ['7070411', 1, 2]);
+  const codes = (w, spec) => { const q = splitP(spec, { w, d: 0.6, h: 1.8 }), z = pieceDesign(q); return designChecks(z, designCtx(z)).map(c => c.code); };
+  assert.ok(codes(1.4, { base: { type: 'none' }, rows: [{ h: '1fr', fill: 'open', rail: true }] }).includes('rail-long')); assert.ok(!codes(1.19, { base: { type: 'none' }, rows: [{ h: '1fr', fill: 'open', rail: true }] }).includes('rail-long'));
+});
+
+test('a keyboard tray: hung as low as its slides go, every screw where the maker’s sheet puts it, and it slides out', () => {
+  const rows = [{ h: '1fr', fill: 'cells', cells: [{ w: 0.3, fill: 'open', shelves: 2 }, { w: '1fr', fill: 'open', knee: true, tray: true }] }];
+  const p = splitP({ base: { type: 'none' }, rows }, { w: 1.1, d: 0.5, h: 0.75 }), kit = cabinetKit(p), near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-4, `${m}: ${a}, not ${b}`);
+  const [tray] = kit.partList.filter(b => b.key.startsWith('tray:')), pc = kit.pieces.find(x => x.key === tray.key);
+  near(pc.frame.s[0], 0.7, 'its width'); near(pc.frame.s[2], 0.4, 'its depth, the slides’ length');
+  near(0.732 - pc.frame.c[1], 0.0953 - 0.035 / 2, 'its middle at the slides’, set as low as they go');
+  const side = tray.holes.filter(h => h.kind === 'fit');
+  assert.deepEqual([...side.map(h => `${h.edge} ${Math.round(h.v * 1000)}`)].sort(), ['left 163', 'left 35', 'right 163', 'right 35'], 'two screws into each side edge, 35 and 163 mm from the front');
+  const top = kit.partList.find(b => b.key === 'top').holes.filter(h => /tray slide/.test(h.label || ''));
+  assert.equal(top.length, 8, 'four a slide, up into the desk’s top');
+  assert.deepEqual([...new Set(top.map(h => Math.round((h.v - 0.01) * 10000) / 10))].sort((a, b) => a - b), [25.4, 50.8, 241.3, 266.7]);
+  assert.ok(kit.moves.some(m => m.kind === 'slide' && Math.abs(m.dist - 0.281) < 1e-6), 'out 281 mm, the 400 mm slides’ travel');
+  const plain = pieceDesign(splitP({ base: { type: 'none' }, rows: [{ h: '1fr', fill: 'open', tray: true }] }, { w: 1.1, d: 0.5, h: 0.75 }));
+  assert.ok(!plain.rows[0].tray, 'only where there’s room for knees');
+});
+
+test('coat hooks and towel rails: on a side or a fixed front, their screws marked, refused where they can’t go', () => {
+  const spec = { base: { type: 'none' }, rows: [{ h: 0.4, fill: 'closed' }, { h: '1fr', fill: 'open' }], fixed: [{ what: 'hooks', on: 'front', v: null, n: 4 }, { what: 'towel', on: 'right', v: 0.8 }] };
+  const p = splitP(spec, { w: 0.8, d: 0.35, h: 1.8 }), kit = cabinetKit(p), marks = (re) => kit.partList.flatMap(b => b.marks.filter(m => re.test(m.label)).map(m => ({ key: b.key, ...m })));
+  const hooks = marks(/coat hook/); assert.equal(hooks.length, 8); assert.ok(hooks.every(m => m.key === 'front:r1'));
+  assert.ok(Math.abs(Math.abs(hooks[0].u - hooks[1].u) - 0.032) < 1e-6, 'Amig’s two screws, 32 mm apart');
+  assert.equal(marks(/towel rail/).length, 1, 'the 28 cm rail, on one foot: 45 cm is longer than the side'); assert.equal(marks(/towel rail/)[0].key, 'side-r');
+  assert.ok(kit.supplies.some(([x, n]) => /Amig 5105/.test(x[0]) && /^4/.test(n))); assert.ok(kit.supplies.some(([x]) => /Cofan 43000072/.test(x[0])));
+  assert.match(kit.steps.at(-1).text, /4 coat hooks K4.*10 kg a hook.*towel rail K5/);
+  const last = Math.max(...kit.pieces.filter(pc => /^K[45]$/.test(pc.letter)).map(pc => pc.step)); assert.equal(last, kit.steps.length, 'drawn in the last step');
+  const codes = (sp, o) => { const q = splitP(sp, o), z = pieceDesign(q); return [...designChecks(z, designCtx(z)).map(c => c.code)].filter(c => /^fixed/.test(c)); };
+  assert.deepEqual(codes({ base: { type: 'none' }, rows: [{ h: '1fr', fill: 'open' }], fixed: [{ what: 'hooks', on: 'front', n: 3 }] }, { h: 1.8 }), ['fixed-place']);
+  assert.deepEqual(codes({ ...spec, fixed: [{ what: 'hooks', on: 'front', n: 12 }] }, { w: 0.8, d: 0.35, h: 1.8 }), ['fixed-fit']);
+  assert.deepEqual(codes({ ...spec, fixed: [{ what: 'towel', on: 'left' }] }, { w: 0.8, d: 0.2, h: 1.8 }), ['fixed-fit']);
+  assert.equal(cleanLayout({ rows: [{ fill: 'open' }], fixed: [{ what: 'sword', on: 'left' }, null, ['hooks']] }).fixed, undefined);
+});
+
+test('a piece on the wall is lit by lights with no cable: nothing drilled, its own step after it hangs', () => {
+  const spec = { base: { type: 'wall', h: 1.2 }, rows: [{ h: '1fr', fill: 'open', led: true }], under: true, ledTone: 'neutral' };
+  const p = splitP(spec, { w: 0.7, d: 0.3, h: 0.4 }), kit = cabinetKit(p), U = kit.pieces.filter(pc => pc.letter === 'U'), z = pieceDesign(p);
+  assert.ok(!designChecks(z, designCtx(z)).some(c => c.level === 'error'));
+  assert.equal(U.length, 2); assert.ok(U.every(pc => pc.step === kit.steps.length)); assert.match(kit.steps.at(-1).text, /magnets.*4,000 K/);
+  assert.deepEqual(kit.moves.filter(m => m.kind === 'light').map(m => m.name).length, 2);
+  assert.ok(kit.supplies.some(([x, n]) => /Emuca 5213662/.test(x[0]) && /^2/.test(n)), 'two 60 cm ones');
+  assert.ok(!kit.partList.some(b => b.key === 'back' && b.holes.some(h => /cable/.test(h.label || ''))));
+  assert.equal(pieceDesign(splitP({ ...spec, base: { type: 'none' } }, { h: 0.4 })).under, undefined, 'only on the wall');
+});
+
+test('design: columns that don\'t fit and a rail too low are said; Kobo cuts columns and rails', () => {
   const ctx2 = (p) => { const s = pieceDesign(p); return designChecks(s, designCtx(s)).map(c => c.code); };
   const codes = ctx2(splitP());
-  assert.ok(codes.includes('split-cut'));
+  const railed = (d, fill) => ctx2(splitP({ base: { type: 'none' }, rows: [{ h: '1fr', fill, rail: true }] }, { h: 1.8, d }));
+  assert.ok(!railed(0.55, 'door').includes('rail-deep'));
+  assert.ok(railed(0.44, 'door').includes('rail-deep') && !railed(0.44, 'open').includes('rail-deep'), 'a hanger is 43 cm across, the doors 18 mm');
+  assert.ok(ctx2(splitP({ base: { type: 'none' }, rows: [{ ...SPLIT.rows[2], h: '1fr', led: true }] })).includes('cells-led'));
+  assert.ok(ctx2(splitP({ ...SPLIT, holes: [{ on: 'back', u: 0.327, v: 0.2, dia: 0.06 }] })).includes('hole-column'), 'a hole where a board between columns stands');
   assert.ok(!codes.includes('cells-fit'));
   assert.ok(ctx2(splitP({ base: { type: 'none' }, rows: [{ h: '1fr', fill: 'cells', cells: [{ w: 0.9, fill: 'open' }, { w: '1fr', fill: 'open' }] }] })).includes('cells-fit'));
   assert.ok(ctx2(splitP({ base: { type: 'none' }, rows: [{ h: '1fr', fill: 'open', rail: true }, { h: '1fr', fill: 'open' }] })).includes('rail-short'));
-  assert.ok(!ctx2(basic('dresser')).includes('split-cut'), 'Kobo’s own pieces, as they were');
+  assert.deepEqual([...ctx2(basic('dresser'))].filter(c => /rail|cells/.test(c)), [], 'Kobo’s own pieces, as they were');
 });
 
 /* Cots, drawn from their official measures only (engine.js, cotLayout): IKEA's pages give each one's size, the bed it takes, the clear

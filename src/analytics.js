@@ -99,6 +99,7 @@ function pagePath(hash = location.hash) {
   if ((m = /^makers=([a-z][\w-]{0,39})$/.exec(h))) return '/makers/' + m[1];     // Makers by a service: Kobo's own ids
   if (/^by=/.test(h)) return h === 'by=kobo' ? '/by/kobo' : '/by';       // an author's page: the same
   if ((m = /^compare=([a-z0-9-]{1,40})$/.exec(h))) return '/compare/' + m[1];  // a tool comparison: Kobo's own ids
+  if ((m = /^hardware=([a-z-]{1,40})$/.exec(h))) return '/hardware/' + m[1];     // how a kind of hardware works: Kobo's own ids
   return '/' + (/^[a-z]{1,20}$/.test(h) ? h : 'explore');
 }
 /* A visit's campaign tags, kept on the address GA4 is given so it credits the visit to them: the shop list's QR code opens

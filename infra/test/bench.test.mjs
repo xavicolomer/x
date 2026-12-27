@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { add, answers, cases, fakeLlm, leftOpen, page, run, scored, takeId, verdicts, wording } from '../../tests/bench/bench.mjs';
 import { GRID_SAID, readPng, view, withGrid, writePng } from '../../tests/bench/draw.mjs';
 import { fittings, fixingFaults, flatPack, joints } from '../../tests/bench/fixings.mjs';
-import { get, pieceOf, rightAnswer, takeApart } from '../../tests/bench/kobo.mjs';
+import { get, partFaults, pieceOf, rightAnswer, takeApart } from '../../tests/bench/kobo.mjs';
 import { cutThrough, section } from '../../tests/bench/section.mjs';
 import { frontOf, judge, score } from '../../tests/bench/score.mjs';
 import { TRIES, saying } from '../../tests/bench/tries.mjs';
@@ -162,6 +162,32 @@ test('every piece’s exploded view can be built, and has a hole for everything 
 test('How it’s made drills every Kobo cabinet so it can be put together', { todo: 'the knob’s screw on a drawer, and the screws in a low drawer’s corners' }, () => {
   const ones = [...get('BASICS').filter(p => get('canTakeApart')(p)), ...all.filter(c => !c.columns && !c.draw).map(c => pieceOf(c.want))], bad = ones.filter(p => { const t = takeApart(p); return fixingFaults(t, t.hold).length; });
   assert.equal(bad.length, 0, `${bad.length} of ${ones.length} pieces`);
+});
+
+/* Columns: the boards between them held at both ends, and everything screwed or pinned to one of them from both sides, in pieces of every
+   kind Kobo makes. A screw a later board or the plinth covers was put in before it (the steps' order, cabinetKit). Known and apart from
+   columns: a knob's screw on a drawer, and a wall screw's flat head. */
+test('a piece with columns: every screw, dowel and shelf pin in its hole, and none of them meet', () => {
+  const F = '1fr', d = (o) => ({ w: F, fill: 'drawer', ...o }), o = (x) => ({ w: F, fill: 'open', ...x }), q = (x) => ({ w: F, fill: 'door', doors: 1, ...x }), c = () => ({ w: F, fill: 'closed' }), row = (h, ...cells) => ({ h, fill: 'cells', cells });
+  const P = {
+    drawers: [[1.2, 0.45, 0.8], { type: 'legs', h: 0.12 }, [row(F, d(), d()), row(F, d(), d()), row(F, d(), d())]],
+    'a drawer beside a door': [[1.2, 0.45, 0.8], { type: 'plinth', h: 0.08 }, [row(F, d(), q({ hinge: 'right', shelves: 1 }))]],
+    'two doors on one board': [[1.2, 0.4, 0.9], { type: 'none' }, [row(F, q({ hinge: 'right', shelves: 2 }), q({ hinge: 'left', shelves: 2 }))]],
+    'nine open spaces': [[1.5, 0.35, 1.2], { type: 'none' }, [row(F, o(), o(), o()), row(F, o(), o(), o()), row(F, o(), o(), o())]],
+    'a TV unit': [[1.8, 0.4, 0.5], { type: 'legs', h: 0.12 }, [row(F, q({ hinge: 'left', shelves: 1 }), o(), q({ hinge: 'right', shelves: 1 }))]],
+    'a sideboard': [[1.6, 0.45, 0.8], { type: 'legs', h: 0.15 }, [row(0.2, d(), d(), d()), row(F, q({ shelves: 1 }), q({ shelves: 1 }), q({ shelves: 1 }))]],
+    'columns that don’t line up': [[1.2, 0.4, 1.6], { type: 'plinth', h: 0.08 }, [row(F, o({ w: 0.3 }), o()), row(F, o(), o({ w: 0.3 })), row(F, d(), d())]],
+    'a closed column': [[1, 0.4, 0.8], { type: 'none' }, [row(F, c(), o()), row(F, o(), c())]],
+    'on the wall': [[1.2, 0.3, 0.4], { type: 'wall', h: 1.4 }, [row(F, o(), q({ shelves: 1 }))]],
+    'four across': [[1.6, 0.4, 0.6], { type: 'castors' }, [row(F, d(), d(), d(), d()), row(F, d(), d(), d(), d())]],
+    'a pair of doors in a column': [[1.6, 0.45, 0.9], { type: 'legs', h: 0.12 }, [row(F, q({ doors: 2, shelves: 2 }), q({ hinge: 'left', shelves: 2 }))]],
+    '15 mm plywood': [[1.2, 0.4, 0.8], { type: 'none' }, [row(F, o(), o()), row(F, q({ shelves: 1 }), d())], { board: { main: 'basic:board-birch-15' } }],
+  };
+  for (const [name, [[w, dd, h], base, rows, more]] of Object.entries(P)) {
+    const t = takeApart(pieceOf({ kind: 'dresser', size: { w, d: dd, h }, base, rows, pull: 'knob', ...more }), { columns: false });
+    assert.deepEqual(partFaults(t), [], name);
+    assert.deepEqual(said(fixingFaults(t, t.hold)).filter(x => !/^M4 screw|^Wall screw|^Wood screw, 4 × 40 mm: (boards between columns|plinth, front and back) cover it/.test(x)), [], name);
+  }
 });
 
 test('a picture’s grid covers nothing but dots, and its numbers are outside it', () => {

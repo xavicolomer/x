@@ -3,7 +3,7 @@
    prompt names (actions, sums, kinds, roles, colours, limits), held equal to the app's (src/ask.js, fits.js, engine.js, catalog.js). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeHandler, DESIGN_DAY, FREE_MONTH, ASK_ROUNDS } from '../lambda/api.mjs';
+import { makeHandler, DESIGN_DAY, FREE_MONTH, ASK_ROUNDS, DESIGN_ROUNDS } from '../lambda/api.mjs';
 import { askPrompt, readAsk, ASK_ACTS, SUM_WHATS, MAX_FACTS, MAX_RESULTS, ASK_HISTORY, ASK_OPTIONS, ASK_KINDS, ASK_ROLES, ASK_COLOURS, ASK_FINISHES, ASK_FLOORS, ASK_PATTERNS,
   ASK_RAILS, ASK_FRAMES } from '../lambda/ask.mjs';
 import { FakeDb } from '../dev/fake-db.mjs';
@@ -108,9 +108,9 @@ test('ask → design: a message’s design goes on its ask id with the same word
   assert.match(user, /THE SPACE it goes in: at most 40 cm wide \(size\.w\), at most 30 cm deep \(size\.d\), at most 250 cm high \(size\.h\)\./);
   assert.match(user, /FROM KOBO'S CHAT, what to make: a bookcase as wide as the alcove\. The chat has asked what it needed: draw it now, never ask first/);
   assert.match(h.sent.at(-1)[0].content, /THE SPACE, when it's given, is where the piece goes/);
-  // its fix rounds share the message's ASK_ROUNDS: past them the API takes a new credit, so the app never sends one (askKobo's most)
-  for (let i = 2; i < ASK_ROUNDS; i++) assert.equal((await design({ errors: ['x'] })).body.credits.free, FREE_MONTH - 1, `round ${i + 1} is free`);
-  assert.equal((await design({ errors: ['x'] })).body.credits.free, FREE_MONTH - 2, 'a fifth round is a new Send');
+  // its fix rounds share the message's rounds (DESIGN_ROUNDS, a piece drawn again with columns among them): past them the API takes a new credit, so the app never sends one (askKobo's most)
+  for (let i = 2; i < DESIGN_ROUNDS; i++) assert.equal((await design({ errors: ['x'] })).body.credits.free, FREE_MONTH - 1, `round ${i + 1} is free`);
+  assert.equal((await design({ errors: ['x'] })).body.credits.free, FREE_MONTH - 2, 'one round more is a new Send');
   // what doesn't fit: a space with no size it can use, a brief that's empty or too long
   for (const bad of [{ space: { w: 'x' } }, { space: { w: 0.01 } }, { space: [0.4] }, { brief: ' ' }, { brief: 'x'.repeat(161) }, { brief: 7 }])
     assert.equal((await design(bad)).status, 400, JSON.stringify(bad).slice(0, 40));

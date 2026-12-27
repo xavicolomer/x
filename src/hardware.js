@@ -43,7 +43,7 @@ function hwRunner(s, t, tb) {
   const need = (i) => (hwNum(at_('minInside', i)) !== null ? at_('minInside', i) : lens[i] + 0.005);
   // a piece hung on the wall has its hanging rail, a board thick, across the back of its top row: drawers there stop in front of it,
   // and all its drawers are made alike
-  const rail = s.base && s.base.type === 'wall' && s.rows[0] && s.rows[0].fill === 'drawer' ? t : 0;
+  const rail = s.base && s.base.type === 'wall' && s.rows[0] && (s.rows[0].fill === 'drawer' || (s.rows[0].cells || []).some(c => c.fill === 'drawer')) ? t : 0;
   const room = s.size.d - tb - rail - t, cap = hwNum(s.drawerLen) !== null ? s.drawerLen : Infinity;
   let at = -1;
   lens.forEach((L, i) => { if (need(i) <= room + 1e-9 && L <= cap + 1e-9 && (at < 0 || L > lens[at])) at = i; });
@@ -105,6 +105,44 @@ const hwCastorLow = () => { const hs = hwParts('castor').filter(p => p.swivel !=
 function hwCastorAt(h) {
   const same = hwParts('castor').filter(p => hwNum(p.h) !== null && p.swivel !== false && Math.abs(p.h - h) < 0.0005), { plain, braked } = hwPair(same);
   return { plain, braked: braked || plain, h, wheel: (plain && hwNum(plain.wheel)) || h * 0.7 };
+}
+/* A wardrobe's hanging rail across `space` metres: the rails' kit, how long to cut one (its supports' plates, one each end, are what
+   the rail stands between: their thickness is in the maker's drawing) and whether the longest it's sold in reaches (ok). null when the
+   library has none. */
+function hwRail(space) {
+  const p = hwParts('rail')[0] || null;
+  if (!p) return null;
+  const len = Math.round((space - 2 * p.end.plate) * 10000) / 10000;
+  return { part: p, end: p.end, len, ok: len <= Math.max(...p.lengths) + 1e-9, most: Math.max(...p.lengths) + 2 * p.end.plate };
+}
+/* The kits to buy for rails cut to these lengths: all of the shortest that's long enough for the longest, each kit's rails cut where two
+   short ones come out of one. */
+function hwRailKit(lens) {
+  const p = hwParts('rail')[0], i = Math.max(0, p.lengths.findIndex(v => v >= Math.max(...lens) - 1e-9)), bar = p.lengths[i], left = [];
+  for (const l of [...lens].sort((a, b) => b - a)) { const n = left.findIndex(x => x >= l - 1e-9); if (n < 0) left.push(bar - l); else left[n] -= l; }
+  // a kit brings supports for its own rails only, so two rails cut from one still need a pair each
+  const kits = Math.ceil(Math.max(left.length, lens.length) / p.rails);
+  return { part: p, ref: p.refs[i], len: bar, kits, spare: kits * p.rails - lens.length };
+}
+/* What's screwed to a cabinet's outside: its coat hook, and the longest towel rail that goes in `space` metres (null when none does). */
+const hwHook = () => hwParts('hook').find(p => hwNum(p.holeStep) !== null) || null;
+const hwTowel = (space) => hwParts('towel').filter(p => p.len <= space + 1e-9).sort((a, b) => b.len - a.len)[0] || null;
+/* A keyboard tray's slides (kind tray), hung from the board above by their brackets: the longest up to `deep`, and where their maker's
+   drawing puts the screws, back from the slides' front (tray: into the tray's sides; top: up into the board above). */
+function hwTray(deep) {
+  const p = hwParts('tray')[0] || null, i = p ? p.lengths.reduce((b, v, n) => (v <= deep + 1e-9 ? n : b), -1) : -1;
+  return i < 0 ? null : { part: p, ref: p.refs[i], len: p.lengths[i], travel: p.travel[i], tray: p.trayHoles[i], top: p.topHoles[i] };
+}
+/* The light with no cable, held by magnets, for a piece on the wall: the longest that goes in `space` metres. */
+function hwStick(space) {
+  const p = hwParts('stick')[0] || null, i = p ? p.lengths.reduce((b, v, n) => (v <= space + 1e-9 ? n : b), -1) : -1;
+  return i < 0 ? null : { part: p, ref: p.refs[i], len: p.lengths[i], lm: p.lm[i] };
+}
+/* A coat hook's shape on a face looking out along +z, its plate's middle at 0: a tube from the low prong's tip past the plate up to the
+   high one's, its height and reach the maker's, the curve Kobo's own. */
+function hookGeo(p) {
+  const [H, , D] = p.size, V = (y, z) => new THREE.Vector3(0, y, z), low = -p.plate[1] / 2 - 0.012;
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(low + 0.022, D - 0.004), V(low + 0.004, D * 0.8), V(low + 0.004, D * 0.45), V(0, 0.006), V(H * 0.3, D * 0.4), V(H * 0.55, D * 0.85), V(low + H, D - 0.004)]), 40, 0.004, 8, false);
 }
 /* What's on the drawer fronts, frontW wide: for knobs, the library's knob; for handles, the one with the longest centres whose
    length leaves 2 cm of front each side. ok is false when no handle fits. */
@@ -230,9 +268,11 @@ const BOARD_KG_M3 = { pine: 500, plywood: 680, mdf: 750, melamine: 650, osb: 620
 function pieceKg(s, ctx) {
   const { w, d, h } = s.size, t = ctx.t, tb = ctx.tb, rows = s.rows, n = rows.length;
   const baseH = s.base.type === 'plinth' || s.base.type === 'legs' ? s.base.h : s.base.type === 'castors' ? 0.07 : 0;
-  const body = h - baseH, sd = d - tb, divs = rows.filter((r, i) => i < n - 1 && !(r.fill === 'drawer' && rows[i + 1].fill === 'drawer')).length;
+  const body = h - baseH, sd = d - tb, divs = solveRows(s, t).dividers.length;
   const drawers = rows.filter(r => r.fill === 'drawer').length, rowH = (body - 2 * t) / Math.max(1, n);
   const doorRows = rows.filter(r => r.fill === 'door'), loose = doorRows.reduce((a, r) => a + (r.shelves || 0), 0), closed = rows.filter(r => r.fill === 'closed').length;
+  // the split rows, a column at a time: each as wide as it is, with the boards between
+  const lay = rows.some(r => r.fill === 'cells') ? solveRows(s, t) : null, split = lay ? lay.rows.filter(r => r.cells.length > 1) : [];
   let main = 2 * (body - t) * sd + w * d + (w - 2 * t) * sd + divs * (w - 2 * t) * (sd - 0.01);
   if (s.base.type === 'wall' && !isShelfBox(s)) main += (w - 2 * t) * WALL_RAIL;           // its hanging rail (a batten stays on the wall)
   if (s.base.type === 'plinth') main += 2 * w * baseH + 2 * (d - 0.03 - 2 * t) * baseH;
@@ -240,7 +280,16 @@ function pieceKg(s, ctx) {
   main += drawers * ((w - 2 * t) * rowH + 2 * (rowH - 0.04) * (sd - 0.02) + 2 * (w - 4 * t) * (rowH - 0.04));
   // a door row: its doors across the opening, and the loose shelves behind them; a closed row: its fixed front across the opening
   main += (doorRows.length + closed) * (w - 2 * t) * rowH + loose * (w - 2 * t) * (sd - 0.02);
-  const back = w * (body - t) + drawers * (w - 2 * t) * (sd - 0.02);
+  let back = w * (body - t) + drawers * (w - 2 * t) * (sd - 0.02);
+  for (const r of split) {
+    main += r.vdivs.length * r.h * (sd - 0.01);
+    for (const c of r.cells) {
+      const cw = c.x1 - c.x0;
+      if (c.fill === 'open') main += (c.shelves || 0) * cw * (sd - 0.02);
+      if (c.fill === 'drawer') { main += cw * c.h + 2 * (c.h - 0.04) * (sd - 0.02) + 2 * (cw - 2 * t) * (c.h - 0.04); back += cw * (sd - 0.02); }
+      else if (c.fill === 'door' || c.fill === 'closed') main += cw * r.h + (c.shelves || 0) * cw * (sd - 0.02);
+    }
+  }
   const kg = main * t * (BOARD_KG_M3[ctx.material] || 600) + back * tb * (BOARD_KG_M3[ctx.backMaterial] || 900);
   return Math.round(kg * 10) / 10;
 }
@@ -323,10 +372,10 @@ const wallSpots = (len, n) => { const e = Math.min(WALL_END, len / 4); return Ar
    go in it, in kg, for one kind of wall. */
 function wallPull(s, ctx, rail, useKey = null) {
   const hw = hwWall(); if (!hw || !rail) return null;
-  const { t, tb } = ctx, lay = solveRows(s, t), iw = s.size.w - 2 * t, shelves = LOAD_USES[useKey] || LOAD_USES.books, inDrawers = LOAD_USES[useKey] || LOAD_USES.clothes;
-  const own = pieceKg(s, ctx), hr = s.rows.some(r => r.fill === 'drawer') ? hwRunner(s, t, tb) : null;
-  const goodsOf = (sh, dr) => sh.perM * s.size.w + lay.rows.reduce((a, r) => a + (r.fill === 'drawer' ? drawerHolds(Math.max(r.h, 0.05), s.size.w, t, tb, hr, ctx.material, dr.perL).litres * dr.perL
-    : r.fill === 'open' || r.fill === 'door' ? sh.perM * iw * (1 + (r.shelves || 0)) : 0), 0);
+  const { t, tb } = ctx, lay = solveRows(s, t), shelves = LOAD_USES[useKey] || LOAD_USES.books, inDrawers = LOAD_USES[useKey] || LOAD_USES.clothes;
+  const own = pieceKg(s, ctx), hr = lay.rows.some(r => r.cells.some(c => c.fill === 'drawer')) ? hwRunner(s, t, tb) : null;
+  const goodsOf = (sh, dr) => sh.perM * s.size.w + layCells(lay).reduce((a, r) => a + (r.fill === 'drawer' ? drawerHolds(Math.max(r.h, 0.05), r.x1 - r.x0 + 2 * t, t, tb, hr, ctx.material, dr.perL).litres * dr.perL
+    : r.fill === 'open' || r.fill === 'door' ? sh.perM * (r.x1 - r.x0) * (1 + (r.shelves || 0)) : 0), 0);
   const lean = Math.hypot(1, (s.size.d / 2) / rail.up), most = Math.max(2, Math.floor((rail.len - 2 * WALL_END) / hw.plug.spacing + 1e-9) + 1);
   const counts = (n) => (n === 2 && rail.len - 2 * Math.min(WALL_END, rail.len / 4) < hw.plug.spacing - 1e-9 ? 1 : n);
   // how many: from what the checks take it to hold, whatever the Load look is asked about, so the guide's holes never move

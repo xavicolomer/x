@@ -79,6 +79,11 @@ function holdOf(kit, parts, from, rows) {
   const nearest = (c, ok) => parts.reduce((m, p, i) => (ok(p) && (m < 0 || close(p, c) < close(parts[m], c)) ? i : m), -1);
   for (const pc of kit.pieces) {
     if (!pc.screw) continue;
+    if (pc.peg) {                                                // a dowel, or a shelf's pin: from its end that isn't in the board it goes into
+      const { axis: a, way: s, dia, len } = pc.peg, m = pc.mat.elements, c = [m[12], m[13], m[14]].map(mm), r = rows.get(pc.letter); c[a] = mm(c[a] / 1000 - s * len / 2);
+      kinds[pc.letter] = kinds[pc.letter] || { n: `${r.name.replace(/s$/, '').replace(/s, /, ', ')}, ${r.size}`, bits: [[0, mm(len), mm(dia), 0]], ...(a ? {} : { fits: 1 }) };
+      fix.push({ k: pc.letter, c, a, s, on: nearest(c, p => p.cut), pull: -(mm(len) + 8) }); continue;
+    }
     const e = pc.mat.elements, c = [e[12], e[13], e[14]].map(mm), dir = [e[4], e[5], e[6]].map(Math.round), a = dir.findIndex(v => v), s = dir[a], g = pc.geo().parameters.points, [head, shaft, len] = [2 * g[1].x, 2 * g[3].x, g[g.length - 1].y].map(mm), thru = boardOf(c, a);
     // through a board into the next, or through a fitting (whose move it has) into one
     const first = thru >= 0 ? parts[thru].b[a] : 0, all = [pc.all.x, pc.all.y, pc.all.z].map(mm), fit = thru < 0 ? nearest(c, p => !p.cut && p.m.every((v, k) => Math.abs(v - all[k]) < 0.2)) : -1, r = rows.get(pc.letter);

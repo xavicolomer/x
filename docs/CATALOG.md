@@ -65,7 +65,7 @@ A piece of furniture (a dresser, bookcase, wardrobe or box: `SPEC_KINDS` in `src
 - **A vendor's own product**: set in For shops, the product's "How it opens" section, and saved with the product.
 - **A catalogue Kobo copied in (IKEA's)**: set by an admin from the product's 3D view ("Set how it opens"), saved in `settings/structures` by the product's ref, at most 500 (`cleanStructures`, `saveStructure`). It's kept apart from the product because those catalogues are bundled: a copy saved through For shops would hide every later refresh of the bundled file. A product's own structure wins over the setting. Offline the setting is empty, so IKEA's products show in 3D only there. Set them from the shop's photos and assembly booklets, best sellers first.
 
-A row can be split into columns side by side (`fill: 'cells'`, 2 to 4: a chest with two drawers a row, drawers over doors, a wardrobe's two door bays), and an open or door row or column can have a hanging rail. For now only products' structures have either: Kobo can't give a split row's or a rail's screws, holes and parts on its own cabinets yet (the check `split-cut`).
+A row can be split into columns side by side (`fill: 'cells'`, 2 to 4: a chest with two drawers a row, drawers over doors, a wardrobe's two door bays), and an open or door row or column can have a hanging rail. Kobo's own cabinets have both since 27 December 2026 ("Columns" and "Hanging rails" below): Kobo can't give a split row's or a rail's screws, holes and parts on its own cabinets yet (the check `split-cut`).
 
 ### IKEA's structures
 
@@ -94,9 +94,17 @@ A door hung on the board between two columns opens only square to the front when
 
 Left out until the structure can say them: the shoe cabinets above, the four wardrobes with sliding doors (KLEPPSTAD, RAKKESTAD, HAUGA, ANKARUDDEN), and VILHATTEN and VISTHUS, whose tall door stands beside a stack of drawers (rows go across the whole piece). Every one passes the editor's checks (`STR_CHECKS`) and opens as many drawers and doors as its photo shows.
 
+### Columns
+
+A Kobo cabinet's row can be split into 2 to 4 columns (27 December 2026; `columnBoards` in `src/design.js`). The board between two columns stands on the board under it, one for each row; it runs down through several rows only when there's no board between them (drawers split alike). Beside a desk's knee space it stands on the floor.
+
+- **What holds it**: box screws down through the board over it and up through the piece's bottom, and dowels where it stands on a shelf: AMIG's 8 × 30 mm (22190). How deep each dowel goes is `dowelHoles` in `src/kits.js`, from wolfcraft's dowel guide ([page 6](https://www.wolfcraft.com/fileadmin/users/redakteur/redakteur_upload/Projekte/Holverbindungen/Fibeln/Duebelf_0914_ES_Ansicht.pdf)): in a board's face at most two thirds of its thickness, the rest in the end of the other, 2 to 3 mm deeper than the dowel. The guide gives 8 mm dowels for wood 15 to 18 mm thick.
+- **Shelves inside a column** stand on Hettich's Duplo supports (46642), 5 mm pins.
+- **Not possible**: more than 4 columns, drawers of different heights in one column, and a column with two different things one above the other when the column beside it is one tall thing. A cabinet over 122 cm both ways can't be made either: its back is one sheet (`sheet-back`).
+
 ### Hanging rails
 
-A rail is drawn as a round bar across its row or column, in the middle of its depth: its centre `RAIL_DROP` (5 cm) under the board above and `RAIL_DIA` (25 mm) across (`src/design.js`). Both are Kobo's own drawing, from no maker's sheet: no rail in the hardware library yet, so nothing is bought, linked or screwed for it. What hangs under one is `hangFits`, from the bar's centre to the floor of its row or column, by IKEA's PAX & KOMPLEMENT buying guide (IKEA Chile, "Guía de compra PAX & KOMPLEMENT", page 3, "Es bueno saber las medidas", each measured from the rail down: about 80 cm for blouses, 100 cm for coats, 120 cm for short dresses, up to 190 cm for very long clothes, 60 to 70 cm for trousers on a hanger; https://www.ikea.com/cl/es/files/pdf/1e/9a/1e9abca1/pax__komplement_ok.pdf, read 9 December 2026): too low under 80 cm (`HANG_SHORT`), shirts, blouses and jackets under 1.2 m (`HANG_LONG`), coats and dresses from there.
+A rail is drawn as a round bar across its row or column, in the middle of its depth: its centre `RAIL_DROP` (5 cm) under the board above and `RAIL_DIA` (25 mm) across (`src/design.js`). In a product's structure that is Kobo's own drawing. In Kobo's own cabinets it's a real part: Emuca's oval rail kit 70704 (30 × 15 mm, chrome-plated steel, two rails with their supports, sold 75, 95 and 115 cm long and cut to the width), its supports, holes and 40 kg a metre from Emuca's page and its sheet ([70704.PT01](https://d7rh5s3nxmpy4.cloudfront.net/CMP1941/files/70704.PT01.pdf), read 27 December 2026). What hangs under one is `hangFits`, from the bar's centre to the floor of its row or column, by IKEA's PAX & KOMPLEMENT buying guide (IKEA Chile, "Guía de compra PAX & KOMPLEMENT", page 3, "Es bueno saber las medidas", each measured from the rail down: about 80 cm for blouses, 100 cm for coats, 120 cm for short dresses, up to 190 cm for very long clothes, 60 to 70 cm for trousers on a hanger; https://www.ikea.com/cl/es/files/pdf/1e/9a/1e9abca1/pax__komplement_ok.pdf, read 9 December 2026): too low under 80 cm (`HANG_SHORT`), shirts, blouses and jackets under 1.2 m (`HANG_LONG`), coats and dresses from there.
 
 ## Variants and surfaces
 
@@ -152,7 +160,7 @@ Each material is drawn from a photo of it (10 December 2026), by material, not b
 
 ## Hardware
 
-The parts Kobo's own cabinets are built with (drawer runners, legs, castors, handles and knobs, door hinges, centre hinges for folding doors, flap and lid stays, a piano hinge and its screws, push latches, and LED strips with their profile, driver and switch) come from a small library, `src/data/hardware.json`, read by the app (`build.mjs` inlines it as `HARDWARE`) and by the API (`infra/lambda/design.mjs` writes it into Describe it's prompt as HARDWARE). It isn't a shop: nobody lists products in it, and its parts aren't in the Catalogue. `src/hardware.js` picks from it (`hwRunner`, `hwLeg`, `hwCastor`, `hwPull`, `hwHinge`, `hwLed`): the model never names a part, and How it's made names the one picked by its maker and ref and links to that exact part, never to a search (a similar part from someone else can be a few millimetres off what the boards were cut for): its own listing on Amazon where there is one, tagged like Kobo's other Amazon links, else its maker's page (the owner, 3 December 2026). A line says how many come in what its link sells when that's more than the piece needs ("sold in packs of 10"): Hettich's and Emuca's own sites sell to the trade, and some Amazon listings are lots. No prices are kept: Amazon's rules keep them on Amazon, and neither maker shows them to the public.
+The parts Kobo's own cabinets are built with (drawer runners, legs, castors, handles and knobs, door hinges, centre hinges for folding doors, flap and lid stays, a piano hinge and its screws, push latches, and LED strips with their profile, driver and switch) come from a small library, `src/data/hardware.json`, read by the app (`build.mjs` inlines it as `HARDWARE`) and by the API (`infra/lambda/design.mjs` writes it into Describe it's prompt as HARDWARE). It isn't a shop: nobody lists products in it, and its parts aren't in the Catalogue's products; its Hardware page shows them ("The hardware page" below). `src/hardware.js` picks from it (`hwRunner`, `hwLeg`, `hwCastor`, `hwPull`, `hwHinge`, `hwLed`): the model never names a part, and How it's made names the one picked by its maker and ref and links to that exact part, never to a search (a similar part from someone else can be a few millimetres off what the boards were cut for): its own listing on Amazon where there is one, tagged like Kobo's other Amazon links, else its maker's page (the owner, 3 December 2026). A line says how many come in what its link sells when that's more than the piece needs ("sold in packs of 10"): Hettich's and Emuca's own sites sell to the trade, and some Amazon listings are lots. No prices are kept: Amazon's rules keep them on Amazon, and neither maker shows them to the public.
 
 On 3 December 2026 the library was chosen so that Kobo's basic pieces can be bought on amazon.es part by part:
 
@@ -197,6 +205,31 @@ The typical sizes in the same prompt (TYPICAL SIZES: bedside tables, chests of d
 
 Specs are converted between units of the same kind (`mm`, `cm`, `m`; `ml`, `L`), so a vendor can type a width in cm or mm. Rows with a name and unit the type doesn't know are kept and shown, but nothing reads them.
 
+### The hardware page (27 December 2026)
+
+The owner asked for "a catalog of hinges, wheels, etc to understand how it works". It's the Catalogue's Hardware (`#hardware`, one mechanism at `#hardware=<id>`): an entry for each mechanism, not for each product, with a drawing that moves, what it does, what is drilled for it, what to check when buying one, and the parts of that kind Kobo knows with their makers' numbers. The words and what belongs to each entry are `src/hw-guide.js`, the page `src/ui/pages/hardware.jsx`.
+
+- **Two lists**: `parts` in `hardware.json`, which Kobo builds with, and `more`, which this page only shows (overlay hinges, cams and their bolts, a hidden shelf support, slotted uprights and a bracket, hairpin and plinth legs, 100 mm wheels). A part in `more` is never picked for a cabinet: moving it to `parts` takes the holes and loads its kind needs.
+- **Every number is the maker's**, read on its page or sheet on the day in `checked`. What a maker doesn't publish is said to be missing, never filled in. The drawings show how a thing works, not one product to scale.
+- **Sources read**: Emuca, Hettich España, AMIG, Cofan, Inofix, Ripaton, Tente and Accuride. Häfele's and AMIG's own sites turn automated readers away.
+
+### Hooks, towel rails, trays and lights that recharge (27 December 2026)
+
+Things fixed to the outside of a cabinet are its design's `fixed` (at most `DESIGN_FIXED`, on the left side, the right side or a closed row at the front).
+
+- **Coat hooks**: AMIG's double hook, model 26 (5105), 10 kg each, its two holes 32 mm apart. Kobo's own: 10 cm between two (`HOOK_GAP`) and 1.6 m up (`FIXED_UP`).
+- **Towel rails**: Cofan's Ribeira, 45 cm (43000071), and 28 cm held at one end (43000072). Cofan publishes neither the holes' spacing nor a load, so the guide says to mark the holes from the part. Kobo's own: 80 cm up.
+- **A keyboard tray**: Accuride's DZ2109 slides ([its sheet](https://hs-europe.accuride.com/hubfs/Datasheets/2109-2_en.pdf)): the lengths, travel, brackets and holes. The tray is at most 70 × 40 cm (`TRAY_W`, `TRAY_D`), Kobo's own.
+- **A light under a piece on the wall**: Emuca's Kaus (52134), 24, 40 or 60 cm, charged by USB with a motion sensor, so no cable runs down the wall.
+
+### Seats and desks (27 December 2026)
+
+- **A seat** is the board under an open row marked `seat`. It must hold 110 kg (`SEAT_KG`), the user EN 12520 is written for ([the standard's preview](https://webstore.ansi.org/preview-pages/BSI/preview_30320769.pdf)), with the bending judged as a shelf's (`sagVerdict`); a board too wide for that gets one under its middle. Kobo's own: 45 cm from the floor unless they say (`SEAT_AT`), a warning under 38 or over 52, and 90 cm clear over it.
+- **A desk** has an open column marked `knee`, which goes down to the floor. Kobo's own: at least 50 × 60 cm (`KNEE_W`, `KNEE_H`), else a warning. A desk stands on its boards, with no legs.
+- **A bedside table on the wall** hangs with its top 50 cm up (`BEDSIDE_TOP`), Kobo's own, unless they give a height.
+
+What Kobo says it can't make: a table top that rises level, shelves that lean, metal frames, and compartments that tip out for shoes. The last two are held in code (`NOT_KOBO` in `src/design.js`), which also names the catalogue's nearest product.
+
 ## What it can carry
 
 How it's made's Load look and two of `designChecks`' checks (`sag`, `drawer-load`) sum what each part of Kobo's cabinets carries, as woodworkers' shelf calculators do: no finite elements, and nothing about the joints (nobody publishes how stiff a screw in chipboard is, so a stress map of them would look precise and be wrong). Only Kobo's own cabinets, whose every board, thickness, span and runner it knows, and the KALLAX, by IKEA's own numbers. Any other shop's piece is a box with a size: it isn't tested.
@@ -220,7 +253,7 @@ A piece with the base `wall` hangs on a rail inside it: a board 8 cm high (`WALL
 - **The sum** (`wallPull` in `src/hardware.js`): the piece and what goes in it pull straight down, and as it hangs out from the wall they also pull its top away from it, with its bottom back edge as the pivot. The pull on the plugs is the weight × √(1 + (half the depth ÷ the height of the plugs above that edge)²), shared evenly. So a deep piece that isn't tall holds much less than its plugs do straight down. Two plugs closer than 25 cm count as one.
 - **How many**: the fewest that hold it full of books in hollow brick, at least two, never closer than 25 cm. The Load look then says what it holds in each kind of wall, green up to 80% (`carryVerdict`). Full of books, a floating shelf 120 × 20 cm (about 36 kg) is fine in concrete and solid brick, near its limit in hollow brick, and too much for plasterboard and aerated concrete.
 - **How high**: its underside at 1.4 m (`WALL_UP`), or lower so its top is no higher than 2.1 m (`WALL_TOP`), at most 2.4 m (`WALL_MOST`), and 30 cm clear over a piece it hangs above (`WALL_OVER`). Kobo's own numbers, changed in the piece's panel.
-- **Not offered yet**: lights and lids on a piece that hangs.
+- **Not offered yet**: a lid on a piece that hangs. A light under it is the rechargeable kind (above).
 
 ## Fixings, supplies and tools
 

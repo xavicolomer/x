@@ -342,23 +342,29 @@ function workLines(list) {
 /* How a part of a piece looks once its work is done (its stack's end, stackState): a Kobo cabinet's by the part's role or key (its
    finish kept before there were stacks reads as one stack, kitStacks), a product's by its slot (main or trim; soft: it's a fabric
    cover). Null when no stack covers it or nothing on it changes how it looks: the piece is drawn as it always was. */
+/* How a Kobo cabinet's stack i leaves its parts. One with nothing on it, in a piece whose other parts are painted or covered, is the
+   bare board (a black trolley's wooden top): the piece's own colour is by then its paint's. */
+function kitLook(stacks, i, material) {
+  const end = (st) => stackState({ kit: true, soft: false, material }, st.steps).look, look = end(stacks[i]);
+  return look || (stacks.some((st, j) => j !== i && COVERS.includes((end(st) || {}).kind)) ? { kind: 'bare', color: null } : null);
+}
 function workLook(p, part) {
   const make = p && p.make;
   if (!make) return null;
   if (isCabinet(p)) {
     const { stacks } = kitStacks(make), i = stackFor(stacks, part), b = boardOf('main', make.main);
-    return i < 0 ? null : stackState({ kit: true, soft: false, material: b ? b.board.material : 'pine' }, stacks[i].steps).look;
+    return i < 0 ? null : kitLook(stacks, i, b ? b.board.material : 'pine');
   }
   const stacks = cleanStacks(make.stacks), i = stacks ? stackFor(stacks, part) : -1, slot = productSlots(p).find(s => s.id === part.role);
   return i < 0 ? null : stackState({ kit: false, soft: slot ? slot.soft : !!part.soft }, stacks[i].steps).look;
 }
-/* Whether a Kobo cabinet's drawer fronts or doors end up unlike its box (in another stack), so the room draws its boards one by one
+/* Whether some of a Kobo cabinet's boards (its fronts, or any named by its key: a top, one door) are in another stack than its box, so the room draws its boards one by one
    (buildCabinet) to show them. */
 function workSplits(p) {
   const stacks = p && p.make && isCabinet(p) ? cleanStacks(p.make.stacks) : null;
   if (!stacks) return false;
   const box = stackFor(stacks, { role: 'carcass' });
-  return ['front', 'door'].some(role => stackFor(stacks, { role }) !== box);
+  return ['front', 'door'].some(role => stackFor(stacks, { role }) !== box) || stacks.some((st, i) => i !== box && st.on.some(t => t === 'top' || t === 'lid' || /^side-|:/.test(t)));
 }
 
 /* ---------- Bought furniture's work, in the room ---------- */
@@ -512,7 +518,7 @@ function partTimeline(kit, key) {
   });
   const last = stages[stages.length - 1];
   // drawn in the piece's colour with nothing on it, as asmLookMats draws it: every board but a drawer's box and the back (bare)
-  if (takes && role !== 'box' && role !== 'back' && !states[states.length - 1].look) stages.push({ kind: 'colour', title: 'In the piece’s colour', by: null, pose: 'built', state: last.state, look: { kind: 'room', color: kit.finish || null },
+  if (takes && role !== 'box' && role !== 'back' && !states[states.length - 1].look && !(kit.work && kit.work.ends.some(e => e.look && COVERS.includes(e.look.kind)))) stages.push({ kind: 'colour', title: 'In the piece’s colour', by: null, pose: 'built', state: last.state, look: { kind: 'room', color: kit.finish || null },
     step: null, say: 'No finish chosen yet: Kobo draws it in the colour chosen for the piece.' });
   return { part: { key, letter: pc.letter, name: pc.name, thin: !!pc.thin, cut: { x: cut.x, y: cut.y, w: cut.w, h: cut.h } },
     sheet: { board: board ? board.name : null, len: B.len, wid: B.wid, t: pc.frame.t, index: at, of: list.length, dir: sheet.dir, saw,

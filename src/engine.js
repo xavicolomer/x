@@ -357,12 +357,13 @@ const trimM = (p, none = M.plinth) => slotted(workedM(p, 'trim', wood) || (p.tri
 /* A Kobo piece's boards in the room, by their role (the stack each is in, processes.js workLook): flat paint in its colour when it's
    painted, its film or fabric (with its photo, when it has one) when it's covered, flat paint when its board has no grain (MDF,
    melamine), else wood in the colour its finish gave it (finishColor); with no work on them, as they always were (plain). */
-function pieceSurface(p, plain, role = 'carcass') {
-  const look = p.make ? workLook(p, { role }) : null;
+function pieceSurface(p, plain, role = 'carcass', key = null) {
+  const look = p.make ? workLook(p, { role, key }) : null;
   if (!look) return surfaceM(p, plain);
   if (look.kind === 'film' || look.kind === 'fabric') return own(surfaceMat(look.surface, look.color, plain, look.tile));
-  const b = boardOf('main', p.make.main), mat = b ? b.board.material : 'pine';
-  return look.kind === 'paint' ? paintM(look.color, 0.5) : mat === 'mdf' || mat === 'melamine' ? paintM(p.color, 0.5) : wood(p.color);
+  // a part with no cover of its own, in a piece whose box has one, is in its board's colour: the piece's is its box's
+  const b = boardOf('main', p.make.main), mat = b ? b.board.material : 'pine', box = isCabinet(p) ? workLook(p, { role: 'carcass' }) : null, own1 = box && box.color ? boardHex(p, look) : p.color;
+  return look.kind === 'paint' ? paintM(look.color, 0.5) : mat === 'mdf' || mat === 'melamine' ? paintM(own1, 0.5) : wood(own1);
 }
 function buildSofa(p) {
   const { w, d, h } = p, g = new THREE.Group(), fab = surfaceM(p, fabricM), dark = surfaceM(p, fabricM, 0.92);
@@ -456,36 +457,43 @@ function buildCabinet(p) {
   const s = pieceDesign(p), t = designCtx(s).t, lay = solveRows(s, t), { w, d, h } = p, b = lay.baseH, H = h - b;
   const g = new THREE.Group(), m = pieceSurface(p, wood), inside = paintM(shade(p.color, 0.78), 0.9), dark = paintM(shade(p.color, 0.45), 0.8);
   // the drawer fronts and the doors, each from the stack of work it's in (processes.js workLook) when that isn't the box's
-  const split = workSplits(p), frontM = split ? pieceSurface(p, wood, 'front') : m, doorM = split ? pieceSurface(p, wood, 'door') : m;
+  const split = workSplits(p), ids = designIds(s.rows), made = new Map();
+  // each board's own surface, by its key (kits.js), the ones in the same stack alike
+  const stacks = split ? kitStacks(p.make).stacks : null, on = (role, key) => { if (!split) return m; const i = stackFor(stacks, { role, key }); if (!made.has(i)) made.set(i, pieceSurface(p, wood, role, key)); return made.get(i); };
   // the top; with a lid, its fixed strip at the back and the lid in front of it, a hairline between, the lid's knob or handle on top
   // by its front edge (cabinetKit's B and B2). Nothing opens in the room
   if (s.lid) {
     const gap = 0.001, lz = -d / 2 + LID_STRIP, kz = d / 2 - 0.04;
-    put(g, box(w, t, LID_STRIP - gap / 2, m), 0, h - t / 2, -d / 2 + (LID_STRIP - gap / 2) / 2);
-    put(g, box(w, t, d - LID_STRIP - gap / 2, m), 0, h - t / 2, lz + gap / 2 + (d - LID_STRIP - gap / 2) / 2);
+    put(g, box(w, t, LID_STRIP - gap / 2, on('carcass', 'top')), 0, h - t / 2, -d / 2 + (LID_STRIP - gap / 2) / 2);
+    put(g, box(w, t, d - LID_STRIP - gap / 2, on('carcass', 'lid')), 0, h - t / 2, lz + gap / 2 + (d - LID_STRIP - gap / 2) / 2);
     if (s.pull === 'handle') { const hp = hwPull('handle', w); put(g, new THREE.Mesh(handleGeo(hp.centres, hp.proj).rotateX(-Math.PI / 2), paintM('#8c8a86', 0.35)), 0, h, kz); }
     else if (s.pull !== 'none') { const kp = hwPull('knob', w); put(g, new THREE.Mesh(new THREE.CylinderGeometry(kp.dia / 2, kp.dia / 2, kp.proj, 16), paintM(shade(p.color, 0.45), 0.8)), 0, h + kp.proj / 2, kz); }
-  } else put(g, box(w, t, d, m), 0, h - t / 2, 0);
-  for (const sx of [-1, 1]) put(g, box(t, H - t, d, m), sx * (w / 2 - t / 2), b + (H - t) / 2, 0);
-  put(g, box(w - 2 * t, t, d, m), 0, b + t / 2, 0);
+  } else put(g, box(w, t, d, on('carcass', 'top')), 0, h - t / 2, 0);
+  for (const sx of [-1, 1]) put(g, box(t, H - t, d, on('carcass', sx < 0 ? 'side-l' : 'side-r')), sx * (w / 2 - t / 2), b + (H - t) / 2, 0);
+  for (const q of bottomBoards(s, lay, t)) put(g, box(q.x1 - q.x0, t, d, on('carcass', q.key)), (q.x0 + q.x1) / 2, b + t / 2, 0);
   put(g, box(w - 2 * t, H - 2 * t, 0.006, inside), 0, b + H / 2, -d / 2 + 0.003);
-  for (const dv of lay.dividers) put(g, box(w - 2 * t, t, d - 0.01, m), 0, (dv.y0 + dv.y1) / 2, 0.005);
+  for (const dv of lay.dividers) put(g, box(w - 2 * t, t, d - 0.01, on('carcass', `shelf:${ids[dv.after]}`)), 0, (dv.y0 + dv.y1) / 2, 0.005);
   const drawerPull = !runnerOf(p).push && s.pull !== 'none', metal = paintM('#8c8a86', 0.35);
   const doorPull = !(HINGES[s.hinges] || HINGES.soft).push && s.pull !== 'none';
   // a split row's boards between its columns, set back like the shelves
-  for (const r of lay.rows) for (const v of r.vdivs) put(g, box(t, r.h, d - 0.01, m), (v.x0 + v.x1) / 2, (r.y0 + r.y1) / 2, 0.005);
-  // each row's columns (a row not split is one across the inside, rowCells): x is a column's centre, cw its width
+  for (const c of layCells(lay)) if (c.tray) { const T = trayAt(s, c, t); if (T) put(g, box(T.w, t, T.len, m), T.x, T.y, T.z0 - T.len / 2); }
+  for (const v of columnBoards(s, lay)) put(g, box(t, v.y1 - v.y0, d - 0.01, m), (v.x0 + v.x1) / 2, (v.y0 + v.y1) / 2, 0.005);
+  // each row's columns (a row not split is one across the inside, rowCells): x is a column's centre, cw its width. What the gaps round
+  // the fronts show is close behind them, and dark, when nothing else tells the fronts apart (no knobs or handles)
+  const plain = s.pull === 'none', behind = plain ? 0.004 : t + 0.002, gapM = plain ? dark : inside;
   for (const r of layCells(lay)) {
     const x = (r.x0 + r.x1) / 2, cw = r.x1 - r.x0, pull = drawerPull ? hwPull(s.pull, cw - 0.004) : null;
-    // a hanging rail under the board above, across the column, in the middle of the inside's depth (RAIL_DROP, RAIL_DIA)
-    if (r.rail) put(g, new THREE.Mesh(new THREE.CylinderGeometry(RAIL_DIA / 2, RAIL_DIA / 2, cw, 16).rotateZ(Math.PI / 2), metal), x, r.y1 - RAIL_DROP, (designCtx(s).tb - (r.fill === 'door' ? t : 0)) / 2);
+    // a hanging rail under the board above, across the column, in the middle of the inside's depth (RAIL_DROP, railGeo)
+    if (r.rail) put(g, new THREE.Mesh(railGeo(cw), metal), x, r.y1 - RAIL_DROP, (designCtx(s).tb - (r.fill === 'door' ? t : 0)) / 2);
+    // an open column's loose shelves
+    if (r.fill === 'open' && r.shelves) for (const b of innerShelves(r, t)) put(g, box(cw - 0.001, t, d - 0.02, m), x, r.y0 + b + t / 2, 0.005);
     if (r.fill === 'door') {
-      put(g, box(cw, r.h, 0.004, inside, false), x, (r.y0 + r.y1) / 2, d / 2 - t - 0.002);       // what the gaps round the doors show
+      put(g, box(cw, r.h, 0.004, gapM, false), x, (r.y0 + r.y1) / 2, d / 2 - behind);       // what the gaps round the doors show
       // each leaf (a door, a flap, a folding door's two), and the knob or handle on the leaves that have one: by a door's free edge,
       // up it; across a flap's top
-      for (const lf of doorLeaves(s, r, t)) {
+      for (const [li, lf] of doorLeaves(s, r, t).entries()) {
         const L = lf.side === 'left', flap = lf.opens === 'down';
-        put(g, box(lf.w, lf.h, t, doorM), (lf.x0 + lf.x1) / 2, (lf.y0 + lf.y1) / 2, d / 2 - t / 2);
+        put(g, box(lf.w, lf.h, t, on('door', `door:${cellKey(ids, r)}:${li}`)), (lf.x0 + lf.x1) / 2, (lf.y0 + lf.y1) / 2, d / 2 - t / 2);
         if (!doorPull || !lf.pull) continue;
         if (s.pull === 'handle') { const hp = hwPull('handle', flap ? lf.w : lf.h), geo = handleGeo(hp.centres, hp.proj);
           put(g, new THREE.Mesh(flap ? geo : geo.rotateZ(Math.PI / 2), metal), flap ? 0 : L ? lf.x1 - 0.035 : lf.x0 + 0.035, flap ? lf.y1 - HANDLE_DROP : lf.y1 - 0.04 - hp.centres / 2, d / 2); }
@@ -496,11 +504,11 @@ function buildCabinet(p) {
     }
     // a closed row's fixed front, inset between the sides and flush with their front edges (cabinetKit's Q, or the letter after the
     // doors')
-    if (r.fill === 'closed') { put(g, box(cw, r.h, t, m), x, (r.y0 + r.y1) / 2, d / 2 - t / 2); continue; }
+    if (r.fill === 'closed') { put(g, box(cw, r.h, t, on('door', `front:${cellKey(ids, r)}`)), x, (r.y0 + r.y1) / 2, d / 2 - t / 2); continue; }
     if (r.fill !== 'drawer') continue;
     const y = (r.y0 + r.y1) / 2;
-    put(g, box(cw - 0.004, r.h - 0.004, t, frontM), x, y, d / 2 - t / 2);
-    put(g, box(cw, r.h, 0.004, inside, false), x, y, d / 2 - t - 0.002);          // what the gaps round a front show
+    put(g, box(cw - 0.004, r.h - 0.004, t, on('front', `drawer:${cellKey(ids, r)}:face`)), x, y, d / 2 - t / 2);
+    put(g, box(cw, r.h, 0.004, gapM, false), x, y, d / 2 - behind);          // what the gaps round a front show
     if (pull && s.pull === 'handle') put(g, new THREE.Mesh(handleGeo(pull.centres, pull.proj), metal), x, r.y1 - HANDLE_DROP, d / 2);
     else if (pull) put(g, new THREE.Mesh(new THREE.CylinderGeometry(pull.dia / 2, pull.dia / 2, pull.proj, 16).rotateX(Math.PI / 2), dark), x, y, d / 2 + pull.proj / 2);
   }
@@ -517,7 +525,19 @@ function buildCabinet(p) {
     }
   }
   if (s.base.type === 'plinth') put(g, box(w, b, d - 0.03, trimM(p)), 0, b / 2, -0.015);
-  const led = lay.rows.some(r => r.led) ? hwLed(s, t) : null;
+  // on the wall: lights with no cable, as How it's made fits them (outerParts); then what's screwed to its outside
+  if (s.base.type === 'wall') for (const r of [...lay.rows.filter(x => x.led), ...(s.under ? [null] : [])]) {
+    const L = hwStick(r ? w - 2 * t - 0.02 : w - 0.02);
+    if (!L) continue;
+    const glow = paintM('#eeede9', 0.4), sh = L.part.h, z = d / 2 - (r && r.cells.some(c => c.fill === 'door') ? t : 0) - 0.02 - L.part.w / 2, y = r ? r.y1 : 0;
+    put(g, box(L.len, sh, L.part.w, glow, false), 0, y - sh / 2, z).userData.strip = { mat: glow, color: new THREE.Color(...LAMP_TONES[s.ledTone || 'warm'][2]), y: y - sh, z, len: L.len, h: r ? r.h : 0.5 };
+  }
+  for (const f of fixedSpots(s, lay, t)) for (const at of f.at) {
+    const p = f.part, hook = f.o.what === 'hooks', m2 = new THREE.Mesh(hook ? hookGeo(p) : handleGeo(p.len - p.flange, p.proj), paintM(hook ? '#c2a25a' : '#2b2b2b', 0.35));
+    if (f.dir[0]) m2.rotation.y = f.dir[0] * Math.PI / 2;
+    put(g, m2, ...at);
+  }
+  const led = s.base.type !== 'wall' && lay.rows.some(r => r.led) ? hwLed(s, t) : null;
   if (led && led.len > 0) {
     const pw = (led.profile && hwNum(led.profile.w)) || 0.018, ph = (led.profile && hwNum(led.profile.h)) || 0.011, glow = paintM('#eeede9', 0.4);
     const color = new THREE.Color(...LAMP_TONES[led.tone][2]);

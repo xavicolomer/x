@@ -22,7 +22,7 @@ const strHang = (c) => (c ? STR_HANG[hangFits(railSpace(c))] || 'Too low to hang
    back is the row it was, with the first column's fill. */
 function strSplit(r, n) {
   const keep = (c) => ({ fill: c.fill, ...(c.fill === 'door' && c.doors ? { doors: c.doors } : {}), ...(c.fill === 'door' && c.hinge ? { hinge: c.hinge } : {}),
-    ...(c.shelves ? { shelves: c.shelves } : {}), ...(c.rail ? { rail: true } : {}) });
+    ...(c.shelves ? { shelves: c.shelves } : {}), ...(c.drawers ? { drawers: c.drawers } : {}), ...(c.rail ? { rail: true } : {}) });
   const head = { h: r.h, ...(r.id ? { id: r.id } : {}), ...(r.led ? { led: true } : {}) };
   const now = r.fill === 'cells' ? r.cells : [{ w: '1fr', ...keep(r) }];
   if (n === 1) return { ...head, ...keep(now[0]) };
@@ -134,7 +134,7 @@ function StrRow({ r, i, n, solved, onSet, onMove, onDrop }) {
       </Box>
       {split && (
         <Stack spacing={2}>
-          {r.cells.map((c, j) => <StrCell key={j} c={c} j={j} n={r.cells.length} solved={solved && solved.cells[j]} onSet={(patch) => setCell(j, patch)} />)}
+          {r.cells.map((c, j) => <StrCell key={j} c={c} j={j} n={r.cells.length} solved={solved && solved.cells.find(x => x.i === j)} onSet={(patch) => setCell(j, patch)} />)}
         </Stack>
       )}
       {(r.fill === 'open' || door) && (
@@ -159,7 +159,8 @@ function StrCell({ c, j, n, solved, onSet }) {
         {fixed && <LenField label="Width" value={c.w} min={0.1} max={3} onChange={(v) => onSet({ w: v })} ga="str-cell-w-set" />}
         {door && pick('Doors', c.doors || 'auto', [['auto', 'By its width'], [1, 'One'], [2, 'Two']], (v) => onSet({ doors: v === 'auto' ? undefined : v }), 'str-cell-doors')}
         {door && c.doors === 1 && pick('It hangs on the', c.hinge || 'left', [['left', 'Left'], ['right', 'Right']], (v) => onSet({ hinge: v }), 'str-cell-hinge')}
-        {door && !c.rail && pick('Shelves inside', c.shelves || 0, [[0, 'None'], [1, 'One'], [2, 'Two'], [3, 'Three']], (v) => onSet({ shelves: v || undefined }), 'str-cell-shelves')}
+        {c.fill === 'drawer' && pick('Drawers', c.drawers || 1, [[1, 'One'], [2, 'Two'], [3, 'Three'], [4, 'Four'], [5, 'Five']], (v) => onSet({ drawers: v > 1 ? v : undefined }), 'str-cell-drawers')}
+        {(door || c.fill === 'open') && !c.rail && pick('Shelves inside', c.shelves || 0, [[0, 'None'], [1, 'One'], [2, 'Two'], [3, 'Three']], (v) => onSet({ shelves: v || undefined }), 'str-cell-shelves')}
       </Box>
       {(c.fill === 'open' || door) && <StrRail on={!!c.rail} line={c.rail ? strHang(solved) : ''} onSet={(on) => onSet({ rail: on || undefined, ...(on ? { shelves: undefined } : {}) })} />}
     </Box>

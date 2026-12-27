@@ -332,6 +332,8 @@ function CatChips() {
           const Ic = CAT_GROUP_ICONS[ic] || LayoutGridIcon;
           return <CatChip key={id} label={name} icon={<Ic size={16} />} on={catSel.group === id} onClick={() => catSet({ group: id, kind: 'all' })} data-cat-group={id} />;
         })}
+        {/* not products: how hinges, runners and the rest work (pages/hardware.jsx) */}
+        <CatChip label="Hardware" icon={<DoorOpenIcon size={16} />} on={catSel.group === 'hardware'} onClick={() => catSet({ group: 'hardware', kind: 'all' })} data-cat-group="hardware" />
       </Box>
       {g && g[2].length > 1 && (
         <Box role="group" aria-label={g[1]} sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
@@ -410,7 +412,9 @@ function CatEmpty({ filtered }) {
   return <EmptyState title="Nothing here yet">{MATERIALS[k] ? `No shop has listed ${MATERIALS[k].toLowerCase()} yet.` : 'No products match.'} Shops can list theirs under For shops.</EmptyState>;
 }
 function CataloguePage({ route }) {
-  const v = useKobo();
+  const v = useKobo(), hw = catSel.group === 'hardware';
+  // #hardware opens the page on Hardware; the choice is then the page's own, like any other chip's
+  useEffect(() => { if (route.hardware === '') { history.replaceState(history.state, '', '#catalogue'); catSet({ group: 'hardware', kind: 'all', q: '' }); } }, [route]);
   const sel = { group: catSel.group, kind: catSel.kind }, f = catSel.filt, q = searchText(catSel.q.trim());
   const filtersOn = furnFilterOn(catSel.group), filtSet = filtersOn && furnFilterSet(f);
   const everything = useMemo(() => allProducts(), [v]);
@@ -429,15 +433,15 @@ function CataloguePage({ route }) {
   const compare = !q && (catSel.group === 'all' || (catSel.group === 'wood' && (catSel.kind === 'all' || catSel.kind === 'tool')));
   return (
     <PageBody area="catalogue">
-      <PageHeader title="Catalogue" intro="Furniture, lights, decoration, flooring, wallpaper and paint from shops on Kobo, with their real sizes, and the wood and tools to make and fit things. Place them in your rooms; the shopping list adds up the prices and links back to the shop." />
+      <PageHeader title="Catalogue" intro="Furniture, lights, decoration, flooring, wallpaper and paint from shops on Kobo, with their real sizes, and the wood, tools and hardware to make and fit things. Place them in your rooms; the shopping list adds up the prices and links back to the shop." />
       <Stack spacing={4} sx={{ mb: 6 }}>
         <TextField type="search" value={catSel.q} onChange={(e) => catSet({ q: e.target.value })} placeholder="Search products, shops or colour codes" fullWidth sx={{ maxWidth: 520 }}
           slotProps={{ htmlInput: { 'aria-label': 'Search products, shops or colour codes', 'data-ga': 'cat-search' }, input: { startAdornment: <InputAdornment position="start"><SearchIcon size={18} /></InputAdornment> } }} />
         <CatChips />
         {filtersOn && <CatFilters pool={pool} />}
       </Stack>
-      {compare && <Box sx={{ mb: 8 }}><CompareList /></Box>}
-      {all.length ? (
+      {compare && <Stack spacing={8} sx={{ mb: 8 }}><HardwareTeaser /><CompareList /></Stack>}
+      {hw ? <HardwareList q={catSel.q} /> : all.length ? (
         <>
           <CardGrid>
             {shown.map(p => <CatCard key={p.ref} p={p} />)}

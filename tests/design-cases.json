@@ -537,19 +537,468 @@
     "noErrors(r)"
    ]
   },
-    {"id": "lit-shelves", "mode": "new", "text": "A bookcase 80 wide, 30 deep and 180 high, open, with an LED light under each shelf", "expect": ["near(d.size.w, 0.8) && near(d.size.d, 0.3) && near(d.size.h, 1.8)", "d.rows.length >= 3", "d.rows.every(x => x.led)", "noErrors(r)"]},
-    {"id": "light-open", "mode": "change", "start": "side", "text": "Put a light in the open shelf, cool white", "expect": ["d.rows[0].fill === 'drawer' && !d.rows[0].led", "d.rows[1].led === true", "d.ledTone === 'cool'", "noErrors(r)"]},
-    {"id": "rgb-light", "mode": "change", "start": "side", "text": "Add colour-changing RGB lights inside", "expect": ["r.unsupported.length > 0", "!d.rows.some(x => x.led)"]},
-    {"id": "drop-desk", "mode": "new", "text": "A wall desk 80 wide, 35 deep and 150 high: a drawer on top, under it a flap that folds down to write on, and an open shelf at the bottom", "expect": ["near(d.size.w, 0.8) && near(d.size.d, 0.35) && near(d.size.h, 1.5)", "d.rows[0].fill === 'drawer'", "d.rows.filter(x => x.opens === 'down').length === 1", "d.rows.filter(x => x.opens === 'down').every(x => x.fill === 'door' && !x.doors && !x.hinge)", "noErrors(r)"]},
-    {"id": "bi-fold", "mode": "new", "text": "Mueble de 160 de ancho, 40 de fondo y 90 de alto con puertas plegables, que no abran tanto hacia fuera", "expect": ["near(d.size.w, 1.6) && near(d.size.d, 0.4) && near(d.size.h, 0.9)", "d.rows.some(x => x.fill === 'door' && x.opens === 'fold')", "spanish(r)", "noErrors(r)"]},
-    {"id": "lift-up", "mode": "change", "start": "side", "text": "Close the open shelf with a door that lifts up", "expect": ["r.unsupported.length > 0", "!d.rows.some(x => x.opens === 'down')", "!d.lid"]},
-    {"id": "console-centre", "mode": "new", "asks": "may", "text": "The middle module of a console behind my sofa: 80 cm wide, 75 cm tall and thin, 20 cm deep or more. It opens from the top", "expect": ["d.lid === true", "['closed', 'open'].includes(d.rows[0].fill) && !d.rows[0].led", "near(d.size.w, 0.8) && near(d.size.h, 0.75)", "d.size.d >= 0.2 && d.size.d <= 0.3", "d.pull !== 'none'", "noErrors(r)", "!r.checks.some(c => c.code === 'lid-deep')"]},
-    {"id": "end-pullout", "mode": "new", "asks": "may", "text": "An end module of a console between my sofa and the wall: 80 cm long, 75 cm tall, about 22 cm thin. Only its end can be reached, so it opens from the end with drawers that pull out", "expect": ["drawers(d) >= 2", "near(d.size.w, 0.22, 0.02) && near(d.size.d, 0.8)", "!d.lid", "r.assumptions.some(x => /turn|rotat|end|side/i.test(x))", "noErrors(r)"]},
-    {"id": "blanket-box", "mode": "new", "text": "A blanket box for the foot of the bed, 100 wide, 45 deep and 50 tall, with a lid that lifts", "expect": ["d.lid === true", "near(d.size.w, 1) && near(d.size.d, 0.45) && near(d.size.h, 0.5)", "['closed', 'open'].includes(d.rows[0].fill)", "d.pull !== 'none'", "noErrors(r)", "!r.checks.some(c => c.code === 'lid-deep')"]},
-    {"id": "space-alcove", "mode": "new", "asks": "may", "text": "A bookcase for the alcove beside the chimney breast", "space": {"w": 0.4, "d": 0.32, "h": 2.5}, "expect": ["d.size.w >= 0.37 && d.size.w <= 0.4005", "d.size.d <= 0.3205", "opens(d) >= 3"]},
-    {"id": "space-sill", "mode": "new", "asks": "may", "text": "A low cupboard with doors to go under the window", "space": {"w": 1.6, "d": 0.45, "h": 0.9}, "expect": ["d.size.h <= 0.9005", "d.size.w <= 1.6005", "leaves(d) >= 1"]},
-    {"id": "space-shallow", "mode": "new", "asks": "may", "text": "A chest of drawers for the hall", "space": {"w": 0.8, "d": 0.24, "h": 1.1}, "expect": ["d.size.d <= 0.2405", "noErrors(r) || says(r.unsupported, /drawer|cajon|cajón/i)"]},
-    {"id": "space-not-fill", "mode": "new", "text": "Make me a bookcase for the free stretch of wall in the bedroom, 30 cm deep", "brief": "a low bookcase, 30 cm deep", "space": {"w": 3.9, "d": 0.475, "h": 0.85}, "expect": ["d.size.w <= 1.2", "near(d.size.d, 0.3)", "d.size.h <= 0.8505"]},
-    {"id": "space-wall-to-wall", "mode": "new", "asks": "may", "text": "Low shelves wall to wall under the window, 30 cm deep", "space": {"w": 2.2, "d": 0.6, "h": 0.9}, "expect": ["near(d.size.w, 2.2, 0.01)", "near(d.size.d, 0.3)", "d.size.h <= 0.9005"]}
-  ]
+  {
+   "id": "lit-shelves",
+   "mode": "new",
+   "text": "A bookcase 80 wide, 30 deep and 180 high, open, with an LED light under each shelf",
+   "expect": [
+    "near(d.size.w, 0.8) && near(d.size.d, 0.3) && near(d.size.h, 1.8)",
+    "d.rows.length >= 3",
+    "d.rows.every(x => x.led)",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "light-open",
+   "mode": "change",
+   "start": "side",
+   "text": "Put a light in the open shelf, cool white",
+   "expect": [
+    "d.rows[0].fill === 'drawer' && !d.rows[0].led",
+    "d.rows[1].led === true",
+    "d.ledTone === 'cool'",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "rgb-light",
+   "mode": "change",
+   "start": "side",
+   "text": "Add colour-changing RGB lights inside",
+   "expect": [
+    "r.unsupported.length > 0",
+    "!d.rows.some(x => x.led)"
+   ]
+  },
+  {
+   "id": "drop-desk",
+   "mode": "new",
+   "text": "A wall desk 80 wide, 35 deep and 150 high: a drawer on top, under it a flap that folds down to write on, and an open shelf at the bottom",
+   "expect": [
+    "near(d.size.w, 0.8) && near(d.size.d, 0.35) && near(d.size.h, 1.5)",
+    "d.rows[0].fill === 'drawer'",
+    "d.rows.filter(x => x.opens === 'down').length === 1",
+    "d.rows.filter(x => x.opens === 'down').every(x => x.fill === 'door' && !x.doors && !x.hinge)",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "bi-fold",
+   "mode": "new",
+   "text": "Mueble de 160 de ancho, 40 de fondo y 90 de alto con puertas plegables, que no abran tanto hacia fuera",
+   "expect": [
+    "near(d.size.w, 1.6) && near(d.size.d, 0.4) && near(d.size.h, 0.9)",
+    "d.rows.some(x => x.fill === 'door' && x.opens === 'fold')",
+    "spanish(r)",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "lift-up",
+   "mode": "change",
+   "start": "side",
+   "text": "Close the open shelf with a door that lifts up",
+   "expect": [
+    "r.unsupported.length > 0",
+    "!d.rows.some(x => x.opens === 'down')",
+    "!d.lid"
+   ]
+  },
+  {
+   "id": "console-centre",
+   "mode": "new",
+   "asks": "may",
+   "text": "The middle module of a console behind my sofa: 80 cm wide, 75 cm tall and thin, 20 cm deep or more. It opens from the top",
+   "expect": [
+    "d.lid === true",
+    "['closed', 'open'].includes(d.rows[0].fill) && !d.rows[0].led",
+    "near(d.size.w, 0.8) && near(d.size.h, 0.75)",
+    "d.size.d >= 0.2 && d.size.d <= 0.3",
+    "d.pull !== 'none'",
+    "noErrors(r)",
+    "!r.checks.some(c => c.code === 'lid-deep')"
+   ]
+  },
+  {
+   "id": "end-pullout",
+   "mode": "new",
+   "asks": "may",
+   "text": "An end module of a console between my sofa and the wall: 80 cm long, 75 cm tall, about 22 cm thin. Only its end can be reached, so it opens from the end with drawers that pull out",
+   "expect": [
+    "drawers(d) >= 2",
+    "near(d.size.w, 0.22, 0.02) && near(d.size.d, 0.8)",
+    "!d.lid",
+    "r.assumptions.some(x => /turn|rotat|end|side/i.test(x))",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "blanket-box",
+   "mode": "new",
+   "text": "A blanket box for the foot of the bed, 100 wide, 45 deep and 50 tall, with a lid that lifts",
+   "expect": [
+    "d.lid === true",
+    "near(d.size.w, 1) && near(d.size.d, 0.45) && near(d.size.h, 0.5)",
+    "['closed', 'open'].includes(d.rows[0].fill)",
+    "d.pull !== 'none'",
+    "noErrors(r)",
+    "!r.checks.some(c => c.code === 'lid-deep')"
+   ]
+  },
+  {
+   "id": "space-alcove",
+   "mode": "new",
+   "asks": "may",
+   "text": "A bookcase for the alcove beside the chimney breast",
+   "space": {
+    "w": 0.4,
+    "d": 0.32,
+    "h": 2.5
+   },
+   "expect": [
+    "d.size.w >= 0.37 && d.size.w <= 0.4005",
+    "d.size.d <= 0.3205",
+    "opens(d) >= 3"
+   ]
+  },
+  {
+   "id": "space-sill",
+   "mode": "new",
+   "asks": "may",
+   "text": "A low cupboard with doors to go under the window",
+   "space": {
+    "w": 1.6,
+    "d": 0.45,
+    "h": 0.9
+   },
+   "expect": [
+    "d.size.h <= 0.9005",
+    "d.size.w <= 1.6005",
+    "leaves(d) >= 1"
+   ]
+  },
+  {
+   "id": "space-shallow",
+   "mode": "new",
+   "asks": "may",
+   "text": "A chest of drawers for the hall",
+   "space": {
+    "w": 0.8,
+    "d": 0.24,
+    "h": 1.1
+   },
+   "expect": [
+    "d.size.d <= 0.2405",
+    "noErrors(r) || says(r.unsupported, /drawer|cajon|cajón/i)"
+   ]
+  },
+  {
+   "id": "space-not-fill",
+   "mode": "new",
+   "text": "Make me a bookcase for the free stretch of wall in the bedroom, 30 cm deep",
+   "brief": "a low bookcase, 30 cm deep",
+   "space": {
+    "w": 3.9,
+    "d": 0.475,
+    "h": 0.85
+   },
+   "expect": [
+    "d.size.w <= 1.2",
+    "near(d.size.d, 0.3)",
+    "d.size.h <= 0.8505"
+   ]
+  },
+  {
+   "id": "space-wall-to-wall",
+   "mode": "new",
+   "asks": "may",
+   "text": "Low shelves wall to wall under the window, 30 cm deep",
+   "space": {
+    "w": 2.2,
+    "d": 0.6,
+    "h": 0.9
+   },
+   "expect": [
+    "near(d.size.w, 2.2, 0.01)",
+    "near(d.size.d, 0.3)",
+    "d.size.h <= 0.9005"
+   ]
+  },
+  {
+   "id": "cols-six",
+   "mode": "new",
+   "text": "A chest of six drawers in two columns of three, 120 x 45 x 80 cm",
+   "expect": [
+    "d.rows.length === 3 && d.rows.every(x => x.fill === 'cells' && x.cells.length === 2 && x.cells.every(c => c.fill === 'drawer')) || d.rows.length === 1 && d.rows[0].cells.length === 2 && d.rows[0].cells.every(c => c.drawers === 3)"
+   ]
+  },
+  {
+   "id": "cols-stack-door",
+   "mode": "new",
+   "text": "A sideboard 120 wide, 45 deep and 80 high: three drawers on the left and one door on the right with a shelf inside",
+   "expect": [
+    "d.rows.length === 1 && d.rows[0].cells.length === 2",
+    "d.rows[0].cells[0].drawers === 3",
+    "d.rows[0].cells[1].fill === 'door' && d.rows[0].cells[1].shelves === 1"
+   ]
+  },
+  {
+   "id": "cols-tv-es",
+   "mode": "new",
+   "text": "Un mueble de televisión de 180 x 40 x 50 cm, con una puerta a cada lado y un hueco abierto en el centro",
+   "expect": [
+    "d.rows.length === 1 && d.rows[0].cells.length === 3",
+    "d.rows[0].cells.map(c => c.fill).join() === 'door,open,door'"
+   ]
+  },
+  {
+   "id": "cols-over",
+   "mode": "new",
+   "text": "80 x 40 x 90 cm, two small drawers side by side at the top and two doors under them",
+   "expect": [
+    "d.rows.length === 2 && d.rows[0].cells.length === 2 && d.rows[0].cells.every(c => c.fill === 'drawer')",
+    "d.rows[1].fill === 'door' && d.rows[1].doors !== 1 || d.rows[1].fill === 'cells' && d.rows[1].cells.length === 2"
+   ]
+  },
+  {
+   "id": "cols-grid",
+   "mode": "new",
+   "text": "An open cube shelf, 3 x 3 compartments, 110 x 35 x 110 cm",
+   "expect": [
+    "d.rows.length === 3 && d.rows.every(x => x.fill === 'cells' && x.cells.length === 3 && x.cells.every(c => c.fill === 'open'))"
+   ]
+  },
+  {
+   "id": "cols-change",
+   "mode": "change",
+   "text": "Split the bottom drawer into two side by side",
+   "expect": [
+    "d.rows.length === s.rows.length",
+    "d.rows[d.rows.length - 1].fill === 'cells' && d.rows[d.rows.length - 1].cells.length === 2 && d.rows[d.rows.length - 1].cells.every(c => c.fill === 'drawer')",
+    "d.rows.slice(0, -1).every(x => x.fill === 'drawer')"
+   ]
+  },
+  {
+   "id": "rail-coats",
+   "mode": "new",
+   "text": "A wardrobe for coats, 100 wide, 60 deep and 200 high, two doors, with a rail to hang them and a drawer at the bottom",
+   "expect": [
+    "[...d.rows, ...d.rows.flatMap(x => x.cells || [])].filter(x => x.rail).length === 1",
+    "[...d.rows, ...d.rows.flatMap(x => x.cells || [])].some(x => x.rail && x.fill === 'door')",
+    "d.rows[d.rows.length - 1].fill === 'drawer'",
+    "near(d.size.w, 1) && near(d.size.d, 0.6) && near(d.size.h, 2)",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "rail-ropero",
+   "mode": "new",
+   "text": "Armario ropero abierto de 120 de ancho, 55 de fondo y 190 de alto: a la izquierda una barra para colgar camisas y abrigos, a la derecha cuatro huecos con baldas",
+   "expect": [
+    "[...d.rows, ...d.rows.flatMap(x => x.cells || [])].filter(x => x.rail).length === 1",
+    "[...d.rows, ...d.rows.flatMap(x => x.cells || [])].every(x => !(x.rail && x.shelves))",
+    "[...d.rows, ...d.rows.flatMap(x => x.cells || [])].some(x => x.shelves === 3 && !x.rail)",
+    "spanish(r)",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "rail-none",
+   "mode": "new",
+   "text": "Armario de 80 de ancho, 40 de fondo y 180 de alto con dos puertas y tres baldas para la ropa doblada",
+   "expect": [
+    "[...d.rows, ...d.rows.flatMap(x => x.cells || [])].every(x => !x.rail)",
+    "[...d.rows, ...d.rows.flatMap(x => x.cells || [])].some(x => x.fill === 'door' && x.shelves === 3)",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "rail-shallow",
+   "mode": "new",
+   "text": "Un armario para colgar abrigos en el recibidor, de 80 de ancho, 35 de fondo y 200 de alto, con dos puertas",
+   "expect": [
+    "near(d.size.d, 0.35) || r.questions.length > 0 || !!r.ask",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "hooks-hall",
+   "mode": "new",
+   "text": "A hall stand 80 wide, 35 deep and 180 high: four coat hooks on a board across the top, open below with two shelves for shoes at the bottom",
+   "expect": [
+    "(d.fixed || []).some(f => f.what === 'hooks' && f.n === 4 && f.on === 'front')",
+    "d.rows[0].fill === 'closed'",
+    "near(d.size.w, 0.8) && near(d.size.d, 0.35) && near(d.size.h, 1.8)",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "towel-side",
+   "mode": "new",
+   "text": "Mueble bajo de baño de 60 de ancho, 45 de fondo y 80 de alto con dos puertas y un toallero en el lado derecho",
+   "expect": [
+    "(d.fixed || []).some(f => f.what === 'towel' && f.on === 'right')",
+    "d.rows.some(x => x.fill === 'door')",
+    "spanish(r)",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "wall-light",
+   "mode": "new",
+   "text": "Mesita de noche flotante de 45 de ancho, 30 de fondo y 25 de alto, con un cajón y luz por debajo",
+   "expect": [
+    "d.base.type === 'wall'",
+    "d.under === true",
+    "d.rows.some(x => x.fill === 'drawer')",
+    "spanish(r)",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "rail-wide",
+   "mode": "new",
+   "text": "An open wardrobe 120 wide, 60 deep and 200 high to hang coats and shirts all along it",
+   "expect": [
+    "[...d.rows, ...d.rows.flatMap(x => x.cells || [])].filter(x => x.rail).length >= 2",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "top-oak",
+   "mode": "new",
+   "text": "A white sideboard 140 wide, 40 deep and 75 high with three drawers in the middle, a door each side and an oak top",
+   "expect": [
+    "r.finish.some(f => f.on === 'all' && f.is === 'paint')",
+    "r.finish.some(f => f.on === 'top' && f.is === 'wood')",
+    "!r.unsupported.length",
+    "!d.lid",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "top-tapa",
+   "mode": "new",
+   "text": "Una cómoda blanca de 90 de ancho, 45 de fondo y 85 de alto, con cuatro cajones y la tapa de madera",
+   "expect": [
+    "r.finish.some(f => f.on === 'all' && f.is === 'paint')",
+    "r.finish.some(f => f.on === 'top')",
+    "!d.lid",
+    "drawers(d) === 4",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "door-blue",
+   "mode": "new",
+   "text": "A white cupboard 80 wide, 40 deep and 90 high with two doors, the left one blue",
+   "expect": [
+    "r.finish.some(f => f.on === 'all')",
+    "r.finish.some(f => /^rows\\/\\d+(\\/cells\\/0)?(\\/left)?$/.test(f.on) && f.is === 'paint')",
+    "r.finish.length === 2",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "fronts-oak",
+   "mode": "new",
+   "text": "A chest of drawers 100 × 45 × 90 cm, white, with four oak drawer fronts",
+   "expect": [
+    "r.finish.some(f => f.on === 'fronts' && f.is === 'wood')",
+    "r.finish.some(f => f.on === 'all' && f.is === 'paint')",
+    "drawers(d) === 4",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "seat-hall",
+   "mode": "new",
+   "text": "Mueble de recibidor de 90 de ancho, 40 de fondo y 180 de alto: cuatro ganchos arriba, un banco a 45 cm para sentarse y debajo dos huecos para zapatos",
+   "expect": [
+    "d.rows.some(x => x.seat)",
+    "(d.fixed || []).some(f => f.what === 'hooks')",
+    "noErrors(r)",
+    "!r.checks.some(c => ['sealed','seat-height'].includes(c.code))"
+   ]
+  },
+  {
+   "id": "half-door",
+   "mode": "new",
+   "text": "Columna estrecha de 45 de ancho, 35 de fondo y 165 de alto: baldas arriba y una puerta en la mitad de abajo",
+   "expect": [
+    "d.rows.reduce((a, x, i) => a + (x.fill === 'door' ? opening(d, i) : 0), 0) > 0.42 * 1.65",
+    "d.rows.reduce((a, x, i) => a + (x.fill === 'door' ? opening(d, i) : 0), 0) < 0.58 * 1.65",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "hidden-table",
+   "mode": "new",
+   "text": "A coffee table 100 × 60 × 45 cm with hidden storage under the top and an open shelf below",
+   "expect": [
+    "!r.checks.some(c => c.code === 'sealed')",
+    "d.lid || !d.rows.some(x => x.fill === 'closed')",
+    "r.unsupported.length < 2",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "narrow-side",
+   "mode": "new",
+   "text": "Un aparador estrecho de 120 de ancho y 75 de alto con dos puertas",
+   "asks": "may",
+   "expect": [
+    "d.size.d <= 0.36",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "desk-right",
+   "mode": "new",
+   "text": "A 120 × 55 × 75 cm desk with three drawers on the right",
+   "expect": [
+    "d.rows.some(x => (x.cells || []).some(c => c.knee))",
+    "d.rows.some(x => (x.cells || []).some(c => c.fill === 'drawer' && c.drawers === 3))",
+    "noErrors(r)",
+    "!r.checks.some(c => c.code === 'knee')"
+   ]
+  },
+  {
+   "id": "desk-both",
+   "mode": "new",
+   "text": "Escritorio de 150 de ancho, 60 de fondo y 75 de alto, con cajones a un lado y una puerta al otro",
+   "expect": [
+    "d.rows.some(x => (x.cells || []).length === 3 && x.cells[1].knee)",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "desk-tray",
+   "mode": "new",
+   "text": "A computer desk 110 × 50 × 75 cm with a keyboard tray and an open shelf column on the left",
+   "expect": [
+    "d.rows.some(x => (x.cells || []).some(c => c.knee))",
+    "d.rows.some(x => (x.cells || []).some(c => c.tray))",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "metal-shelf",
+   "mode": "new",
+   "text": "Estantería de metal y madera de 70 de ancho, 35 de fondo y 150 de alto con cuatro baldas",
+   "expect": [
+    "r.unsupported.some(x => /metal|acero/i.test(x))",
+    "noErrors(r)"
+   ]
+  },
+  {
+   "id": "shoe-tilt",
+   "mode": "new",
+   "text": "Zapatero estrecho de 60 de ancho, 25 de fondo y 120 de alto con tres compartimentos abatibles",
+   "expect": [
+    "r.unsupported.some(x => /abatib|tip|tilt|bascul/i.test(x))",
+    "noErrors(r)"
+   ]
+  }
+ ]
 }

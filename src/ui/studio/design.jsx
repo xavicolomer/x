@@ -32,19 +32,23 @@ function designApply(it, room, design, finish = []) {
    hinges and what's on the fronts (a real part by its maker and ref, from the hardware library), the holes and what it costs to make when its
    boards have prices. */
 function designFacts(p, s, finish = '') {
-  const c = designCtx(s), rows = solveRows(s, c.t).rows, drawers = s.rows.some(r => r.fill === 'drawer'), doorRow = rows.find(r => r.fill === 'door');
+  const c = designCtx(s), lay = solveRows(s, c.t), rows = lay.rows, cells = layCells(lay), drawers = cells.some(r => r.fill === 'drawer'), doorRow = cells.find(r => r.fill === 'door');
   // every door row hangs on the design's hinges (a flap along its bottom edge); a flap's stays and a folding door's centre hinges too
   const fh = rows.some(r => r.opens === 'down') && hwFlap(), fo = rows.some(r => r.opens === 'fold') && hwFold();
   const main = boardOf('main', s.board.main), back = boardOf('back', s.board.back);
   const kit = cabinetKit(p), cost = kit.cost.reduce((t, x) => t + x.amount, 0);
   const ref = (part, r) => (part ? ` · ${part.maker} ${r || part.ref}` : '');
-  const run = drawers && hwRunner(s, c.t, c.tb), hg = doorRow && hwHinge(s), led = s.rows.some(r => r.led) ? hwLed(s, c.t) : null;
+  const run = drawers && hwRunner(s, c.t, c.tb), hg = doorRow && hwHinge(s), led = s.base.type !== 'wall' && s.rows.some(r => r.led) ? hwLed(s, c.t) : null;
+  const seat = rows.find((r, i) => s.rows[i].seat);
+  const rail = cells.filter(r => r.rail), RL = rail.length ? hwRail(rail[0].x1 - rail[0].x0) : null, out = fixedSpots(s, lay, c.t).filter(f => f.at.length), stick = s.base.type === 'wall' && (s.under || s.rows.some(r => r.led)) ? hwStick(s.size.w - (s.under ? 0 : 2 * c.t) - 0.02) : null;
   // what's on the fronts: sized for the drawers' fronts, else up a door (across a flap)
   const lf = doorRow && doorLeaves(s, doorRow, c.t)[0];
   const pull = (drawers || doorRow || s.lid) && hwPull(s.pull, drawers || s.pull !== 'handle' ? s.size.w - 2 * c.t - 0.004 : doorRow ? (lf.opens === 'down' ? lf.w : lf.h) : s.size.w);
   // a lid: its piano hinge and its stays, by their maker and ref
   const lidHw = s.lid && hwLid();
   const fill = (r) => {
+    if (r.fill === 'cells') return `${r.cells.filter(x => !x.k).map(x => (x.of ? `${x.of} drawers` : fill({ ...x, cells: null }))).join(' | ')},`;       // its columns, from the left
+    if (r.rail) return r.fill === 'door' ? `${doorLeaves(s, r, c.t).length > 1 ? 'doors' : 'door'} over a hanging rail` : 'hanging rail';
     if (r.fill !== 'door') return r.fill === 'drawer' ? 'drawer' : r.fill === 'closed' ? 'closed' : 'open';
     const n = doorLeaves(s, r, c.t).length;
     return r.opens === 'down' ? 'flap' : r.opens === 'fold' ? (n > 2 ? 'folding doors' : 'folding door') : n > 1 ? 'doors' : 'door';
@@ -57,6 +61,10 @@ function designFacts(p, s, finish = '') {
     ['Size', uDims(s.size.w, s.size.d, s.size.h)],
     !isShelfBox(s) && ['From the top', rows.map(r => `${fill(r)}${r.led ? ', lit' : ''} ${uLen(r.h, 'in')}`).join(', ')],
     ['Base', base()],
+    seat && ['Seat', `${uLen(seat.y0, 'in')} above the floor`],
+    RL && ['Hanging rail', `${uLen(RL.len, 'cut')}${rail.length > 1 ? ` × ${rail.length}` : ''} · ${RL.part.maker} ${RL.part.ref}, ${RL.part.loadPerM} kg a metre`],
+    ...out.map(f => [f.o.what === 'hooks' ? (f.at.length > 1 ? 'Coat hooks' : 'Coat hook') : 'Towel rail', `${f.at.length > 1 ? `${f.at.length} ` : ''}on the ${f.o.on === 'front' ? 'front' : `${f.o.on} side`}, ${uLen(f.y + (s.base.type === 'wall' ? s.base.h : 0), 'in')} above the floor · ${f.part.maker} ${f.part.ref}`]),
+    stick && ['Light', `${[s.rows.some(r => r.led) && 'inside', s.under && 'underneath'].filter(Boolean).join(' and ')}, no cable, charged by USB · ${stick.part.maker} ${stick.ref}`],
     ['Boards', [main && main.name, !isShelfBox(s) && back && back.name].filter(Boolean).join(' and ')],
     finish && ['Finish', finish],
     drawers && ['Runners', `${RUNNERS[s.runners].chip}, ${uLen(run.len, 'in')}${ref(run.part, run.ref)}`],

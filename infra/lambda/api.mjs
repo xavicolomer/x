@@ -72,6 +72,8 @@ const MAX_DESIGN = 8 * 1024;
    carried over; bought credits (none yet: payments come later) never run out by date, and are spent after the free ones. Credits
    only buy Kobo's own AI: never cash, never passed on. A failed answer gives its credit back. Admins have no wallet and no limit. */
 export const FREE_MONTH = 50, ASK_ROUNDS = 4;
+// a piece drawn again with columns once its first answer said it couldn't (src/design.js, columnsSaid): one round more, twice at most
+export const DESIGN_ROUNDS = ASK_ROUNDS + 2;
 const ASK_MINUTES = 30, LEDGER_DAYS = 400, ASK_ID = /^[0-9a-f]{16}$/;
 /* Pictures with a Send (a piece they like, a sketch with sizes, the space): the app shrinks each to 1024 px and re-encodes it as a
    JPEG, which also drops its location; they go to the model inline, once, and are never stored or logged. MAX_PICTURE: characters
@@ -287,7 +289,7 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
      { out } with the answer to send when there's none to take. */
   const takeCredit = async (u, b, h, what) => {
     if (u.admin) return { ask: null, from: null };
-    if (typeof b.ask === 'string' && ASK_ID.test(b.ask) && await fixRound(u.sub, b.ask, h)) return { ask: b.ask, from: null };
+    if (typeof b.ask === 'string' && ASK_ID.test(b.ask) && await fixRound(u.sub, b.ask, h, what === 'design' ? DESIGN_ROUNDS : ASK_ROUNDS)) return { ask: b.ask, from: null };
     if (!(await countDesign(u.sub))) return { out: fail(429, `That’s today’s ${DESIGN_DAY}; try again tomorrow`) };
     const ask = randomBytes(8).toString('hex'), paid = await spendCredit(u.sub, ask, h, what);
     if (paid.refused) return { out: json(402, { error: `You’ve used this month’s ${FREE_MONTH} free credits; more come on ${dayWords(renewsOn())}`, credits: credits(paid.wallet) }) };
@@ -295,9 +297,9 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
     return { ask, from: paid.from };
   };
   // a fix round of a Send that already took its credit: the same words, within ASK_MINUTES, at most ASK_ROUNDS answers in all
-  const fixRound = async (sub, id, h) => {
+  const fixRound = async (sub, id, h, most = ASK_ROUNDS) => {
     const it = await get(askKey(sub, id));
-    if (!live(it) || it.h !== h || !(it.rounds < ASK_ROUNDS)) return false;
+    if (!live(it) || it.h !== h || !(it.rounds < most)) return false;
     try {
       await put({ ...it, rounds: it.rounds + 1 }, { ConditionExpression: '#n = :n', ExpressionAttributeNames: { '#n': 'rounds' }, ExpressionAttributeValues: { ':n': it.rounds } });
       return true;
@@ -982,7 +984,7 @@ export function makeHandler({ db, presign, table, now = () => Date.now(), builti
           const t0 = Date.now();
           let out;
           try { out = await llm(designPrompt({ text, spec, boards, errors, images, answers, fit: readFit(b.fit), mode: b.mode === 'new' ? 'new' : 'change',
-            space: readSpace(b.space), brief: typeof b.brief === 'string' ? b.brief.trim() : '' })); } catch (e) {
+            space: readSpace(b.space), brief: typeof b.brief === 'string' ? b.brief.trim() : '', columns: b.columns === true })); } catch (e) {
             await giveBack();
             await keepChat(u, { what: 'design', ms: Date.now() - t0, body: b, error: e && e.timeout ? 'timeout' : 'failed' });
             if (e && e.timeout) return fail(504, 'That took too long; try again');

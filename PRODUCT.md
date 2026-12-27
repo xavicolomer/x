@@ -109,7 +109,9 @@ Live since 2026-12-08 (2140c8e, built as 4b21d0e; the owner: "it should be the s
 - Every piece of furniture in the Catalogue opens in 3D from its picture and its name; the cards' How it's made button goes. In the studio, a piece's panel has "See it in 3D".
 - One structure for every piece: Kobo's own, IKEA's and a vendor's are described the same way (a base, then rows from the top of drawers, shelves, doors or a fixed front) and built by the same engine. With one, the 3D view opens its drawers and doors one by one or all at once, and the room draws it from the same structure. With none, it's shown in 3D only, as the room draws it (its shop's 3D model, else Kobo's drawing of its kind). A bought piece's view has no steps, parts, cut plan, Shopping or Load: Kobo doesn't know where a shop drills its pieces, and never tested what they carry.
 - "How it opens", the structure editor: in For shops a vendor sets it for each of their own pieces of furniture; for IKEA, an admin sets it from the product's 3D view ("Set how it opens"), kept apart from the bundled catalogue so refreshing IKEA's list doesn't lose it. Nothing is guessed from a name or a size: until someone sets it, a piece is 3D only. Offline there are none.
-- Container and content: a row can be split into two to four columns side by side (a chest with two drawers a row, drawers over doors, a wardrobe's two bays), and an open or door row or column can have a hanging rail, with a line saying what hangs there (long coats and dresses, or shirts and jackets). For now only for pieces you buy: Kobo can't give the cut list, screws or holes for columns or a rail on its own cabinets yet, and Describe it doesn't offer them.
+- Container and content: a row can be split into two to four columns side by side (a chest with two drawers a row, drawers over doors, a wardrobe's two bays), and an open or door row or column can have a hanging rail, with a line saying what hangs there (long coats and dresses, or shirts and jackets). Kobo's own cabinets have both since 27 December 2026, with their boards, screws, dowels and holes, and so does Describe it.
+- Hall stands, desks and more from words (27 December 2026): coat hooks, a towel rail, a bench seat that holds an adult, knee room and a keyboard tray at a desk, a rechargeable light under a piece on the wall, and a colour or a wood of its own for the top, a drawer or a door. What Kobo can't make it says, with the nearest product in the catalogue.
+- How the hardware works: the Catalogue's Hardware page explains hinges, runners, wheels, legs, shelf supports, rails and joints, each with a drawing that moves, what's drilled for it, what to check when buying, and its maker's numbers.
 
 Live since 2026-12-09 (c83b9a3, built as ae6b657; the owner: "Yes, all of it"):
 
@@ -183,7 +185,7 @@ Deployed on the night of 2026-12-26 (the owner, on pieces that hang on the wall:
 Not built on 2026-11-29, and never to be described as working:
 
 - The building scale.
-- Crafters' own designs drawn from scratch (only Kobo's basic bedside table, chest of drawers and bookcase can be taken apart; Describe it changes those, and adds no columns, drawers side by side or curves; its doors and lights wait, like the rest of it, for its key).
+- Crafters' own designs drawn from scratch (only Kobo's basic bedside table, chest of drawers and bookcase can be taken apart; Describe it changes those, and adds no curves, metal frames or shelves that lean).
 - Lamps as pieces (wall lights, bedside lamps on a foot): the room has generic lamps, but none that How it's made takes apart.
 - Selling inside Kobo: checkout, orders, shipping.
 - Makers earning from affiliate links (the programmes are Kobo's own).

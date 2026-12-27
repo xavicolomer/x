@@ -36,12 +36,13 @@ test('a hung design keeps its height above the floor, inside Kobo’s limits; a 
   assert.equal(G('hangsAt')(piece(down)), 0);
 });
 
-test('checks: no lid or light on the wall, a top row a screwdriver reaches, room for the batten, and what the wall holds', () => {
+test('checks: no lid on the wall, a light with no cable that fits, a top row a screwdriver reaches, room for the batten, and what the wall holds', () => {
   assert.deepEqual(codes(shelf()), []);
   assert.deepEqual(codes(shelf(0.8, 0.25, 0.05)), ['shelf-low']);
   const two = (top, more = {}) => design({ w: 0.8, d: 0.3, h: 0.6 }, [{ h: '1fr', fill: top, ...more }, { h: '1fr', fill: 'open' }], 1.2);
   assert.ok(codes(two('closed')).includes('wall-reach'));
-  assert.ok(codes(two('open', { led: true })).includes('wall-led'));
+  assert.deepEqual(codes(two('open', { led: true })), [], 'lit by a light with no cable');
+  assert.ok(codes(design({ w: 0.26, d: 0.3, h: 0.6 }, [{ h: '1fr', fill: 'open', led: true }], 1.2)).includes('wall-led'), 'the shortest is 24 cm');
   assert.deepEqual(codes(two('open')), []);
   // a shelf of books pulls more than hollow brick holds: said, and never stopped
   assert.ok(codes(shelf(), 'warn').includes('wall-load'));
@@ -197,6 +198,13 @@ test('a floating shelf nobody said was low isn’t hung low; one said to be, or 
   for (const t of ['somewhere on the wall for books, a metre long and 20 deep', 'una balda de 90 x 20']) assert.ok(tooLow(low, t), t);
   for (const t of ['a floating shelf 25 cm above the floor', 'a shelf at 250 mm', 'a low floating shelf', 'una balda junto a la cama']) assert.ok(!tooLow(low, t), t);
   assert.ok(!tooLow({ ...low, base: { type: 'wall', h: 1.4 } }, 'a shelf')); assert.ok(!tooLow({ ...low, rows: [{ h: '1fr', fill: 'drawer' }] }, 'a hanging drawer'));
+});
+
+test('a bedside table on the wall hangs at a bedside table’s height unless they say how high', () => {
+  const s = { ...plain(shelf()), base: { type: 'wall', h: 1.4 }, size: { w: 0.4, d: 0.3, h: 0.2 }, rows: [{ h: '1fr', fill: 'drawer' }] }, high = G('bedsideHigh');
+  for (const t of ['una mesita colgada de la pared, 40 x 30 x 20', 'a floating nightstand', 'a wall-hung bedside table']) assert.equal(high(s, t), 0.3, t);
+  for (const t of ['a bedside table 140 cm up', 'a cupboard on the wall', 'a small cupboard over the bedside table']) assert.equal(high(s, t), null, t);
+  assert.equal(high({ ...s, base: { type: 'wall', h: 0.35 } }, 'a floating nightstand'), null);
 });
 
 test('taking off the runners or hinges of a piece that has none is no change missed; of one that has some, it is', () => {

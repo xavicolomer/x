@@ -147,7 +147,12 @@ test('the library: every part from its maker’s page, its numbers in metres and
   const pos = (v, hi) => v === null || v === undefined || (typeof v === 'number' && v > 0 && v <= hi);
   for (const p of lib.parts) {
     const who = `${p.id}`;
-    assert.match(p.id, /^[a-z]+-[\w.-]+$/, who); assert.ok(['runner', 'leg', 'castor', 'handle', 'knob', 'hinge', 'latch', 'stay', 'piano', 'led', 'lock', 'screw', 'plug'].includes(p.kind), who);
+    assert.match(p.id, /^[a-z]+-[\w.-]+$/, who); assert.ok(['runner', 'leg', 'castor', 'handle', 'knob', 'hinge', 'latch', 'stay', 'piano', 'led', 'lock', 'screw', 'plug', 'pin', 'dowel', 'rail', 'hook', 'towel', 'stick', 'tray'].includes(p.kind), who);
+    const longer = (a) => a.length && a.every((v, i) => pos(v, 3) && v && (!i || v > a[i - 1]));
+    if (p.kind === 'rail') assert.ok(longer(p.lengths) && p.refs.length === p.lengths.length && p.section.every(v => pos(v, 0.06)) && p.end.plate > 0 && p.end.holeStep < p.end.h && p.loadPerM > 0, who);
+    if (p.kind === 'hook') assert.ok(p.size.length === 3 && p.holeStep < p.plate[0] && p.load > 0, who);
+    if (p.kind === 'towel') assert.ok(pos(p.len, 1) && p.proj > 0 && p.flange > 0 && [1, 2].includes(p.mounts) && pos(p.load, 50), who);
+    if (p.kind === 'stick') assert.ok(longer(p.lengths) && p.refs.length === p.lengths.length && p.lm.length === p.lengths.length && p.h > 0, who);
     // a screw may be any maker's (the size a fitting's maker gives): then it has no numbers but its size
     if (p.kind !== 'screw') { assert.ok(p.maker && p.ref && p.name, who); assert.match(p.url, /^https:\/\//, who); }
     assert.match(p.checked, /^\d{4}-\d{2}-\d{2}$/, who);
@@ -175,6 +180,8 @@ test('the library: every part from its maker’s page, its numbers in metres and
       assert.deepEqual(Object.keys(p.loads), ['concrete', 'brick', 'hollow', 'plasterboard', 'aerated'], who);
       assert.ok(Object.values(p.loads).every(v => v && pos(v, 200)), `${who}: loads`);
     }
+    if (p.kind === 'pin') for (const k of ['dia', 'deep', 'down', 'gap']) assert.ok(p[k] && pos(p[k], 0.02), `${who}: ${k}`);
+    if (p.kind === 'dowel') for (const k of ['dia', 'len']) assert.ok(p[k] && pos(p[k], 0.1), `${who}: ${k}`);
     if (p.kind === 'lock') assert.ok(p.for.every(k => Object.hasOwn(RUNNERS, k) && RUNNERS[k].under) && p.screws.every(v => pos(v, 0.2)) && pos(p.back, 0.05), who);
     if (p.screws && p.kind === 'hinge') assert.ok(p.screws.length === 2 && p.screws.every(v => pos(v, 0.1)), `${who}: screws`);
     if (p.plateHoles !== undefined) assert.ok([].concat(p.plateHoles).every(v => pos(v, 0.1)), `${who}: plate holes`);

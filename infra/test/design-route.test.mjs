@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeHandler, DESIGN_DAY, FREE_MONTH, ASK_ROUNDS } from '../lambda/api.mjs';
+import { makeHandler, DESIGN_DAY, FREE_MONTH, DESIGN_ROUNDS } from '../lambda/api.mjs';
 import { designPrompt, readDesign, readSpace, chatLlm, sized } from '../lambda/design.mjs';
 import { FakeDb } from '../dev/fake-db.mjs';
 
@@ -120,18 +120,25 @@ test('design: off, too slow and failing each say so', async () => {
   for (const msg of [r.body.error, d.body.error]) assert.doesNotMatch(msg, /deepseek/i);      // never named to people
 });
 
+test('design: the model is told about columns only when the app asks for it; every other request goes word for word as it did', async () => {
+  const h = setup(), of = async (more) => { await ask(h, { ...night, ...more }); return h.sent.at(-1); };
+  const plain = await of({}), odd = await of({ columns: 'yes' }), cols = await of({ columns: true });
+  assert.deepEqual(odd, plain); assert.doesNotMatch(plain[0].content, /\nCOLUMNS\n/);
+  assert.match(cols[0].content, /\nCOLUMNS\n/); assert.equal(cols[0].content.replace(/\n\nCOLUMNS\n[\s\S]*?can't be made\./, ''), plain[0].content);
+});
+
 test('wallet: a Send takes one credit and its fix rounds are free; other words or a spent ask take another', async () => {
   const h = setup();
   const first = await ask(h, night);
   assert.equal(first.status, 200);
   assert.match(first.body.ask, /^[0-9a-f]{16}$/);
   assert.deepEqual(first.body.credits, { free: FREE_MONTH - 1, bought: 0, allowance: FREE_MONTH, renews: '2027-01-01' });
-  for (let i = 1; i < ASK_ROUNDS; i++) {
+  for (let i = 1; i < DESIGN_ROUNDS; i++) {
     const fix = await ask(h, { ...night, ask: first.body.ask, errors: ['drawers too short'] });
     assert.equal(fix.body.ask, first.body.ask);
     assert.equal(fix.body.credits.free, FREE_MONTH - 1, `fix round ${i} is free`);
   }
-  const spent = await ask(h, { ...night, ask: first.body.ask, errors: ['still'] });           // a fourth answer is a new Send
+  const spent = await ask(h, { ...night, ask: first.body.ask, errors: ['still'] });           // one answer more is a new Send
   assert.notEqual(spent.body.ask, first.body.ask);
   assert.equal(spent.body.credits.free, FREE_MONTH - 2);
   const other = await ask(h, { ...night, text: 'make it taller', ask: spent.body.ask });       // the ask id only covers its own words
@@ -346,6 +353,10 @@ test('chatLlm: posts an OpenAI-style request with thinking off, and a slow answe
   } finally { globalThis.fetch = real; }
 });
 
+test('a seat, a narrow piece and the bottom half: their rules go only with words that call for them', () => {
+  const say = (text) => designPrompt({ text, spec: {}, mode: 'new' })[0].content, has = (text) => ['A SEAT IN A TALLER', '"NARROW"', '"THE BOTTOM HALF"'].map(x => say(text).includes(x));
+  assert.deepEqual([has('una cómoda'), has('a hall stand with a bench'), has('un aparador estrecho'), has('una puerta en la mitad de abajo')], [[false, false, false], [true, false, false], [false, true, false], [false, false, true]]);
+});
 test('a colour: its rules go only with words that name one, and it comes back cleaned, apart from the patch', () => {
   const system = (text, o = {}) => designPrompt({ text, spec: {}, mode: 'new', ...o })[0].content;
   for (const t of ['a white chest', 'un mueble azul', 'an oak bookcase', 'un armari blau']) assert.match(system(t), /"finish"/, t);
@@ -355,5 +366,8 @@ test('a colour: its rules go only with words that name one, and it comes back cl
   const read = (finish) => readDesign(JSON.stringify({ patch: [], finish })).finish;
   assert.deepEqual(read([{ on: 'all', is: 'paint', colour: '#FFFFFF', name: 'white' }, { on: 'fronts', is: 'wood', colour: '#c09060', name: 'oak' }]), [{ on: 'all', is: 'paint', hex: '#ffffff', name: 'white' }, { on: 'fronts', is: 'wood', hex: '#c09060', name: 'oak' }]);
   assert.deepEqual(read([{ on: 'all', is: 'paint', colour: '#ffffff' }, { on: 'all', is: 'wood', colour: '#c09060' }]), [{ on: 'all', is: 'paint', hex: '#ffffff' }], 'one finish on all of it');
-  for (const bad of [undefined, 'white', [{ on: 'top', is: 'wood', colour: '#c09060' }], [{ on: 'all', is: 'paint', colour: 'brownish' }], [{ on: 'all', is: 'gold leaf' }], [null]]) assert.equal(read(bad), undefined);
+  assert.deepEqual(read([{ on: 'all', is: 'paint', colour: '#ffffff' }, { on: 'top', is: 'none' }, { on: 'rows/1/cells/0/left', is: 'paint', colour: '#0000ff' }]).map(f => f.on), ['all', 'top', 'rows/1/cells/0/left']);
+  assert.deepEqual(read([{ on: 'top', is: 'wood', name: 'madera' }, { on: 'fronts', is: 'wood', name: 'roble' }]), [{ on: 'top', is: 'none' }, { on: 'fronts', is: 'wood', name: 'roble' }], 'a wood with no colour');
+  const at = (file) => readFileSync(new URL(file, import.meta.url), 'utf8').match(/const FINISH_ON = (.*);/)[1]; assert.equal(at('../../src/design.js'), at('../lambda/design.mjs'));
+  for (const bad of [undefined, 'white', [{ on: 'legs', is: 'wood', colour: '#c09060' }], [{ on: 'rows/x', is: 'wood', colour: '#c09060' }], [{ on: ['top'], is: 'wood', colour: '#c09060' }], [{ on: 'all', is: 'paint', colour: 'brownish' }], [{ on: 'all', is: 'gold leaf' }], [null]]) assert.equal(read(bad), undefined);
 });

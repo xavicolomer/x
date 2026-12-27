@@ -180,7 +180,7 @@ function PageFor({ route: addr }) {
   switch (route.page) {
     case 'rooms': return <HomesPage route={route} />;
     case 'saved': return <SavedPage route={route} />;
-    case 'catalogue': return route.compare ? <ComparePage route={route} /> : <CataloguePage route={route} />;
+    case 'catalogue': return route.compare ? <ComparePage route={route} /> : route.hardware ? <HardwarePage route={route} /> : <CataloguePage route={route} />;
     case 'shop': return <ShopPage route={route} />;
     case 'makers': return <MakersPage route={route} />;
     case 'admin': return <AdminPage route={route} />;

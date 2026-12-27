@@ -63,10 +63,10 @@ const mates = (x, y) => [x.k, y.k].sort().join() in { 'bolt,cam': 1, 'cam,double
 
 /* A piece held as flat-pack furniture is: at every joint between two boards a cam lock near each end, tightened on a steel bolt screwed
    into the other board, and wooden pins between them. The fittings (runners, hinges, wheels, the drawers' fronts) keep the screws Kobo
-   gives them; only the box screws (W) go. Two boards ending on the two sides of a third, at the same place, share a double-ended bolt
+   gives them; only the box's screws and dowels (W, W2) go. Two boards ending on the two sides of a third, at the same place, share a double-ended bolt
    through it. Whatever would run into another hole moves along its joint, 8 mm at a time; left: how many found no room. */
 export function flatPack(t, own = t.hold) {
-  const P = t.parts, fix = own.fix.filter(f => f.k !== 'W'), holes = own.holes.filter(h => h.k !== 'W'), { W, ...kinds } = own.kinds, js = joints(t); let left = 0;
+  const P = t.parts, wood = (x) => x.k === 'W' || x.k === 'W2', fix = own.fix.filter(f => !wood(f)), holes = own.holes.filter(h => !wood(h)), { W, W2, ...kinds } = own.kinds, js = joints(t); let left = 0;
   // two fittings back to back on one board (the runners of two columns): their 16 mm screws would meet inside it, so there each is the
   // longest that leaves WALL between them. Worked out: Kobo's library has no screw that short yet
   const opposite = holes.filter(h => own.kinds[h.k] && own.kinds[h.k].fits && holes.some(q => q !== h && q.p === h.p && q.a === h.a && q.s === -h.s && meet(q, h)));
