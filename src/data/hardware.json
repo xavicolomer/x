@@ -1285,5 +1285,11 @@
   "url": "https://law.resource.org/pub/in/bis/S01/is.1821.1987.pdf",
   "checked": "2026-12-05",
   "M4": {"fine": 0.0043, "medium": 0.0045, "coarse": 0.0048}
+ },
+ "boltHeads": {
+  "about": "How wide the heads of handle and knob screws are, in metres (wide: the widest found): Würth's furniture handle screws, 9.5 mm; Häfele's, 10 mm as Mitre 10 lists them (402301). Emuca doesn't publish its own. A hole through a drawer's box has to let one through.",
+  "url": "https://eshop.wuerth.de/Product-categories/Furniture-handle-screw/14011504180701.cyid/1401.cgid/en/US/EUR",
+  "checked": "2026-12-28",
+  "M4": {"wide": 0.01}
  }
 }

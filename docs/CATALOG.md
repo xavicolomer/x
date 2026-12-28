@@ -136,6 +136,8 @@ Each panel lies on at least `BACK_LAP` (6 mm) of the board's edge, half of an 18
 
 Behind the top row of a piece that hangs, where its rail is, no joint runs down. With no board in the right place the check `sheet-back` says what to add: Describe it then keeps the size, puts the board in and says why it's there (`backSaid`).
 
+A piece stretched by hand (28 December 2026): Kobo's own chest of drawers and bedside table put their drawers in two columns once their back is too big for one sheet (`pieceDesign`), so the board between them holds the joint. Anything else no sheet can give at its size is said in the guide and under the size fields (`kit.cannot`).
+
 These numbers and the pins on both sides of a joint are Kobo's own: no maker's sheet covers them, and nobody has built one yet.
 
 ### Hanging rails
@@ -354,7 +356,7 @@ The owner: "holes will always depend on the screw. there should not be ANY numbe
 - **Fabory's table** (`woodScrewHoles`, [Basic mechanics](https://www.fabory.com/group/basic_mechanics), last updated July 2026): for each wood screw's d, the pilot in softwood and hardwood and the **clearance hole**.
 - **Through the first part** (kind `clear`, `clearHole`): Fabory's clearance hole for the screw's d (4.5 mm for a 4, 4 mm for a 3.5), so the thread doesn't grip that part and the screw pulls the two tight; countersunk to the head's diameter (8 mm, 7 mm), drawn as a ring. Until 6 December these were 3 mm pilots, which a 4 mm thread grips.
 - **Into the next part** (kind `joint`, `jointPilot`) and **the fittings' screws** (kind `fit`, `fitPilot`): the bit is `pilotBit` (the owner's rule to write, TODO(owner); until then the maker's pilot, else Fabory's softwood column for pine and OSB and its hardwood column for the rest), as deep as the screw goes in.
-- **A knob's or a handle's screw** (kind `pull`): ISO 273's medium clearance for the part's `screw` (M4: 4.5 mm; `boltHoles`, read in [IS 1821:1987](https://law.resource.org/pub/in/bis/S01/is.1821.1987.pdf), identical to ISO 273).
+- **A knob's or a handle's screw** (kind `pull`): ISO 273's medium clearance for the part's `screw` (M4: 4.5 mm; `boltHoles`, read in [IS 1821:1987](https://law.resource.org/pub/in/bis/S01/is.1821.1987.pdf), identical to ISO 273). On a drawer it goes into the front from its back, with the box's own front flat behind it, so its head and the screwdriver go through a wider hole in the box (kind `reach`, 12 mm: `hwReach`, the widest head found, 10 mm, `boltHeads`, and 2 mm of Kobo's own). The knob can come off again for the finishing. A drawer's handle sits 4 cm below its front's top edge, halfway down on a front under 18 cm (`handleDrop`), clear of the box's own screws. The front's screws go in further from the sides than the box's reach (`from1` in `cabinetKit`), so they miss them in a drawer of any height.
 - **A light's cable** (kind `cable`): the smallest listed bit the plug at the cable's converter end goes through, across its corners: Emuca's MINILED cable (52049; [sheet 52049.PT01](https://d7rh5s3nxmpy4.cloudfront.net/CMP1941/files/52049.PT01.pdf)), male plug 5.1 × 5.5 mm, 7.5 mm across, so the 8 mm bit. The sheet also shows the strip needs that cable and a converter, neither included: Shopping lists the converter but not the cable yet (BACKLOG).
 
 A screw thinner than Fabory's first row (the piano hinge's 2.5 mm; the table starts at 3) takes that row's softwood pilot, 2 mm, in every board: its hardwood one, 2.5 mm, is as wide as the screw. No source gives a pilot for it; Kobo's stand-in, in `pilotBit` (TODO(owner)).

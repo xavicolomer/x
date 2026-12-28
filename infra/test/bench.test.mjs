@@ -157,16 +157,31 @@ test('every piece’s exploded view can be built, and has a hole for everything 
   assert.ok(fixings > 10000, `${fixings} fixings`); assert.deepEqual([...cams].sort(), [34, 35], 'the cam’s middle, from its joint: 34 mm, or 34.5 on a bolt with two ends');
 });
 
-/* What the check finds in Kobo's own drilling, as How it's made gives it today: a knob's screw goes only through the drawer's front, with
-   the box's own front flat behind it, and in a low drawer the front's screws run into the box's (e in cabinetKit, src/kits.js). */
-test('How it’s made drills every Kobo cabinet so it can be put together', { todo: 'the knob’s screw on a drawer, and the screws in a low drawer’s corners' }, () => {
+/* Kobo's own drilling, as How it's made gives it: until 28 December 2026 a knob's screw had the box's own front flat behind it, and in a
+   low drawer the front's screws ran into the box's. */
+test('How it’s made drills every Kobo cabinet so it can be put together', () => {
   const ones = [...get('BASICS').filter(p => get('canTakeApart')(p)), ...all.filter(c => !c.columns && !c.draw).map(c => pieceOf(c.want))], bad = ones.filter(p => { const t = takeApart(p); return fixingFaults(t, t.hold).length; });
   assert.equal(bad.length, 0, `${bad.length} of ${ones.length} pieces`);
 });
 
+/* Drawers of every height and width, on every runner, with knobs and with handles: each screw can be put in, and no two holes meet. On
+   hidden runners the locking devices' screws go 4 mm past their pilots (fitPilot, the owner's rule), which isn't what this looks at. */
+test('a drawer of any height: its knob or handle can be screwed on, and its front’s screws miss the box’s', () => {
+  let n = 0;
+  for (const w of [0.25, 0.3, 0.6, 1.2]) for (const h of [0.09, 0.1, 0.13, 0.17, 0.18, 0.3]) for (const pull of ['knob', 'handle']) for (const runners of ['soft', 'rollers', 'hidden']) for (const two of [false, true]) {
+    if (two && w < 0.6) continue;
+    const rows = [two ? { h, fill: 'cells', cells: [{ w: '1fr', fill: 'drawer' }, { w: '1fr', fill: 'drawer' }] } : { h, fill: 'drawer' }, { h: '1fr', fill: 'open' }], p = pieceOf({ kind: 'dresser', size: { w, d: 0.45, h: 0.7 }, base: { type: 'none' }, rows, pull, runners }), s = get('pieceDesign')(p);
+    if (get('designChecks')(s, get('designCtx')(s)).some(c => c.level === 'error')) continue;
+    const t = takeApart(p, { columns: false }), name = `${w} m wide, ${h} m high, ${pull}, ${runners}${two ? ', two across' : ''}`; n++;
+    assert.deepEqual(said(fixingFaults(t, t.hold)).filter(x => !/drawer bottoms/.test(x)), [], name);
+    assert.equal(t.hold.holes.filter(x => x.k === 'reach').length, (two ? 2 : 1) * (pull === 'knob' ? 1 : 2), name);
+  }
+  assert.ok(n > 100, `${n} drawers`);
+});
+
 /* Columns: the boards between them held at both ends, and everything screwed or pinned to one of them from both sides, in pieces of every
    kind Kobo makes. A screw a later board or the plinth covers was put in before it (the steps' order, cabinetKit). Known and apart from
-   columns: a knob's screw on a drawer, and a wall screw's flat head. */
+   columns: a wall screw's flat head. */
 test('a piece with columns: every screw, dowel and shelf pin in its hole, and none of them meet', () => {
   const F = '1fr', d = (o) => ({ w: F, fill: 'drawer', ...o }), o = (x) => ({ w: F, fill: 'open', ...x }), q = (x) => ({ w: F, fill: 'door', doors: 1, ...x }), c = () => ({ w: F, fill: 'closed' }), row = (h, ...cells) => ({ h, fill: 'cells', cells });
   const P = {
@@ -186,7 +201,7 @@ test('a piece with columns: every screw, dowel and shelf pin in its hole, and no
   for (const [name, [[w, dd, h], base, rows, more]] of Object.entries(P)) {
     const t = takeApart(pieceOf({ kind: 'dresser', size: { w, d: dd, h }, base, rows, pull: 'knob', ...more }), { columns: false });
     assert.deepEqual(partFaults(t), [], name);
-    assert.deepEqual(said(fixingFaults(t, t.hold)).filter(x => !/^M4 screw|^Wall screw|^Wood screw, 4 × 40 mm: (boards between columns|plinth, front and back) cover it/.test(x)), [], name);
+    assert.deepEqual(said(fixingFaults(t, t.hold)).filter(x => !/^Wall screw|^Wood screw, 4 × 40 mm: (boards between columns|plinth, front and back) cover it/.test(x)), [], name);
   }
 });
 

@@ -22,6 +22,10 @@ const hwWoodHole = (d) => HW_WOOD.find(r => r.d >= d - 1e-9) || null;
 /* The hole a machine screw (a knob's or a handle's: 'M4') goes through a front in: ISO 273's medium series, the one for general use
    (HARDWARE.boltHoles); null for a screw it hasn't. */
 const hwBoltHole = (screw) => { const b = typeof HARDWARE !== 'undefined' && HARDWARE && HARDWARE.boltHoles; return (b && b[screw] && hwNum(b[screw].medium)) || null; };
+/* How wide a hole through a drawer's box lets the head of a knob's or a handle's screw through, with the screwdriver behind it: the widest
+   head its makers sell it with (HARDWARE.boltHeads) and REACH_PLAY round it, Kobo's own. */
+const REACH_PLAY = 0.002;
+const hwReach = (screw) => { const b = typeof HARDWARE !== 'undefined' && HARDWARE && HARDWARE.boltHeads; return ((b && b[screw] && hwNum(b[screw].wide)) || 0.01) + REACH_PLAY; };
 /* The lengths runners come in when the library has none of a kind: every 5 cm from 20 to 60, as before. */
 const RUNNER_STEPS = [0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6];
 
@@ -145,14 +149,16 @@ function hookGeo(p) {
   return new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(low + 0.022, D - 0.004), V(low + 0.004, D * 0.8), V(low + 0.004, D * 0.45), V(0, 0.006), V(H * 0.3, D * 0.4), V(H * 0.55, D * 0.85), V(low + H, D - 0.004)]), 40, 0.004, 8, false);
 }
 /* What's on the drawer fronts, frontW wide: for knobs, the library's knob; for handles, the one with the longest centres whose
-   length leaves 2 cm of front each side. ok is false when no handle fits. */
-function hwPull(pull, frontW) {
+   length leaves 2 cm of front each side. A drawer's front under 10 cm high (openH, its opening) takes a shorter one when there is one,
+   whose holes stop before the ends of the box's screws, PULL_CLEAR in all: no height is clear of them. ok is false when no handle fits. */
+const PULL_CLEAR = 0.118;
+function hwPull(pull, frontW, openH = 1) {
   if (pull === 'knob') { const k = hwParts('knob')[0] || null; return { part: k, ok: true, dia: (k && hwNum(k.dia)) || 0.028, proj: (k && hwNum(k.proj)) || 0.024 }; }
   if (pull !== 'handle') return { part: null, ok: true };
   const all = hwParts('handle').filter(p => hwNum(p.centres) !== null), len = (p) => hwNum(p.len) ?? p.centres + 0.02;
   const fit = all.filter(p => len(p) + 0.04 <= frontW + 1e-9).sort((a, b) => b.centres - a.centres);
   if (!all.length) { const c = Math.min(0.128, Math.max(0.064, frontW - 0.06)); return { part: null, ok: frontW >= 0.1, centres: c, len: c + 0.02, proj: 0.03 }; }
-  const p = fit[0] || all.reduce((a, b) => (b.centres < a.centres ? b : a));
+  const p = (openH < 0.1 - 1e-9 && fit.find(q => q.centres + PULL_CLEAR <= frontW + 1e-9)) || fit[0] || all.reduce((a, b) => (b.centres < a.centres ? b : a));
   return { part: p, ok: fit.length > 0, centres: p.centres, len: len(p), proj: hwNum(p.proj) ?? 0.03 };
 }
 
@@ -426,8 +432,12 @@ function designFit(s, ctx) {
 }
 
 /* ---------- The parts in 3D (How it's made's pieces, and the room: buildCabinet) ---------- */
-/* A handle sits this far below the top edge of its front, centred across it. */
+/* A handle sits this far below the top edge of a flap, centred across it. */
 const HANDLE_DROP = 0.03;
+/* How far below the top edge of a drawer's front h high its handle sits: 4 cm, so the holes its screws are reached through have wood over
+   them in the drawer's box (cabinetKit), whose top is 2.5 cm lower than the front's; halfway down on a front under 18 cm, where at 4 cm
+   those holes would run into the box's own screws. */
+const handleDrop = (h) => (h < 0.18 - 1e-9 ? h / 2 : 0.04);
 /* A bar handle at a front's face (z = 0, out along +z): two posts its centres apart and the bar across them, as one bent rod. */
 function handleGeo(centres, proj) {
   const r = 0.005, P = (x, z) => new THREE.Vector3(x, 0, z), path = new THREE.CurvePath(), out = Math.max(proj - r, 0.01);

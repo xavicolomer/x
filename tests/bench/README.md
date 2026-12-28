@@ -107,10 +107,11 @@ Left out: the legs' screws (no leg is picked, so its plate isn't known), the pus
 
 ## Found so far
 
-In Kobo's own drilling, as How it's made gives it today. Not fixed. `npm test` lists it as a to-do (infra/test/bench.test.mjs).
+In Kobo's own drilling, as How it's made gives it. `npm test` holds the first two (infra/test/bench.test.mjs).
 
-- **A drawer's knob or handle.** Its hole goes only through the front, and the box's own front lies flat behind it. The steps fix the front first and then say to fit the knobs, when nobody can get to the hole. Kobo's Chest of drawers and Bedside table have it, and so does any piece with drawers and a knob or a handle.
-- **A low drawer.** When its row is under 14 cm high (its box under about 96 mm), the front's screws run into the box's, in all four corners (`e` in `cabinetKit`, src/kits.js).
+- **A drawer's knob or handle.** Fixed 28 December 2026. Its hole went only through the front, with the box's own front flat behind it, so nobody could get to the screw. The box's front now has a hole its head goes through.
+- **A low drawer.** Fixed 28 December 2026. When its row was under 14 cm high, the front's screws ran into the box's, in all four corners. They now go in further from the sides.
+- **Hidden runners' locking devices.** Their 20 mm screws go 4 mm past their pilots, inside the bottom, as `fitPilot` stops short of the far face. Left as it is.
 - **Columns.** Pieces with columns come apart into each other by the app's own moves ("All" in How it's made, for a shop's piece): 27 pairs of boards in 8 pieces. The bench's own copy is mended (`spreadColumns`, kobo.mjs). Kobo doesn't cut these yet, and their screws need work before it does.
 
 In the model's answers (25 December 2026, `deepseek-flash`; the 38 pieces without columns, three times each):

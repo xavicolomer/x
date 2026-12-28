@@ -87,3 +87,19 @@ test('Describe it says why there’s a board they didn’t ask for', () => {
   assert.match(said(slid()), /^The back is cut in 2 pieces, .* meet on the board between the columns, so it can’t do without it\.$/);
   assert.match(said(shelves()), /meet on a shelf right across, so/); assert.match(said(over()), /cut in 3 pieces, .* columns and a shelf right across, so it can’t do without them/);
 });
+
+test('a chest stretched past one sheet: its drawers go in two columns, and what no sheet can give is said', () => {
+  const at = (id, w, h) => G('cabinetKit')({ ...plain(G('BASICS').find(b => b.id === id)), w, h }), backs = (k) => k.partList.filter(x => x.letter[0] === 'D').length;
+  for (const id of ['dresser', 'night']) {
+    for (const [w, h] of [[0.8, 0.8], [1.2, 2], [2, 1.2]]) { const k = at(id, w, h); assert.equal(k.design.rows[0].fill, 'drawer'); assert.equal(backs(k), 1); assert.equal(k.cannot.length, 0); }
+    for (const [w, h] of [[1.3, 1.5], [1.5, 2], [2.4, 2.4]]) {
+      const k = at(id, w, h); assert.deepEqual(plain(k.design.rows[0].cells.map(c => c.fill)), ['drawer', 'drawer']);
+      assert.equal(backs(k), 2, `${id} ${w} × ${h}`); assert.equal(k.cannot.length, 0); assert.deepEqual(codes(k.design), []);
+    }
+  }
+  // wider than a sheet is long: no top comes out of one
+  assert.match(at('dresser', 3, 2).cannot.join(), /bigger than a .* sheet/);
+  // a design of someone's own, stretched, keeps its rows and says what's wrong
+  const own = piece(design(1.2, 0.5, 2, [{ h: '1fr', fill: 'drawer' }, { h: '1fr', fill: 'drawer' }])), k = G('cabinetKit')({ ...own, w: 1.5 });
+  assert.equal(k.cannot.length, 1); assert.match(k.cannot[0], /no board is in the right place/);
+});

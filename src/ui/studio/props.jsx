@@ -228,6 +228,7 @@ function PropsPiece({ it, room }) {
               <LenField label="Depth" value={p.d} onChange={(v) => propsSetSize(it, room, 'd', v)} min={0.01} max={8} ga="pw" />
               <LenField label="Height" value={p.h} onChange={(v) => propsSetSize(it, room, 'h', v)} min={0.01} max={8} ga="pw" />
             </Stack>
+            {((kit && kit.cannot) || []).map(m => <Alert key={m} severity="warning">{`It can’t be made at this size. ${m}`}</Alert>)}
             {hangsAt(p) > 0 && <LenField label="Height above the floor" value={itemUp(it, room)} onChange={(v) => propsSetUp(it, room, v)} min={0.05} max={Math.max(0.05, Math.min(WALL_MOST, room.h - p.h))} ga="pr:up" />}
             <Stack direction="row" role="group" aria-label="Colour" sx={{ flexWrap: 'wrap', gap: 2, alignItems: 'center', pt: 1 }}>
               {PRESETS.map(([n, c]) => (

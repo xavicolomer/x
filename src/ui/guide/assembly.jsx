@@ -1149,6 +1149,7 @@ function AsmSummary({ kit }) {
         </Stack>
       )}
       {facts && <Typography variant="body2" color="text.secondary" sx={{ m: 0 }}>{facts}</Typography>}
+      {(kit.cannot || []).map(m => <Alert key={m} severity="warning">{`It can’t be made at this size. ${m}`}</Alert>)}
       {P && !P.inRoom && !P.owner && P.base && P.base.variants && <AsmVariants kit={kit} />}
       {P && !P.inRoom && (
         <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>

@@ -284,7 +284,8 @@ function cleanDesign(s) {
     pull: lay.pull, ledTone: lay.ledTone || 'warm', holes: lay.holes, ...(lay.lid ? { lid: true } : {}), ...(lay.under ? { under: true } : {}), ...(lay.fixed ? { fixed: lay.fixed } : {}), ...(lay.frame ? { frame: lay.frame } : {}) };
 }
 /* The design of a Kobo cabinet as it stands. With no layout, the one it has always had: a chest of drawers or a bedside table on
-   legs (15% of its height, at most 14 cm) with a drawer about every 25 cm, at most 5; a bookcase on the floor with a shelf about
+   legs (15% of its height, at most 14 cm) with a drawer about every 25 cm, at most 5, in two
+   columns when its back is too big for one sheet, so its two pieces meet on the board between them; a bookcase on the floor with a shelf about
    every 36 cm. */
 function pieceDesign(p) {
   const make = (p && p.make) || {}, { w, d, h } = p;
@@ -292,7 +293,9 @@ function pieceDesign(p) {
   if (!lay) {
     if (p.kind === 'dresser') {
       const legH = Math.min(0.14, h * 0.15), n = Math.max(1, Math.min(5, Math.round((h - legH) / 0.25)));
-      lay = { base: { type: 'legs', h: legH }, rows: Array.from({ length: n }, () => ({ h: '1fr', fill: 'drawer' })), pull: 'knob', drawerLen: null, holes: [] };
+      const c = typeof boardOf === 'function' ? designCtx({ size: { w, d, h }, base: { type: 'legs', h: legH }, rows: [], board: { main: make.main || null, back: make.back || null } }) : null, a = c ? h - c.t - legH : 0;
+      const row = c && (Math.max(w, a) > c.backSheet.len + 1e-9 || Math.min(w, a) > c.backSheet.wid + 1e-9) ? { h: '1fr', fill: 'cells', cells: [{ w: '1fr', fill: 'drawer' }, { w: '1fr', fill: 'drawer' }] } : { h: '1fr', fill: 'drawer' };
+      lay = { base: { type: 'legs', h: legH }, rows: Array.from({ length: n }, () => JSON.parse(JSON.stringify(row))), pull: 'knob', drawerLen: null, holes: [] };
     } else {
       const n = Math.max(1, Math.round(h / 0.36));
       lay = { base: { type: 'none', h: 0 }, rows: Array.from({ length: n }, () => ({ h: '1fr', fill: 'open' })), pull: 'knob', drawerLen: null, holes: [] };

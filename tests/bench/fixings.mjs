@@ -78,7 +78,10 @@ export function flatPack(t, own = t.hold) {
   // a drawer's front lies flat on its box's own front, so a knob's screw goes through both: its head is inside the drawer, not between them
   fix.forEach((f, i) => {
     const g = f.k === 'pull' ? P.findIndex(p => within(p, at(f.c, [f.a, f.c[f.a] - f.s]))) : -1; if (g < 0) return;
-    const b = P[g].b[f.a], long = r1(own.kinds.pull.bits[0][1] + b), c = at(f.c, [f.a, f.c[f.a] - f.s * b]), n = holes.findIndex(h => h.k === 'pull' && h.p === f.on && AX.every(k => k === h.a || Math.abs(h.c[k] - f.c[k]) < 0.1));
+    const b = P[g].b[f.a], long = r1(own.kinds.pull.bits[0][1] + b), c = at(f.c, [f.a, f.c[f.a] - f.s * b]);
+    // Kobo reaches a shorter screw's head through a wide hole in the box: here the screw goes through both, so that hole isn't made
+    for (let q = holes.length - 1; q >= 0; q--) if (holes[q].k === 'reach' && holes[q].p === g) holes.splice(q, 1);
+    const n = holes.findIndex(h => h.k === 'pull' && h.p === f.on && AX.every(k => k === h.a || Math.abs(h.c[k] - f.c[k]) < 0.1));
     kinds.pull2 = { n: 'M4 screw, through the drawer’s box and its front into the knob or handle', bits: [[0, long, 4, 0]], fits: 1, proud: 1 };
     fix[i] = { ...f, k: 'pull2', c, on: g, pull: -(long + 8) }; holes[n] = { ...holes[n], k: 'pull2' }; holes.push({ p: g, c, a: f.a, s: f.s, d: holes[n].d, deep: b, k: 'pull2' });
   });
@@ -175,7 +178,7 @@ export function fixingFaults(t, hold) {
   for (const j of joints(t)) if (!held(j.e, j.f)) say(`Nothing holds ${low(P[j.e].n)} to ${low(P[j.f].n)}`, () => ({ cut: { k: j.r, at: r1((j.u0 + j.u1) / 2), mid: at(P[j.e].c, [j.a, j.at], [j.r, (j.u0 + j.u1) / 2]) } }));
   return [...said.values()];
 }
-const low = (s) => (s ? s[0].toLowerCase() + s.slice(1) : 'a part'), FOR = { cup: 'a hinge', pull: 'the knob or handle', pull2: 'the knob or handle', cable: 'the light’s cable', cam: 'a cam lock', bolt: 'a cam bolt' };
+const low = (s) => (s ? s[0].toLowerCase() + s.slice(1) : 'a part'), FOR = { cup: 'a hinge', pull: 'the knob or handle', pull2: 'the knob or handle', reach: 'the head of a knob’s or handle’s screw', cable: 'the light’s cable', cam: 'a cam lock', bolt: 'a cam bolt' };
 const forWhat = (hold, k) => FOR[k] || (hold.kinds[k] ? low(hold.kinds[k].n.replace(/ \(.*/, '')) : 'a hole of the maker’s own');
 
 /* What a piece is held with, as a list to read: [{ k, n, count, holes }], its holes in words, from the holes themselves. */

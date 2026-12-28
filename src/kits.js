@@ -504,6 +504,8 @@ function cabinetKit(p, choose = null) {
   // the back's pieces (backPanels: one when it comes out of a sheet). In more than one, the shelves and the boards between columns reach
   // the back, which they otherwise stop 1 cm short of, so the pieces meet on them (sdIn: how deep those boards are)
   const backs = noBack ? [] : backPanels(s, lay, t, back ? { len: back.board.len, wid: back.board.wid } : designCtx(s).backSheet) || [{ x0: -w / 2, x1: w / 2, y0: baseH, y1: h - t }];
+  // what no sheet can give at this size (a piece stretched by hand): the guide says so instead of drawing it as if it could be cut
+  const cannot = designChecks(s, designCtx(s)).filter(c => c.code === 'sheet' || c.code === 'sheet-back').map(c => c.msg);
   const joined = backs.length > 1, inBack = joined ? 0 : 0.01, sdIn = sd - inBack, backKey = (x, y) => { const i = backs.findIndex(q => x >= q.x0 && x <= q.x1 && y >= q.y0 && y <= q.y1); return i > 0 ? `back:${i}` : 'back'; };
   // a part's row in the list: one for each letter, name, size and note, so parts of a letter that differ are listed apart
   const row = (letter, name, size, note) => { const key = [letter, name, size, note].join('|'), r = parts.get(key) || { letter, name, size, note, count: 0, key }; r.count++; parts.set(key, r); return key; };
@@ -760,7 +762,7 @@ function cabinetKit(p, choose = null) {
       const oh = r.h, y0 = r.y0, si = sizes.findIndex(x => alike(x, r)), num = sizes.length > 1 ? String(si + 1) : '', id = idOf(r);
       const bh = oh - 0.04, by = y0 + 0.015 + liftOf(r, y0 + 0.015, bh), from = pieces.length, rep = drawerRows.indexOf(r) > drawerRows.findIndex(x => alike(x, r));
       // its column: cx its centre, cw its width (a row not split: the inside, cx 0); its knob or handle for a front that wide
-      const cx = (r.x0 + r.x1) / 2, cw = r.x1 - r.x0, pull = pulls && r.n > 1 ? hwPull(s.pull, cw - 0.004) : rowPull;
+      const cx = (r.x0 + r.x1) / 2, cw = r.x1 - r.x0, pull = pulls ? hwPull(s.pull, cw - 0.004, r.h) : rowPull;
       if (pulls) drawerPulls.push(pull);
       bw = cw - 2 * hr.gap;
       const fl = [-k * 0.3, 0, k * 1.1], fr = [k * 0.3, 0, k * 1.1];
@@ -797,19 +799,28 @@ function cabinetKit(p, choose = null) {
       if (run.under && hr.lock) for (const sx of [-1, 1]) for (const a of hr.lock.screws)
         fit(SCREW_LOCK, cx + sx * (bw / 2 - t - a), by + lift - 0.002, d / 2 - t - hr.lock.back, [0, 1, 0], SR, [sx * k * 0.3, -k * 0.3, k * 0.9], 'For a locking device’s screw', `drawer:${id}:bottom`);
       const E = board('E' + num, 'Drawer fronts', cw - 0.004, oh - 0.004, t, cx, y0 + oh / 2, d / 2 - t / 2, [0, 0, k * 1.6], SF, [], `drawer:${id}:face`);
-      // the front (Z): from inside the drawer through its box's front, near its four corners
-      const e = Math.min(0.03, (bw - 2 * t) / 4, gh / 4), zIn = gz[0] - t / 2;
-      for (const sx of [-1, 1]) for (const sy of [-1, 1]) screw(Z, ZF, `drawer:${id}:front`, cx + sx * (bw / 2 - t - e), gy + sy * (gh / 2 - e), zIn, [0, 0, 1], SF, [0, 0, 0], [0, 0, k * 1.35], `drawer:${id}:face`);
+      // where its knob or handle goes, and the holes its screws are reached through: they go into the front from its back, and the box's
+      // own front lies flat behind it, so the heads and the screwdriver go through that (a low drawer on hidden runners has its box's
+      // front high up: its knob or handle goes where that is)
+      const zIn = gz[0] - t / 2, reach = pulls ? hwReach((pull.part && pull.part.screw) || 'M4') : 0, room = Math.max(0, gh / 2 - reach / 2 - COL_GAP);
+      const py = Math.max(gy - room, Math.min(gy + room, handle ? y0 + oh - handleDrop(oh) : y0 + oh / 2)), ats = !pulls ? [] : handle ? [-1, 1].map(sx => cx + sx * pull.centres / 2) : [cx];
+      for (const x of ats) hole(byKey.get(`drawer:${id}:front`), x, py, zIn, { dia: reach, kind: 'reach', label: `For the head of the ${handle ? 'handle' : 'knob'}’s screw` });
+      // the front (Z): from inside the drawer through its box's front, near its four corners, further in than the box's own screws reach
+      // into its ends and clear of those holes
+      const wide = clearHole(Z).sink, e = Math.min(0.03, gh / 4), half = bw / 2 - t, from1 = Math.max(0.03, SCREW_W.len - t + wide / 2 + 0.002), tries = [];
+      for (let q = from1; q <= half - 0.01; q += 0.005) tries.push(q);
+      const ex = tries.find(q => ats.every(x => [-1, 1].every(sx => [-1, 1].every(sy => Math.hypot(cx + sx * (half - q) - x, gy + sy * (gh / 2 - e) - py) >= (reach + wide) / 2 + COL_GAP)))) ?? Math.min(from1, half / 2);
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) screw(Z, ZF, `drawer:${id}:front`, cx + sx * (half - ex), gy + sy * (gh / 2 - e), zIn, [0, 0, 1], SF, [0, 0, 0], [0, 0, k * 1.35], `drawer:${id}:face`);
       frontScrews = 4;
       if (pulls && !handle) {
         bought('K', pull.part ? `Knobs, ${pull.part.maker} ${pull.part.ref}` : 'Knobs', pull.part ? `${uMm(pull.dia)} across` : 'any',
-          () => new THREE.CylinderGeometry(pull.dia / 2, pull.dia / 2, pull.proj, 16).rotateX(Math.PI / 2), cx, y0 + oh / 2, d / 2 + pull.proj / 2, [0, 0, k * 2], SF);
-        hole(E, cx, y0 + oh / 2, d / 2, { dia: pullHole(pull), kind: 'pull', label: 'For the knob’s screw' });
+          () => new THREE.CylinderGeometry(pull.dia / 2, pull.dia / 2, pull.proj, 16).rotateX(Math.PI / 2), cx, py, d / 2 + pull.proj / 2, [0, 0, k * 2], SF);
+        hole(E, cx, py, d / 2, { dia: pullHole(pull), kind: 'pull', label: 'For the knob’s screw' });
       }
       if (handle) {
         bought('K', pull.part ? `Handles, ${pull.part.maker} ${pull.part.ref}` : 'Handles', `${uMm(pull.centres)} between holes`,
-          () => handleGeo(pull.centres, pull.proj), cx, y0 + oh - HANDLE_DROP, d / 2, [0, 0, k * 2], SF);
-        for (const sx of [-1, 1]) hole(E, cx + sx * pull.centres / 2, y0 + oh - HANDLE_DROP, d / 2, { dia: pullHole(pull), kind: 'pull', label: 'For the handle’s screw' });
+          () => handleGeo(pull.centres, pull.proj), cx, py, d / 2, [0, 0, k * 2], SF);
+        for (const x of ats) hole(E, x, py, d / 2, { dia: pullHole(pull), kind: 'pull', label: 'For the handle’s screw' });
       }
       // the drawer's move, and which of its parts go with it, so the guide can open it: the box, front and knob slide out together
       // (act); the runners' box parts (M) stay, and the guide draws their moving rails with the drawer (rail)
@@ -1146,7 +1157,7 @@ function cabinetKit(p, choose = null) {
   const makeWhat = !each ? 'the drawer' : sizes.length > 1 ? `the ${n} drawers, each the same way from its own parts (numbered by size, 1 at the top)` : `the ${n} drawers, each the same way`;
   // the holes, counted for the drilling step: the screws' clearance holes, the pulls', the lights' cables, the design's own, the maker's
   const allHoles = pieces.filter(pc => pc.key).flatMap(pc => pc.holes), count = (kind) => allHoles.filter(o => o.kind === kind).length;
-  const nClear = count('clear'), nPull = count('pull'), nMine = count('mine'), nDowel = count('dowel'), nPin = count('pin'), nSunk = count('sunk'), FACE = { top: 'the top B', bottom: 'the bottom C', back: 'the back D', left: 'the left side A', right: 'the right side A' };
+  const nClear = count('clear'), nPull = count('pull'), nMine = count('mine'), nDowel = count('dowel'), nPin = count('pin'), nSunk = count('sunk'), reached = allHoles.filter(o => o.kind === 'reach'), FACE = { top: 'the top B', bottom: 'the bottom C', back: 'the back D', left: 'the left side A', right: 'the right side A' };
   // the holes the screws go into (jointPilot), drilled at assembly: into the parts' edges, and the drawers' fronts' backs; how deep
   // (one depth when they share one) and with what bit (pilotBit's)
   const joints1 = allHoles.filter(o => o.kind === 'joint'), edgeJoints = joints1.filter(o => o.edge), faceJoints = joints1.filter(o => !o.edge);
@@ -1168,6 +1179,7 @@ function cabinetKit(p, choose = null) {
   const drillBits = [nClear && `the ${nClear} clearance holes for the screws (${[...new Set(clears.map(o => o.screw))].join(' and ')}), so their thread pulls the next part tight: ${clearSizes.map(o => `${mmd(o.dia)} mm, countersunk to ${mmd(o.sink)} mm`).join(' or ')} as each drawing gives, right through, countersunk on the face the screw goes in from`,
     fitText,
     pullText,
+    reached.length && `${reached.length > 1 ? `the ${reached.length} holes of ${andList([...new Set(reached.map(o => mmd(o.dia)))])} mm` : `the ${andList([...new Set(reached.map(o => mmd(o.dia)))])} mm hole`} in the box’s front${sfx} G, right through, for the head${reached.length > 1 ? 's' : ''} of the ${handle ? 'handles’' : 'knobs’'} screws and the screwdriver`,
     nDowel && `the ${nDowel} holes for the dowels W2, ${mmd(dowel.dia)} mm: ${mm(dowelHoles(dowel, t).face)} mm deep in the shelves’ faces, ${mm(dowelHoles(dowel, t).end)} mm in the ends of the boards that stand on them (the two have to meet: measure both from the front edge)`,
     nPin && `the ${nPin} holes for the shelf pins S3, ${mmd(pinPart.dia)} mm and ${mm(pinPart.deep)} mm deep`,
     nSunk && ((o) => `the ${nSunk} holes for the sliding doors’ pulls K6 in their fronts, ${mmd(o.dia)} mm and ${mmd(o.depth)} mm deep, not right through`)(allHoles.find(o => o.kind === 'sunk')),
@@ -1228,8 +1240,7 @@ function cabinetKit(p, choose = null) {
         : `Screw the runners M into the box, level, ${each ? 'each at its drawer’s height' : 'at the drawer’s height'}, ${railAt}, and onto the drawer${sfx}${drwN ? `, on the holes the drawer sides’ drawings give: ${drwN} screws ${ZK} a runner` : ''}; slide ${each ? 'them' : 'it'} in.` },
       { text: `Fix the fronts E from inside the drawers, a 2 mm gap all round: ${frontScrews} screws ${ZF} (${Z.name}) each, through the corners of the box’s front G.${faceJoints.length ? ` Before each screw, with the front clamped in place, drill on through its hole ${jointHow(faceJoints)} into the front’s back, as the front’s drawing gives.` : ''}${run.push
         ? ` Push ${each ? 'each drawer' : 'the drawer'} in and let go: it should spring out (the runners’ catch sets how far).`
-        : handle ? ' Screw the handles K on from inside, through their holes.'
-        : pulls ? ' Fit the knobs K.' : ''}` },
+        : pulls ? ` Fit the ${handle ? 'handles' : 'knobs'} K from inside the drawers: each screw goes in head and all through the ${andList([...new Set(reached.map(o => mmd(o.dia)))])} mm hole in the box’s front, up against the back of the front E.` : ''}` },
     ] : []),
     ...(doors ? [
       { text: [hingeN && `Press a hinge R into each cup and screw it on${hsc ? `, two screws ${ZK} in the holes beside its cup` : ''}, then screw the hinges’ plates to ${onlyFlaps ? 'the board under it, in line with the cups' : `the side at the same heights${flapLeaves ? ' (a flap’s to the board under it, in line with its cups)' : ''}`}, ${phl
@@ -1376,7 +1387,7 @@ function cabinetKit(p, choose = null) {
     finish: p.color || null, moves,
     // its design and boards' thickness (what a drag in the 3D changes: dragShelf, dragRow), each board as its drawing shows it, the
     // maker's holes as stored, and what's wrong with them
-    design: s, t, partList, partHoles: make.parts || {}, partChecks,
+    design: s, t, cannot, partList, partHoles: make.parts || {}, partChecks,
     // its finish as chosen (null: none chosen, the one step and line it always had), the area a coat covers, its layers as the Parts
     // tab lists them, advice on them, how the guide's Real look draws it (finishLook), and when it goes on (before: flat)
     finishing: { layers: fin, area: farea, rows: fin ? fin.layers.map(l => finishRow(l, farea, mat)) : [], notes: finishNotes(fin, mat), material: mat,

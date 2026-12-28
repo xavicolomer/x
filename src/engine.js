@@ -484,7 +484,7 @@ function buildCabinet(p) {
   // the fronts show is close behind them, and dark, when nothing else tells the fronts apart (no knobs or handles)
   const plain = s.pull === 'none', behind = plain ? 0.004 : t + 0.002, gapM = plain ? dark : inside;
   for (const r of layCells(lay)) {
-    const x = (r.x0 + r.x1) / 2, cw = r.x1 - r.x0, pull = drawerPull ? hwPull(s.pull, cw - 0.004) : null;
+    const x = (r.x0 + r.x1) / 2, cw = r.x1 - r.x0, pull = drawerPull ? hwPull(s.pull, cw - 0.004, r.h) : null;
     // a hanging rail under the board above, across the column, in the middle of the inside's depth (RAIL_DROP, railGeo)
     if (r.rail) put(g, new THREE.Mesh(railGeo(cw), metal), x, r.y1 - RAIL_DROP, (designCtx(s).tb - doorDeep(s, r, t)) / 2);
     // an open column's loose shelves
@@ -512,7 +512,7 @@ function buildCabinet(p) {
     const y = (r.y0 + r.y1) / 2;
     put(g, box(cw - 0.004, r.h - 0.004, t, on('front', `drawer:${cellKey(ids, r)}:face`)), x, y, d / 2 - t / 2);
     put(g, box(cw, r.h, 0.004, gapM, false), x, y, d / 2 - behind);          // what the gaps round a front show
-    if (pull && s.pull === 'handle') put(g, new THREE.Mesh(handleGeo(pull.centres, pull.proj), metal), x, r.y1 - HANDLE_DROP, d / 2);
+    if (pull && s.pull === 'handle') put(g, new THREE.Mesh(handleGeo(pull.centres, pull.proj), metal), x, r.y1 - handleDrop(r.h), d / 2);
     else if (pull) put(g, new THREE.Mesh(new THREE.CylinderGeometry(pull.dia / 2, pull.dia / 2, pull.proj, 16).rotateX(Math.PI / 2), dark), x, y, d / 2 + pull.proj / 2);
   }
   // the sliding doors, one in front of the next as their kit places them, each with its pull sunk into it; and the rails the small kit's
@@ -596,7 +596,8 @@ function buildTubeFrame(p, s) {
   return g;
 }
 function buildDresser(p) {
-  if (p.make && p.make.spec) return buildCabinet(p);
+  // Kobo's own, stretched past one sheet, has its drawers in two columns (pieceDesign)
+  if ((p.make && p.make.spec) || (isCabinet(p) && pieceDesign(p).rows[0].fill === 'cells')) return buildCabinet(p);
   const { w, d, h } = p, g = new THREE.Group(), m = pieceSurface(p, wood), groove = paintM(shade(p.color, 0.45), 0.8);
   const legH = Math.min(0.14, h * 0.15);
   put(g, rbox(w, h - legH, d, 0.02, m), 0, legH + (h - legH) / 2, 0);
