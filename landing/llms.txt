@@ -56,6 +56,23 @@ Kobo compares the tools its guides use and the machines makers use, from what ea
 - [Laser cutters for thin plywood and MDF](https://kobo.design/tools/laser-cutters/): Ten laser cutters, diode and CO2, open and enclosed, for drawer dividers, thin panels and engraving, and what keeps you safe with one. [En español](https://kobo.design/es/herramientas/cortadoras-laser/).
 
 <!-- /compare -->
+<!-- guides: written by tools/guide-pages.mjs -->
+## Hardware guides
+
+How furniture hardware works, with drawings to the makers' measurements, load and cycle figures from makers and test standards, and dated prices from one shop. Kobo hasn't tested the hardware itself.
+
+- [Furniture hinges: types, strength and how many a door needs](https://kobo.design/guides/furniture-hinges/): Cup, butt, piano, folding, double-action and barrel hinges, stays and gas struts: how each works, what it carries and where to drill it. [En español](https://kobo.design/es/guias/bisagras-para-muebles/).
+  - A cabinet door: A 35 mm cup hinge: full overlay when the door covers the cabinet’s side, half when two doors share it, inset when the door sits inside.
+  - How many: Two up to 90 cm and 8 kg, three up to 160 cm and 13 kg, four up to 2 m and 17 kg, five up to 2.4 m and 20 kg (Emuca, doors up to 60 cm wide).
+  - A flap or a lid: The hinge only lets it turn. A stay or a gas strut holds the weight.
+  - Opened all day: Look for level 3 of EN 15570: tested for 80,000 openings.
+- [Drawer runners: basic, soft-close, push to open and heavy-duty](https://kobo.design/guides/drawer-runners/): Roller, ball-bearing, soft-close, push-to-open, hidden and heavy-duty drawer runners: how each works, the room it takes, what it carries and what it costs. [En español](https://kobo.design/es/guias/guias-de-cajon/).
+  - Basic: Rollers: 25 kg, and the drawer doesn’t come all the way out.
+  - Standard: Ball bearings: 35 to 45 kg, full extension, plain, soft-close or push to open. It takes 12.7 mm each side.
+  - Premium: Hidden under the drawer: 30 to 70 kg, adjusted without taking it apart. The box has to be built to the maker’s sheet.
+  - Heavy-duty: Thicker slides, 19 mm each side: 100 kg and more, for tools and workshops.
+
+<!-- /guides -->
 ## Pages
 
 - [Kobo, in English](https://kobo.design/): what Kobo does for clients, makers and shops.

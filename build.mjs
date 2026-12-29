@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkArticle, uncheckedListings, COMPARE_ORDER, photoPath } from './src/compare/format.js';
 import { comparePages } from './tools/compare-pages.mjs';
+import { guidePages } from './tools/guide-pages.mjs';
 
 // fileURLToPath, not URL.pathname: on Windows .pathname gives "/D:/..." and the build writes to "D:\D:\...".
 // KOBO_DIST builds somewhere else than dist/ (a folder under this one), so two builds at once don't write over each other.
@@ -46,6 +47,8 @@ const noPhoto = ARTICLES.flatMap(a => a.products).filter(p => !existsSync(new UR
 if (noPhoto.length) console.warn(`Comparisons: ${noPhoto.length} photo${noPhoto.length === 1 ? '' : 's'} not in landing/img/compare (${noPhoto.map(p => p.id).join(', ')}), built without them: python -I tools/compare_photos.py`);
 // kobo.design's pages of them, EN and ES, written into landing/ (tools/compare-pages.mjs) and deployed with it
 comparePages(ARTICLES);
+// and its hardware guides, whose links and numbers come from the hardware library (tools/guide-pages.mjs)
+guidePages(JSON.parse(read('data/hardware.json')));
 
 // The catalogues that ship with the app (src/data, docs/CATALOG.md); the API serves the same files (BUILTIN_SHOPS in infra/lambda/api.mjs).
 const SHOPS = ['ikea-es', 'servei-estacio', 'kobo-paint', 'bruguer', 'titanlux', 'proa', 'dc-fix', 'venilia'];

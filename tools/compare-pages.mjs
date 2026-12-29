@@ -10,8 +10,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WORDS, LANGS, rowLabel, specText, roleText, ordered, amazonUrl, photoPath, priceText, priceMonth } from '../src/compare/format.js';
 
-const LANDING = fileURLToPath(new URL('../landing/', import.meta.url));
-const SITE = 'https://kobo.design';
+export const LANDING = fileURLToPath(new URL('../landing/', import.meta.url));
+export const SITE = 'https://kobo.design';
 // Kobo's Instagram, in every footer and the Organization's sameAs, as on kobo.design's own two pages.
 const INSTAGRAM = 'https://www.instagram.com/app.kobo.design/';
 
@@ -21,20 +21,22 @@ const L = {
     tagline: 'Your home, measured to the centimetre.', index: 'Tool comparisons', indexTitle: 'Compare before you buy: tools and machines for making furniture',
     indexLede: 'The tools Kobo’s guides use to make furniture, and the machines makers use, compared from what each maker publishes: who each one suits and what to watch for.',
     close: 'Plan the piece before you buy the tools', closeLede: 'Draw your room in Kobo, make a cabinet to fit it, and get its cut plan, its parts and the list of what to buy.',
-    crumbs: 'Breadcrumbs' },
+    crumbs: 'Breadcrumbs', guides: ['/guides/', 'Hardware guides'] },
   es: { dir: 'es/herramientas', home: '/es/', lang: 'es', locale: 'es_ES', other: 'en', homeName: 'Kobo, inicio', open: 'Abrir Kobo', switch: 'English',
     tagline: 'Tu casa, medida al centímetro.', index: 'Comparativas de herramientas', indexTitle: 'Compara antes de comprar: herramientas y máquinas para hacer muebles',
     indexLede: 'Las herramientas que usan las guías de Kobo para hacer muebles, y las máquinas que usan los artesanos, comparadas con lo que publica cada fabricante: para quién es cada una y qué vigilar.',
     close: 'Planea el mueble antes de comprar las herramientas', closeLede: 'Dibuja tu habitación en Kobo, haz un mueble a su medida y llévate su plan de corte, sus piezas y la lista de lo que hay que comprar.',
-    crumbs: 'Ruta' },
+    crumbs: 'Ruta', guides: ['/es/guias/', 'Guías de herrajes'] },
 };
-const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const pathOf = (a, lang) => `/${L[lang].dir}/${a[lang].slug}/`;
 const indexOf = (lang) => `/${L[lang].dir}/`;
-const LOGO = '<svg width="26" height="26" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M6 6H42V12H6ZM6 18H15.51L6 27.51ZM32.49 18H42V27.51ZM6 42V36L24 18 42 36V42Z"/></svg>';
+export const LOGO = '<svg width="26" height="26" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M6 6H42V12H6ZM6 18H15.51L6 27.51ZM32.49 18H42V27.51ZM6 42V36L24 18 42 36V42Z"/></svg>';
 
-function page({ lang, path, other, title, description, ld, body, lastmod }) {
-  const l = L[lang], alt = { [lang]: path, [l.other]: other };
+/* A whole page in the landing's shell, shared with the hardware guides (tools/guide-pages.mjs), which give their own closing words and
+   script: close, [title, line], left out for the comparisons' own; script, a module's address. */
+export function page({ lang, path, other, title, description, ld, body, lastmod, close, script, image }) {
+  const l = L[lang], [shut, shutLede] = close || [L[lang].close, L[lang].closeLede], alt = { [lang]: path, [l.other]: other };
   return `<!doctype html>
 <html lang="${lang}">
 <head>
@@ -53,7 +55,11 @@ function page({ lang, path, other, title, description, ld, body, lastmod }) {
 <meta property="og:locale:alternate" content="${L[l.other].locale}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
-<meta property="og:image" content="${SITE}/img/og.jpg">
+<meta property="og:image" content="${SITE}${image ? image.src : '/img/og.jpg'}">${image ? `
+<meta property="og:image:width" content="${image.w}">
+<meta property="og:image:height" content="${image.h}">
+<meta property="og:image:alt" content="${esc(image.alt)}">
+<meta name="robots" content="max-image-preview:large">` : ''}
 <meta name="twitter:card" content="summary_large_image">
 ${lastmod ? `<meta property="article:modified_time" content="${lastmod}">\n` : ''}<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -81,8 +87,8 @@ ${JSON.stringify(ld, null, 1).replace(/</g, '\\u003c')}
 ${body}
   <section class="close">
     <div class="wrap">
-      <h2 class="h-xl">${esc(l.close)}</h2>
-      <p class="lede narrow">${esc(l.closeLede)}</p>
+      <h2 class="h-xl">${esc(shut)}</h2>
+      <p class="lede narrow">${esc(shutLede)}</p>
       <p><a class="btn primary big" href="https://app.kobo.design/">${esc(l.open)}</a></p>
     </div>
   </section>
@@ -95,18 +101,19 @@ ${body}
     </a>
     <p>${esc(l.tagline)}</p>
     <a href="${indexOf(lang)}">${esc(l.index)}</a>
+    <a href="${l.guides[0]}">${esc(l.guides[1])}</a>
     <a href="${INSTAGRAM}" rel="me">Instagram</a>
     <a href="${other}" hreflang="${l.other}" lang="${l.other}">${l.switch}</a>
     <a href="https://app.kobo.design/">${esc(l.open)}</a>
   </div>
-</footer>
+</footer>${script ? `\n<script type="module" src="${script}"></script>` : ''}
 </body>
 </html>
 `;
 }
-const org = { '@type': 'Organization', '@id': `${SITE}/#org`, name: 'Kobo', url: `${SITE}/`, logo: `${SITE}/favicon.svg`, sameAs: [INSTAGRAM] };
-const crumbsLd = (items) => ({ '@type': 'BreadcrumbList', itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE + path })) });
-const crumbsHtml = (lang, items) => `<nav class="crumbs" aria-label="${L[lang].crumbs}">${items.map(([name, path], i) =>
+export const org = { '@type': 'Organization', '@id': `${SITE}/#org`, name: 'Kobo', url: `${SITE}/`, logo: `${SITE}/favicon.svg`, sameAs: [INSTAGRAM] };
+export const crumbsLd = (items) => ({ '@type': 'BreadcrumbList', itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE + path })) });
+export const crumbsHtml = (lang, items) => `<nav class="crumbs" aria-label="${L[lang].crumbs}">${items.map(([name, path], i) =>
   i < items.length - 1 ? `<a href="${path}">${esc(name)}</a><span aria-hidden="true">/</span>` : `<span aria-current="page">${esc(name)}</span>`).join('')}</nav>`;
 
 // A product's photo, when tools/compare_photos.py has fetched it (the repo never holds them; a page never shows a broken one).
@@ -210,14 +217,24 @@ function indexPage(all, lang) {
   return page({ lang, path, other: indexOf(l.other), title: `${l.indexTitle} | Kobo`, description: l.indexLede, ld, body, lastmod: last });
 }
 
-/* Swap what's between <!-- compare --> and <!-- /compare --> in a file (added before `before` the first time). */
-function between(root, file, block, before) {
+/* Swap what's between <!-- compare --> and <!-- /compare --> in a file (added before `before` the first time). name and by: another
+   script's own markers. */
+export function between(root, file, block, before, name = 'compare', by = 'tools/compare-pages.mjs') {
   const f = join(root, file), s = readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
-  const open = '<!-- compare: written by tools/compare-pages.mjs -->', close = '<!-- /compare -->', wrapped = `${open}\n${block}${close}\n`;
+  const open = `<!-- ${name}: written by ${by} -->`, close = `<!-- /${name} -->`, wrapped = `${open}\n${block}${close}\n`;
   const i = s.indexOf(open), j = s.indexOf(close);
   const out = i >= 0 && j > i ? s.slice(0, i) + wrapped + s.slice(j + close.length + 1) : s.replace(before, wrapped + before);
   if (out !== s) writeFileSync(f, out);
 }
+
+/* The sitemap's entries for a page and its other language. */
+export const siteUrl = (en, es, mod) => LANGS.map(lang => `  <url>
+    <loc>${SITE}${lang === 'en' ? en : es}</loc>
+    <lastmod>${mod}</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="${SITE}${en}"/>
+    <xhtml:link rel="alternate" hreflang="es" href="${SITE}${es}"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE}${en}"/>
+  </url>\n`).join('');
 
 /* root: where the landing is (the tests write a copy elsewhere). */
 export function comparePages(articles, root = LANDING) {
@@ -233,15 +250,8 @@ export function comparePages(articles, root = LANDING) {
   }
   // the sitemap: each page with its other language
   const last = articles.map(x => x.checked).sort().pop();
-  const url = (en, es, mod) => LANGS.map(lang => `  <url>
-    <loc>${SITE}${lang === 'en' ? en : es}</loc>
-    <lastmod>${mod}</lastmod>
-    <xhtml:link rel="alternate" hreflang="en" href="${SITE}${en}"/>
-    <xhtml:link rel="alternate" hreflang="es" href="${SITE}${es}"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE}${en}"/>
-  </url>\n`).join('');
   if (existsSync(join(root, 'sitemap.xml'))) {
-    between(root, 'sitemap.xml', url(indexOf('en'), indexOf('es'), last) + articles.map(a => url(pathOf(a, 'en'), pathOf(a, 'es'), a.checked)).join(''), '</urlset>');
+    between(root, 'sitemap.xml', siteUrl(indexOf('en'), indexOf('es'), last) + articles.map(a => siteUrl(pathOf(a, 'en'), pathOf(a, 'es'), a.checked)).join(''), '</urlset>');
   }
   // llms.txt: the comparisons, in both languages, before its list of pages
   if (existsSync(join(root, 'llms.txt'))) {

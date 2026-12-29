@@ -128,4 +128,48 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/tools/laser-cutters/"/>
   </url>
 <!-- /compare -->
+<!-- guides: written by tools/guide-pages.mjs -->
+  <url>
+    <loc>https://kobo.design/guides/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kobo.design/guides/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/guias/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/guides/"/>
+  </url>
+  <url>
+    <loc>https://kobo.design/es/guias/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kobo.design/guides/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/guias/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/guides/"/>
+  </url>
+  <url>
+    <loc>https://kobo.design/guides/furniture-hinges/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kobo.design/guides/furniture-hinges/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/guias/bisagras-para-muebles/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/guides/furniture-hinges/"/>
+  </url>
+  <url>
+    <loc>https://kobo.design/es/guias/bisagras-para-muebles/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kobo.design/guides/furniture-hinges/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/guias/bisagras-para-muebles/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/guides/furniture-hinges/"/>
+  </url>
+  <url>
+    <loc>https://kobo.design/guides/drawer-runners/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kobo.design/guides/drawer-runners/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/guias/guias-de-cajon/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/guides/drawer-runners/"/>
+  </url>
+  <url>
+    <loc>https://kobo.design/es/guias/guias-de-cajon/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kobo.design/guides/drawer-runners/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://kobo.design/es/guias/guias-de-cajon/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kobo.design/guides/drawer-runners/"/>
+  </url>
+<!-- /guides -->
 </urlset>

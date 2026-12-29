@@ -138,7 +138,8 @@ test('kobo.design’s pages: each language, each with its pair, every product’
     assert.ok(taladro.includes(`Foto: ${first.products[0].photo.credit}`));
     assert.equal((readFileSync(at(`/tools/${ARTICLES[1].en.slug}/`), 'utf8').match(/<img /g) || []).length, 0);
     const sitemap = readFileSync(join(root, 'sitemap.xml'), 'utf8');
-    assert.equal((sitemap.match(/<loc>/g) || []).length, 2 + 2 + arts.length * 2);
+    // the hardware guides' own entries aside (guides.test.mjs)
+    assert.equal((sitemap.replace(/<!-- guides:[\s\S]*<!-- \/guides -->/, '').match(/<loc>/g) || []).length, 2 + 2 + arts.length * 2);
     comparePages(arts, root);            // again: the marked block is replaced, not added twice
     assert.equal(readFileSync(join(root, 'sitemap.xml'), 'utf8'), sitemap);
     assert.equal((readFileSync(join(root, 'llms.txt'), 'utf8').match(/## Tool comparisons/g) || []).length, 1);

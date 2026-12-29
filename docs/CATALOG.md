@@ -424,6 +424,27 @@ RAL Classic is a colour standard most paint shops can mix, and many enamels are 
 - A paint whose link isn't on Amazon (Bruguer's and Titanlux's mixed colours, eleven Dux colours) also gets `standIn`: the nearest RAL colour Amazon sells, when it is within `RAL_STAND_IN` (3). Amazon sells a RAL when a paint's code is that RAL and its link is an Amazon listing; where several lines sell it, the first listed wins (PROA's water-based Proalux before its solvent enamels). The Catalogue's card, the shopping list and the wall's paint show it under the paint's own link: "Not on Amazon. The nearest RAL there: RAL 3003 Ruby red, PROA synthetic enamel, gloss ↗" (`RalStandIn`, ui/pages/catalogue.jsx), and its disclosure when the link earns. On 4 December 2026: 17 of Bruguer's mixed colours, 15 of Titanlux's and one Dux colour. The owner's call (4 December 2026: "Use RAL until we find the equivalent in Amazon"); when a colour's own tin turns up on Amazon, its own link wins and the stand-in goes.
 - Close is CIEDE2000 (ΔE00) between the two screen colours in CIELAB: about 1 is seen only side by side and by a trained eye, 2 to 3 side by side, over 5 it's another colour. `RAL_STAND_IN` is the owner's: strict, 3, so a stand-in is close side by side (4 December 2026, "Keep it strict (3)"; 5 would have given 159 stand-ins, many visibly another colour). `RAL_NEAR` is a default (BACKLOG.md, "Choices with a default in place"). CIEDE2000 is slow, so `ralNearest` weighs only the 12 RAL colours nearest by plain Lab distance; for every built-in colour within `RAL_NEAR` that is the same answer as weighing all 194 (`infra/test/catalog.test.mjs` checks it), in a tenth of the time (about 1,400 paints in tens of milliseconds).
 
+## Hardware guides
+
+Technical articles on kobo.design about how furniture hardware works (the owner, 29 December 2026: "different articles, technical ones,
+avoiding AI slop"), in English and Spanish: hinges (`/guides/furniture-hinges/`) and drawer runners (`/guides/drawer-runners/`). The words
+are `tools/guides/<id>.mjs`, the pages `tools/guide-pages.mjs`, the drawings `landing/guides.js`. "How they're written", below, holds for them too.
+
+- **Every figure has its source in the article's own list**: a maker's page or sheet, a test standard as a lab describes it, or a sum the
+  caption spells out. What wasn't found is said to be missing: EN 15338's cycles for each level are in no free source.
+- **Kobo tested nothing, and each page says so.** The timings of soft-close, push and springs are drawn, not measured, and their captions say that.
+- **The drawings are Kobo's own**, to the makers' published sizes; the insides of a mechanism are simplified. Never trace a maker's drawing.
+- **Links to Amazon come from `hardware.json`** (`hw(id).amazon`), so only from listings a person opened, never a search, never tagged.
+  A part with no listing links to its maker and says so.
+- **Prices** are one shop's (Esteba) on one day, read without VAT and shown with 21 % added. To refresh them, read the same pages again
+  and change `checked`. Amazon's prices are never written down.
+- The sums in `guides.js` that the app has too (hinges for a door) are held equal by infra/test/guides.test.mjs.
+- **For search engines and AI assistants**: a title of 60 characters at most (`seo`, shorter than the heading), a description, the other
+  language's address, `TechArticle` data with its sources, the short answers in `llms.txt`, and a Questions section in plain text
+  (`questions`: each answer says only what the page already shows). No `FAQPage` data: Google stopped showing FAQ results on 7 May 2026.
+- **Pictures**: the drawings are the pictures; never a generated one, which would get the geometry wrong. The one a shared link shows is
+  the guide's own drawing, `landing/img/guides/<slug>.png`, made by `node tools/guide-cards.mjs` (by hand, when a drawing or a name changes).
+
 ## Comparisons
 
 Seven articles that compare the tools Kobo's guides use and the machines makers use, in `src/data/compare/<id>.json`, listed in `COMPARE_ORDER` (`src/compare/format.js`): drill-drivers, saws for boards, sanders, clamps, 3D printers, resin printers and laser cutters. Each compares up to `MAX_PRODUCTS` (10, the owner's number, 10 December 2026: past ten a buyer reads a catalogue, not a comparison); all seven have ten, 70 products in all. They were written on 10 December 2026 from what each maker publishes on its own page, in English and Spanish, and say so: Kobo hasn't tested any of them and gives no prices.
