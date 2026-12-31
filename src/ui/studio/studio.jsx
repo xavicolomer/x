@@ -566,7 +566,7 @@ function StudioActions() {
       )}
       {st.version ? <Button variant="contained" onClick={() => { setBusy(true); restoreVersion(st.version.back, st.version.at).finally(() => setBusy(false)); }} disabled={busy} data-ga="st-restore">{phone ? 'Restore' : 'Restore this version'}</Button>
         : edit && st.share ? null
-          : edit ? <RoundButton label={canPub ? pub : 'Publishing needs Contributor access'} primary disabled={!canPub || busy} onClick={publishIt} tipSide="bottom" ga="st-pub"><ArrowUpIcon size={20} /></RoundButton>
+          : edit ? <RoundButton label={canPub ? pub : S.cloud && !S.uid ? 'Sign in to publish' : 'Publishing needs Contributor access'} primary disabled={!canPub || busy} onClick={publishIt} tipSide="bottom" ga="st-pub"><ArrowUpIcon size={20} /></RoundButton>
             : <Button variant="contained" onClick={copyToMine} data-ga="st-copy" sx={{ boxShadow: K.elev }}>{phone ? 'Copy' : 'Copy to my homes'}</Button>}
     </Stack>
   );
