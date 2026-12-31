@@ -108,12 +108,26 @@ writeFileSync(join(DIST, 'kobo.html'), shell(offlineHead, `<script type="module"
 const ASSETS = join(DIST, 'web', 'assets');
 rmSync(ASSETS, { recursive: true, force: true });
 mkdirSync(ASSETS, { recursive: true });
+// What a link to the app shows when it's shared, and what a search result says (the artifact and the offline file need neither).
+const webHead = offlineHead.replace('<title>Kobo</title>', `<title>Kobo: draw your home in 3D and try furniture in it</title>
+<meta name="description" content="Draw a room or a whole flat from its measurements, to the centimetre, and try furniture, paint and flooring in it before you buy or build. Free, no account needed.">
+<link rel="canonical" href="https://app.kobo.design/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kobo">
+<meta property="og:title" content="Kobo: draw your home in 3D and try furniture in it">
+<meta property="og:description" content="Draw a room or a whole flat from its measurements and try furniture, paint and flooring in it before you buy or build.">
+<meta property="og:url" content="https://app.kobo.design/">
+<meta property="og:image" content="https://kobo.design/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A bedroom drawn in 3D in Kobo, with a bed, two wooden bedside tables, sage panelling and an oak floor.">
+<meta name="twitter:card" content="summary_large_image">`);
 let webEntry = '';
 for (const f of web.outputFiles) {
   const rel = f.path.slice(join(DIST, 'web').length + 1).replace(/\\/g, '/');
   if (rel === 'kobo-app.js') webEntry = safe(f.text); else writeFileSync(join(DIST, 'web', rel), f.contents);
 }
-writeFileSync(join(DIST, 'web', 'index.html'), shell(offlineHead, `<script type="module">\n${webEntry}</script>`));
+writeFileSync(join(DIST, 'web', 'index.html'), shell(webHead, `<script type="module">\n${webEntry}</script>`));
 // its privacy page, served beside it: the consent bar, the feedback dialog and Google's sign-in screen link to it
 writeFileSync(join(DIST, 'web', 'privacy.html'), read('privacy.html'));
 

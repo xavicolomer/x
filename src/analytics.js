@@ -189,5 +189,7 @@ document.addEventListener('click', (e) => {
   if (!el) return;
   let out = null;
   if (el.tagName === 'A') { try { const u = new URL(el.href, location.href); if (u.origin !== location.origin) out = u.hostname; } catch (er) { /* not a link */ } }
-  track(out ? 'click_out' : 'ui_click', { control: gaControl(el), area: gaArea(el), screen: gaScreen(), ...(out ? { link_domain: out } : {}) });
+  // a click to another site also says it in the words Kobo's sister sites use, so they can be compared: the shop, and where it was
+  track(out ? 'click_out' : 'ui_click', { control: gaControl(el), area: gaArea(el), screen: gaScreen(),
+    ...(out ? { link_domain: out, merchant: out.replace(/^www\./, ''), placement: gaArea(el) } : {}) });
 }, true);

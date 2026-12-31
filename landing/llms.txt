@@ -77,4 +77,5 @@ How furniture hardware works, with drawings to the makers' measurements, load an
 
 - [Kobo, in English](https://kobo.design/): what Kobo does for clients, makers and shops.
 - [Kobo, en español](https://kobo.design/es/): the same page in Spanish.
+- [Hardware guides](https://kobo.design/guides/): how hinges and drawer runners work, in English; [in Spanish](https://kobo.design/es/guias/).
 - [The app](https://app.kobo.design/): open it and draw a room.
